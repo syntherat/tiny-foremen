@@ -1,6 +1,7 @@
 # Tiny Foremen
 
 [![CI](https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml/badge.svg)](https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/tiny-foremen.svg)](https://www.npmjs.com/package/tiny-foremen)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
 Watch Claude Code agents work, live, as little workers in a town built from your codebase.
