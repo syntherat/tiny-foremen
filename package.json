@@ -1,0 +1,35 @@
+{
+  "name": "agent-world",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Watch Claude Code agents work as characters in a town built from your codebase.",
+  "license": "MIT",
+  "author": "Sounak Pal (https://github.com/syntherat)",
+  "homepage": "https://github.com/syntherat/agent-world#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/syntherat/agent-world.git"
+  },
+  "bugs": "https://github.com/syntherat/agent-world/issues",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "agent-world": "cli/main.ts"
+  },
+  "scripts": {
+    "start": "node cli/main.ts",
+    "test": "node --test",
+    "check": "tsc",
+    "demo": "node scripts/demo.ts"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  }
+}

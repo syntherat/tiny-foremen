@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.log
+
+# Downloaded art packs (the town uses only client/public/art/)
+/assets/
+
+# Secrets and local settings
+.env
+.env.*
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Personal notes and AI agent files: these stay on your own machine
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+CONTEXT.md
+CHANGELOG.md
+.claude/
+.cursor/
+/docs/plans.md
