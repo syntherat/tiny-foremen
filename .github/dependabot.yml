@@ -1,0 +1,18 @@
+# Once a month, one pull request with all small updates for npm, and one for GitHub Actions.
+# Big (major) npm updates come on their own, as they can break things.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

@@ -168,5 +168,6 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
   `NO_OPEN=1` skips the browser. `npm link` puts `tiny-foremen` on the PATH.
 - `npm test` (node's test runner), `npm run check` (TypeScript), `npm run demo`.
 - Hook changes apply to new Claude Code sessions.
+- Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).
 - Server code doesn't hot-reload: restart it after changing `server/` or `shared/`.
   Client code reloads in the page by itself (Vite).
