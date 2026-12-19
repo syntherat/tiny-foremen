@@ -31,6 +31,7 @@ import { claudeToWorldEvent } from './adapters/claude.ts';
 import { broadcastProjects, isShown, projectOf, projectsMessage } from './stream.ts';
 import { Project } from './project.ts';
 import { Registry } from './registry.ts';
+import { isLocalHost } from './localHost.ts';
 import { loadTown, savedAt } from './town/saved.ts';
 import { workedIn } from './unexplored.ts';
 import { sketchOf, type Chart, type ProjectState } from '../shared/chart.ts';
@@ -226,6 +227,11 @@ async function townRequest(route: string, project: Project, req: http.IncomingMe
 }
 
 const server = http.createServer(async (req, res) => {
+  if (!isLocalHost(req.headers.host)) {
+    sendJson(res, 403, { error: 'open this page at 127.0.0.1 or localhost' });
+    return;
+  }
+
   const url = new URL(req.url ?? '/', 'http://localhost');
   const route = `${req.method} ${url.pathname}`;
 

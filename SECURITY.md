@@ -18,6 +18,6 @@ to the latest version on `main`; older versions aren't patched.
 | File names in the projects you start | to build the town |
 | Saved sessions in `~/.claude/projects/` | for replays, and to list projects on the map |
 
-The server listens on `127.0.0.1` only and sends none of this to another machine. It has
-no login: any program running on your computer can talk to it. Don't expose its port to a
+The server listens on `127.0.0.1` only, refuses requests addressed to any other name, and sends
+none of this to another machine. It has no login: any program running on your computer can talk to it. Don't expose its port to a
 network, through a tunnel or a proxy.

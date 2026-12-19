@@ -23,6 +23,8 @@ Claude Code ──POST /hooks/claude──> server ──SSE /api/events──> 
 4. The page (`client/townScene.ts`) moves workers, lights buildings, and so on.
 
 The server listens on `127.0.0.1` only: hook payloads contain your code and commands.
+It also refuses (403) any request whose `Host` isn't this computer (`server/localHost.ts`), so a website can't
+point its own name at `127.0.0.1` and read your towns (DNS rebinding).
 
 ## Projects
 
@@ -90,6 +92,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | File | Job |
 |---|---|
 | `server/main.ts` | the server: routes, the projects, which project a hook belongs to |
+| `server/localHost.ts` | is a request meant for this computer? Others are refused |
 | `server/registry.ts` | which projects are started or hidden, kept on disk |
 | `server/unexplored.ts` | the folders Claude has worked in, for the islands in the fog |
 | `server/project.ts` | one project: its town (grown as files change), roster, to-do lists, replay player |
