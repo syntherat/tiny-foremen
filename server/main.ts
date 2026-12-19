@@ -11,7 +11,7 @@
 //   Browser     --GET  /api/sessions--> a project's saved Claude sessions (M4)
 //   Browser     --POST /api/replay----> play one back through the hook path, rebuilding
 //                                       what it built (M4, see replay/rebuild.ts)
-//   Browser     --GET  /--------------> the Phaser page, served by Vite
+//   Browser     --GET  /--------------> the Phaser page (page.ts)
 //
 // Only projects the user started have a town (registry.ts); hooks from any other
 // folder are ignored. A started project is opened (its files scanned and watched)
@@ -25,13 +25,12 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createServer as createViteServer } from 'vite';
 import { claudeToWorldEvent } from './adapters/claude.ts';
 import { broadcastProjects, isShown, projectOf, projectsMessage } from './stream.ts';
 import { Project } from './project.ts';
 import { Registry } from './registry.ts';
 import { isLocalHost } from './localHost.ts';
+import { pageServer } from './page.ts';
 import { loadTown, savedAt } from './town/saved.ts';
 import { workedIn } from './unexplored.ts';
 import { sketchOf, type Chart, type ProjectState } from '../shared/chart.ts';
@@ -43,7 +42,6 @@ const HOST = '127.0.0.1'; // local only: hook payloads include your code and com
 const PORT = Number(process.env.PORT ?? 4000);
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const FIRST = path.resolve(process.argv[2] ?? process.cwd());
-const CLIENT_DIR = fileURLToPath(new URL('../client', import.meta.url));
 
 const CLOSE_QUIET_EVERY_MS = 60_000;
 
@@ -289,16 +287,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Everything else is the browser page: Vite serves it (and reloads it when client files change).
-  vite.middlewares(req, res, () => res.writeHead(404).end());
+  servePage(req, res); // everything else is the browser page
 });
 
-const vite = await createViteServer({
-  configFile: false,
-  root: CLIENT_DIR,
-  appType: 'spa',
-  server: { middlewareMode: true, hmr: { server } },
-});
+const servePage = await pageServer(server);
 
 server.listen(PORT, HOST, () => {
   console.log(`Tiny Foremen on http://${HOST}:${PORT}`);

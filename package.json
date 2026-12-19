@@ -1,8 +1,16 @@
 {
   "name": "tiny-foremen",
-  "version": "0.0.1",
-  "private": true,
+  "version": "0.1.0",
   "description": "Watch Claude Code agents work as characters in a town built from your codebase.",
+  "keywords": [
+    "claude-code",
+    "claude",
+    "ai-agents",
+    "visualization",
+    "developer-tools",
+    "isometric",
+    "phaser"
+  ],
   "license": "MIT",
   "author": "Sounak Pal (https://github.com/syntherat)",
   "homepage": "https://github.com/syntherat/tiny-foremen#readme",
@@ -15,20 +23,23 @@
   "engines": {
     "node": ">=24"
   },
+  "files": [
+    "dist"
+  ],
   "bin": {
-    "tiny-foremen": "cli/main.ts"
+    "tiny-foremen": "dist/cli/main.js"
   },
   "scripts": {
     "start": "node cli/main.ts",
     "test": "node --test",
     "check": "tsc",
-    "demo": "node scripts/demo.ts"
-  },
-  "dependencies": {
-    "phaser": "^4.3.0"
+    "demo": "node scripts/demo.ts",
+    "build": "node scripts/build.ts",
+    "prepack": "npm run check && npm test && npm run build"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "phaser": "^4.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   }

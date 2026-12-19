@@ -1,0 +1,13 @@
+{
+  // For the npm package only (npm run build): Node won't run TypeScript from inside
+  // node_modules, so the command and the server are turned into plain JavaScript.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": "dist",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["shared", "server", "cli"],
+  "exclude": ["**/*.test.ts", "server/town/townChecks.ts"]
+}

@@ -24,7 +24,6 @@ const HOOK_URL = `${PAGE}/hooks/claude`;
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 const BACKUP = `${SETTINGS}.bak-tinyforemen`;
 const TEMPLATE = fileURLToPath(new URL('../hooks/claude-settings.json', import.meta.url));
-const SERVER = fileURLToPath(new URL('../server/main.ts', import.meta.url));
 
 const [first, ...rest] = process.argv.slice(2);
 if (first === 'hooks') {
@@ -52,8 +51,8 @@ async function start(project: string): Promise<void> {
   }
   await offerHooks({ always: false });
   // The server reads the project from its command line, as `npm start -- path` gives it.
-  process.argv = [process.argv[0]!, SERVER, project];
-  await import(SERVER);
+  process.argv = [process.argv[0]!, process.argv[1]!, project];
+  await import('../server/main.ts');
   if (await waitUntilRunning()) openPage(PAGE);
 }
 
