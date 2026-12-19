@@ -11,6 +11,15 @@ Every project gets its own island. Folders are buildings, files are desks inside
 each agent is a worker who walks to the file it's reading or editing. It runs on your own
 computer, in a browser tab.
 
+> [!NOTE]
+> **This is a very early version.** We're still exploring ideas and designs, so expect things to change.
+> Some of it doesn't fit together yet: medieval castles stand next to a modern container port, for
+> example. We know, and we'll keep working on it.
+>
+> Spotted something that looks off or out of place?
+> [Open an issue](https://github.com/syntherat/tiny-foremen/issues/new/choose) to tell us, or fix it
+> with a [pull request](CONTRIBUTING.md). Both are very welcome.
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) 24 or newer and git.
