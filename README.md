@@ -1,0 +1,111 @@
+# Agent World
+
+[![CI](https://github.com/syntherat/agent-world/actions/workflows/ci.yml/badge.svg)](https://github.com/syntherat/agent-world/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+Watch Claude Code agents work, live, as little workers in a town built from your codebase.
+
+![A town on an island: each folder is a building, with workers reading and editing files](docs/images/town.jpg)
+
+Every project gets its own island. Folders are buildings, files are desks inside them, and
+each agent is a worker who walks to the file it's reading or editing. It runs on your own
+computer, in a browser tab.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 24 or newer and git.
+
+```bash
+git clone https://github.com/syntherat/agent-world.git
+cd agent-world
+npm install
+npm start -- /path/to/your/project
+```
+
+It opens http://127.0.0.1:4000. If Claude Code's hooks are missing from
+`~/.claude/settings.json`, it lists them and asks before adding them (a backup is kept). Then start
+a new Claude Code session in that project, and the lead walks in.
+
+No Claude Code at hand? Send in a pretend team from a second terminal, in the cloned folder:
+
+```bash
+npm run demo
+```
+
+More in [docs/installation.md](docs/installation.md): the `agent-world` command, settings, updating,
+uninstalling and troubleshooting.
+
+## What you'll see
+
+| In Claude Code | In the town |
+|---|---|
+| a session starts | the lead walks in, wearing a crown |
+| a subagent starts | a helper joins it, with a hat for its type |
+| read or edit a file | walk to its desk, and read 📖 or build 🔨 |
+| run tests | the testing ground, which flashes green or red 🧪 |
+| run a build | the pasture, tending the animals 🐑 |
+| search the web or install packages | a ship comes in to the harbour ⚓ |
+| write a to-do list | crops on the farmland, ripe when done 🌱 |
+| any other command | typed where the worker stands ⌨️ |
+| ask for your permission | a hand goes up and a bell chimes ✋ |
+| the turn ends | the lead rests 💤 |
+| new files and folders | new desks, and buildings that go up stage by stage |
+
+![A worker on the pier while a ship brings in the packages for npm install](docs/images/harbour.jpg)
+
+There's more to find:
+
+- **A map of all your projects**, each an island on one sea. Click one to travel there.
+- **Replays**: play back a saved session, with pause, step, speed and a timeline.
+- **Day, night and weather**: the light follows your clock, and failing tests bring rain.
+- **Towns that last**: what's built never moves, also after a restart. Full islands spread to new ones.
+
+## Controls
+
+| Key or mouse | Does |
+|---|---|
+| drag, scroll | move, zoom |
+| `F` | fit the town on screen |
+| `W` | follow the worker |
+| `N` | light: auto, day, night |
+| `M` | the map of all projects |
+| `L` | the last town you were in |
+| hover | file and folder names |
+
+## Privacy
+
+The server listens on `127.0.0.1` only and sends nothing about your code to another machine. It
+reads hook events, your projects' file names, and Claude Code's saved sessions (for replays and
+the map). More in [SECURITY.md](SECURITY.md).
+
+## How it works
+
+Claude Code's hooks post each event to a small local Node server. The server works out which town
+it belongs to and pushes it to the page, which draws it with [Phaser](https://phaser.io). Node
+runs the TypeScript directly, so there is no build step.
+
+| Read | For |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | the data flow and every file's job |
+| [docs/README.md](docs/README.md) | all the docs: the town, the land, workers, the map, replays, art |
+
+## Contributing
+
+Ideas, bug reports and pull requests are welcome. Fork the repository, make a branch, and open a
+pull request; [CONTRIBUTING.md](CONTRIBUTING.md) has the steps. Please also read the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Licence and credits
+
+The code is [MIT](LICENSE). The art keeps its own licences:
+
+| Art | By | Licence |
+|---|---|---|
+| [Isometric Miniature Dungeon](https://kenney.nl/assets/isometric-miniature-dungeon), [Library](https://kenney.nl/assets/isometric-miniature-library), [Farm](https://kenney.nl/assets/isometric-miniature-farm) | [Kenney](https://kenney.nl) | CC0 |
+| [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
+| [Free isometric plants-pack](https://opengameart.org/content/free-isometric-plants-pack) | rubberduck | CC0 |
+| [Isometric Trees](https://opengameart.org/content/isometric-trees) | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+Inspired by [pixel-agents](https://github.com/pablodelucca/pixel-agents).
+
+A personal project, not made or endorsed by Anthropic. Claude is a trademark of Anthropic.
