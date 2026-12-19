@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Registry } from './registry.ts';
+import { openTown } from './town/saved.ts';
+
+function tempDir(t: { after: (fn: () => void) => void }): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-world-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('started projects are still there after a restart, in order, with their last visit', (t) => {
+  const dir = tempDir(t);
+  const before = new Registry(dir);
+  before.set('/p/b', 'started');
+  before.set('/p/a', 'started');
+  before.visit('/p/a', 123);
+  const after = new Registry(dir);
+  assert.deepEqual(after.folders(), ['/p/b', '/p/a']);
+  assert.equal(after.visitedAt('/p/a'), 123);
+  assert.equal(after.has('/p/c'), false);
+});
+
+test('a project can go back into the fog, be hidden, and be started again', (t) => {
+  const dir = tempDir(t);
+  const registry = new Registry(dir);
+  registry.set('/p/a', 'started');
+  registry.set('/p/a', 'hidden');
+  assert.equal(registry.has('/p/a'), false);
+  assert.equal(new Registry(dir).isHidden('/p/a'), true);
+  registry.set('/p/a', 'fog');
+  assert.equal(registry.isHidden('/p/a'), false);
+  registry.set('/p/a', 'hidden');
+  registry.set('/p/a', 'started');
+  assert.equal(registry.isHidden('/p/a'), false);
+  assert.equal(registry.has('/p/a'), true);
+});
+
+test('starting a project twice keeps its last visit', (t) => {
+  const registry = new Registry(tempDir(t));
+  registry.set('/p/a', 'started');
+  registry.visit('/p/a', 5);
+  registry.set('/p/a', 'started');
+  assert.equal(registry.visitedAt('/p/a'), 5);
+});
+
+test('with no list yet, the towns saved before there was one count as started, if their folder is there', (t) => {
+  const dir = tempDir(t), project = tempDir(t);
+  const scan = () => ({ files: ['a.ts'], truncated: false });
+  openTown(project, scan, dir);
+  openTown('/no/such/folder', scan, dir);
+  assert.deepEqual(new Registry(dir).folders(), [project]);
+});

@@ -1,0 +1,200 @@
+// One project the server shows: its town, who is in it, and its replays.
+//
+// The server keeps one of these per project folder (see server/main.ts), so
+// two repos open at once each get their own town, and a replay in one town
+// doesn't stop another's. Everything here only talks to the pages showing
+// this project.
+
+import http from 'node:http';
+import path from 'node:path';
+import { claudeToWorldEvent } from './adapters/claude.ts';
+import {
+  broadcast, broadcastJump, broadcastMap, broadcastReplay, forProject, mapMessage, openStream, replayMessage, snapshotMessage,
+} from './stream.ts';
+import { listSessions, loadSession } from './replay/sessions.ts';
+import { Player } from './replay/player.ts';
+import { filesCreated, townWith, writtenFile } from './replay/rebuild.ts';
+import type { Hook, TimedHook } from './replay/transcript.ts';
+import type { ReplayControl } from '../shared/replay.ts';
+import type { ProjectInfo, TownMap } from '../shared/town.ts';
+import { Roster } from './roster.ts';
+import { scanProject } from './town/scan.ts';
+import { growTown } from './town/grow.ts';
+import { openTown, saveTown } from './town/saved.ts';
+import { watchProject } from './town/watch.ts';
+import type { WorldEvent } from '../shared/events.ts';
+import { PlanBook } from '../shared/plan.ts';
+
+export const SPEEDS = [1, 2, 4, 8];
+
+export class Project {
+  readonly folder: string;
+  // The town: laid out once, then grown in place as files come and go, and
+  // saved (town/saved.ts), so buildings never move, not even after a restart.
+  private town: TownMap;
+  // Who is in the town now: sent to each page when it connects.
+  private roster = new Roster();
+  // Each session's to-do list, so every plan event carries the whole of it.
+  private plans = new PlanBook();
+  // While a replay plays, the town as it was then (see replay/rebuild.ts).
+  // `before`: the files there before the session (they're always shown).
+  private rebuilding: { created: Set<string>; before: Set<string>; shown: Set<string> } | null = null;
+  private replaySession = ''; // the replayed session's id, as its hooks carry it
+  private player: Player;
+  private onEvent: () => void;
+  private stopWatching: () => void;
+
+  // `onEvent`: told after every event, so the server can update the projects list.
+  constructor(folder: string, onEvent: () => void) {
+    this.folder = folder;
+    this.onEvent = onEvent;
+    this.town = openTown(folder, () => scanProject(folder));
+    this.stopWatching = watchProject(folder, () => this.rescan());
+    this.player = new Player({
+      deliver: (hook) => this.deliverReplayed(hook),
+      onJump: (played) => this.jumpReplay(played),
+      onStatus: (status) => {
+        broadcastReplay(this.folder, status);
+        if (!status && this.rebuilding) {
+          this.rebuilding = null; // finished or stopped: the real town again
+          broadcastMap(this.folder, this.town);
+        }
+      },
+    });
+  }
+
+  info(): ProjectInfo {
+    return { folder: this.folder, name: path.basename(this.folder), workers: this.roster.count(), asking: this.roster.asking() };
+  }
+
+  // Nobody in it and nothing playing: it can be closed, and opened again when needed
+  // (its town is saved, so it comes back the same).
+  get isQuiet(): boolean {
+    return this.roster.count() === 0 && !this.player.status;
+  }
+
+  close(): void {
+    this.stopWatching();
+    this.player.stop();
+  }
+
+  // The map the pages see: the real town, or the replay's.
+  shownMap(): TownMap {
+    return this.rebuilding ? townWith(this.town, this.rebuilding.shown) : this.town;
+  }
+
+  // A page starts listening: catch it up first.
+  openStream(req: http.IncomingMessage, res: http.ServerResponse, extra: string[]): void {
+    const hello = [mapMessage(this.shownMap()), snapshotMessage(this.roster.snapshot()), replayMessage(this.player.status)];
+    openStream(req, res, this.folder, [...hello, ...extra]);
+  }
+
+  // An event whose folder is in this project (the caller checked).
+  receive(event: WorldEvent): void {
+    const found = forProject(event, this.folder);
+    if (!found) return;
+    const local = withTodos(this.plans, found);
+    this.roster.record(local);
+    broadcast(this.folder, local);
+    this.onEvent();
+  }
+
+  listSessions() {
+    return listSessions(this.folder);
+  }
+
+  private rescan(): void {
+    let grown = this.town;
+    try {
+      const { files, truncated } = scanProject(this.folder);
+      grown = growTown(this.town, files, truncated);
+    } catch (err) {
+      console.warn(`could not rescan ${this.folder}:`, (err as Error).message);
+    }
+    if (grown === this.town) return;
+    const added = grown.fileCount - this.town.fileCount;
+    console.log(`${grown.name}: ${grown.fileCount} files (${added >= 0 ? '+' : ''}${added}), ${grown.buildings.length} buildings`);
+    this.town = grown;
+    saveTown(grown);
+    if (!this.rebuilding) broadcastMap(this.folder, this.town); // a replay shows its own town; this one comes back after it
+  }
+
+  // ---------- replays ----------
+
+  // Replays go through the same path as real hooks, so the town can't tell them apart.
+  // A Write of a file the session created first puts the file back on the map.
+  private deliverReplayed(hook: Hook): void {
+    const file = this.rebuilding && writtenFile(hook, this.folder);
+    if (this.rebuilding && file && this.rebuilding.created.has(file) && !this.rebuilding.shown.has(file)) {
+      this.rebuilding.shown.add(file);
+      broadcastMap(this.folder, this.shownMap());
+    }
+    const cwd = typeof hook.cwd === 'string' && hook.cwd ? hook.cwd : this.folder;
+    const event = claudeToWorldEvent(hook, cwd);
+    if (event) this.receive(event);
+  }
+
+  // Jumped: show the town and the replayed team as they'd be after `played`,
+  // without playing those hooks one by one.
+  private jumpReplay(played: TimedHook[]): void {
+    if (this.rebuilding) {
+      this.rebuilding.shown = new Set(this.rebuilding.before);
+      for (const { hook } of played) {
+        const file = writtenFile(hook, this.folder);
+        if (file && this.rebuilding.created.has(file)) this.rebuilding.shown.add(file);
+      }
+    }
+    const team = new Roster(); // where everyone is, worked out the same way as for a page that connects
+    const plans = new PlanBook();
+    for (const { hook } of played) {
+      const event = claudeToWorldEvent(hook, this.folder);
+      const local = event && forProject(event, this.folder);
+      if (local) team.record(withTodos(plans, local));
+    }
+    this.plans.forget(this.replaySession); // from here on, the replayed list goes on from the jump's
+    for (const e of team.snapshot()) if (e.kind === 'plan') this.plans.apply(e.sessionId, { replace: e.todos ?? [] });
+    const events = team.snapshot();
+    this.roster.forgetSession(this.replaySession);
+    for (const event of events) this.roster.record(event);
+    broadcastJump(this.folder, { map: this.shownMap(), sessionId: this.replaySession, events });
+    this.onEvent();
+  }
+
+  // Play a saved session. False if there's no such session.
+  startReplay(id: unknown, speed: unknown): number | null {
+    const session = this.listSessions().find((s) => s.id === id);
+    const hooks = session && loadSession(this.folder, session.id, `replay-${session.id}`);
+    if (!session || !hooks) return null;
+    this.player.stop();
+    this.replaySession = `replay-${session.id}`;
+    const files = this.town.buildings.flatMap((b) => b.desks.map((d) => d.file));
+    const created = filesCreated(hooks, this.folder, files);
+    const before = new Set(files.filter((f) => !created.has(f)));
+    this.rebuilding = { created, before, shown: new Set(before) };
+    broadcastMap(this.folder, this.shownMap());
+    this.player.start(session.id, session.title, hooks, SPEEDS.includes(Number(speed)) ? Number(speed) : 1);
+    return hooks.length;
+  }
+
+  controlReplay(control: ReplayControl): void {
+    const player = this.player;
+    if (control.action === 'pause') player.pause();
+    else if (control.action === 'resume') player.resume();
+    else if (control.action === 'step') player.step();
+    else if (control.action === 'speed' && SPEEDS.includes(control.speed)) player.setSpeed(control.speed);
+    else if (control.action === 'jump' && Number.isInteger(control.index)) player.jump(control.index);
+  }
+
+  stopReplay(): void {
+    this.player.stop();
+  }
+}
+
+// A plan event leaves with the session's whole to-do list, not just the change.
+// A lead that leaves takes its list with it.
+function withTodos(book: PlanBook, event: WorldEvent): WorldEvent {
+  if (event.kind === 'leave' && event.agentId === 'main') book.forget(event.sessionId);
+  if (event.kind !== 'plan') return event;
+  const { plan, ...rest } = event;
+  return { ...rest, todos: book.apply(event.sessionId, plan) };
+}
