@@ -30,12 +30,12 @@ Each project's town is saved, so a restart never moves anything either.
 
 | What | How |
 |---|---|
-| Where | `~/.claude/agent-world/towns/<folder name>-<hash of its path>.json` (`AGENT_WORLD_DIR` replaces `~/.claude/agent-world`), outside the project so its git never sees it |
+| Where | `~/.claude/tiny-foremen/towns/<folder name>-<hash of its path>.json` (`TINY_FOREMEN_DIR` replaces `~/.claude/tiny-foremen`), outside the project so its git never sees it |
 | When | when a town is first laid out, and each time it grows |
 | On start | the saved town is loaded and grown by whatever changed while the server was off |
 | Folder can't be read | the saved town is shown as it was, and not saved over |
 | Broken file, or another `TOWN_VERSION` | a new layout, saved over it |
-| Start afresh | stop the server, then `agent-world fresh [path]` deletes the file |
+| Start afresh | stop the server, then `tiny-foremen fresh [path]` deletes the file |
 
 Only the map is in the file (with its islands, bridges and harbour design). The land and the harbour are worked out again from it, so a
 change to how either looks needs `TOWN_VERSION` raised, or old towns would stand in new
@@ -193,5 +193,5 @@ The light follows the real local time (`shared/daylight.ts`, `lightAt()`):
   building's shine at `NIGHT_WINDOWS` times the glow. While it's dark they're
   drawn above the tint, so they glow instead of being darkened.
 - N cycles auto, day, night. The choice is kept in the browser's
-  `localStorage` (`agent-world-light`), so it stays across reloads and
+  `localStorage` (`tiny-foremen-light`), so it stays across reloads and
   trips. The panel's hint shows the mode (and the phase, on auto).

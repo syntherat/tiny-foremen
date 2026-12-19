@@ -19,7 +19,7 @@ const scanOf = (files: string[]) => () => ({ files, truncated: false });
 
 // A folder of its own for each test, gone when it ends.
 function tempDir(t: { after: (fn: () => void) => void }): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-world-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tiny-foremen-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }

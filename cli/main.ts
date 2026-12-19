@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// The `agent-world` command.
+// The `tiny-foremen` command.
 //
-//   agent-world [path]   start the server for a project (default: this folder), offer to
+//   tiny-foremen [path]   start the server for a project (default: this folder), offer to
 //                        add any missing Claude Code hooks, and open the page
-//   agent-world hooks    only add the missing hooks (asks first, keeps a backup)
-//   agent-world fresh [path]   forget a project's saved town: the next start lays it out afresh
+//   tiny-foremen hooks    only add the missing hooks (asks first, keeps a backup)
+//   tiny-foremen fresh [path]   forget a project's saved town: the next start lays it out afresh
 //
-// PORT=5000 agent-world  uses another port (and points the hooks there).
-// NO_OPEN=1 agent-world  doesn't open the browser.
+// PORT=5000 tiny-foremen  uses another port (and points the hooks there).
+// NO_OPEN=1 tiny-foremen  doesn't open the browser.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +22,7 @@ const PORT = Number(process.env.PORT ?? 4000);
 const PAGE = `http://127.0.0.1:${PORT}`;
 const HOOK_URL = `${PAGE}/hooks/claude`;
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
-const BACKUP = `${SETTINGS}.bak-agentworld`;
+const BACKUP = `${SETTINGS}.bak-tinyforemen`;
 const TEMPLATE = fileURLToPath(new URL('../hooks/claude-settings.json', import.meta.url));
 const SERVER = fileURLToPath(new URL('../server/main.ts', import.meta.url));
 
@@ -32,7 +32,7 @@ if (first === 'hooks') {
 } else if (first === 'fresh' && rest.length <= 1) {
   await fresh(path.resolve(rest[0] ?? process.cwd()));
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
-  console.log('usage: agent-world [path]   or   agent-world hooks   or   agent-world fresh [path]');
+  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]');
 } else {
   await start(path.resolve(first ?? process.cwd()));
 }
@@ -44,7 +44,7 @@ async function start(project: string): Promise<void> {
   }
   if (await running()) {
     // One server shows every project: start this one there, and open its town.
-    console.log(`Agent World is already running on ${PAGE}.`);
+    console.log(`Tiny Foremen is already running on ${PAGE}.`);
     const answer = await fetch(`${PAGE}/api/projects`, { method: 'POST', body: JSON.stringify({ folder: project }) });
     if (!answer.ok) console.warn('It could not start this project. If it is an older version, stop it and run this again.');
     openPage(`${PAGE}/?project=${encodeURIComponent(project)}`);
@@ -60,7 +60,7 @@ async function start(project: string): Promise<void> {
 // Not while the server runs: it holds the town, and would save it again.
 async function fresh(project: string): Promise<void> {
   if (await running()) {
-    console.error(`Agent World is running on ${PAGE}. Stop it first, then run this again.`);
+    console.error(`Tiny Foremen is running on ${PAGE}. Stop it first, then run this again.`);
     process.exit(1);
   }
   console.log(forgetTown(project)
@@ -81,21 +81,21 @@ async function offerHooks({ always }: { always: boolean }): Promise<void> {
   const ours = ourHooks(JSON.parse(fs.readFileSync(TEMPLATE, 'utf8')) as Settings, HOOK_URL);
   const missing = missingHooks(settings, ours);
   if (missing.length === 0) {
-    if (always) console.log(`All Agent World hooks are in ${SETTINGS}.`);
+    if (always) console.log(`All Tiny Foremen hooks are in ${SETTINGS}.`);
     return;
   }
 
   console.log(`Claude Code hooks missing from ${SETTINGS}:`);
   for (const line of missing) console.log(`  ${line}`);
   if (!process.stdin.isTTY) {
-    console.log('Run `agent-world hooks` to add them.');
+    console.log('Run `tiny-foremen hooks` to add them.');
     return;
   }
   const prompt = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await prompt.question('Add them? Your other hooks stay, and a backup is kept. [y/N] ');
   prompt.close();
   if (!/^y(es)?$/i.test(answer.trim())) {
-    console.log('Left as is. Run `agent-world hooks` any time.');
+    console.log('Left as is. Run `tiny-foremen hooks` any time.');
     return;
   }
 

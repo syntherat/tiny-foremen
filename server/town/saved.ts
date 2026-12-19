@@ -2,7 +2,7 @@
 // what's built. One JSON file per project, outside the project so it never
 // shows up in its git:
 //
-//   ~/.claude/agent-world/towns/<folder name>-<hash of its path>.json
+//   ~/.claude/tiny-foremen/towns/<folder name>-<hash of its path>.json
 //
 // openTown() gives a project's town when the server starts:
 //
@@ -10,7 +10,7 @@
 //   a saved town   -> the same one, grown (grow.ts) by whatever changed
 //                     while the server was off
 //
-// To start a town afresh: `agent-world fresh [path]` deletes its file.
+// To start a town afresh: `tiny-foremen fresh [path]` deletes its file.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -28,7 +28,7 @@ import type { ScanResult } from './scan.ts';
 // laid out afresh. A test in saved.test.ts fails if the land or harbour changes.
 export const TOWN_VERSION = 1;
 
-export const DIR = process.env.AGENT_WORLD_DIR ?? path.join(os.homedir(), '.claude', 'agent-world');
+export const DIR = process.env.TINY_FOREMEN_DIR ?? path.join(os.homedir(), '.claude', 'tiny-foremen');
 
 type SavedTown = { version: number; town: TownMap };
 

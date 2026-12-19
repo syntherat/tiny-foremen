@@ -1,7 +1,7 @@
 // Which projects the user has started: only these have a town. Kept on disk, so
 // they are all still on the sea chart after a restart:
 //
-//   ~/.claude/agent-world/projects.json
+//   ~/.claude/tiny-foremen/projects.json
 //   { "version": 1, "started": { "<folder>": { "visited": <ms> } }, "hidden": ["<folder>"] }
 //
 // A project is in one of three states (see ProjectState in shared/chart.ts):

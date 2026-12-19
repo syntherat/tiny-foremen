@@ -96,7 +96,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `server/adapters/claude.ts` | Claude hook payload to `WorldEvent` |
 | `server/stream.ts` | SSE to the pages, each only its project's; `forProject()`, `projectOf()` |
 | `server/roster.ts` | who's in the town now, and each session's latest to-do list, for pages that connect mid-session |
-| `server/town/scan.ts` | list the project's files (git, else a walk), minus `.agentworldignore`, up to 5,000 |
+| `server/town/scan.ts` | list the project's files (git, else a walk), minus `.tinyforemenignore`, up to 5,000 |
 | `server/town/layout.ts` | files to a town (see `town.md`) |
 | `server/town/settle.ts` | finds sites and lays ways on the island (see `world.md`) |
 | `server/town/grow.ts` | grow the town in place as files change |
@@ -145,7 +145,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `client/storm.ts`, `client/weather.ts`, `client/ruins.ts` | a stuck worker's cloud; rain and lightning; rubble |
 | `client/replay.ts` | the replay controls |
 | `client/iso.ts`, `client/art.ts` | isometric maths; loading and placing art |
-| `cli/main.ts` | the `agent-world` command: offers the hooks, starts the server, opens the page |
+| `cli/main.ts` | the `tiny-foremen` command: offers the hooks, starts the server, opens the page |
 | `cli/hooks.ts` | what's missing from a settings file, and merging our hooks in (found by URL) |
 | `scripts/demo.ts` | fakes a Claude session (same JSON as real hooks) |
 | `scripts/copy-art.ts` | copies the art pieces used out of the downloaded packs |
@@ -155,14 +155,14 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 
 - `npm start -- /path/to/project` (Node 24+) runs `cli/main.ts`: it checks
   `~/.claude/settings.json` for our hooks (by URL, and each matcher's tools), asks
-  before adding what's missing (backup: `settings.json.bak-agentworld`), imports
+  before adding what's missing (backup: `settings.json.bak-tinyforemen`), imports
   `server/main.ts` with the project as its argument, and opens
   `http://127.0.0.1:4000` once `/health` answers. In a server already running,
   the project is started (`POST /api/projects`) and its town opened. Without a terminal it only prints what's missing.
-- `agent-world fresh [path]`: forget a project's saved town, so the next start lays it out
+- `tiny-foremen fresh [path]`: forget a project's saved town, so the next start lays it out
   afresh (refuses while the server runs, which would save it again).
-- `agent-world hooks`: only the hooks step. `PORT` changes the port (and the hook URL),
-  `NO_OPEN=1` skips the browser. `npm link` puts `agent-world` on the PATH.
+- `tiny-foremen hooks`: only the hooks step. `PORT` changes the port (and the hook URL),
+  `NO_OPEN=1` skips the browser. `npm link` puts `tiny-foremen` on the PATH.
 - `npm test` (node's test runner), `npm run check` (TypeScript), `npm run demo`.
 - Hook changes apply to new Claude Code sessions.
 - Server code doesn't hot-reload: restart it after changing `server/` or `shared/`.

@@ -1,4 +1,4 @@
-// Agent World's hooks in a Claude Code settings file: what's missing, and adding it
+// Tiny Foremen's hooks in a Claude Code settings file: what's missing, and adding it
 // without touching anything else there (the user may have other hooks).
 //
 // Our entries are found by their URL. An entry of ours that's there but matches

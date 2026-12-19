@@ -1,5 +1,5 @@
 // The folders Claude Code has worked in, from its own records: the ones never
-// started in Agent World are the sea chart's islands in the fog.
+// started in Tiny Foremen are the sea chart's islands in the fog.
 //
 //   ~/.claude/projects/<folder, every non-letter/digit as '-'>/<session>.jsonl
 //

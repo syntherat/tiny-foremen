@@ -6,7 +6,7 @@ import path from 'node:path';
 import { workedIn } from './unexplored.ts';
 
 test('workedIn: real folders from the sessions, newest first; no gone, temporary or double ones', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-world-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tiny-foremen-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const records = path.join(root, 'records'), temp = path.join(root, 'temp');
   const app = path.join(root, 'my app'), site = path.join(root, 'site');

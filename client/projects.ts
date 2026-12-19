@@ -48,7 +48,7 @@ async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(await reason(res));
   // A server from before the chart answers an address it doesn't know with the page itself.
-  if (!res.headers.get('Content-Type')?.includes('json')) throw new Error('the server is from before this page: stop Agent World and start it again');
+  if (!res.headers.get('Content-Type')?.includes('json')) throw new Error('the server is from before this page: stop Tiny Foremen and start it again');
   return (await res.json()) as T;
 }
 

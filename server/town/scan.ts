@@ -4,7 +4,7 @@
 // Otherwise we walk the folders and skip the usual generated ones.
 //
 // A project can also leave things out of its town, without leaving them out
-// of git, with an `.agentworldignore` file at its root: one path per line,
+// of git, with an `.tinyforemenignore` file at its root: one path per line,
 // a folder ends in '/', and '#' starts a comment. For example:
 //   client/public/art/
 //   docs/old-notes.md
@@ -61,7 +61,7 @@ function listByWalking(project: string, ignored: string[]): string[] {
 
 export type ScanResult = { files: string[]; truncated: boolean };
 
-const IGNORE_FILE = '.agentworldignore';
+const IGNORE_FILE = '.tinyforemenignore';
 
 // Throws if the project folder itself can't be read, so that a missing folder is
 // never taken for one whose files were all deleted.
@@ -75,7 +75,7 @@ export function scanProject(project: string): ScanResult {
   return { files: all.slice(0, MAX_FILES), truncated: all.length > MAX_FILES };
 }
 
-// The paths in the project's .agentworldignore, or none.
+// The paths in the project's .tinyforemenignore, or none.
 function readIgnoreList(project: string): string[] {
   let text: string;
   try {

@@ -7,7 +7,7 @@
 
 export type BellMode = 'off' | 'sound' | 'notify';
 
-const STORAGE_KEY = 'agent-world-bell';
+const STORAGE_KEY = 'tiny-foremen-bell';
 
 const LABELS: Record<BellMode, string> = {
   off: '🔕 bell off',
@@ -61,7 +61,7 @@ export class Bell {
       Notification.permission === 'granted' &&
       document.hidden
     ) {
-      const note = new Notification('Agent World: needs your OK', { body: label });
+      const note = new Notification('Tiny Foremen: needs your OK', { body: label });
       note.onclick = () => {
         window.focus();
         note.close();

@@ -12,7 +12,7 @@ body:
     id: why
     attributes:
       label: Why?
-      description: What would it show or solve that Agent World doesn't today?
+      description: What would it show or solve that Tiny Foremen doesn't today?
     validations:
       required: true
   - type: checkboxes

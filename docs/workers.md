@@ -197,10 +197,10 @@ When a worker raises its hand (a new one, not a page catching up):
 
 - a soft two-note chime, made with Web Audio (no sound files);
 - with "alerts" on and the tab in the background, a desktop notification;
-- while anyone waits, the tab title blinks "✋ 2 waiting · Agent World".
+- while anyone waits, the tab title blinks "✋ 2 waiting · Tiny Foremen".
 
 The panel's bell button cycles off, bell, bell + alerts (kept in
-`localStorage`, `agent-world-bell`; default bell). Turning alerts on asks the
+`localStorage`, `tiny-foremen-bell`; default bell). Turning alerts on asks the
 browser for permission; if it says no, the button moves on to off.
 
 ## The summary card (`client/summary.ts`)

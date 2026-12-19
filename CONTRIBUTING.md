@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for wanting to make Agent World better. Bug reports, ideas, docs, art and code
+Thanks for wanting to make Tiny Foremen better. Bug reports, ideas, docs, art and code
 are all welcome. By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
@@ -17,8 +17,8 @@ Nobody outside the project can push to `main`. Every contribution goes through a
 2. Clone your fork and make a branch (use your own GitHub name):
 
    ```bash
-   git clone https://github.com/YOUR-NAME/agent-world.git
-   cd agent-world
+   git clone https://github.com/YOUR-NAME/tiny-foremen.git
+   cd tiny-foremen
    git checkout -b my-change
    ```
 
@@ -58,7 +58,7 @@ The demo writes a `demo-site/` folder to the project shown, and deletes it at th
 | `client/` | the page reloads by itself |
 | `server/`, `shared/`, `cli/` | stop the server (Ctrl+C) and start it again |
 
-To keep your test towns away from your real ones, set `AGENT_WORLD_DIR` to another folder.
+To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to another folder.
 
 ## Finding your way around
 
@@ -67,7 +67,7 @@ To keep your test towns away from your real ones, set `AGENT_WORLD_DIR` to anoth
 | `client/` | the page: everything drawn with Phaser |
 | `server/` | hooks in, towns built and saved, replays, events out to the page |
 | `shared/` | code both sides use: formats, the land, paths, rules |
-| `cli/` | the `agent-world` command |
+| `cli/` | the `tiny-foremen` command |
 | `docs/` | how each part works; start with [architecture.md](docs/architecture.md) |
 
 ## Style

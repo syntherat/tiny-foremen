@@ -1,4 +1,4 @@
-# Paths Agent World leaves out of this project's town (one per line; a folder ends in /).
+# Paths Tiny Foremen leaves out of this project's town (one per line; a folder ends in /).
 # The Kenney art: 182 images that would otherwise fill the town with buildings.
 client/public/art/
 # Art packs copied in from Downloads (the town uses only client/public/art/).

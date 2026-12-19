@@ -7,11 +7,11 @@ and click an island to go there, in the same tab.
 
 | State | On the map | Hooks from it | How it gets there |
 |---|---|---|---|
-| started | its real island and town, small | shown in its town | "start agent world" in a session there, `agent-world [path]`, or a click on its foggy island |
+| started | its real island and town, small | shown in its town | `tiny-foremen [path]`, or a click on its foggy island |
 | fog | a grey shape under clouds | ignored | Claude has worked there, but it was never started (or was sent "Back into the fog") |
 | hidden | left out ("Show hidden" brings it up) | ignored | "Hide" on a foggy island |
 
-- The list is kept in `~/.claude/agent-world/projects.json` (`server/registry.ts`). The first
+- The list is kept in `~/.claude/tiny-foremen/projects.json` (`server/registry.ts`). The first
   time there is no list, every town already saved counts as started.
 - Going back into the fog keeps the saved town: started again, it's the same one.
 - Foggy islands come from Claude Code's own records, `~/.claude/projects/`

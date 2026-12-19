@@ -1,6 +1,6 @@
 # Code of conduct
 
-Agent World should be a friendly place to learn, build and share ideas, for everyone.
+Tiny Foremen should be a friendly place to learn, build and share ideas, for everyone.
 This applies in issues, pull requests, reviews and anywhere else the project is discussed.
 
 ## Do
@@ -21,6 +21,6 @@ This applies in issues, pull requests, reviews and anywhere else the project is 
 
 Use GitHub's "Report content" on the comment, or contact the maintainer
 ([@syntherat](https://github.com/syntherat)) privately through the
-[private report form](https://github.com/syntherat/agent-world/security/advisories/new).
+[private report form](https://github.com/syntherat/tiny-foremen/security/advisories/new).
 Reports are kept confidential. The maintainer may edit or remove content, and warn or
 block people who break these rules.

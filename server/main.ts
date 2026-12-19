@@ -1,4 +1,4 @@
-// Agent World server.
+// Tiny Foremen server.
 //
 //   Claude Code --POST /hooks/claude--> this server --> console + browsers (M0, M2)
 //   Browser     --GET  /api/map-------> a project's town (M1)
@@ -295,7 +295,7 @@ const vite = await createViteServer({
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Agent World on http://${HOST}:${PORT}`);
+  console.log(`Tiny Foremen on http://${HOST}:${PORT}`);
   console.log(`  first project:  ${FIRST}`);
   console.log(`  waiting for Claude Code hooks...`);
 });

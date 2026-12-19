@@ -93,7 +93,7 @@ async function build(): Promise<void> {
   console.log(`\nlead     builds ${SITE}/ (a new building goes up)`);
   await mkdir(abs(SITE), { recursive: true });
   for (const name of SITE_FILES) {
-    const input = { file_path: abs(`${SITE}/${name}`), content: '// made by the Agent World demo\n' };
+    const input = { file_path: abs(`${SITE}/${name}`), content: '// made by the Tiny Foremen demo\n' };
     console.log(`lead     Write ${input.file_path}`);
     await hook(LEAD, { hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: input });
     await writeFile(input.file_path, input.content);

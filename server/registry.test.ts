@@ -7,7 +7,7 @@ import { Registry } from './registry.ts';
 import { openTown } from './town/saved.ts';
 
 function tempDir(t: { after: (fn: () => void) => void }): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-world-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tiny-foremen-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }

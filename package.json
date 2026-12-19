@@ -1,22 +1,22 @@
 {
-  "name": "agent-world",
+  "name": "tiny-foremen",
   "version": "0.0.1",
   "private": true,
   "description": "Watch Claude Code agents work as characters in a town built from your codebase.",
   "license": "MIT",
   "author": "Sounak Pal (https://github.com/syntherat)",
-  "homepage": "https://github.com/syntherat/agent-world#readme",
+  "homepage": "https://github.com/syntherat/tiny-foremen#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/syntherat/agent-world.git"
+    "url": "git+https://github.com/syntherat/tiny-foremen.git"
   },
-  "bugs": "https://github.com/syntherat/agent-world/issues",
+  "bugs": "https://github.com/syntherat/tiny-foremen/issues",
   "type": "module",
   "engines": {
     "node": ">=24"
   },
   "bin": {
-    "agent-world": "cli/main.ts"
+    "tiny-foremen": "cli/main.ts"
   },
   "scripts": {
     "start": "node cli/main.ts",

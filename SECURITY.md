@@ -3,14 +3,14 @@
 ## Reporting a problem
 
 Please don't open a public issue. Use
-[private vulnerability reporting](https://github.com/syntherat/agent-world/security/advisories/new)
+[private vulnerability reporting](https://github.com/syntherat/tiny-foremen/security/advisories/new)
 instead: only the maintainer sees it. Say what you found, how to reproduce it, and
 what someone could do with it.
 
 This is a project run in spare time, so there is no promised response time. Fixes go
 to the latest version on `main`; older versions aren't patched.
 
-## What Agent World can see
+## What Tiny Foremen can see
 
 | What | Why |
 |---|---|

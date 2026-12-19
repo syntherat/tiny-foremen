@@ -9,11 +9,11 @@ test('the bell cycles off, sound, notify, then off again', () => {
 });
 
 test('with no hands up the title is left alone', () => {
-  assert.equal(titleFor('Agent World', 0, true), 'Agent World');
-  assert.equal(titleFor('Agent World', 0, false), 'Agent World');
+  assert.equal(titleFor('Tiny Foremen', 0, true), 'Tiny Foremen');
+  assert.equal(titleFor('Tiny Foremen', 0, false), 'Tiny Foremen');
 });
 
 test('with hands up the title blinks between two forms of the count', () => {
-  assert.equal(titleFor('Agent World', 2, true), '✋ 2 waiting · Agent World');
-  assert.equal(titleFor('Agent World', 2, false), '(2) Agent World');
+  assert.equal(titleFor('Tiny Foremen', 2, true), '✋ 2 waiting · Tiny Foremen');
+  assert.equal(titleFor('Tiny Foremen', 2, false), '(2) Tiny Foremen');
 });

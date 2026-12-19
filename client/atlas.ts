@@ -14,7 +14,7 @@ import { drawIsland, drawUnexplored } from './islandPicture.ts';
 import { currentProject, fetchChart, fetchIsland, setState } from './projects.ts';
 
 const REFRESH_MS = 4000;
-const SORT_KEY = 'agent-world-chart-sort';
+const SORT_KEY = 'tiny-foremen-chart-sort';
 const SORTS: Record<SortBy, string> = { recent: 'Recent', busy: 'Busy', name: 'Name' };
 const LAND: Record<Biome, string> = {
   meadow: 'Meadows', autumn: 'Autumn woods', boreal: 'Snowy forest', desert: 'Desert', tropics: 'Tropics', blossom: 'Blossom groves',

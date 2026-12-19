@@ -1,6 +1,6 @@
-# Agent World
+# Tiny Foremen
 
-[![CI](https://github.com/syntherat/agent-world/actions/workflows/ci.yml/badge.svg)](https://github.com/syntherat/agent-world/actions/workflows/ci.yml)
+[![CI](https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml/badge.svg)](https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
 Watch Claude Code agents work, live, as little workers in a town built from your codebase.
@@ -16,8 +16,8 @@ computer, in a browser tab.
 You need [Node.js](https://nodejs.org) 24 or newer and git.
 
 ```bash
-git clone https://github.com/syntherat/agent-world.git
-cd agent-world
+git clone https://github.com/syntherat/tiny-foremen.git
+cd tiny-foremen
 npm install
 npm start -- /path/to/your/project
 ```
@@ -32,7 +32,7 @@ No Claude Code at hand? Send in a pretend team from a second terminal, in the cl
 npm run demo
 ```
 
-More in [docs/installation.md](docs/installation.md): the `agent-world` command, settings, updating,
+More in [docs/installation.md](docs/installation.md): the `tiny-foremen` command, settings, updating,
 uninstalling and troubleshooting.
 
 ## What you'll see
@@ -51,7 +51,7 @@ uninstalling and troubleshooting.
 | the turn ends | the lead rests 💤 |
 | new files and folders | new desks, and buildings that go up stage by stage |
 
-![A worker on the pier while a ship brings in the packages for npm install](docs/images/harbour.jpg)
+![The lead in its crown by the server building, with lines to its two helpers](docs/images/workers.jpg)
 
 There's more to find:
 

@@ -1,6 +1,6 @@
 # Docs
 
-How each part of Agent World works. New here? Read [architecture.md](architecture.md)
+How each part of Tiny Foremen works. New here? Read [architecture.md](architecture.md)
 first, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 | Doc | Covers | Update it when you change |

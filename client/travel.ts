@@ -16,7 +16,7 @@ import { TownScene } from './townScene.ts';
 import type { Bell } from './bell.ts';
 import type { TownMap } from '../shared/town.ts';
 
-const TRIPS_KEY = 'agent-world-trips'; // how often you went to each town
+const TRIPS_KEY = 'tiny-foremen-trips'; // how often you went to each town
 const QUICKEST = 0.5; // the trip's length once you know the way
 
 export class Travel {
@@ -54,7 +54,7 @@ export class Travel {
   // The page just opened: the town in its URL, or the first. No town to show: the chart.
   async arrive(): Promise<void> {
     const folder = projectInUrl();
-    await this.trip(folder, folder ? nameOf(folder) : 'Agent World', { over: 'Arriving at', pace: 0.8, push: false, atOnce: true });
+    await this.trip(folder, folder ? nameOf(folder) : 'Tiny Foremen', { over: 'Arriving at', pace: 0.8, push: false, atOnce: true });
   }
 
   async go(to: Destination, push = true): Promise<void> {
@@ -76,7 +76,7 @@ export class Travel {
     try {
       if (how.explore) await setState(folder, 'started');
       const [map] = await Promise.all([fetchTown(folder), closed]);
-      if (!map.world) throw new Error('the server is from before this page: stop Agent World and start it again');
+      if (!map.world) throw new Error('the server is from before this page: stop Tiny Foremen and start it again');
       this.atlas.close(true);
       this.leave();
       setProject(map.project, how.push); // the server may have picked it (no ?project=)
