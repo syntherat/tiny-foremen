@@ -1,0 +1,197 @@
+# The town
+
+## From files to a town (`server/town/layout.ts`)
+
+- One building per folder that directly holds files; one desk per file, plus
+  a few spare desks so new files fit (about one in five, at least one; a new
+  folder made while you watch gets four).
+- The town settles into the project's own natural island (see [world.md](world.md)):
+  things are placed one at a time by `server/town/settle.ts`, each on the best free
+  site near its relatives. Order: the pier and the harbour round it, the hall at the
+  centre, the road between them, a statue, the yards, then each top-level folder's buildings (biggest first), each
+  near its parent folder's.
+- A site costs its distance, plus extra for water to fill and deep forest; never on a hill.
+- Roads and paths wander (see world.md, "Ways"). Roads serve the hall, the yards and
+  each top-level folder's first building; everything else gets a footpath.
+- Isometric tiles are 32 by 16 pixels; a tile's depth is `x + y` (nearer is bigger).
+
+## Growing (`server/town/grow.ts`)
+
+Nothing built ever moves. A new file takes a free desk in its folder's
+building; a full or new folder gets a new building, placed the same way as at the
+start, with its own path; a deleted file frees its desk; an emptied building goes and
+its lot stays cleared (it can be built on again). With no good land left, a new island opens,
+joined by a big bridge, and the map gets bigger at its right and bottom edges (see world.md, "New islands"). The harbour's land is kept free,
+as at the start (`Land.keepHarbour()` in `settle.ts`).
+
+## Saved towns (`server/town/saved.ts`)
+
+Each project's town is saved, so a restart never moves anything either.
+
+| What | How |
+|---|---|
+| Where | `~/.claude/agent-world/towns/<folder name>-<hash of its path>.json` (`AGENT_WORLD_DIR` replaces `~/.claude/agent-world`), outside the project so its git never sees it |
+| When | when a town is first laid out, and each time it grows |
+| On start | the saved town is loaded and grown by whatever changed while the server was off |
+| Folder can't be read | the saved town is shown as it was, and not saved over |
+| Broken file, or another `TOWN_VERSION` | a new layout, saved over it |
+| Start afresh | stop the server, then `agent-world fresh [path]` deletes the file |
+
+Only the map is in the file (with its islands, bridges and harbour design). The land and the harbour are worked out again from it, so a
+change to how either looks needs `TOWN_VERSION` raised, or old towns would stand in new
+lakes. A test in `saved.test.ts` fails when they change, as a reminder. A folder that is
+moved or renamed has a new path, so it gets a new island and a new town.
+
+## Building kinds (`shared/kinds.ts`, drawn by `client/buildings.ts`)
+
+| Kind | When | Looks like |
+|---|---|---|
+| hall | the project root | stone, red hipped roof, clock tower with a flag |
+| keep | code: server, api, hooks, routes, services, adapters... | grey stone, flat roof with battlements, flag |
+| market | code: client, ui, web, components, pages... | light wood, bright gable roof, banners |
+| guild | code: shared, lib, common, core, utils, types... | cream stone, mansard roof, two chimneys |
+| workshop | other code | wood, gable or hipped roof, smoking chimney |
+| library | mostly docs | cream stone, steep slate roof, bell turret |
+| barn | mostly data or config | red wood, two-pitch roof, weathervane, hay outside |
+| gallery | mostly media | warm stone, flat roof with skylights |
+| shed | scripts, bin, tools | wood, lean-to roof |
+| lab | tests, specs, e2e | pale stone, flat roof, observatory dome, aerial |
+
+What each kind keeps (its topper, and for most its roof shape) says what it is. The rest
+varies (`client/looks.ts`), so a big town isn't 200 copies of one house:
+
+- By quarter: the island is split into quarters about 32 tiles across (the nearest of
+  points scattered one per 32-tile square). Each quarter has its own two roof colours, wall
+  material and tint, and one or two favourite roof shapes, so neighbourhoods differ but
+  belong together. Not by top-level folder: the layout puts each one in a ring round the
+  last, so folders make rings, not neighbourhoods.
+- By land: colours and habits that suit it. Meadow reds, browns, moss and slate; autumn
+  rust and ochre; boreal dark slate and pine, steep roofs; desert terracotta and sand,
+  adobe walls, many flat roofs, low pitch; tropics thatch colours, steep hipped roofs;
+  blossom pastels.
+- By the folder's name: which of the quarter's colours (and a touch of weathering), and
+  for workshops which roof: gable, hipped, steep, saltbox (ridge to the back), cross gable
+  (a second gable facing you), or flat. Extras: dormers (only on roofs steep enough, along
+  the front slope), a tower at the back corner (about 1 in 8 workshops and markets), an
+  awning over the door, and where the chimney stands.
+
+Workshops (code folders whose name says nothing) vary most; the other kinds vary in colour
+and extras only. Storeys: 1, 2 from 12 files, 3 from 30 (hall and keep at least 2).
+Inside, one item per file by kind: code a workbench, docs a bookcase, data a
+crate, media a display case, other a barrel.
+
+## Building it (`client/construction.ts`)
+
+First the land is made ready, over about 12 seconds (`client/groundwork.ts`): a crew of
+small builders in yellow hard hats (`client/crew.ts`, not agents: no name tags) lays the
+way there, felling the trees in front of it and laying bridges plank by plank, clears
+the lot, and fills in any water on it. Props and flower beds come when the building is done.
+
+Workers can't walk on a bridge plank or a filled tile before it's laid: the scene keeps a
+second walking grid with those tiles closed (`Groundwork.unlaid()`, `closeTiles()` in
+`shared/grid.ts`). A worker goes round them if there's another way; if not, it walks up to
+the last finished tile and waits there, standing, until the next one is down.
+
+Then it goes up in stages over about 18 seconds (faster in a fast
+replay): rope and pegs, the floor, walls storey by storey inside scaffolding,
+the roof, then its items. Several new buildings queue one after another.
+A new file in a standing building drops in with a bounce.
+
+## Yards
+
+| Yard | For | Looks like |
+|---|---|---|
+| testing ground | test runs | planks, low fence; flashes green or red with the result |
+| farmland | to-do lists | a crop row per item: seedlings, young corn, ripe golden corn, withered; a scarecrow (`client/farm.ts`, see [workers.md](workers.md), "The plan field") |
+| pasture | builds | meadow, tall fence, wandering sheep, cows, chickens |
+
+Installs and web research go to the harbour instead: quays, piers, warehouses and
+ships (see [workers.md](workers.md), "The harbour").
+
+Each yard has one gate (middle of its front side) with a path to the road.
+
+## Decor (`shared/decor.ts`)
+
+Worked out from the map alone, the same way every time, so the page and the
+walking grid agree: way tiles, bridges, filled land, the wild things left standing
+(`shared/wilds.ts`, minus lots, ways, and trees beside a road), small plants on the
+open parts of lots, props against walls and in yard corners (block walking).
+
+## The minimap (`client/minimap.ts`)
+
+Bottom right: the town (ground, roads, yards, roofs in their colours), a dot
+per worker in its team colour, and a box for what the camera shows. Click or
+drag on it to look there (this turns follow mode off; W turns it back on).
+
+## Seeing through
+
+A building goes see-through only while its drawn walls or roof would cover a
+worker, or while it's under the mouse.
+
+- What it covers: `boxOutline()` (`client/iso.ts`), a six-sided outline of the
+  building on screen (its raised top diamond joined to the base's near corners),
+  up to the roof's top. Tighter than a bounding rectangle, which also took in
+  the empty corners beside the building. Hovering uses the same outline.
+- A worker is covered when its feet, middle or head (`WORKER_HEAD`) is inside the
+  outline and it stands inside or behind the building. A covered worker in front
+  is drawn over the roof instead.
+- It fades to `FADED_ALPHA` (0.4, so the roof's shape stays readable) quickly,
+  stays faded `FADE_HOLD_MS` after it last hid someone, then comes back slowly
+  (`FADE_IN_SPEED`), so a worker walking past doesn't make it flicker.
+  (`fadeBuildings()` in `client/townScene.ts`.)
+
+## Weather (`shared/weather.ts`, drawn by `client/weather.ts`)
+
+The sky follows the last 6 test runs and builds this page saw (a page opened
+fresh starts sunny):
+
+| Results | Weather |
+|---|---|
+| none, or all passed | ☀️ sunny |
+| the last passed, an earlier one failed | ⛅ cloudy |
+| the last failed | 🌧️ rain |
+| the last two or more failed | ⛈️ storm (lightning every 4 to 9 s) |
+
+- `weatherTint()` multiplies the daylight tint, so clouds darken day and night alike.
+- Rain is a pool of streaks over the camera's view, the same size on screen at
+  any zoom, fading in and out over a second. It's drawn just above the night shade.
+- The panel shows the weather next to the worker count.
+
+## Ruins (`shared/ruins.ts`, drawn by `client/ruins.ts`)
+
+A deleted file leaves a pile of rubble on its desk's spot; a deleted folder,
+rubble across its building's lot. Ruins last 90 s, then fade. Hover one for
+"ruins of ...".
+
+- Worked out by `ruinsBetween(before, after)` when a new map arrives.
+  `ruinCovered()` says when the land is reused: a new desk on the tile, or a
+  building of another folder over it. (A deleted file's rubble sits inside its
+  own building, which still stands, so that alone doesn't clear it.)
+- More than 40 spots at once (`MAX_RUINS`) is a branch switch, not a deletion: no ruins.
+- Not when a replay starts or ends (its town leaves out files it will build;
+  `isReplayTown()` in `client/townScene.ts` spots it by `planned`), and a
+  replay jump clears them.
+
+## Day and night
+
+The light follows the real local time (`shared/daylight.ts`, `lightAt()`):
+
+| Time | Phase | Tint | Idle windows |
+|---|---|---|---|
+| 20:30 to 5:00 | night | dark blue | glow |
+| 5:00 to 8:00 | dawn | blue to warm to none | fade out |
+| 8:00 to 17:30 | day | none | dark |
+| 17:30 to 20:30 | dusk | none to warm to blue | fade in |
+
+- Between the times in `KEYS` the colour and the glow change smoothly.
+  The scene checks the clock once a minute.
+- The tint is one rectangle over the camera's view, with a MULTIPLY blend
+  (white changes nothing). It sits above the town and workers, below puffs,
+  labels, bubbles and the panel (`SHADE_DEPTH` in `client/townScene.ts`). The
+  minimap is not tinted.
+- Window lights: a busy building's are full and flicker; at night an idle
+  building's shine at `NIGHT_WINDOWS` times the glow. While it's dark they're
+  drawn above the tint, so they glow instead of being darkened.
+- N cycles auto, day, night. The choice is kept in the browser's
+  `localStorage` (`agent-world-light`), so it stays across reloads and
+  trips. The panel's hint shows the mode (and the phase, on auto).

@@ -1,0 +1,168 @@
+# The world
+
+Every project gets its own natural island (`shared/terrain.ts`), and the town is
+built into it.
+
+## Rules of the land
+
+| Tile | Build on it? | Road or path over it | Walk on it |
+|---|---|---|---|
+| flat land | yes, its trees are cut down | yes | yes, except trees, rocks and props |
+| water (lake, river, sea) | yes, but avoided: the lot is filled in | yes: it becomes a bridge | only on a bridge or a filled lot, once it's laid |
+| hill | never: the town goes round | never | no |
+
+- A **lot** is a thing's rectangle plus one tile all round (`lotOf()`). Buildings,
+  yards and structures have one. Lots are cleared of trees; water in them is filled.
+- A road or path tile on water is a bridge, unless it's inside a lot (then it's filled land).
+- Nothing about this is stored: it's worked out from the map and the terrain.
+- `map.world` is the seed, centre and radius. Same folder, same world, always.
+- Coordinates: whole tiles, (0,0) top left, never negative. The map may only get
+  bigger at its right and bottom edges. Nothing built ever moves.
+
+## Who does what
+
+| File | Does |
+|---|---|
+| `shared/terrain.ts` | hills, water, forests, biome of a world |
+| `shared/wilds.ts` | which wild thing (tree, rock, flower...) stands on each tile |
+| `shared/route.ts` | finds the way for a new road or path over the land |
+| `server/town/settle.ts` | picks sites for buildings, yards and structures; lays roads and paths |
+| `client/palette.ts` | colours per biome |
+| `client/ground.ts` | the painted ground and water |
+| `client/hills.ts` | hills as lit slopes |
+| `client/nature.ts` | loads, recolours and places the nature kit's pieces |
+| `client/structures.ts` | statues, windmills, lighthouses... |
+| `client/groundwork.ts` | before a building goes up: felling, filling, laying the way |
+| `client/crew.ts` | the builders who do it |
+| `client/ways.ts` | roads, paths and bridges as smooth, worn, curving tracks |
+
+## Ways
+
+Roads and paths must look trodden, not planned: they wander a little, bend round
+hills, trees and ponds, cut corners diagonally, and cross rivers square on where they're narrow.
+
+- A `Way` is a chain of tiles, one step at a time (no diagonal steps), from a
+  doorstep to the older way it joins. The drawing smooths it into a curve, at most
+  about 0.7 tile from the tiles' middles.
+- A road is drawn about 1.5 tiles wide, a path about 0.8. Only the chain's own tiles
+  count as way (bridge over water, walkable). Trees beside a road are cleared too, and
+  nothing is built on a tile next to a road.
+
+## New islands (`server/town/isles.ts`)
+
+When a growing town finds no site that's at most a quarter water (`MOST_WET` in `settle.ts`),
+a new island rises next to one it has, instead of building on filled-in sea.
+
+| What | How |
+|---|---|
+| Kept in | `map.world.isles` (seed, centre, radius each); all share the first one's biome |
+| Size | radius 34 to 72: room for about half as many buildings again as the town has |
+| Place | open sea, at least 9 tiles from any other coast, clear of everything built and of the ships' way in; the nearest to the middle of town |
+| Kind | never watery, so there's land to build on |
+| Old land | unchanged: a corner belongs to the oldest island it's on (`nearestIsle()` in `shared/terrain.ts`) |
+| What goes there | new top-level folders start on the newest island; others go as near their relatives as there's land |
+| Direction | right and down the map only: it can't grow up or left without renumbering tiles |
+
+About one new island in three lies further off (at least 38 tiles of sea all round) and has no
+bridge; so does any for which no bridge can be found. It gets a port (`map.ports`): a harbour of
+its own random design and size on the best stretch of its coast, with a road from its pier
+inland. A ferry (`map.ferries`) links it to another harbour: the one with a berth to spare (one is
+always left for other ships) and the shortest way over the sea, at most 320 tiles. No later
+island or bridge may shut a ferry in or send it a longer way round than that. The roads of such an island
+join up among themselves and end at its port. See [workers.md](workers.md), "Ferries".
+
+If there's no place for an island, it fills in sea as before. A brand-new town never
+needs one: its first island is made big enough. Towns saved before this simply have one island.
+
+## Big bridges (`client/bigBridges.ts`)
+
+Most new islands are joined by a stone bridge (`map.bridges`): straight along x or y, three
+tiles wide, 6 to 32 tiles of water. Arches on piers, parapets, towers at both ends, lamps that
+glow at night. A road runs over its middle; nothing else may cross or join it. The crew lays
+it tile by tile like any way.
+
+About 6 in 10 of those at least 16 tiles long, with open sea on both sides, open for ships
+(`opens`, `openingOf()` in `shared/town.ts`), like Tower Bridge: between two pairs of taller
+towers on piers in the sea, two 3-tile leaves tip up. They're painted by the same code
+as the bridge that's down, so it looks the same all the way. `Gates` runs it: a ship asks, the road closes, whoever is on it gets
+off, it opens in 3.5 s, the ship sails through without stopping, it closes. Workers wait at the edge
+(`mayStep()` in `townScene.ts`). It stays down at least 40 s between ships. Zoomed far out it still moves.
+
+## The pier and the harbour
+
+The pier runs straight out from the shore along x or y (towards the bottom of the
+screen), 7 tiles past the last land, and ends at the gate. Round it is the harbour
+(quays, finger piers, warehouses, different in every world: see [workers.md](workers.md), "The harbour").
+`pierOf()` in `server/town/layout.ts` tries every line across the island along x and
+along y and keeps the one whose harbour scores best (`planHarbour()`: berths, then
+frontage, minus hills by the road in), the nearest to the shore at the bottom of the
+screen among equals. Its land is kept before anything else is placed. (Until
+2026-12-19 the pier was 4 tiles, straight down from the shore below the centre.)
+
+## The land
+
+- Six kinds: meadow, autumn, boreal, desert, tropics, blossom, picked by the folder's
+  path. Each has its own colours, plants, and share of lakes, hills and forest.
+- A wetness, also from the seed (`wetnessOf()`, `WETNESS` in `shared/terrain.ts`), scales the
+  lakes and says whether there's a river:
+
+  | Wetness | Islands | Lakes | River | Water inside the coast (median, radius 56) |
+  |---|---|---|---|---|
+  | dry | 6 in 10 | a few small ones, sometimes none | never | about 1% |
+  | medium | 3 in 10 | some | half of them | about 5% |
+  | watery | 1 in 10 | as many as the land allows | always | about 15% |
+
+  Before this (until 2026-12-19) every island was "watery": median 14%, 9 in 10 above 8%.
+- Values sit on tile corners (`Terrain`): water (above 0 is wet) and height, so shores
+  and slopes are smooth. The sea goes on past the map: the background is its colour.
+- The same folder always gets the same land. The island is sized when its
+  town is first laid out, and keeps that size (the town is saved, see town.md, "Saved towns"); a
+  project that outgrows it spreads to new islands.
+  If hills shut in the very centre, the seed is moved by 1000: use `map.world.seed`.
+
+## Structures (`client/structures.ts`)
+
+A statue by the hall, then one structure for every third building or so, picked to suit
+the land, of a kind the town has fewest of. Each has its own path. Sizes
+(`STRUCTURE_SIDE` in `shared/town.ts`):
+
+| Size | Kinds, and where they go |
+|---|---|
+| small, 2 by 2 | shrine (forest or hills), well (near the middle), beehives (open land) |
+| 3 by 3 | lighthouse (sea), pavilion (lake or river), mine, watchtower, smithy (hills), stone circle, camp (forest), fountain, statue (near the hall), windmill, obelisk, greenhouse, smithy (open land) |
+| landmark, 5 by 5 | one for every 60 buildings, a little further out: colossus (by the sea), castle (by hills), great tree (in forest), pyramid (desert) or amphitheatre (anywhere else) |
+| docks, 4 by 4 | not put up by the town: the harbour's frontage blocks are drawn as docks (warehouse, container yard or transit shed, by where they stand). See [workers.md](workers.md), "The harbour" |
+
+Sails turn, water falls, bees buzz, flags wave, the smithy's forge and chimney smoke; at
+night lighthouses, runes, candles, lanterns and the colossus's torch glow. A replay leaves
+out the structures and landmarks the town hadn't earned yet.
+
+## Speed
+
+Land, hills and nature art are painted once into textures. `skipUnseen()` in
+`client/townScene.ts` leaves out what's off screen, small plants and floors when zoomed far
+out, and the inside of closed buildings.
+
+Zoomed out far (past the scale of the far view's picture, at most 0.45), the town is drawn
+from one baked picture instead (`client/farView.ts`): walls, roofs, ways, trees, props and
+hills, at up to 4096 pixels a side, never blurrier than the screen. Its tens of thousands of
+images are hidden. What moves or glows stays live on top: workers, labels, window lights,
+puffs, the night shade, the weather, structures' sails, water, flags, flames and lamps
+(`StructureView.live`), and any building site, with its new way and filled tiles. A finished
+site, or a changed map, makes the picture again (about 50 ms, once).
+
+Measured for 220 buildings (75,000 objects), work per frame:
+
+| View | Before | Now |
+|---|---|---|
+| Close up | about 10 ms | about 10 ms |
+| Whole island | about 22 ms | about 7 ms |
+| Whole island, a building going up | | about 8 ms (99% under 11 ms) |
+
+This project (11 buildings): about 2 ms.
+
+## Limits
+
+- The far view's picture is still: a roof made see-through by a worker inside shows as it was
+  when the picture was made, until the next change.
+- Things right behind a tall hill are partly hidden by it.
