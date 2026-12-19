@@ -22,5 +22,14 @@ This applies in issues, pull requests, reviews and anywhere else the project is 
 Use GitHub's "Report content" on the comment, or contact the maintainer
 ([@syntherat](https://github.com/syntherat)) privately through the
 [private report form](https://github.com/syntherat/tiny-foremen/security/advisories/new).
-Reports are kept confidential. The maintainer may edit or remove content, and warn or
-block people who break these rules.
+Say what happened, where, and add links or screenshots if you have them. Reports are kept confidential.
+
+What happens next depends on how serious it is:
+
+| What happened | What the maintainer may do |
+|---|---|
+| A slip, or a first time | a friendly word, and the comment edited or hidden |
+| It keeps happening | a clear warning, and a break from the project for a while |
+| Harassment, threats, or ignoring a warning | blocked for good |
+
+Nobody gets in trouble for reporting something in good faith, even if it turns out to be a misunderstanding.

@@ -7,8 +7,25 @@ Please don't open a public issue. Use
 instead: only the maintainer sees it. Say what you found, how to reproduce it, and
 what someone could do with it.
 
-This is a project run in spare time, so there is no promised response time. Fixes go
-to the latest version on `main`; older versions aren't patched.
+This is a project run in spare time, so there is no promised response time.
+
+## Supported versions
+
+| Version | Gets fixes |
+|---|---|
+| latest `main` | yes |
+| anything older | no, please update |
+
+## What counts
+
+- Another website or computer reading your towns, file names or sessions
+- Reading or writing files outside the projects you started and Tiny Foremen's own data folder
+- Running commands through a hook payload, a file name or a saved session
+- Script injection (XSS) in the page, for example through a file name
+- Damage to your Claude Code settings when the hooks are added
+
+Other programs already running on your computer can reach the server: that is a known
+limit, not a vulnerability.
 
 ## What Tiny Foremen can see
 
@@ -19,5 +36,5 @@ to the latest version on `main`; older versions aren't patched.
 | Saved sessions in `~/.claude/projects/` | for replays, and to list projects on the map |
 
 The server listens on `127.0.0.1` only, refuses requests addressed to any other name, and sends
-none of this to another machine. It has no login: any program running on your computer can talk to it. Don't expose its port to a
-network, through a tunnel or a proxy.
+none of this to another machine. It has no login: any program running on your computer can
+talk to it. Don't expose its port to a network, through a tunnel or a proxy.
