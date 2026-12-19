@@ -4,28 +4,37 @@
 
 | | |
 |---|---|
-| [Node.js](https://nodejs.org) | 24 or newer (`node --version`): it runs the TypeScript directly, so there is no build step |
-| git | to get the code, and to list a project's files |
+| [Node.js](https://nodejs.org) | 24 or newer (`node --version`) |
+| git | to list a project's files (and to leave out the ignored ones) |
 | A modern browser | the town is drawn there |
-| [Claude Code](https://claude.com/claude-code) | for real workers; the demo works without it |
+| [Claude Code](https://claude.com/claude-code) | for real workers |
 
 Developed on macOS; the tests also run on Linux. Windows hasn't been tested.
 
 ## Install
 
+Try it without installing, from your project's folder:
+
+```bash
+npx tiny-foremen
+```
+
+Or install the `tiny-foremen` command, for any folder:
+
+```bash
+npm install -g tiny-foremen
+```
+
+### From the source
+
+To work on the code, or try the demo:
+
 ```bash
 git clone https://github.com/syntherat/tiny-foremen.git
 cd tiny-foremen
 npm install
+npm start
 ```
-
-Optional, for an `tiny-foremen` command that works in any folder:
-
-```bash
-npm link
-```
-
-It isn't on npm yet, so install it from the repository as above.
 
 ## Start
 
@@ -36,7 +45,7 @@ It isn't on npm yet, so install it from the repository as above.
 | `tiny-foremen hooks` | only check and add the Claude Code hooks |
 | `tiny-foremen fresh [path]` | forget a project's saved town and lay it out again (stop the server first) |
 
-Without `npm link`, use `npm start --` in place of `tiny-foremen`, from the cloned folder.
+Running from the source, use `npm start --` in place of `tiny-foremen`, from the cloned folder.
 
 | Setting | What it does |
 |---|---|
@@ -62,17 +71,16 @@ project's root: one path per line, a folder ends in `/`, `#` starts a comment.
 ## Update
 
 ```bash
-git pull
-npm install
+npm install -g tiny-foremen@latest
 ```
 
-Then restart the server.
+From the source: `git pull`, then `npm install`. Restart the server either way.
 
 ## Uninstall
 
 1. Remove the hooks whose URL ends in `/hooks/claude` from `~/.claude/settings.json`.
-2. If you ran `npm link`, run `npm rm -g tiny-foremen`.
-3. Delete the cloned folder, and `~/.claude/tiny-foremen/` (your saved towns).
+2. Run `npm uninstall -g tiny-foremen`, or delete the cloned folder.
+3. Delete `~/.claude/tiny-foremen/` (your saved towns).
 
 ## Troubleshooting
 

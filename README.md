@@ -22,26 +22,26 @@ computer, in a browser tab.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 24 or newer and git.
+You need [Node.js](https://nodejs.org) 24 or newer. In your project's folder, run:
 
 ```bash
-git clone https://github.com/syntherat/tiny-foremen.git
-cd tiny-foremen
-npm install
-npm start -- /path/to/your/project
+npx tiny-foremen
+```
+
+Or install it once, and use the `tiny-foremen` command in any project:
+
+```bash
+npm install -g tiny-foremen
 ```
 
 It opens http://127.0.0.1:4000. If Claude Code's hooks are missing from
 `~/.claude/settings.json`, it lists them and asks before adding them (a backup is kept). Then start
 a new Claude Code session in that project, and the lead walks in.
 
-No Claude Code at hand? Send in a pretend team from a second terminal, in the cloned folder:
+No Claude Code at hand? [Run it from the source](CONTRIBUTING.md#setting-up) and send in a pretend
+team with `npm run demo`.
 
-```bash
-npm run demo
-```
-
-More in [docs/installation.md](docs/installation.md): the `tiny-foremen` command, settings, updating,
+More in [docs/installation.md](docs/installation.md): every command, settings, updating,
 uninstalling and troubleshooting.
 
 ## What you'll see
@@ -90,8 +90,8 @@ the map). More in [SECURITY.md](SECURITY.md).
 ## How it works
 
 Claude Code's hooks post each event to a small local Node server. The server works out which town
-it belongs to and pushes it to the page, which draws it with [Phaser](https://phaser.io). Node
-runs the TypeScript directly, so there is no build step.
+it belongs to and pushes it to the page, which draws it with [Phaser](https://phaser.io). Working on
+the code needs no build step: Node runs the TypeScript directly.
 
 | Read | For |
 |---|---|

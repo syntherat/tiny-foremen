@@ -60,7 +60,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `POST /api/replay` | `{id, speed}`: play a saved session |
 | `POST /api/replay/control` | `{action: pause, resume, step}`, `{action: 'speed', speed}`, `{action: 'jump', index}` |
 | `POST /api/replay/stop` | stop the replay |
-| anything else | the page, served by Vite (middleware mode) |
+| anything else | the page (`server/page.ts`): Vite in middleware mode from the source, the built files in the npm package |
 
 ## SSE messages
 
@@ -92,6 +92,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | File | Job |
 |---|---|
 | `server/main.ts` | the server: routes, the projects, which project a hook belongs to |
+| `server/page.ts` | serves the page: through Vite from the source, as built files in the npm package |
 | `server/localHost.ts` | is a request meant for this computer? Others are refused |
 | `server/registry.ts` | which projects are started or hidden, kept on disk |
 | `server/unexplored.ts` | the folders Claude has worked in, for the islands in the fog |
@@ -151,6 +152,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `cli/main.ts` | the `tiny-foremen` command: offers the hooks, starts the server, opens the page |
 | `cli/hooks.ts` | what's missing from a settings file, and merging our hooks in (found by URL) |
 | `scripts/demo.ts` | fakes a Claude session (same JSON as real hooks) |
+| `scripts/build.ts`, `tsconfig.build.json` | builds the npm package's files into `dist/` |
 | `scripts/copy-art.ts` | copies the art pieces used out of the downloaded packs |
 | `hooks/claude-settings.json` | the hooks to merge into `~/.claude/settings.json` |
 
@@ -165,9 +167,12 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 - `tiny-foremen fresh [path]`: forget a project's saved town, so the next start lays it out
   afresh (refuses while the server runs, which would save it again).
 - `tiny-foremen hooks`: only the hooks step. `PORT` changes the port (and the hook URL),
-  `NO_OPEN=1` skips the browser. `npm link` puts `tiny-foremen` on the PATH.
+  `NO_OPEN=1` skips the browser. `npm install -g tiny-foremen` puts the command on the PATH.
 - `npm test` (node's test runner), `npm run check` (TypeScript), `npm run demo`.
 - Hook changes apply to new Claude Code sessions.
 - Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).
+- The npm package holds only `dist/` (`npm run build`): the command and the server as plain JavaScript, since
+  Node won't run TypeScript inside `node_modules`, and the page bundled with Phaser. It has no dependencies.
+  To release: raise `version` in `package.json` (`npm version`), then `npm publish`, which checks, tests and builds first.
 - Server code doesn't hot-reload: restart it after changing `server/` or `shared/`.
   Client code reloads in the page by itself (Vite).

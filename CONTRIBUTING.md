@@ -58,6 +58,8 @@ The demo writes a `demo-site/` folder to the project shown, and deletes it at th
 | `client/` | the page reloads by itself |
 | `server/`, `shared/`, `cli/` | stop the server (Ctrl+C) and start it again |
 
+`npm run build` makes the npm package's files in `dist/`; you only need it when changing how the app is packaged.
+
 To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to another folder.
 
 ## Finding your way around
@@ -76,7 +78,7 @@ To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to anot
 - Comments say why, not what.
 - Tests sit next to the code (`thing.test.ts`) and use Node's own test runner. Add one for any logic you change.
 - Node runs the TypeScript directly, so no syntax that needs compiling (enums, parameter properties).
-- Think twice before adding a dependency. There is one at runtime: Phaser.
+- Think twice before adding a dependency. The npm package installs none: Phaser is bundled into the page.
 - No em dashes in code or docs; use a comma, a colon or a plain hyphen.
 - If behaviour changes, update the matching file in `docs/`.
 
