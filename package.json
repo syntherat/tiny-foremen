@@ -35,11 +35,16 @@
     "check": "tsc",
     "demo": "node scripts/demo.ts",
     "build": "node scripts/build.ts",
-    "prepack": "npm run check && npm test && npm run build"
+    "prepack": "npm run check && npm test && npm run build",
+    "render": "node scripts/render-models.ts",
+    "plans": "node scripts/render-plans.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
     "phaser": "^4.3.0",
+    "playwright-core": "^1.66.1",
+    "three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   }
