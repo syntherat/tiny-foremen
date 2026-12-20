@@ -24,7 +24,7 @@ import { depthOf, iso, lighten, shade } from './iso.ts';
 import { GLOW_DEPTH } from './harbour.ts';
 import { solidsKit, type Sketch } from './structures.ts';
 import type { Drawn } from './ways.ts';
-import { deckTiles, type Crossing, type Stretch } from '../shared/modernBridges.ts';
+import { crossingKey, deckTiles, type Crossing, type Stretch } from '../shared/modernBridges.ts';
 import type { Terrain } from '../shared/terrain.ts';
 import type { Point, Way } from '../shared/town.ts';
 
@@ -46,8 +46,16 @@ export type ModernBridgesView = {
   tiles: Map<string, Drawn[]>; //               "x,y" of each line tile -> its pieces
   live: Phaser.GameObjects.Graphics[]; //       the lamps' light: glows at night
   objects: Phaser.GameObjects.Graphics[]; //    those not filed under a tile
+  links: Map<string, LinkParts>; //             a link to another island (crossingKey) -> its pieces, for an upgrade
   update(night: number): void;
+  // A link being upgraded by the crew: what stands over its deck goes up from one end
+  // out, `progress` 0 to 1; the deck itself stays open all the while. 1: all of it.
+  build(key: string, progress: number): void;
+  // Where the crew works at this progress: the tile of the deck at the front of the work.
+  crewAt(key: string, progress: number): { x: number; y: number; task: 'build' } | null;
 };
+
+export type LinkParts = { crossing: Crossing; parts: { k: number; layer: Layer; g: Phaser.GameObjects.Graphics }[] };
 
 // The roads without the stretches the bridges carry: those are drawn here.
 export function roadsOffDecks(roads: Way[], crossings: Crossing[]): Way[] {
@@ -66,9 +74,21 @@ export function roadsOffDecks(roads: Way[], crossings: Crossing[]): Way[] {
 export function drawModernBridges(scene: Phaser.Scene, crossings: Crossing[], terrain: Terrain, map: { width: number; height: number }, flatDepth: number): ModernBridgesView {
   const lights: { glow: Phaser.GameObjects.Graphics; post: Phaser.GameObjects.Graphics }[] = [];
   const view: ModernBridgesView = {
-    tiles: new Map(), live: [], objects: [],
+    tiles: new Map(), live: [], objects: [], links: new Map(),
     update(night) {
       for (const { glow, post } of lights) glow.setVisible(night > 0.02 && post.visible).setAlpha(night * post.alpha);
+    },
+    build(key, progress) {
+      const link = view.links.get(key);
+      if (!link) return;
+      const reach = frontOf(link.crossing, progress);
+      for (const { k, layer, g } of link.parts) if (layer !== 'deck') g.setVisible(progress >= 1 || k <= reach);
+    },
+    crewAt(key, progress) {
+      const link = view.links.get(key);
+      if (!link || progress < 0 || progress >= 1) return null;
+      const line = link.crossing.line, p = line[Math.max(0, Math.min(line.length - 1, Math.floor(frontOf(link.crossing, progress))))]!;
+      return { x: p.x, y: p.y, task: 'build' };
     },
   };
   const kit = solidsKit(scene);
@@ -77,6 +97,11 @@ export function drawModernBridges(scene: Phaser.Scene, crossings: Crossing[], te
 }
 
 type Layer = 'under' | 'deck' | 'far' | 'near' | 'top';
+
+// The tile of the line the work has reached: from the first land tile to the last, as it goes.
+function frontOf(c: Crossing, progress: number): number {
+  return Math.max(0, progress) * c.line.length - 0.5;
+}
 
 class Bridge {
   private c: Crossing;
@@ -106,7 +131,7 @@ class Bridge {
     this.lights = lights;
     this.d = { x: c.line[1]!.x - c.line[0]!.x, y: c.line[1]!.y - c.line[0]!.y };
     this.n = c.alongX ? { x: 0, y: 1 } : { x: 1, y: 0 };
-    const size = c.big ? 'big' : 'small';
+    const size = c.wide ? 'big' : 'small';
     this.half = HALF[size];
     this.deep = DEEP[size];
     this.thick = THICK[size];
@@ -128,7 +153,7 @@ class Bridge {
         case 'suspension': this.suspension(s); break;
       }
     }
-    if (this.c.big) this.lamps();
+    if (this.c.wide) this.lamps();
     // Past the map's edge it fades into the haze.
     for (const [key, g] of this.pieces) {
       const k = Number(key.split(':')[0]);
@@ -141,7 +166,7 @@ class Bridge {
   private deckOf(s: Stretch): void {
     const h = this.half, z = LIFT, steel = s.kind === 'boxGirder' || s.kind === 'tiedArch' || s.kind === 'truss';
     const fascia = s.kind === 'boxGirder' ? this.c.paint : steel ? shade(this.c.paint, 0.8) : CONCRETE;
-    const depthOfEdge = s.kind === 'boxGirder' ? (this.c.big ? 11 : 7) : this.thick;
+    const depthOfEdge = s.kind === 'boxGirder' ? (this.c.wide ? 11 : 7) : this.thick;
     for (let k = Math.floor(s.from); k < Math.ceil(s.to); k++) {
       const a0 = Math.max(k, s.from), a1 = Math.min(k + 1, s.to);
       const under = this.piece(k, 'under'), deck = this.piece(k, 'deck');
@@ -156,12 +181,12 @@ class Bridge {
       }
       // The top: pavement at the sides, kerbs, the road, its markings.
       this.flatPart(deck, a0, a1, -h, h, z, KERB);
-      const walk = this.c.big ? 0.28 : 0.18;
+      const walk = this.c.wide ? 0.28 : 0.18;
       this.flatPart(deck, a0, a1, -h + walk, h - walk, z, ASPHALT);
       for (let a = Math.ceil(a0 * 2) / 2; a < a1; a += 0.5) {
         if (Math.round(a * 2) % 2) continue;
         const b = Math.min(a1, a + 0.28);
-        if (this.c.big) {
+        if (this.c.wide) {
           for (const lane of [-0.42, 0.42]) this.flatPart(deck, a, b, lane - 0.025, lane + 0.025, z, MARKING);
           this.flatPart(deck, a0, a1, -0.03, 0.03, z, 0xe0c24a); // the middle: a solid line
         } else {
@@ -190,7 +215,7 @@ class Bridge {
     for (const a of s.piers) {
       if (!this.overWater(a)) continue;
       const g = this.piece(Math.floor(a), 'under'), top = LIFT - this.thick;
-      if (this.c.big) {
+      if (this.c.wide) {
         for (const c of [-0.6, 0.6]) this.box(g, a - 0.22, a + 0.22, c - 0.22, c + 0.22, -this.deep, top, CONCRETE);
         this.box(g, a - 0.28, a + 0.28, -this.half + 0.1, this.half - 0.1, top - 4, top, shade(CONCRETE, 0.95)); // the cap
       } else {
@@ -203,7 +228,7 @@ class Bridge {
   private girderPiers(s: Stretch): void {
     for (const a of s.piers) {
       if (!this.overWater(a)) continue;
-      const g = this.piece(Math.floor(a), 'under'), top = LIFT - (this.c.big ? 11 : 7);
+      const g = this.piece(Math.floor(a), 'under'), top = LIFT - (this.c.wide ? 11 : 7);
       this.box(g, a - 0.35, a + 0.35, -this.half + 0.35, this.half - 0.35, -this.deep, top, CONCRETE);
       this.box(g, a - 0.45, a + 0.45, -this.half + 0.25, this.half - 0.25, top - 3, top, shade(CONCRETE, 0.92));
       this.foam(g, a);
@@ -239,7 +264,7 @@ class Bridge {
     const c = (a: number, side: number) => side * (this.half + 0.05 - lean * (z(a) - LIFT) / s.high);
     for (const side of [-1, 1]) {
       const layer: Layer = side < 0 ? 'far' : 'near';
-      this.curve(layer, a0, a1, (a) => c(a, side), z, this.c.big ? 3.2 : 2.2, this.c.paint);
+      this.curve(layer, a0, a1, (a) => c(a, side), z, this.c.wide ? 3.2 : 2.2, this.c.paint);
       for (let a = a0 + 0.5; a < a1; a += 0.5) {
         const g = this.piece(Math.floor(a), layer);
         this.line(g, a, c(a, side), z(a), a, side * this.half, LIFT, 0.8, shade(this.c.paint, 0.8));
@@ -255,7 +280,7 @@ class Bridge {
   // Steel trusses either side, a zigzag between two chords, one truss from pier to pier.
   private truss(s: Stretch): void {
     const ends = [s.from, ...s.piers, s.to];
-    const top = LIFT + s.high, width = this.c.big ? 2 : 1.5;
+    const top = LIFT + s.high, width = this.c.wide ? 2 : 1.5;
     for (let i = 0; i + 1 < ends.length; i++) {
       const p = ends[i]! + 0.1, q = ends[i + 1]! - 0.1, panels = Math.max(2, Math.round((q - p) / 0.9));
       const at = (n: number) => p + ((q - p) * n) / panels;
@@ -300,7 +325,7 @@ class Bridge {
 
   // A stayed bridge's tower at `a`, up to `top` pixels.
   private pylon(a: number, top: number, shape: 'h' | 'a' | 'mast'): void {
-    const w = this.c.big ? 0.2 : 0.13, color = this.c.big ? CONCRETE : lighten(CONCRETE, 0.1);
+    const w = this.c.wide ? 0.2 : 0.13, color = this.c.wide ? CONCRETE : lighten(CONCRETE, 0.1);
     const k = Math.floor(a);
     // Its footing in the water, across the whole width.
     this.box(this.piece(k, 'under'), a - 0.45, a + 0.45, -this.half - 0.35, this.half + 0.35, -this.deep, LIFT - this.thick, shade(CONCRETE, 0.9));
@@ -337,14 +362,14 @@ class Bridge {
     };
     for (const side of [-1, 1]) {
       const layer: Layer = side < 0 ? 'far' : 'near', c = side * (this.half + 0.08);
-      this.curve(layer, s.from + 0.3, s.to - 0.3, () => c, sag, this.c.big ? 2.2 : 1.6, shade(this.c.paint, side < 0 ? 0.8 : 1));
+      this.curve(layer, s.from + 0.3, s.to - 0.3, () => c, sag, this.c.wide ? 2.2 : 1.6, shade(this.c.paint, side < 0 ? 0.8 : 1));
       for (let a = Math.ceil((s.from + 0.6) * 2) / 2; a < s.to - 0.6; a += 0.5) {
         if (Math.abs(a - t0) < 0.3 || Math.abs(a - t1) < 0.3) continue;
         this.line(this.piece(Math.floor(a), layer), a, c, sag(a), a, side * (this.half - 0.03), LIFT, 0.6, shade(this.c.paint, 0.7));
       }
     }
     for (const t of [t0, t1]) {
-      const k = Math.floor(t), w = this.c.big ? 0.22 : 0.15;
+      const k = Math.floor(t), w = this.c.wide ? 0.22 : 0.15;
       const color = this.c.paint === 0xe8e6df || this.c.paint === 0x8c98a6 ? CONCRETE : this.c.paint;
       this.box(this.piece(k, 'under'), t - 0.5, t + 0.5, -this.half - 0.4, this.half + 0.4, -this.deep, LIFT - this.thick, shade(CONCRETE, 0.9));
       this.foam(this.piece(k, 'under'), t);
@@ -422,6 +447,11 @@ class Bridge {
       : layer === 'far' ? base + FAR : layer === 'near' ? base + NEAR + this.half : base + NEAR + this.half + 0.05;
     const g = this.scene.add.graphics().setDepth(depth);
     this.pieces.set(key, g);
+    if (this.c.link) {
+      const id = crossingKey(this.c);
+      if (!this.view.links.has(id)) this.view.links.set(id, { crossing: this.c, parts: [] });
+      this.view.links.get(id)!.parts.push({ k, layer, g });
+    }
     const tileKey = `${t.x},${t.y}`;
     this.view.tiles.set(tileKey, [...(this.view.tiles.get(tileKey) ?? []), g]);
     return g;
@@ -525,6 +555,6 @@ class Bridge {
 
   private foam(g: Phaser.GameObjects.Graphics, a: number): void {
     const p = this.at(a, 0, -this.deep);
-    g.fillStyle(0xe8f6fa, 0.35).fillEllipse(p.x, p.y + 1, this.c.big ? 40 : 24, this.c.big ? 12 : 7);
+    g.fillStyle(0xe8f6fa, 0.35).fillEllipse(p.x, p.y + 1, this.c.wide ? 40 : 24, this.c.wide ? 12 : 7);
   }
 }

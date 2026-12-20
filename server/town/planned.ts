@@ -10,9 +10,10 @@
 //
 // Buildings are solid: a building fills its plot but a ring of lawn, and its door is in the
 // middle of the side facing the street. Its files are inside, not at desks you can see.
-// The home island fills first. When it's full, folders go to the islands the plan has a bridge
-// to, and the street to their plot brings the bridge with it: everything built is joined to the
-// stop by the hall by road. An island only a ferry could reach isn't built on yet.
+// The home island fills first. When the islands joined so far have only a few free plots left
+// (BRIDGE_AHEAD), the agents build the plan's bridge to the next island (step 7), ready before
+// it's needed; when home is full, folders go across. Everything built is joined to the stop by
+// the hall by road. An island only a ferry could reach isn't built on yet.
 // There's no harbour at the start (step 6), and workers arrive at the stop on the street
 // by the hall (the map's gate). What comes from outside comes by road (step 3): the plan's
 // outside road is built from the start, over its bridge to the map's edge, with a depot
@@ -42,6 +43,7 @@ const YARD_DETOUR = 50; // tiles further a yard will go to be on land that suits
 const BIG_PLOT = 3 * CELL; // tiles across: an industrial or farm plot
 const SMALL_DEPOT = 30; // tiles further the depot will go for a small plot, leaving the big ones for farms and industry
 const KEEP_FREE = 25; // plots a structure leaves free for folders still to come: it isn't put up on fewer
+const BRIDGE_AHEAD = 8; // free plots left on the islands joined so far: the bridge to the next one goes up
 const SMALL_LANDMARK = 150; // tiles further a landmark will go for a big plot (a stadium on a house plot would be a toy)
 const YARD_FOR: Record<YardKind, Character[]> = {
   testing: ['city', 'suburb', 'village', 'industrial'],
@@ -83,6 +85,7 @@ export function buildModernTown(project: string, files: string[], truncated = fa
   for (const folder of folders) {
     town.raise(folder, tree.get(folder)!);
     town.addStructures(); // as they're earned, so a big town has some before its land runs out
+    town.addBridges();
   }
   town.addStructures();
   return town.map;
@@ -125,6 +128,7 @@ export function raiseModern(town: TownMap, homeless: Map<string, string[]>): Tow
   for (const [folder, files] of homeless) {
     planner.raise(folder, files);
     planner.addStructures();
+    planner.addBridges();
   }
   planner.addStructures();
   return planner.map;
@@ -251,6 +255,36 @@ class Planner {
     return true;
   }
 
+  // The next island's bridge, when the islands joined so far are nearly full: the plan's bridge
+  // sites in order (each joins a new island to one already joined), the street from the near end
+  // to the town, then straight over the water to the far shore. True if one was built.
+  addBridges(): boolean {
+    let any = false;
+    for (const site of this.plan.bridges) {
+      const joined = this.joinedIsles();
+      if (joined.has(site.isles[1])) continue;
+      if (!joined.has(site.isles[0])) break; // the plan's bridges go out in order
+      if (this.freePlots().filter((p) => joined.has(this.isleOf(p))).length >= BRIDGE_AHEAD) break;
+      this.streetToCell(site.from);
+      const dx = Math.sign(site.to.x - site.from.x), dy = Math.sign(site.to.y - site.from.y);
+      const cells: Point[] = [];
+      for (let c = { ...site.from }; ; c = { x: c.x + dx, y: c.y + dy }) {
+        cells.push(c);
+        if (c.x === site.to.x && c.y === site.to.y) break;
+      }
+      this.layStreet(cells);
+      any = true;
+    }
+    return any;
+  }
+
+  // The islands with a street built on them (the home island always).
+  private joinedIsles(): Set<number> {
+    const isles = new Set([0]);
+    for (const i of this.built) if (this.plan.isle[i]! >= 0) isles.add(this.plan.isle[i]!);
+    return isles;
+  }
+
   // The harbour on the plan's site: its main pier out from the middle of the site's shore, and a
   // road from the pier's end back over the site to the nearest street. False if there's no site
   // or no shore there to build on.
@@ -312,7 +346,8 @@ class Planner {
     const want = wanted(folder, files);
     const free = this.freePlots().filter((p) => p !== this.hall || folder === '');
     const home = free.filter((p) => this.isleOf(p) === 0);
-    return minBy(home.length > 0 ? home : free, (p) => dist(centre(p.rect), anchor) + (want.includes(p.character) ? 0 : 45));
+    const joined = this.joinedIsles(), across = free.filter((p) => joined.has(this.isleOf(p))); // over a bridge already built
+    return minBy(home.length > 0 ? home : across.length > 0 ? across : free, (p) => dist(centre(p.rect), anchor) + (want.includes(p.character) ? 0 : 45));
   }
 
   private anchorFor(folder: string): Point {

@@ -228,6 +228,28 @@ crossing is, so every world has its own.
 |---|---|
 | the outside road (the big one) | a main span over the middle of the water, concrete viaducts either side, out past the map's edge (`BEYOND`, 16 tiles) where it fades into the haze; 2.6 tiles wide, four lanes, street lights, red lights on its towers at night |
 | a street over a river or lake (small) | one kind end to end, 1.6 tiles wide |
+| a link to another island (`link`: a street's crossing over the sea) | built by the agents, its look by the town's level (below) |
+
+**Links to other islands, built by the agents.** When the islands joined so far have fewer than 8 free plots
+(`BRIDGE_AHEAD`), the server builds the plan's next bridge site (`addBridges()` in `server/town/planned.ts`): the
+street from its near end to the town, then straight over the water to the far shore. So it stands before anyone
+needs it, and folders go across once the home island is full. It's built whatever the work done: the town needs
+the land. What it looks like follows the town's level (`map.levels.town`, the project's edits), through
+`bridgeTier()` and `designLink()`:
+
+| Town level | Tier | Bridge |
+|---|---|---|
+| 0, 1 | 0 | two lanes, 1.6 tiles wide: a `beam` bridge up to 6 tiles of water, else a `boxGirder` |
+| 2 | 1 | four lanes (`wide`, 2.6 tiles), street lights: a `boxGirder`, or a `truss` on some from 8 tiles |
+| 3, 4 | 2 | its landmark: a main span (stayed, suspension, arch, truss or box girder, by length) with viaducts either side, as the outside road's |
+
+The design at each tier comes from the crossing's place, so it's the same every time. On the page
+(`client/townScene.ts`): a new link gets a site of its own (`bridge:` and `crossingKey()`), and the crew lays it
+with the groundwork as any way. When the tier goes up, every link gets an upgrade site: it keeps its old look
+(`bridgeLevel`) until its crew starts, then the new bridge goes up over the open deck from one end to the other
+(`build()` and `crewAt()` of the view), the crew working at its front. Not on a replay's start or end, or a jump.
+
+Not yet: lifting or swinging links for ships, and a harbour and ferry for an island no bridge can reach (`ferried`).
 
 | Kind | What | Picked for |
 |---|---|---|

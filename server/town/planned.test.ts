@@ -11,6 +11,7 @@ import { structuresEarned } from './settle.ts';
 import { growTown } from './grow.ts';
 import { buildModernTown, withHarbour, withOutside, mendTown } from './planned.ts';
 import { withLevels } from '../../shared/work.ts';
+import { bridgeTier, crossingKey, crossingsOf } from '../../shared/modernBridges.ts';
 import { assertSoundTown, deskFiles } from './townChecks.ts';
 
 // A project of a few kinds of folder, some big.
@@ -155,6 +156,35 @@ test('a town too big for its home island goes on over bridges: everything is joi
     assert.equal(mendTown(mended), mended, 'only once');
   }
   assert.ok(away > 0, 'some went to another island');
+});
+
+test('the agents build the bridge to the next island before the home island is full, and it grows with the town\'s level', () => {
+  const project = '/x/p8';
+  const folders = (n: number) => ['README.md', ...Array.from({ length: n }, (_, k) => `d${k % 9}/s${k}/a.ts`)];
+  let town = buildModernTown(project, folders(40));
+  const terrain = terrainOf(town), plan = planOf(town, terrain);
+  const isleAt = (p: { x: number; y: number }) => { const c = cellOf(p); return plan.isle[c.y * plan.cols + c.x]!; };
+  const links = (t: TownMap, level?: number) => crossingsOf(t, terrain, level).filter((c) => c.link);
+  const across = (t: TownMap) => t.buildings.filter((b) => isleAt(b.rect) > 0).length;
+  assert.equal(links(town).length, 0, 'no bridge while there is room');
+  let bridgedAt = -1, crossedAt = -1;
+  for (let n = 41; n <= 320 && crossedAt < 0; n++) {
+    town = growTown(town, folders(n), false);
+    if (bridgedAt < 0 && links(town).length > 0) bridgedAt = n;
+    if (across(town) > 0) crossedAt = n;
+  }
+  assertSoundTown(town);
+  assert.ok(bridgedAt > 0 && crossedAt > bridgedAt, `the bridge (at ${bridgedAt}) went up before anyone crossed (at ${crossedAt})`);
+
+  // Its look follows the town's level, and it's the same bridge at every tier.
+  const [low] = links(town, 0), [mid] = links(town, 2), [top] = links(town, 4);
+  assert.ok(low && mid && top);
+  assert.equal(crossingKey(low), crossingKey(top));
+  assert.ok(!low.wide && low.stretches.every((s) => s.kind === 'beam' || s.kind === 'boxGirder'), 'a two-lane girder bridge first');
+  assert.ok(mid.wide && mid.stretches.every((s) => s.kind === 'truss' || s.kind === 'boxGirder'), 'then four lanes');
+  assert.ok(top.wide && !top.big, 'then its landmark design');
+  assert.deepEqual(links(town, 4), links(town, 3));
+  assert.deepEqual([0, 1, 2, 3, 4].map(bridgeTier), [0, 0, 1, 2, 2]);
 });
 
 test('a modern town puts up the structures and landmarks it has earned, each on a plot of its own, joined by road', () => {

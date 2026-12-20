@@ -42,7 +42,7 @@ import { PALETTES } from './palette.ts';
 import { drawStructure, STRUCTURE_LABEL, type StructureView } from './structures.ts';
 import { drawWays, prepareWays, type Drawn } from './ways.ts';
 import { drawModernBridges, roadsOffDecks, type ModernBridgesView } from './modernBridges.ts';
-import { crossingsOf } from '../shared/modernBridges.ts';
+import { bridgeTier, crossingKey, crossingsOf } from '../shared/modernBridges.ts';
 import { terrainOf, type Terrain, type World } from '../shared/terrain.ts';
 import { BLOCKS_WALKING, type Wild } from '../shared/wilds.ts';
 import { decorate, type Decor, type PropKind } from '../shared/decor.ts';
@@ -82,6 +82,7 @@ const BUILD_STAGGER = 2.5 / BUILD_SECONDS; // several new buildings at once: sta
 const GROUNDWORK = GROUNDWORK_SECONDS / BUILD_SECONDS; // clearing the land, as a share of the building time
 const UPGRADE_PAUSE = 1.5 / BUILD_SECONDS; // between one level of a building and the next
 const HARBOUR_SITE = 'harbour'; // a modern town's harbour, going up or growing, among the sites (progress, crews...)
+const BRIDGE_SITE = 'bridge:'; // + crossingKey: a link to another island, going up or upgraded, among the sites
 const MAX_BUILDS = 20; //         more than this at once or waiting is a new town, not growth: just show them
 const SMOKE_EVERY_MS = 600;
 const MINIMAP_EVERY_MS = 100;
@@ -342,6 +343,7 @@ export class TownScene extends Phaser.Scene {
     const live = new Set<Phaser.GameObjects.GameObject>([...this.structures.flatMap((v) => v.live), ...this.harbourViews.flatMap((v) => v.live), ...(this.bigBridges?.live ?? []), ...(this.modernBridges?.live ?? [])]);
     for (const [view, site] of this.sites) for (const o of [...view.all, ...site.objects]) live.add(o);
     for (const view of this.structureSites.values()) for (const o of view.objects) live.add(o);
+    for (const key of this.bridgeUpgrades) for (const { g } of this.modernBridges?.links.get(key.slice(BRIDGE_SITE.length))?.parts ?? []) live.add(g);
     for (const plan of this.plans.values()) {
       for (const p of plan.way) for (const o of this.wayTiles.get(`${p.x},${p.y}`) ?? []) live.add(o);
       for (const p of plan.fills) for (const o of this.fillTiles.get(`${p.x},${p.y}`) ?? []) live.add(o);
@@ -647,6 +649,9 @@ export class TownScene extends Phaser.Scene {
   private buildSpeed = 1; // the replay's speed, or 1 when live
   private upgrades = new Map<string, Upgrade>(); // buildings going up, level by level
   private harbourBefore: Set<string> | null = null; // the harbour's site: what it had before (empty: it's new)
+  private bridgeLevel: number | null = null; // the town's level the links to other islands are drawn at (null: the map's)
+  private bridgeTarget: number | null = null; // the level they go up to when the crew starts on them
+  private bridgeUpgrades = new Set<string>(); // the sites that are links being upgraded (not new ones)
 
   private build(dt: number): void {
     const viewAt = new Map([...this.sites.keys()].map((v) => [rectKey(v.building.rect), v]));
@@ -665,6 +670,7 @@ export class TownScene extends Phaser.Scene {
       if (view) this.sites.get(view)!.update(progress);
       structure?.build(Math.max(0, progress));
       if (key === HARBOUR_SITE) this.harbourViews[0]?.build(Math.max(0, progress), this.harbourBefore ?? undefined);
+      if (this.bridgeUpgrades.has(key)) this.buildLink(key, progress);
       const upgrade = this.upgrades.get(key);
       if (upgrade?.stage === 'waiting' && progress >= 0) this.startUpgrade(key, upgrade);
       if (progress < 1) continue;
@@ -746,7 +752,46 @@ export class TownScene extends Phaser.Scene {
     const { x, y, w, h } = plan.lot;
     // The harbour: along the stones being laid, then at the warehouses going up.
     const atHarbour = key === HARBOUR_SITE && progress >= 0 ? this.harbourViews[0]?.crewJob(progress, this.harbourBefore ?? undefined) : null;
-    crew.update(dt * Math.max(1, this.buildSpeed), job ?? atHarbour ?? { x: x + Math.round(fx * (w - 1)), y: y + Math.round(fy * (h - 1)), task: 'build' });
+    // A link being upgraded: along its deck, where the new bridge has got to.
+    const atBridge = this.bridgeUpgrades.has(key) ? this.modernBridges?.crewAt(key.slice(BRIDGE_SITE.length), progress) : null;
+    crew.update(dt * Math.max(1, this.buildSpeed), job ?? atHarbour ?? atBridge ?? { x: x + Math.round(fx * (w - 1)), y: y + Math.round(fy * (h - 1)), task: 'build' });
+  }
+
+  // A link to another island being upgraded: it shows its old look until its crew starts, then
+  // the new one goes up over the open deck from one end to the other.
+  private buildLink(key: string, progress: number): void {
+    if (progress >= 0 && this.bridgeTarget !== null) {
+      this.bridgeLevel = this.bridgeTarget;
+      this.bridgeTarget = null;
+      this.redrawBridges();
+    }
+    if (this.bridgeTarget === null) this.modernBridges?.build(key.slice(BRIDGE_SITE.length), progress);
+  }
+
+  // Draw the modern bridges again, at the level they show now (the rest of the town stays).
+  private redrawBridges(): void {
+    const old = this.modernBridges;
+    if (!old) return;
+    const gone = new Set<Phaser.GameObjects.GameObject>([...old.objects, ...[...old.tiles.values()].flat()]);
+    for (const key of old.tiles.keys()) this.wayTiles.set(key, (this.wayTiles.get(key) ?? []).filter((o) => !gone.has(o)));
+    this.destroyAll([...gone]);
+    this.townObjects = this.townObjects.filter((o) => !gone.has(o));
+    const terrain = terrainOf(this.map);
+    this.modernBridges = drawModernBridges(this, crossingsOf(this.map, terrain, this.linkLevel()), terrain, this.map, FLAT_DEPTH);
+    for (const [key, objects] of this.modernBridges.tiles) {
+      this.wayTiles.set(key, [...(this.wayTiles.get(key) ?? []), ...objects]);
+      this.townObjects.push(...objects);
+    }
+    this.townObjects.push(...this.modernBridges.objects);
+    for (const key of this.bridgeUpgrades) this.modernBridges.build(key.slice(BRIDGE_SITE.length), this.progress.get(key) ?? 1);
+    this.clearLights();
+    this.relight();
+    this.farStale = true;
+    this.lastSkip = -Infinity;
+  }
+
+  private linkLevel(): number {
+    return this.bridgeLevel ?? this.map.levels?.town ?? 0;
   }
 
   private endGroundwork(key: string): void {
@@ -766,6 +811,7 @@ export class TownScene extends Phaser.Scene {
     this.progress.delete(key);
     this.upgrades.delete(key);
     if (key === HARBOUR_SITE) this.harbourBefore = null;
+    if (this.bridgeUpgrades.delete(key)) this.buildLink(key, 1);
     for (const image of this.lateObjects.get(key) ?? []) if (image.scene) image.setVisible(true);
     this.lateObjects.delete(key);
     const crew = this.crews.get(key);
@@ -1210,6 +1256,33 @@ export class TownScene extends Phaser.Scene {
       this.harbourBefore = harbourOf(this.map) ? new Set(this.harbourViews[0]?.paved ?? []) : new Set();
     }
     const sameWorld = isSameWorld(this.map.world, map.world); // else it was laid out afresh: another island
+    // Links to other islands (step 7): a new one is built by the crew; when the town's level calls
+    // for a grander one, the crew rebuilds each, and they keep their old look until it starts.
+    const level = map.levels?.town ?? 0, linkKeys = (t: TownMap, l: number) => crossingsOf(t, terrainOf(t), l).filter((c) => c.link).map(crossingKey);
+    const watchLinks = map.world.modern && !instant && sameWorld && isReplayTown(this.map) === isReplayTown(map);
+    if (!watchLinks) {
+      this.bridgeLevel = null;
+      this.bridgeTarget = null;
+    } else {
+      const shown = this.linkLevel(), before = new Set(linkKeys(this.map, shown)), now = linkKeys(map, shown);
+      for (const key of now.filter((k) => !before.has(k))) {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+        if (!this.progress.has(BRIDGE_SITE + key)) sites.push({ key: BRIDGE_SITE + key, rect: { x, y, w: 1, h: 1 }, doorstep: { x, y } });
+      }
+      const old = now.filter((k) => before.has(k) && !this.progress.has(BRIDGE_SITE + k));
+      if (bridgeTier(level) > bridgeTier(this.bridgeTarget ?? shown) && old.length > 0) {
+        this.bridgeTarget = level;
+        let at = this.progress.size > 0 ? Math.min(0, ...this.progress.values()) - BUILD_STAGGER : 0;
+        for (const key of old) {
+          this.progress.set(BRIDGE_SITE + key, at);
+          this.bridgeUpgrades.add(BRIDGE_SITE + key);
+          const [x, y] = key.split(',').map(Number) as [number, number];
+          this.plans.set(BRIDGE_SITE + key, { lot: lotOf({ x, y, w: 1, h: 1 }), doorstep: { x, y }, felled: [], fills: [], way: [] });
+          at -= BUILD_STAGGER;
+        }
+      } else if (this.bridgeTarget !== null) this.bridgeTarget = Math.max(this.bridgeTarget, level); // more work while waiting: higher still
+      else if (bridgeTier(level) === bridgeTier(shown) || old.length === 0) this.bridgeLevel = level;
+    }
     const watching = sites.length > 0 && sites.length + this.progress.size <= MAX_BUILDS && !instant && sameWorld;
     if (!instant) for (const b of added) this.tracker.built(b.desks.map((d) => d.file));
     if (watching) {
@@ -1235,6 +1308,7 @@ export class TownScene extends Phaser.Scene {
     }
     const present = new Set([...map.buildings, ...map.structures].map((b) => rectKey(b.rect)));
     if (harbourNow) present.add(HARBOUR_SITE);
+    if (map.world.modern) for (const key of linkKeys(map, level)) present.add(BRIDGE_SITE + key);
     for (const key of [...this.progress.keys()]) if (!present.has(key) || instant) this.endSite(key);
 
     this.destroyAll(this.townObjects);
@@ -1380,7 +1454,7 @@ export class TownScene extends Phaser.Scene {
     // Any open water, not just under the way, so tracks stay narrow along a shore.
     const terrain = terrainOf(this.map), filled = new Set(decor.filled.map((p) => `${p.x},${p.y}`));
     const wet = (x: number, y: number) => terrain.isWater(x, y) && !filled.has(`${x},${y}`);
-    const crossings = crossingsOf(this.map, terrain); // a modern town's bridges
+    const crossings = crossingsOf(this.map, terrain, this.linkLevel()); // a modern town's bridges
     // A modern town's streets are City Kit road pieces and paved footpaths (client/modernRoads.ts).
     this.wayTiles = hasModernRoads(this, this.map)
       ? drawModernRoads(this, this.map, wet, FLAT_DEPTH)

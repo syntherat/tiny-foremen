@@ -5,6 +5,10 @@
 //   the outside road (to the map's edge, step 3)     ->  a big one: a main span over the deep
 //                                                        water, concrete viaducts either side
 //   a street over a river or a lake                  ->  a small one, all of one kind
+//   the plan's bridge to another island (step 7)     ->  a link: built by the agents when the
+//                                                        town needs the land, and grander with the
+//                                                        town's level (bridgeTier): a two-lane girder,
+//                                                        then four lanes, then a landmark span
 //
 // Which kind, how long its main span, its towers and its paint all come from the crossing's
 // place, so a bridge is the same every time it's drawn, and no two worlds have the same set.
@@ -37,7 +41,9 @@ export type Crossing = {
   line: Point[]; //      the middle line's tiles, land first; the outside road's goes on past the map's edge
   alongX: boolean;
   wet: [number, number]; // the first and last tile of the line over water (on the map)
-  big: boolean; //       the outside road's: wider and grander
+  big: boolean; //       the outside road's: out past the map's edge, trucks in its lanes
+  wide: boolean; //      four lanes (the outside road's, and a link from tier 1)
+  link: boolean; //      a street's crossing to another island, over the sea (its look follows the town's level)
   stretches: Stretch[]; // end to end, covering the deck from just before `wet[0]` to the line's end (or past `wet[1]`)
   pylon: Pylon;
   paint: number; //      steel colour, from PAINTS
@@ -47,8 +53,17 @@ export const PAINTS = [0xe8e6df, 0xc0472c, 0x3f7f8f, 0x8c98a6, 0x2f5d8a, 0xd8a53
 export const BEYOND = 16; // tiles the outside road's bridge goes on past the map's edge (into the haze)
 export const PIXELS_UP = 19.6; // pixels: a tile stood on end (as in client/structures.ts)
 
+// How grand a link to another island is at the town's level: 0, a two-lane girder bridge
+// (levels 0 and 1); 1, four lanes on a deeper girder or a truss (level 2); 2, its landmark
+// design, cable-stayed or suspension when it's long (levels 3 and 4).
+export function bridgeTier(level: number): number {
+  return level >= 3 ? 2 : level >= 2 ? 1 : 0;
+}
+
 // Every crossing on the town's roads. Bends over water keep the old plank bridges (ways.ts).
-export function crossingsOf(map: TownMap, terrain: Terrain): Crossing[] {
+// `level`: the town's level the links are drawn at (the page holds the old one back until the
+// crew comes to upgrade them).
+export function crossingsOf(map: TownMap, terrain: Terrain, level = map.levels?.town ?? 0): Crossing[] {
   if (!map.world.modern) return [];
   const out: Crossing[] = [];
   const seen = new Set<string>();
@@ -74,7 +89,8 @@ export function crossingsOf(map: TownMap, terrain: Terrain): Crossing[] {
       if (!straight(run) || run.length < 3) continue;
       const first = terrain.isWater(run[0]!.x, run[0]!.y) ? 0 : 1;
       const last = run.length - 1 - (terrain.isWater(run.at(-1)!.x, run.at(-1)!.y) ? 0 : 1);
-      out.push(design(run, [first, last], false, run.length - 1));
+      const link = terrain.isSea(run[first]!.x, run[first]!.y);
+      out.push(link ? designLink(run, [first, last], run.length - 1, bridgeTier(level)) : design(run, [first, last], false, run.length - 1));
     }
   }
   return out;
@@ -127,7 +143,7 @@ export function design(line: Point[], wet: [number, number], big: boolean, end: 
   const pylon = pick<Pylon>(n(2), [['h', 0.45], ['a', 0.35], ['mast', 0.2]]);
   const alongX = line[0]!.y === line[1]!.y;
   // The big one's trucks drive both lanes: its towers stand at the sides, never a mast in the middle.
-  const crossing = (stretches: Stretch[]): Crossing => ({ line, alongX, wet, big, stretches, pylon: big && pylon === 'mast' ? 'a' : pylon, paint });
+  const crossing = (stretches: Stretch[]): Crossing => ({ line, alongX, wet, big, wide: big, link: false, stretches, pylon: big && pylon === 'mast' ? 'a' : pylon, paint });
 
   if (!big) {
     const kind = water <= 3 ? 'beam' : pick<BridgeKind>(n(3), [
@@ -157,6 +173,18 @@ export function design(line: Point[], wet: [number, number], big: boolean, end: 
   stretches.push(stretch(main, from, to, n(4), true, pylon));
   if (to < end) stretches.push(stretch('viaduct', to, end, n(6), true, pylon));
   return crossing(stretches);
+}
+
+// A link to another island, at its tier (bridgeTier). Its paint, towers and landmark kind come
+// from its place, as any bridge's, so it upgrades into the same design every time.
+export function designLink(line: Point[], wet: [number, number], end: number, tier: number): Crossing {
+  const at = line[wet[0]]!;
+  const n = (k: number) => noise(at.x, at.y, 9300 + k);
+  const water = wet[1] - wet[0] + 1, start = wet[0] - 0.5, to = Math.min(end, wet[1] + 1.5);
+  if (tier >= 2) return { ...design(line, wet, true, end), big: false, link: true }; // the landmark: a main span, viaducts either side
+  const base = design(line, wet, false, end);
+  const kind: BridgeKind = tier === 0 ? (water <= 6 ? 'beam' : 'boxGirder') : water >= 8 && n(1) < 0.4 ? 'truss' : 'boxGirder';
+  return { ...base, wide: tier >= 1, link: true, stretches: [stretch(kind, start, to, n(2), tier >= 1, base.pylon)] };
 }
 
 // One stretch's piers and towers. `n`: its own noise, for the small differences.
@@ -201,6 +229,11 @@ function stretch(kind: BridgeKind, from: number, to: number, n: number, big: boo
       break;
   }
   return s;
+}
+
+// A crossing's name, the same whatever its look: its line's first tile.
+export function crossingKey(c: Crossing): string {
+  return `${c.line[0]!.x},${c.line[0]!.y}`;
 }
 
 // The road's tiles over the water, on the map: the bridge draws them, not the road.
