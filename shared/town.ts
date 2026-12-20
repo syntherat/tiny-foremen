@@ -121,7 +121,14 @@ export function lotOf(r: Rect): Rect {
 // right) at a time, from the doorstep it serves to the tile where it joins an older
 // way (that tile included, so the two meet). It's drawn as a smooth curve
 // through them (client/ways.ts), so it should wander like a real track does.
-export type Way = { points: Point[] };
+export type Way = { points: Point[]; connector?: number }; // district of a flyover access route
+
+// A permanent street upgrade, indexed by road cell. Turn 0 runs east-west.
+// A full roundabout includes the four adjacent straight cells in its picture.
+export type RoadUpgrade = {
+  kind: 'avenue' | 'merge' | 'split' | 'divided' | 'mini' | 'roundabout' | 'arm' | 'ramp' | 'flyover';
+  turn: number;
+};
 
 // A big stone bridge from one island to another: straight along x or y, three tiles
 // wide. `from` and `to` are its ends' middle tiles, both on land; `to` is on the newer island.
@@ -189,6 +196,7 @@ export type TownMap = {
   harbourAt?: { landing: Point; out: Point };
   gate: Point; // where workers arrive and leave: the end of the pier, or in a modern world the stop on the street by the hall
   roads: Way[]; // the main ways: wide, worn by carts; all joined up and reaching the gate (or their island's port)
+  streetUpgrades?: Record<string, RoadUpgrade>;
   bridges?: BigBridge[]; // between islands; a road runs over each
   ports?: Port[]; //     harbours on islands with no bridge
   ferries?: Ferry[]; // and the ferries that go there

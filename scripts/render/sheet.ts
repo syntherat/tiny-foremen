@@ -4,6 +4,7 @@
 
 import { EXPRESSIONS, MOVES as NEW_MOVES } from './people.ts';
 import type { Job, Kit, Piece } from './scene.ts';
+import { AVENUE_PICTURES } from '../../shared/modernRoads.ts';
 import { allModernPictures } from '../../shared/modernLooks.ts';
 
 export type Item = { job: Job; label: string; big?: boolean };
@@ -25,6 +26,7 @@ const letters = (from: string, to: string) =>
 const scene = (id: string, label: string, pieces: Piece[]): Item => ({ job: { id: `scene-${id}`, pieces }, label, big: true });
 const road = (model: string, x: number, z: number, turn = 0): Piece => ({ kit: 'roads', model, x, z, turn });
 const car = (model: string, x: number, z: number, turn = 0): Piece => ({ kit: 'cars', model, x, z, turn, y: 0.05 });
+const gravelAt = (model: string, x: number, z: number, turn = 0): Piece => ({ kit: 'made', model, x, z, turn });
 const at = (kit: Kit, model: string, x: number, z: number, turn = 0, more: Partial<Piece> = {}): Piece => ({ kit, model, x, z, turn, ...more });
 
 const ROADS = [
@@ -99,18 +101,67 @@ export const SECTIONS: Section[] = [
         // the road below, along x
         road('road-straight', -2, 0), road('road-straight', -1, 0), road('road-straight', 0, 0), road('road-straight', 1, 0), road('road-straight', 2, 0),
         // the flyover along z: down on the ground, a ramp up, the deck on pillars, a ramp down
-        road('road-straight', 0, -2, 1), at('roads', 'road-slant-high', 0, -1, 2),
-        at('roads', 'road-straight', 0, 0, 1, { y: 0.52 }),
-        at('roads', 'road-slant-high', 0, 1, 0), road('road-straight', 0, 2, 1),
+        road('road-straight', 0, -2, 1), at('roads', 'road-slant-high', 0, -1, 3),
+        at('roads', 'road-straight', 0, 0, 1, { y: 0.5 }),
+        at('roads', 'road-slant-high', 0, 1, 1), road('road-straight', 0, 2, 1),
         at('roads', 'bridge-pillar-wide', -0.42, -0.42), at('roads', 'bridge-pillar-wide', 0.42, -0.42),
         at('roads', 'bridge-pillar-wide', -0.42, 0.42), at('roads', 'bridge-pillar-wide', 0.42, 0.42),
-        at('cars', 'truck', 0.15, 0, 0, { y: 0.57 }), car('sedan', -1.2, -0.15, 1), car('taxi', 1.3, 0.15, 3),
+        at('cars', 'truck', 0.15, 0, 0, { y: 0.55 }), car('sedan', -1.2, -0.15, 1), car('taxi', 1.3, 0.15, 3),
       ]),
       scene('suburb-street', 'suburb street', [
         road('road-straight', 0, -1, 1), road('road-straight', 0, 0, 1), road('road-straight', 0, 1, 1),
         at('suburban', 'building-type-a', -1.1, -1, 1), at('suburban', 'building-type-f', -1.1, 0.2, 1), at('suburban', 'building-type-k', 1.1, -0.6, 3),
         at('suburban', 'driveway-short', -0.6, -1, 1), at('suburban', 'tree-large', 1.2, 0.8),
         car('hatchback-sports', 0.15, 0.3, 0),
+      ]),
+    ],
+  },
+  {
+    key: 'avenues',
+    title: 'Level 4 main roads and junctions',
+    note: 'Four lanes between existing plots, opening into two carriageways on clear ground. The compact roundabout fits a single crossroads.',
+    items: [
+      ...AVENUE_PICTURES.flatMap((id) => {
+        const { kit, model } = pieceOf(id);
+        return [0, 1, 2, 3].map(turn => one(kit, model, turn ? '' : model, {}, turn));
+      }),
+      scene('avenue-joins', 'two lanes to four, then a divided avenue', [
+        road('road-straight', -2, 0), at('made', 'avenue-merge', -1, 0), at('made', 'avenue', 0, 0),
+        at('made', 'avenue-split', 1, 0), road('road-straight', 2, -0.5), road('road-straight', 2, 0.5),
+        car('sedan', 0, -0.3, 1), car('taxi', 0.2, 0.1, 3),
+      ]),
+      scene('mini-roundabout', 'compact roundabout and approaches', [
+        at('made', 'mini-roundabout', 0, 0), road('road-straight', 0, 1, 1), road('road-straight', 0, -1, 1),
+        at('made', 'avenue-merge', 1, 0), at('made', 'avenue-merge', -1, 0, 2),
+        at('made', 'avenue', 2, 0), at('made', 'avenue', -2, 0),
+      ]),
+    ],
+  },
+  {
+    key: 'gravel',
+    title: 'Gravel streets and where they meet asphalt (step 8)',
+    note: 'Made for us in the kit\'s shapes (scripts/render/made.ts): a level 0 street is gravel, paved later. The join piece (gravel one side, the kit\'s asphalt the other, a worn edge and ramped pavements) turns round to go either way.',
+    items: [
+      ...['gravel-straight', 'gravel-bend', 'gravel-intersection', 'gravel-crossroad', 'gravel-end-round', 'gravel-join'].map((m) => one('made', m)),
+      one('made', 'gravel-join', 'gravel-join, turned round', {}, 2),
+      scene('gravel-cross', 'gravel crossroads', [
+        gravelAt('gravel-crossroad', 0, 0), gravelAt('gravel-straight', 1, 0), gravelAt('gravel-straight', -1, 0), gravelAt('gravel-straight', 0, 1, 1), gravelAt('gravel-straight', 0, -1, 1),
+      ]),
+      scene('gravel-to-asphalt', 'gravel into asphalt', [
+        gravelAt('gravel-straight', -2, 0), gravelAt('gravel-straight', -1, 0), gravelAt('gravel-join', 0, 0), road('road-straight', 1, 0), road('road-straight', 2, 0),
+        car('sedan', 1.6, 0.15, 1),
+      ]),
+      scene('asphalt-to-gravel', 'asphalt into gravel, the other way', [
+        road('road-straight', 0, -2, 1), road('road-straight', 0, -1, 1), gravelAt('gravel-join', 0, 0, 1), gravelAt('gravel-straight', 0, 1, 1), gravelAt('gravel-end-round', 0, 2, 1),
+      ]),
+      scene('gravel-lane', 'a country lane: bend, T and a dead end', [
+        gravelAt('gravel-end-round', -2, 0), gravelAt('gravel-straight', -1, 0), gravelAt('gravel-intersection', 0, 0), gravelAt('gravel-straight', 1, 0),
+        gravelAt('gravel-bend', 2, 0), gravelAt('gravel-straight', 2, 1, 1), gravelAt('gravel-straight', 0, 1, 1),
+        at('made', 'barn', 1, -1.2), at('cars', 'tractor', 0.2, 1.2, 0, { y: 0.05 }),
+      ]),
+      scene('gravel-village', 'a new village street (level 0)', [
+        gravelAt('gravel-straight', 0, -1, 1), gravelAt('gravel-straight', 0, 0, 1), gravelAt('gravel-join', 0, 1, 3), road('road-straight', 0, 2, 1),
+        at('suburban', 'building-type-a', -1.1, -0.8, 1), at('suburban', 'building-type-c', 1.1, -0.2, 3), at('suburban', 'tree-large', -1.2, 0.6),
       ]),
     ],
   },

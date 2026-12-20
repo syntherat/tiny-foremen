@@ -80,3 +80,13 @@ test('a replay starts from the work before its session', () => {
   assert.deepEqual(workWithout(all, session), { folders: { src: 7, '': 3 }, total: 10, trips: 0 });
   assert.deepEqual(workWithout(session, all), noWork(), 'never below 0');
 });
+
+test('a cleared folder keeps its district streets, while a replay can still show earlier streets', () => {
+  const town = buildModernTown('/p/demo', FILES);
+  const work = edits(noWork(), 'src/core/a.ts', DISTRICT_STEPS[4]!);
+  const built = withLevels(town, work);
+  const cleared = { ...built, buildings: built.buildings.filter((b) => b.folder !== 'src/core') };
+  assert.ok(Object.values(built.levels!.districts).includes(4));
+  assert.deepEqual(withLevels(cleared, work).levels!.districts, built.levels!.districts);
+  assert.deepEqual(withLevels(built, noWork(), true).levels!.districts, {});
+});

@@ -390,7 +390,188 @@ function containerCrane(): THREE.Group {
   return g;
 }
 
+// ---------- gravel streets (step 8: a level 0 street, before it's paved) ----------
+//
+// The same shapes and sides as the City Kit's road pieces, so a gravel street runs on into an asphalt
+// one: a road unit square, the lane 0.6 across (the kit's asphalt), +x E, -x W, +z S, -z N.
+// Packed gravel with two wheel ruts and loose stones, a soft soil edge, no kerbs.
+const G = { gravel: 0xbcae92, rut: 0xa69779, stone: 0xd6ccb5, dark: 0x8f8268, soil: 0x9a8566 };
+const ROAD = { asphalt: 0x666b80, line: 0x8e95b3, gutter: 0x515566, pavement: 0xbdc6ee, kerb: 0x9da4c4 }; // the kit's own colours
+const LANE = 0.3; // half the lane's width (the kit's asphalt)
+
+// A flat shape (x, z on the ground) raised `h` at height `y`.
+function flat(shape: THREE.Shape, h: number, color: number, y: number): THREE.Mesh {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 24 });
+  g.rotateX(Math.PI / 2); // shape's y becomes z, extruded down
+  g.translate(0, y + h, 0);
+  return new THREE.Mesh(g, mat(color));
+}
+const rect = (x0: number, z0: number, x1: number, z1: number) => {
+  const s = new THREE.Shape();
+  s.moveTo(x0, z0).lineTo(x1, z0).lineTo(x1, z1).lineTo(x0, z1).closePath();
+  return s;
+};
+// A quarter ring round the corner (-0.5, 0.5): the bend from W to S.
+const ring = (r0: number, r1: number) => {
+  const s = new THREE.Shape(), cx = -0.5, cz = 0.5;
+  s.moveTo(cx + r0, cz).lineTo(cx + r1, cz);
+  s.absarc(cx, cz, r1, 0, -Math.PI / 2, true);
+  s.lineTo(cx, cz - r0);
+  s.absarc(cx, cz, r0, -Math.PI / 2, 0, false);
+  return s;
+};
+const disc = (r: number) => {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, r, 0, Math.PI * 2, false);
+  return s;
+};
+
+// Stones scattered over the lane, the same every time: `inside` says where the lane is.
+function stones(g: THREE.Group, inside: (x: number, z: number) => boolean, seed: number): void {
+  let n = seed;
+  const next = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 140; k++) {
+    const x = next() - 0.5, z = next() - 0.5, size = 0.012 + next() * 0.016;
+    if (!inside(x, z)) continue;
+    g.add(box(size, 0.006, size * (0.7 + next() * 0.6), next() < 0.55 ? G.stone : G.dark, x, 0.008, z, 0.003));
+  }
+}
+
+type Arm = 'E' | 'W' | 'S' | 'N';
+// The lane's rectangle out to one side, from the middle (widened by `out`).
+function arm(side: Arm, w: number, from = 0): THREE.Shape {
+  switch (side) {
+    case 'E': return rect(from, -w, 0.5, w);
+    case 'W': return rect(-0.5, -w, -from, w);
+    case 'S': return rect(-w, from, w, 0.5);
+    case 'N': return rect(-w, -0.5, w, -from);
+  }
+}
+
+// A gravel street piece with lanes out to these sides (two opposite: straight; one: a dead end, rounded).
+function gravel(arms: Arm[], seed: number): THREE.Group {
+  const g = new THREE.Group();
+  const layer = (w: number, color: number, y: number, h: number) => {
+    for (const a of arms) g.add(flat(arm(a, w), h, color, y));
+    if (arms.length > 1) g.add(flat(rect(-w, -w, w, w), h, color, y)); // the middle
+    else g.add(flat(disc(w), h, color, y)); // a rounded end
+  };
+  layer(LANE + 0.05, G.soil, 0, 0.004); //  the soft edge
+  layer(LANE, G.gravel, 0, 0.008);
+  // Wheel ruts along each arm, a little in from the edges.
+  for (const a of arms) for (const off of [-0.13, 0.13]) {
+    const along = a === 'E' || a === 'W';
+    const r = arm(a, 0.025, arms.length > 1 ? 0 : 0);
+    const shift = new THREE.Shape(r.getPoints().map((p) => new THREE.Vector2(along ? p.x : p.x + off, along ? p.y + off : p.y)));
+    g.add(flat(shift, 0.002, G.rut, 0.008));
+  }
+  const inLane = (x: number, z: number) => arms.some((a) =>
+    a === 'E' ? x >= -LANE && Math.abs(z) < LANE - 0.02 : a === 'W' ? x <= LANE && Math.abs(z) < LANE - 0.02
+      : a === 'S' ? z >= -LANE && Math.abs(x) < LANE - 0.02 : z <= LANE && Math.abs(x) < LANE - 0.02)
+    && (arms.length > 1 || Math.hypot(Math.min(0, x), z) < LANE - 0.02);
+  stones(g, inLane, seed);
+  return g;
+}
+
+// The bend, W to S, as the kit's: a quarter ring round the corner.
+function gravelBend(): THREE.Group {
+  const g = group(flat(ring(0.5 - LANE - 0.05, 0.5 + LANE + 0.05), 0.004, G.soil, 0), flat(ring(0.5 - LANE, 0.5 + LANE), 0.008, G.gravel, 0));
+  for (const r of [0.37, 0.63]) g.add(flat(ring(r - 0.025, r + 0.025), 0.002, G.rut, 0.008));
+  stones(g, (x, z) => { const d = Math.hypot(x + 0.5, z - 0.5); return x > -0.5 && z < 0.5 && d > 0.5 - LANE + 0.02 && d < 0.5 + LANE - 0.02; }, 7);
+  return g;
+}
+
+// Where a gravel street meets a paved one: gravel from W, the kit's asphalt, gutters and pavements
+// from E. The asphalt ends in a worn, broken edge with gravel washed over it, and the pavements end in a
+// ramp down, so it changes over as a real one does. Turned round, it's the join the other way.
+function gravelJoin(): THREE.Group {
+  const g = new THREE.Group();
+  // Gravel up to the middle, a little under the asphalt.
+  g.add(flat(rect(-0.5, -LANE - 0.05, 0.08, LANE + 0.05), 0.004, G.soil, 0));
+  g.add(flat(rect(-0.5, -LANE, 0.08, LANE), 0.008, G.gravel, 0));
+  for (const off of [-0.13, 0.13]) g.add(flat(rect(-0.5, off - 0.025, 0.0, off + 0.025), 0.002, G.rut, 0.008));
+  // The asphalt, from a broken edge: bites out of it, each a little different.
+  const edge = new THREE.Shape();
+  const bites = [0.03, -0.02, 0.05, 0.0, 0.04, -0.03, 0.02, 0.06, 0.01];
+  edge.moveTo(0.5, -LANE);
+  edge.lineTo(0.5, LANE);
+  bites.forEach((b, i) => edge.lineTo(0.02 + b, LANE - ((2 * LANE) * i) / (bites.length - 1)));
+  edge.closePath();
+  g.add(flat(edge, 0.01, ROAD.asphalt, 0));
+  g.add(flat(rect(0.2, -0.01, 0.5, 0.01), 0.001, ROAD.line, 0.01)); // the middle line starts once it's whole
+  // Gutters and pavements, on both sides, from a ramped end.
+  for (const side of [-1, 1]) {
+    g.add(flat(rect(0.06, side > 0 ? LANE : -0.4, 0.5, side > 0 ? 0.4 : -LANE), 0.01, ROAD.gutter, 0));
+    g.add(flat(rect(0.16, side > 0 ? 0.4 : -0.5, 0.5, side > 0 ? 0.5 : -0.4), 0.02, ROAD.pavement, 0));
+    g.add(flat(rect(0.1, side > 0 ? 0.4 : -0.5, 0.16, side > 0 ? 0.5 : -0.4), 0.011, ROAD.kerb, 0)); // the ramp down
+  }
+  // Loose stones washed onto the asphalt's edge.
+  stones(g, (x, z) => x > -0.45 && x < 0.16 && Math.abs(z) < LANE - 0.02, 11);
+  return g;
+}
+
+// A compact avenue fits between existing plots. Its approaches taper to a normal
+// street at the west end, or spread to two City Kit carriageways at the east end.
+function avenue(kind: 'straight' | 'merge' | 'split'): THREE.Group {
+  const g = group();
+  const merge = kind === 'merge', split = kind === 'split';
+  for (const side of [-1, 1]) {
+    // A strip between two pairs of offsets, measured outwards from the centre line.
+    const strip = (a: number, b: number, c: number, d: number, color: number, height: number) => {
+      const s = new THREE.Shape();
+      s.moveTo(-0.5, side * a).lineTo(-0.5, side * b).lineTo(0.5, side * d).lineTo(0.5, side * c).closePath();
+      g.add(flat(s, height, color, 0));
+    };
+    const west = merge ? 0.3 : 0.4, east = split ? 0.8 : 0.4;
+    strip(0, west, 0, east, ROAD.asphalt, 0.01);
+    strip(west, merge ? 0.4 : 0.43, east, split ? 0.9 : 0.43, ROAD.gutter, 0.01);
+    strip(merge ? 0.4 : 0.43, 0.5, split ? 0.9 : 0.43, split ? 1 : 0.5, ROAD.pavement, 0.02);
+    if (split) {
+      strip(0, 0.012, 0, 0.2, ROAD.gutter, 0.012);
+      strip(0, 0.01, 0, 0.1, ROAD.pavement, 0.02);
+      strip(0.19, 0.21, 0.49, 0.51, ROAD.line, 0.012);
+    } else {
+      strip(0, 0.012, 0, 0.012, ROAD.pavement, 0.012);
+      for (let i = merge ? 2 : 0; i < 4; i++) {
+        const x = -0.45 + i * 0.25;
+        g.add(flat(rect(x, side * 0.2 - 0.012, x + 0.14, side * 0.2 + 0.012), 0.002, C.line, 0.01));
+      }
+    }
+  }
+  return g;
+}
+
+// A mini-roundabout with a raised centre and dashed circulation markings.
+function miniRoundabout(): THREE.Group {
+  const g = group(flat(rect(-0.5, -0.5, 0.5, 0.5), 0.01, ROAD.asphalt, 0));
+  for (let i = 0; i < 4; i++) {
+    const corner = group(flat(rect(0.3, 0.3, 0.5, 0.5), 0.002, ROAD.gutter, 0.01),
+      flat(rect(0.4, 0.4, 0.5, 0.5), 0.01, ROAD.pavement, 0.01),
+      flat(rect(0.39, -0.01, 0.5, 0.01), 0.002, ROAD.line, 0.01));
+    corner.rotation.y = i * Math.PI / 2;
+    g.add(corner);
+  }
+  for (let i = 0; i < 16; i++) {
+    const mark = flat(rect(-0.035, 0.315, 0.035, 0.335), 0.002, ROAD.pavement, 0.01);
+    mark.rotation.y = i * Math.PI / 8;
+    g.add(mark);
+  }
+  g.add(flat(disc(0.19), 0.004, ROAD.gutter, 0.01), flat(disc(0.155), 0.027, ROAD.pavement, 0.01),
+    flat(disc(0.115), 0.012, C.pitch, 0.037));
+  return g;
+}
+
 export const MADE: Record<string, () => THREE.Group> = {
+  avenue: () => avenue('straight'),
+  'avenue-merge': () => avenue('merge'),
+  'avenue-split': () => avenue('split'),
+  'mini-roundabout': miniRoundabout,
+  'gravel-straight': () => gravel(['E', 'W'], 3),
+  'gravel-bend': gravelBend,
+  'gravel-intersection': () => gravel(['W', 'S', 'E'], 5),
+  'gravel-crossroad': () => gravel(['N', 'E', 'S', 'W'], 9),
+  'gravel-end-round': () => gravel(['E'], 13),
+  'gravel-join': gravelJoin,
   barn: () => barn(),
   'barn-long': () => barn(1.3),
   silo: () => silo(),

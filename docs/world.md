@@ -172,6 +172,10 @@ This project (11 buildings): about 2 ms.
 Every town is now built on a modern world, big from the start and planned like a real
 place (the town on it: [town.md](town.md), "Modern towns").
 
+Level 4 streets use the existing master plan. The ground decoration pass in `shared/decor.ts`
+keeps wild plants and rocks off the extra width of divided roads and full-size roundabouts.
+See [Modern streets](town.md#permanent-level-4-streets).
+
 ### Shapes (`shared/worldShape.ts`)
 
 `modernWorld(seed)` gives a `World` (with `modern: true`) and the map's size. The seed picks a shape:

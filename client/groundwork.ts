@@ -24,7 +24,7 @@ export type GroundPlan = {
   lot: Rect; // tiles being prepared
   felled: { x: number; y: number; image: Phaser.GameObjects.Image; big: boolean }[]; // wild things that go; big = trees, boulders
   fills: { x: number; y: number; objects: Drawn[] }[]; // filled-land patches over water
-  way: { x: number; y: number; bridge: boolean; objects: Drawn[] }[]; // new road, path and bridge tiles
+  way: { x: number; y: number; bridge: boolean; raised?: boolean; objects: Drawn[] }[]; // new road, path and bridge tiles
 };
 
 export const GROUNDWORK_SECONDS = 12;
@@ -82,8 +82,11 @@ export class Groundwork {
     const onLot = plan.felled.filter((f) => !onWay.has(key(f)));
     const arrival = way.at(-1) ?? plan.lot; // where the crew comes onto the lot
 
+    const lay = (t: typeof way[number]) => [...inTheWay.filter((f) => key(f) === key(t)).map((f) => this.fell(f)), this.lay(t)];
+    const raised = way.filter(t => t.raised).flatMap(lay);
     const phases = [
-      way.flatMap((t) => [...inTheWay.filter((f) => key(f) === key(t)).map((f) => this.fell(f)), this.lay(t)]),
+      way.filter(t => !t.raised).flatMap(lay),
+      raised, // keep the link usable before raising the deck
       nearestFirst(onLot, arrival).map((f) => this.fell(f)),
       fillOrder(plan.fills, plan.lot, arrival).map((f) => this.fill(f)),
     ];
@@ -95,7 +98,7 @@ export class Groundwork {
     for (const jobs of phases) {
       if (jobs.length === 0) continue;
       const share = weight(jobs) / total;
-      this.schedule(jobs, start, share);
+      this.schedule(jobs, start, share, jobs === raised);
       start += share;
     }
 
@@ -148,14 +151,14 @@ export class Groundwork {
 
   // One after the other over `share` of the time. A job with less than it
   // needs starts early, while the ones before it are still going on.
-  private schedule(jobs: Job[], start: number, share: number): void {
+  private schedule(jobs: Job[], start: number, share: number, wait: boolean): void {
     const total = jobs.reduce((sum, j) => sum + j.effort.work, 0);
     let done = 0;
     for (const job of jobs) {
       const from = start + (share * done) / total;
       done += job.effort.work;
       job.to = start + (share * done) / total;
-      job.from = Math.max(0, Math.min(from, job.to - job.effort.least));
+      job.from = Math.max(wait ? start : 0, Math.min(from, job.to - job.effort.least));
       this.jobs.push(job);
     }
   }

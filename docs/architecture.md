@@ -121,6 +121,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `shared/decor.ts` | way tiles, bridges, filled land, wild plants, props, worked out from the map |
 | `shared/terrain.ts`, `wilds.ts`, `route.ts`, `curve.ts`, `noise.ts` | the natural island, and ways over it (see `world.md`) |
 | `shared/worldShape.ts`, `shared/masterPlan.ts` | modern worlds: their islands, and the plan of districts, roads and plots (see `world.md`, "Modern worlds") |
+| `server/town/avenues.ts` | saves permanent level 4 street layouts in `TownMap.streetUpgrades` and adds short flyover connections on planned streets |
 | `server/town/planned.ts` | lays out and grows a town on its master plan, with the outside road and the depot (see `town.md`, "Modern towns") |
 | `shared/modernBridges.ts` | where a modern town's roads cross water, and the kind of bridge for each (see `world.md`, "Modern bridges") |
 | `shared/outside.ts` | the trucks' route from the depot, over the outside road, off the map (see `workers.md`) |

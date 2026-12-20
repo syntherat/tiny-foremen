@@ -19,7 +19,7 @@ import { buildingHeight, drawBuilding, type BuildingView, type Pane } from './bu
 import { drawModernBuilding, isModern } from './modernBuildings.ts';
 import { drawModernFence, drawModernStructure, drawYardPictures, isModernStructure } from './modernStructures.ts';
 import { PASTURE_BACK } from '../shared/modernLooks.ts';
-import { drawModernRoads, hasModernRoads } from './modernRoads.ts';
+import { drawModernRoads, hasModernRoads, lightStreets, type StreetLamp, streetsChanged } from './modernRoads.ts';
 import { Pasture, PlanField } from './farm.ts';
 import { Fleet } from './ships.ts';
 import { deckAcross, drawBigBridges, Gates, roadsOnLand, type BigBridgesView } from './bigBridges.ts';
@@ -64,6 +64,7 @@ import type { DiffStat } from '../shared/diff.ts';
 import type { ReplayJump, ReplayStatus } from '../shared/replay.ts';
 import type { WorldEvent } from '../shared/events.ts';
 import { progressOf, type Todo } from '../shared/plan.ts';
+import { cellOf, cellMiddle, planOf } from '../shared/masterPlan.ts';
 import { deckOf, doorstepOf, lotOf, structureStep, yardGate, yardsOf, type Building, type Desk, type Point, type ProjectInfo, type Rect, type TownMap, type YardKind } from '../shared/town.ts';
 
 const FLAT_DEPTH = -1; // ground and floors: behind everything raised
@@ -82,6 +83,7 @@ const BUILD_STAGGER = 2.5 / BUILD_SECONDS; // several new buildings at once: sta
 const GROUNDWORK = GROUNDWORK_SECONDS / BUILD_SECONDS; // clearing the land, as a share of the building time
 const UPGRADE_PAUSE = 1.5 / BUILD_SECONDS; // between one level of a building and the next
 const HARBOUR_SITE = 'harbour'; // a modern town's harbour, going up or growing, among the sites (progress, crews...)
+const STREETS_SITE = 'streets:'; // + district id: its streets re-laid at a new level, among the sites
 const BRIDGE_SITE = 'bridge:'; // + crossingKey: a link to another island, going up or upgraded, among the sites
 const MAX_BUILDS = 20; //         more than this at once or waiting is a new town, not growth: just show them
 const SMOKE_EVERY_MS = 600;
@@ -236,6 +238,7 @@ export class TownScene extends Phaser.Scene {
     this.gates.update(deltaMs / 1000);
     this.bigBridges?.update(this.light.glow, (i) => this.gates.openness(i));
     this.modernBridges?.update(this.light.glow);
+    lightStreets(this.streetLamps, this.light.glow);
     this.rovers.update(deltaMs / 1000, [...this.fleets.flatMap((f) => f.places()), ...this.ferries.places()], this.cameras.main.worldView);
     this.trucks.update(deltaMs / 1000, (key) => {
       const worker = this.workers.get(key);
@@ -331,6 +334,7 @@ export class TownScene extends Phaser.Scene {
       this.farStale = false;
     }
     for (const o of objects) o.cameraFilter = cam.id;
+    for (const lamp of this.streetLamps) lamp.glow.cameraFilter = 0;
     for (const o of this.bigBridges?.live ?? []) o.cameraFilter = 0; // the parts that lift: still seen, even if they were off screen
     this.farShown = true;
   }
@@ -341,6 +345,7 @@ export class TownScene extends Phaser.Scene {
   // done, and then the picture is made again (endSite).
   private farObjects(): Phaser.GameObjects.GameObject[] {
     const live = new Set<Phaser.GameObjects.GameObject>([...this.structures.flatMap((v) => v.live), ...this.harbourViews.flatMap((v) => v.live), ...(this.bigBridges?.live ?? []), ...(this.modernBridges?.live ?? [])]);
+    for (const lamp of this.streetLamps) live.add(lamp.glow);
     for (const [view, site] of this.sites) for (const o of [...view.all, ...site.objects]) live.add(o);
     for (const view of this.structureSites.values()) for (const o of view.objects) live.add(o);
     for (const key of this.bridgeUpgrades) for (const { g } of this.modernBridges?.links.get(key.slice(BRIDGE_SITE.length))?.parts ?? []) live.add(g);
@@ -652,6 +657,10 @@ export class TownScene extends Phaser.Scene {
   private bridgeLevel: number | null = null; // the town's level the links to other islands are drawn at (null: the map's)
   private bridgeTarget: number | null = null; // the level they go up to when the crew starts on them
   private bridgeUpgrades = new Set<string>(); // the sites that are links being upgraded (not new ones)
+  private streetLevels: Record<number, number> | null = null; // the districts' levels the streets are drawn at (null: the map's)
+  private streetJobs = new Map<string, { district: number; level: number; started: boolean; extra: Point[] }>(); // STREETS_SITE sites
+  private streetLamps: StreetLamp[] = [];
+  private roadTiles = new Map<string, Drawn[]>(); // what drawModernRoads drew, by tile (also in wayTiles)
 
   private build(dt: number): void {
     const viewAt = new Map([...this.sites.keys()].map((v) => [rectKey(v.building.rect), v]));
@@ -661,9 +670,15 @@ export class TownScene extends Phaser.Scene {
       this.progress.set(key, progress);
 
       const ready = (progress + GROUNDWORK) / GROUNDWORK; // the groundwork's own 0 to 1
+      const streets = this.streetJobs.get(key);
+      if (streets && !streets.started && ready >= 0) this.startStreets(key, streets);
       const groundwork = this.groundworks.get(key);
       if (groundwork?.update(ready)) this.endGroundwork(key);
       else if (groundwork) for (const t of groundwork.unlaid(ready)) unlaid.push(t, ...deckAcross(this.map, t)); // a big bridge's whole width
+      if (streets && ready >= 1) { // the streets are all laid: the crew goes
+        this.endSite(key);
+        continue;
+      }
       this.moveCrew(key, dt, progress, groundwork?.job(ready) ?? null);
 
       const view = viewAt.get(key), structure = this.structureSites.get(key);
@@ -794,6 +809,45 @@ export class TownScene extends Phaser.Scene {
     return this.bridgeLevel ?? this.map.levels?.town ?? 0;
   }
 
+  // A district's streets, re-laid at its new level: drawn at it from now, and the cells that changed laid
+  // again by the crew, from the first.
+  private startStreets(key: string, job: { district: number; level: number; started: boolean; extra: Point[] }): void {
+    job.started = true;
+    const shown = this.streetLevels ?? { ...(this.map.levels?.districts ?? {}) };
+    const tiles = streetsChanged(this.map, this.wetAt(), shown, { ...shown, [job.district]: job.level });
+    this.streetLevels = { ...shown, [job.district]: job.level };
+    const plan = this.plans.get(key);
+    if (plan) plan.way = [...new Map([...tiles, ...job.extra].map(p => [`${p.x},${p.y}`, p])).values()];
+    this.redrawRoads();
+  }
+
+  // Draw the streets again, at the levels they show now (the rest of the town stays). Groundwork under
+  // way is set up again on the new pictures.
+  private redrawRoads(): void {
+    if (!hasModernRoads(this, this.map)) return;
+    const gone = new Set<Phaser.GameObjects.GameObject>([...this.roadTiles.values()].flat());
+    for (const key of this.roadTiles.keys()) this.wayTiles.set(key, (this.wayTiles.get(key) ?? []).filter((o) => !gone.has(o)));
+    this.destroyAll([...gone]);
+    this.townObjects = this.townObjects.filter((o) => !gone.has(o));
+    this.streetLamps = [];
+    this.roadTiles = drawModernRoads(this, this.map, this.wetAt(), FLAT_DEPTH, this.streetLamps, this.streetLevels ?? undefined);
+    for (const [key, objects] of this.roadTiles) {
+      this.wayTiles.set(key, [...(this.wayTiles.get(key) ?? []), ...objects]);
+      this.townObjects.push(...objects);
+    }
+    for (const groundwork of this.groundworks.values()) groundwork.destroy();
+    this.groundworks.clear();
+    this.resumeGroundwork();
+    this.farStale = true;
+    this.lastSkip = -Infinity;
+  }
+
+  // Open water at a tile, not filled in: where a bridge carries a street.
+  private wetAt(): (x: number, y: number) => boolean {
+    const terrain = terrainOf(this.map), filled = new Set(this.decor.filled.map((p) => `${p.x},${p.y}`));
+    return (x, y) => terrain.isWater(x, y) && !filled.has(`${x},${y}`);
+  }
+
   private endGroundwork(key: string): void {
     this.groundworks.get(key)?.destroy();
     this.groundworks.delete(key);
@@ -812,6 +866,15 @@ export class TownScene extends Phaser.Scene {
     this.upgrades.delete(key);
     if (key === HARBOUR_SITE) this.harbourBefore = null;
     if (this.bridgeUpgrades.delete(key)) this.buildLink(key, 1);
+    const streets = this.streetJobs.get(key);
+    if (streets) {
+      this.streetJobs.delete(key);
+      // more work while it was laid: up to that too (one called off before it began just goes)
+      if (streets.started && streets.level > (this.streetLevels?.[streets.district] ?? 0)) {
+        this.streetLevels = { ...(this.streetLevels ?? {}), [streets.district]: streets.level };
+        this.redrawRoads();
+      }
+    }
     for (const image of this.lateObjects.get(key) ?? []) if (image.scene) image.setVisible(true);
     this.lateObjects.delete(key);
     const crew = this.crews.get(key);
@@ -860,7 +923,10 @@ export class TownScene extends Phaser.Scene {
         lot: plan.lot,
         felled: plan.felled,
         fills: plan.fills.map((p) => ({ ...p, objects: objects(this.fillTiles, p) })),
-        way: plan.way.map((p) => ({ ...p, bridge: this.decor.bridge.has(`${p.x},${p.y}`), objects: objects(this.wayTiles, p) })),
+        way: plan.way.map((p) => {
+          const c = cellOf(p), kind = this.map.streetUpgrades?.[`${c.x},${c.y}`]?.kind;
+          return { ...p, raised: kind === 'flyover' || kind === 'ramp', bridge: this.decor.bridge.has(`${p.x},${p.y}`), objects: objects(this.wayTiles, p) };
+        }),
       });
       groundwork.update((progress + GROUNDWORK) / GROUNDWORK);
       this.groundworks.set(key, groundwork);
@@ -1260,6 +1326,49 @@ export class TownScene extends Phaser.Scene {
     // for a grander one, the crew rebuilds each, and they keep their old look until it starts.
     const level = map.levels?.town ?? 0, linkKeys = (t: TownMap, l: number) => crossingsOf(t, terrainOf(t), l).filter((c) => c.link).map(crossingKey);
     const watchLinks = map.world.modern && !instant && sameWorld && isReplayTown(this.map) === isReplayTown(map);
+    // Streets (step 8): a district that went up a level keeps its old streets until its crew comes to re-lay them.
+    if (!watchLinks) this.streetLevels = null;
+    else {
+      const shown = this.streetLevels ?? { ...(this.map.levels?.districts ?? {}) }, next = { ...shown };
+      const terrain = terrainOf(map), wet = (x: number, y: number) => terrain.isWater(x, y);
+      let at = this.progress.size > 0 ? Math.min(-GROUNDWORK, ...this.progress.values()) - BUILD_STAGGER : -GROUNDWORK;
+      // New sites can qualify long after level 4, as more streets open.
+      const additions = new Map<number, Point[]>();
+      const add = (d: number, p: Point) => {
+        if (!additions.has(d)) additions.set(d, []);
+        additions.get(d)!.push(p);
+      };
+      const master = planOf(map, terrain);
+      for (const k of Object.keys(map.streetUpgrades ?? {})) {
+        if (this.map.streetUpgrades?.[k]) continue;
+        const [x, y] = tileOf(k);
+        add(master.district[y * master.cols + x]!, cellMiddle({ x, y }));
+      }
+      for (const way of map.roads.slice(this.map.roads.length)) {
+        if (way.connector !== undefined) for (const p of way.points) add(way.connector, cellMiddle(cellOf(p)));
+      }
+      for (const [d, level] of Object.entries(map.levels?.districts ?? {})) {
+        const district = Number(d), key = STREETS_SITE + d;
+        const extra = additions.get(district) ?? [];
+        if (level <= (shown[district] ?? 0) && !extra.length) continue;
+        const job = this.streetJobs.get(key);
+        if (job) {
+          job.level = Math.max(job.level, level);
+          job.extra.push(...extra);
+          continue;
+        }
+        const tiles = [...extra, ...streetsChanged(map, wet, shown, { ...shown, [district]: level })];
+        if (tiles.length === 0) {
+          next[district] = level; // nothing to see: up at once
+          continue;
+        }
+        this.streetJobs.set(key, { district, level, started: false, extra });
+        this.progress.set(key, at);
+        this.plans.set(key, { lot: lotOf({ x: tiles[0]!.x, y: tiles[0]!.y, w: 1, h: 1 }), doorstep: tiles[0]!, felled: [], fills: [], way: [] });
+        at -= BUILD_STAGGER;
+      }
+      this.streetLevels = next;
+    }
     if (!watchLinks) {
       this.bridgeLevel = null;
       this.bridgeTarget = null;
@@ -1309,6 +1418,7 @@ export class TownScene extends Phaser.Scene {
     const present = new Set([...map.buildings, ...map.structures].map((b) => rectKey(b.rect)));
     if (harbourNow) present.add(HARBOUR_SITE);
     if (map.world.modern) for (const key of linkKeys(map, level)) present.add(BRIDGE_SITE + key);
+    if (watchLinks) for (const key of this.streetJobs.keys()) present.add(key);
     for (const key of [...this.progress.keys()]) if (!present.has(key) || instant) this.endSite(key);
 
     this.destroyAll(this.townObjects);
@@ -1456,9 +1566,11 @@ export class TownScene extends Phaser.Scene {
     const wet = (x: number, y: number) => terrain.isWater(x, y) && !filled.has(`${x},${y}`);
     const crossings = crossingsOf(this.map, terrain, this.linkLevel()); // a modern town's bridges
     // A modern town's streets are City Kit road pieces and paved footpaths (client/modernRoads.ts).
+    this.streetLamps = [];
     this.wayTiles = hasModernRoads(this, this.map)
-      ? drawModernRoads(this, this.map, wet, FLAT_DEPTH)
+      ? drawModernRoads(this, this.map, wet, FLAT_DEPTH, this.streetLamps, this.streetLevels ?? undefined)
       : drawWays(this, { roads: roadsOffDecks(roadsOnLand(this.map), crossings), paths: this.map.paths }, wet, FLAT_DEPTH);
+    this.roadTiles = new Map(this.wayTiles); // the streets' own, for redrawRoads()
     this.bigBridges = drawBigBridges(this, this.map, terrain, FLAT_DEPTH);
     this.modernBridges = drawModernBridges(this, crossings, terrain, this.map, FLAT_DEPTH);
     for (const view of [this.bigBridges, this.modernBridges]) {

@@ -66,9 +66,21 @@ What no kit has is made in the same style:
 
 | File | Makes |
 |---|---|
-| `scripts/render/made.ts` | farm buildings (barns, silos, grain silos, greenhouses, a livestock shed, hay bales, fields at four stages), buses, the sports pitch, a container crane (portal and boom; its moving parts are drawn in code), and the structures and landmarks no kit has (bus stop, playground, fountain, monument, radio mast, stadium, TV tower, botanic garden), from simple shapes in the kits' colours; used as kit `made` |
+| `scripts/render/made.ts` | farm buildings (barns, silos, grain silos, greenhouses, a livestock shed, hay bales, fields at four stages), buses, the sports pitch, a container crane (portal and boom; its moving parts are drawn in code), and the structures and landmarks no kit has (bus stop, playground, fountain, monument, radio mast, stadium, TV tower, botanic garden), gravel streets in the City Kit's road shapes (straight, bend, T, crossroads, rounded end) and a join piece where gravel meets the kit's asphalt (a worn edge, ramped pavements; turned round it goes the other way), from simple shapes in the kits' colours; used as kit `made` |
 | `scripts/render/people.ts` | faces: the kit's eyes and mouth are small dark shapes in front of the head; `setFace()` takes them off and puts on one of 8 expressions (neutral, focused, determined, happy, frustrated, worried, expectant, sleepy), on the head's bone. Characters with a visor or no such shapes keep their own face |
 | `scripts/render/people.ts` | moves the kit lacks (read, type, hand up, cheer, sleep): a kit animation as the base (`MOVE_BASE`), then some of the 7 joints set by hand (`pose()`), with props such as the book | `--only <section>` renders one section again. Nothing it makes is in git yet.
+
+On the parts sheet, the flyover in "Junctions, avenues and flyovers" uses `road-slant-high`.
+Its high end faces east at turn 0. For a north-south deck, turn the north ramp 3 times and the
+south ramp once. The deck base sits half a road unit above ground, flush with the pillar tops.
+
+The "Level 4 main roads and junctions" sheet (`npm run render -- --only avenues`) shows
+`made-avenue`, its two transitions and `made-mini-roundabout`. At turn 0 the compact avenue
+runs west to east. The merge widens from ordinary asphalt to four lanes, and the split
+from four lanes to two parallel kit roads, half a cell either side of the centre.
+Both transitions reverse with a half-turn. This section renders all four turns, including
+the kit roundabout, high slope and wide pillar. Run `node scripts/copy-rendered.ts` afterwards
+to copy the pictures and their origins for the town.
 
 ### Rendered pictures the town uses (`scripts/copy-rendered.ts`)
 
@@ -81,7 +93,14 @@ ground origin). They're drawn at half size (`SHARP`). So far:
 | `kenney/cars` | `cars-van`, `cars-delivery`, `cars-delivery-flat` (Car Kit) | the outside road's trucks and the depot's parked van (`client/trucks.ts`, `client/depot.ts`) |
 | `kenney/cars` | `cars-tractor` | a farm's extras at level 2 |
 | `kenney/suburban`, `kenney/commercial`, `kenney/industrial`, `kenney/made` | every building and extra a modern town uses (`allModernPictures()` in `shared/modernLooks.ts`) | `client/modernBuildings.ts` |
-| `kenney/roads` | straight, bend, T junction, crossroads, rounded end | `client/modernRoads.ts` |
+| `kenney/roads` | straight, bend, T junction, crossroads, rounded end; the junctions with stop lines (`-line`) and zebra crossings (`-path`); the stop sign, square and curved street lights, the traffic light (`STREET_PICTURES` in `shared/modernRoads.ts`) | `client/modernRoads.ts` |
+| `kenney/made` | gravel streets in the same five shapes and the gravel-asphalt join (`made-gravel-*`) | `client/modernRoads.ts` |
+
+How the street pieces stand (read from the pictures; on screen N is the diamond's upper-right edge, E lower-right,
+S lower-left, W upper-left): a street light's arm leans N at turn 0, W at 1, S at 2, E at 3 (`LIGHT_TURN`); a stop
+sign shows its red face at turns 1 and 2 (it's drawn at 1). The gravel pieces open to the same sides as the kit's
+(+x E, -x W, +z S, -z N), and the join has its asphalt E at turn 0. The parts sheet's section "Gravel streets"
+(`node scripts/render-models.ts --only gravel`) shows them alone and put together.
 | `kenney/ships` | 9 of the Watercraft Kit's boats and ships (`MODERN_SHIPS` in `shared/modernLooks.ts`), each at 8 turns: the 4 usual and `-h0` to `-h3`, an eighth past each (rendered with `eighth: 1`) | a modern harbour's ships and ships at sea (`client/ships.ts`, `client/vessel.ts`) |
 
 They're rendered by the sheet's `buildings` section (`node scripts/render-models.ts --only buildings`), which

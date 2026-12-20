@@ -169,7 +169,59 @@ Each road cell (3 by 3 tiles) the town has built gets a City Kit road piece, pic
 its street goes out of: a rounded dead end, straight on, a bend, a T junction or a crossroads
 (`pieceFor`). Two cells are linked where a road in `map.roads` steps from one into the other. Cells
 on water are left to the bridges. Footpaths from doors and gates are paved strips. Nothing wild
-grows on a street cell (`shared/decor.ts`). Pavements, lights and roundabouts come later, with road upgrades.
+grows on a street cell (`shared/decor.ts`).
+
+**Streets upgrade with their district** (`streetsOf()` in `shared/modernRoads.ts`). Each street cell takes
+the level of its district (`map.levels.districts`; a cell between districts takes the first one next to it),
+up to its character's top (`STREET_TOP`: farmland 1, village 2, the rest 4):
+
+| Level | Streets | Junctions |
+|---|---|---|
+| 0 | gravel (`made-gravel-*`, `scripts/render/made.ts`) | plain gravel |
+| 1 | the kit's asphalt, kerbs and pavements | stop lines (`-line`), a stop sign on a corner |
+| 2 | a street light every other cell (every cell on a main road) | zebra crossings (`-path`) |
+| 3 | a street light on every cell, alternating sides | traffic lights at crossroads, stop signs at T junctions |
+| 4 | two lanes each way on suitable main roads | busy crossroads can earn roundabouts or flyovers, others keep level 3 controls |
+
+The outside road and the bridges are paved from the start. Where gravel meets asphalt there's a join piece
+(`made-gravel-join`: gravel one side, the kit's asphalt the other): on the gravel cell if it runs straight on
+into gravel, else on the asphalt cell if that runs straight on into asphalt; where neither can, the gravel
+cell is paved too, so there's never a hard cut (the user's rule). Main roads get curved lamps, streets square ones.
+
+On the page (`client/townScene.ts`), a district that goes up a level keeps its old streets until its crew
+comes (`streetLevels`, a site `streets:<district>`); then the cells whose look changed (`streetsChanged()`
+in `client/modernRoads.ts`) are re-laid by the groundwork, from the first, signs and lights with them.
+
+After dark, square and curved lamps cast a warm halo at the bulb and a soft pool towards the middle
+of the road. Each glow follows its post's position and visibility during construction. The glows stay
+live when the distant view is cached, so the clock and N key still control them.
+
+### Permanent level 4 streets
+
+The server checks the plan on opening, growth and level changes (`withAvenues` in
+`server/town/avenues.ts`). It adds decisions by cell to `map.streetUpgrades`. A busier
+crossing later can earn its own upgrade without moving an earlier one. Version 2 saves
+without this field keep their layout. Replays use the saved pieces when their district reaches 4.
+
+- A straight run needs at least three eligible main-road cells in one district. The first
+  and last taper to two lanes total. Short blocks, future side streets, bends, water and
+  gravel joins keep their existing pieces. With another three clear cells inside the run,
+  two tapers spread the road into paired carriageways. Both verges must be free of buildings,
+  reserved plots, streets, paths, hills and water.
+- Until traffic arrives, a crossing's score counts main branches, up to twelve nearby path
+  ends within five cells (one point per six), and a fraction fixed by the world seed and
+  coordinates. At least two main branches and three points qualify. Higher scores get
+  first pick. Leave three cells clear around special junctions. There is no quota.
+- From 3.6 points, a through main road can pass over another main road or a busy through
+  street. Both ramps must be straight and clear of door paths. The two roads must also
+  connect around the crossing within nine cell steps. The crew can finish that route on
+  dry planned roads in the same district (`Way.connector`). Groundwork lays surface roads
+  before ramps and decks. The raised road uses the kit's slopes, four pillars and a deck.
+- Other qualifying sites use the kit roundabout if its four approach cells are straight and
+  the corners are clear. The kit picture covers all four arms. Otherwise a mini-roundabout
+  stays within the crossing. Neither type has a traffic light.
+
+These are street layouts. Vehicle routing through the junctions is future work.
 
 ## Work and levels (`shared/work.ts`)
 
@@ -180,7 +232,7 @@ town (`map.work`), and puts the levels on the map for the page.
 | Work | Counted from | Gives the level of |
 |---|---|---|
 | per folder | each edit (or write) of a file in it | its building (`building.level`) |
-| per district (modern towns) | the work of the buildings standing in it | the district (`map.levels.districts`), for its roads and public places later |
+| per district (modern towns) | the highest level earned by the buildings standing in it, kept after demolition | the district (`map.levels.districts`), for its streets |
 | the whole project | every edit | `map.levels.town`: the bridges and the next island, later |
 | the whole project and outside trips | every edit, and each web research or install as `TRIP_WORK` edits | `map.levels.harbour`, later |
 

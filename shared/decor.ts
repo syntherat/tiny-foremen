@@ -103,6 +103,15 @@ export function decorate(map: TownMap): Decor {
     road.has(key(x + 1, y)) || road.has(key(x - 1, y)) || road.has(key(x, y + 1)) || road.has(key(x, y - 1));
   // A modern town's streets are a whole road cell wide (client/modernRoads.ts): nothing wild on them.
   const streetCells = new Set(map.world.modern ? map.roads.flatMap((way) => way.points.map((p) => `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`)) : []);
+  // Paired carriageways and full roundabouts extend beyond the road centre cells.
+  for (const [k, { kind, turn }] of Object.entries(map.streetUpgrades ?? {})) {
+    const [x, y] = k.split(',').map(Number) as [number, number];
+    if (kind === 'roundabout') {
+      for (const i of [-1, 1]) for (const j of [-1, 1]) streetCells.add(key(x + i, y + j));
+    } else if (kind === 'divided' || kind === 'split') {
+      for (const side of [-1, 1]) streetCells.add(key(x + (turn % 2 ? side : 0), y + (turn % 2 ? 0 : side)));
+    }
+  }
   const onStreet = (x: number, y: number) => streetCells.has(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`);
   const wilds = wildsOf(terrain).filter((w) =>
     !inLot(w.x, w.y) && !onStreet(w.x, w.y) && !onWay(w.x, w.y) && !decks.has(key(w.x, w.y)) && !inHarbour(w.x, w.y) && !(BLOCKS_WALKING.has(w.kind) && besideRoad(w.x, w.y)));

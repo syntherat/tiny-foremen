@@ -25,6 +25,7 @@ import { watchProject } from './town/watch.ts';
 import type { WorldEvent } from '../shared/events.ts';
 import { PlanBook } from '../shared/plan.ts';
 import { countWork, levelsChanged, noWork, withLevels as levelsOnly, workWithout, type Work } from '../shared/work.ts';
+import { withAvenues } from './town/avenues.ts';
 import { withHarbour } from './town/planned.ts';
 
 // The levels, and the harbour if they've earned it (a modern town's agents build it then).
@@ -57,7 +58,8 @@ export class Project {
     this.folder = folder;
     this.onEvent = onEvent;
     const town = openTown(folder, () => scanProject(folder));
-    this.town = withLevels(town, town.work ?? noWork());
+    this.town = withAvenues(withLevels(town, town.work ?? noWork()));
+    if (this.town.streetUpgrades !== town.streetUpgrades) saveTown(this.town);
     this.stopWatching = watchProject(folder, () => this.rescan());
     this.player = new Player({
       deliver: (hook) => this.deliverReplayed(hook),
@@ -93,7 +95,7 @@ export class Project {
 
   // The map the pages see: the real town, or the replay's.
   shownMap(): TownMap {
-    return this.rebuilding ? withLevels(townWith(this.town, this.rebuilding.shown), this.rebuilding.work) : this.town;
+    return this.rebuilding ? withHarbour(levelsOnly(townWith(this.town, this.rebuilding.shown), this.rebuilding.work, true)) : this.town;
   }
 
   // A page starts listening: catch it up first.
@@ -121,6 +123,7 @@ export class Project {
     if (!work) return;
     const before = this.town;
     this.town = withLevels(before, work);
+    if (before.levels !== this.town.levels) this.town = withAvenues(this.town);
     if (levelsChanged(before, this.town) && !this.rebuilding) broadcastMap(this.folder, this.town);
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
@@ -153,6 +156,7 @@ export class Project {
     }
     grown = withLevels(grown, this.town.work ?? noWork()); // new buildings get the level their folder's work gives
     if (grown === this.town) return;
+    grown = withAvenues(grown);
     const added = grown.fileCount - this.town.fileCount;
     console.log(`${grown.name}: ${grown.fileCount} files (${added >= 0 ? '+' : ''}${added}), ${grown.buildings.length} buildings`);
     this.town = grown;

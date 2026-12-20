@@ -76,7 +76,7 @@ export function workWithout(a: Work, b: Work): Work {
 
 // The town with this work, and the levels it gives: on each building (`level`) and in `levels`.
 // The same town back if nothing changed, so callers can tell whether to send it again.
-export function withLevels(town: TownMap, work: Work): TownMap {
+export function withLevels(town: TownMap, work: Work, replay = false): TownMap {
   const buildings = town.buildings.map((b) => {
     const level = levelFor(work.folders[b.folder] ?? 0, BUILDING_STEPS);
     return (b.level ?? 0) === level ? b : { ...b, level };
@@ -86,6 +86,11 @@ export function withLevels(town: TownMap, work: Work): TownMap {
     town: levelFor(work.total, TOWN_STEPS),
     harbour: levelFor(work.total + TRIP_WORK * work.trips, TOWN_STEPS),
   };
+  // Clearing a building cannot unbuild the district's streets. Replays count
+  // from the earlier work instead, without modifying the saved town.
+  if (!replay) for (const [id, level] of Object.entries(town.levels?.districts ?? {})) {
+    levels.districts[+id] = Math.max(levels.districts[+id] ?? 0, level);
+  }
   const same = buildings.every((b, i) => b === town.buildings[i]) && JSON.stringify(levels) === JSON.stringify(town.levels ?? null);
   if (same && JSON.stringify(work) === JSON.stringify(town.work ?? null)) return town;
   return { ...town, buildings: same ? town.buildings : buildings, levels: same ? town.levels : levels, work };
