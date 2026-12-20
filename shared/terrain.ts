@@ -30,7 +30,9 @@ export type Isle = { seed: number; cx: number; cy: number; radius: number };
 // The first island, and those the town has spread to since (server/town/isles.ts), in
 // the order they were opened. They share its biome. New ones only ever rise out of
 // open sea, so the land that was there stays as it was.
-export type World = Isle & { isles?: Isle[] };
+// `modern`: a modern world (shared/worldShape.ts), big from the start, with gentler land:
+// fewer hills, so there's room for towns and farms.
+export type World = Isle & { isles?: Isle[]; modern?: boolean };
 
 export function islesOf(world: World): Isle[] {
   return [world, ...(world.isles ?? [])];
@@ -61,6 +63,7 @@ const WETNESS: Record<Wetness, { share: number; lakes: number; river: number }> 
 };
 
 export const MAX_HEIGHT = 72; // pixels, the tallest peak
+const MODERN_FLATTER = 0.7; // a modern world's hills, less of them (a lower `hills` raises the bar for a hill)
 const OPEN_CENTRE = 9; // tiles round the centre kept flat and dry, for the first buildings
 const RIVER = 0.04; // how wide rivers run
 export const COAST_WOBBLE = 1.27; // the furthest headland, in island radiuses (see coastAt)
@@ -79,9 +82,11 @@ export class Terrain {
     this.biome = biomeOf(world);
     this.wetness = wetnessOf(world);
     const isles = islesOf(world).map((isle) => {
-      const wetness = WETNESS[wetnessOf(isle)];
+      const wet = wetnessOf(isle);
+      const wetness = WETNESS[world.modern && wet === 'watery' ? 'medium' : wet]; // a modern world: room to build
       return { ...isle, wetland: { ...wetness, hasRiver: noise(isle.seed, 13, 1) < wetness.river } };
     });
+    const climate = world.modern ? { ...CLIMATE[this.biome], hills: CLIMATE[this.biome].hills - MODERN_FLATTER } : CLIMATE[this.biome];
     this.width = width;
     this.height = height;
     this.wet = new Float32Array((width + 1) * (height + 1));
@@ -89,7 +94,7 @@ export class Terrain {
     for (let y = 0; y <= height; y++) {
       for (let x = 0; x <= width; x++) {
         const isle = isles.length === 1 ? isles[0]! : nearestIsle(isles, x, y);
-        const { water, height: up } = cornerAt(isle, CLIMATE[this.biome], isle.wetland, x - isle.cx, y - isle.cy);
+        const { water, height: up } = cornerAt(isle, climate, isle.wetland, x - isle.cx, y - isle.cy);
         this.wet[y * (width + 1) + x] = water;
         this.up[y * (width + 1) + x] = up;
       }
@@ -146,7 +151,7 @@ const recent: Terrain[] = [];
 export function terrainOf(map: { world: World; width: number; height: number }): Terrain {
   const { world: w, width, height } = map;
   const found = recent.find((t) => t.width === width && t.height === height && t.world.seed === w.seed
-    && t.world.cx === w.cx && t.world.cy === w.cy && t.world.radius === w.radius && sameIsles(t.world.isles, w.isles));
+    && t.world.cx === w.cx && t.world.cy === w.cy && t.world.radius === w.radius && t.world.modern === w.modern && sameIsles(t.world.isles, w.isles));
   if (found) return found;
   const terrain = new Terrain(w, width, height);
   recent.unshift(terrain);
