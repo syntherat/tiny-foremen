@@ -82,7 +82,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
   server: the session's whole to-do list, see `shared/plan.ts`), `ok` (on done:
   false if the tool call failed).
 - `TownMap` (`shared/town.ts`): size, `buildings` (folder, rect, door, desks,
-  optional `planned` in replays), the three yards (`testingGround`,
+  optional `planned` in replays, `level`), `work` and `levels` (see `town.md`, "Work and levels"), the three yards (`testingGround`,
   `farmland`, `pasture`), `world` (the islands' seeds, centres, radiuses), `bridges` between them, `harbour` (its design), `ports` (harbours of islands without a bridge), `ferries`, `gate`, `roads` and `paths` (chains of tiles), `structures`, `cleared` lots, file count.
 - `ReplayStatus`, `ReplayControl`, `ReplayJump` (`shared/replay.ts`).
 - `ProjectInfo` (`shared/town.ts`): `folder`, `name`, `workers` (in its town now).
@@ -120,6 +120,11 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `shared/kinds.ts` | file kinds and building kinds |
 | `shared/decor.ts` | way tiles, bridges, filled land, wild plants, props, worked out from the map |
 | `shared/terrain.ts`, `wilds.ts`, `route.ts`, `curve.ts`, `noise.ts` | the natural island, and ways over it (see `world.md`) |
+| `shared/worldShape.ts`, `shared/masterPlan.ts` | modern worlds: their islands, and the plan of districts, roads and plots (see `world.md`, "Modern worlds") |
+| `server/town/planned.ts` | lays out and grows a town on its master plan, with the outside road and the depot (see `town.md`, "Modern towns") |
+| `shared/modernBridges.ts` | where a modern town's roads cross water, and the kind of bridge for each (see `world.md`, "Modern bridges") |
+| `shared/outside.ts` | the trucks' route from the depot, over the outside road, off the map (see `workers.md`) |
+| `shared/work.ts` | work counted from events, and the levels it gives buildings, districts, the town and the harbour (see `town.md`) |
 | `shared/grid.ts` | walkable tiles, cheapest paths (A*, keeps to the ways) |
 | `shared/walk.ts` | the smooth line a worker walks along its path, and which way it faces |
 | `shared/daylight.ts` | the clock to the light: tint, phase, window glow |
@@ -140,6 +145,10 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `client/buildings.ts`, `client/construction.ts`, `client/farm.ts` | buildings, building them, the farm yards |
 | `client/looks.ts` | what each building looks like: by kind, quarter of the town, land and name |
 | `client/bigBridges.ts` | the bridges between islands, and opening them for ships (`Gates`) |
+| `client/modernBridges.ts` | a modern town's bridges: suspension, cable-stayed, arches, trusses, girders, viaducts |
+| `client/trucks.ts`, `client/depot.ts` | the outside road's trucks for research and installs; the depot they go from |
+| `shared/modernLooks.ts`, `client/modernBuildings.ts` | a modern town's buildings: which City Kit picture by kind, district and level, and drawing it (see `town.md`) |
+| `shared/modernRoads.ts`, `client/modernRoads.ts` | a modern town's streets: a road piece per road cell, paved footpaths (see `town.md`) |
 | `client/rovers.ts` | ships that roam the open sea |
 | `client/ferries.ts` | the ferries to islands without a bridge, and who's aboard |
 | `client/vessel.ts` | a ship that sails in any direction: steering and drawing, for both of those |
@@ -154,6 +163,9 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `scripts/demo.ts` | fakes a Claude session (same JSON as real hooks) |
 | `scripts/build.ts`, `tsconfig.build.json` | builds the npm package's files into `dist/` |
 | `scripts/copy-art.ts` | copies the art pieces used out of the downloaded packs |
+| `scripts/copy-rendered.ts` | copies the rendered pictures the page uses (the trucks) into `client/public/art/kenney/` |
+| `scripts/render-models.ts`, `scripts/render/` | renders the modern 3D kits into isometric pictures and the parts sheet (`npm run render`, see [art.md](art.md)) |
+| `scripts/render-plans.ts`, `scripts/render/planView.ts` | draws modern worlds and their master plans from above (`npm run plans`, see [world.md](world.md), "Modern worlds") |
 | `hooks/claude-settings.json` | the hooks to merge into `~/.claude/settings.json` |
 
 ## Running

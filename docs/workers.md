@@ -11,7 +11,7 @@
 | `PreToolUse` Bash, a test command | test | goes to the testing ground (🧪) |
 | `PreToolUse` Bash, a build | build | goes to the pasture, tends the animals (🐑) |
 | `PreToolUse` Bash, an install | install | a ship brings the packages: waits on the pier beside it (⚓) |
-| `PreToolUse` WebSearch, WebFetch | research | a small boat brings the page: waits on the pier beside it (⚓) |
+| `PreToolUse` WebSearch, WebFetch | research | a small boat brings the page: waits on the pier beside it (⚓); in a modern town with no harbour yet, a van goes out on the outside road and it waits at the depot (🚚) |
 | `PreToolUse` TodoWrite, TaskCreate, TaskUpdate, `update_plan` | plan | goes to the farmland and sows its to-do list (🌱) |
 | `PreToolUse` Bash, anything else | run | types it where it stands (⌨️) |
 | `PostToolUse` / `PostToolUseFailure` | done (`ok` true / false) | finishes; a failure shows ❌ |
@@ -26,6 +26,33 @@ pytest, `npm test`, `go test`...; installs: `npm install`, `pnpm add`, `pip inst
 picks its ship (`installSize()`): named packages, fewer than three, are medium;
 a whole install (`npm install`, `npm ci`, `pip install -r ...`) or three or more
 names is large. A web search or fetch is small.
+
+## Modern towns
+
+- Buildings are solid: for a file, a worker goes to its building's doorstep (`doorstepOf()` in
+  `shared/town.ts`), or the tiles beside it, and doesn't go in. The walking grid blocks the whole building.
+- Workers arrive at and leave from the stop on the hall's street (the map's gate).
+- There's no harbour until the agents build it (`harbourOf()` gives none for a modern map
+  without `harbour`), so no ships come in for work: installs and web research go by road (below).
+
+## The outside road's trucks (`client/trucks.ts`, `shared/outside.ts`)
+
+Until a modern town has its harbour, what comes from outside comes by road.
+
+- The worker walks to the depot (`map.depot`, see [town.md](town.md), "Modern towns") and waits
+  beside its gate (`Targets.atDepot()`: the tiles either side of it, not in the gateway), with 🚚 in its bubble.
+- A truck leaves the gate the moment the job starts: a van for a search or fetch, a box truck for
+  a few packages, a flatbed for a whole install (the same sizes as the ships). `truckRoute()`:
+  out of the gate, down the depot's path, along the streets (breadth first) to the outside road,
+  over its bridge, and 16 tiles past the map's edge, where it fades out.
+- It stays away while the job runs (at least 1.5 s), then drives back on the other side of the
+  road. At the gate a crate hops to its worker if it's still waiting, and the truck drives into
+  the yard. A worker's next job sends a new truck; the old one comes back on its own.
+- 9 tiles a second, up to speed in 1.2 s, slowing for the last stretch home. Each page has its
+  own trucks: nothing is stored. A replay jumping ahead puts the truck straight out of sight.
+- The pictures are Kenney's Car Kit, rendered (see [art.md](art.md)); the right one of four
+  turns for the way it heads.
+- The roaming ships keep clear of the bridge's part past the map's edge (`shared/seaLanes.ts`).
 
 ## The harbour (`shared/harbour.ts`, `client/harbour.ts`, `client/ships.ts`)
 

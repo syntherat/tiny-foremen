@@ -14,8 +14,8 @@ computer, in a browser tab.
 
 > [!NOTE]
 > **This is a very early version.** We're still exploring ideas and designs, so expect things to change.
-> Some of it doesn't fit together yet: medieval castles stand next to a modern container port, for
-> example. We know, and we'll keep working on it.
+> Some of it doesn't fit together yet: the towns are going modern step by step, so modern houses and
+> streets stand next to older-looking yards and landmarks, for example. We know, and we'll keep working on it.
 >
 > Spotted something that looks off or out of place?
 > [Open an issue](https://github.com/syntherat/tiny-foremen/issues/new/choose) to tell us, or fix it
@@ -51,15 +51,16 @@ uninstalling and troubleshooting.
 |---|---|
 | a session starts | the lead walks in, wearing a crown |
 | a subagent starts | a helper joins it, with a hat for its type |
-| read or edit a file | walk to its desk, and read 📖 or build 🔨 |
+| read or edit a file | walk to its building's door, and read 📖 or build 🔨 |
 | run tests | the testing ground, which flashes green or red 🧪 |
 | run a build | the pasture, tending the animals 🐑 |
-| search the web or install packages | a ship comes in to the harbour ⚓ |
+| search the web or install packages | a ship comes in to the harbour ⚓ (in the new modern towns, there's no harbour yet: a truck drives out over the bridge and back, and the worker waits at the depot 🚚) |
 | write a to-do list | crops on the farmland, ripe when done 🌱 |
 | any other command | typed where the worker stands ⌨️ |
 | ask for your permission | a hand goes up and a bell chimes ✋ |
 | the turn ends | the lead rests 💤 |
-| new files and folders | new desks, and buildings that go up stage by stage |
+| new files and folders | buildings that go up stage by stage, on plots along planned streets |
+| lots of edits in a folder | its building goes up a level ★, and the crew builds the upgrade: a house becomes a shop or an office block, a farm gets silos and solar panels |
 
 ![The lead in its crown by the server building, with lines to its two helpers](docs/images/workers.jpg)
 
@@ -68,7 +69,8 @@ There's more to find:
 - **A map of all your projects**, each an island on one sea. Click one to travel there.
 - **Replays**: play back a saved session, with pause, step, speed and a timeline.
 - **Day, night and weather**: the light follows your clock, and failing tests bring rain.
-- **Towns that last**: what's built never moves, also after a restart. Full islands spread to new ones.
+- **Towns that last**: what's built never moves, also after a restart.
+- **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets are asphalt with kerbs. Towns saved by an older version are laid out afresh once. Harbours, bridges, traffic and modern landmarks are still to come.
 
 ## Controls
 
@@ -113,6 +115,8 @@ The code is [MIT](LICENSE). The art keeps its own licences:
 |---|---|---|
 | [Isometric Miniature Dungeon](https://kenney.nl/assets/isometric-miniature-dungeon), [Library](https://kenney.nl/assets/isometric-miniature-library), [Farm](https://kenney.nl/assets/isometric-miniature-farm) | [Kenney](https://kenney.nl) | CC0 |
 | [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
+| [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
+| [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [Free isometric plants-pack](https://opengameart.org/content/free-isometric-plants-pack) | rubberduck | CC0 |
 | [Isometric Trees](https://opengameart.org/content/isometric-trees) | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 

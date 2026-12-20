@@ -35,6 +35,12 @@ buildings go up. Buildings carry their final kind and size (`planned`), so a
 half-built one never changes type. The real town returns when the replay ends
 or stops. Live file changes during a replay are held until then.
 
+Work and levels (`shared/work.ts`) are counted again along the timeline: when the replay
+starts, the session's own work is taken off the town's (`workWithout`), and each replayed
+edit counts again, so buildings go up a level when the replay reaches the edit that did it
+(the crew builds the upgrade). A jump counts the work up to that point. Work counted in a
+replay never goes into the real town's.
+
 ## The controls (`client/replay.ts`)
 
 "Replay a session..." lists the sessions with their length and tool calls;

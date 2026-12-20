@@ -166,3 +166,85 @@ This project (11 buildings): about 2 ms.
 - The far view's picture is still: a roof made see-through by a worker inside shows as it was
   when the picture was made, until the next change.
 - Things right behind a tall hill are partly hidden by it.
+
+## Modern worlds
+
+Every town is now built on a modern world, big from the start and planned like a real
+place (the town on it: [town.md](town.md), "Modern towns").
+
+### Shapes (`shared/worldShape.ts`)
+
+`modernWorld(seed)` gives a `World` (with `modern: true`) and the map's size. The seed picks a shape:
+
+| Shape | Share | Islands (radius in tiles) |
+|---|---|---|
+| one big | 25% | 140 |
+| big and small | 25% | 122, 64 |
+| two medium | 20% | 104, 96 |
+| several medium | 15% | 84, 78, 72, 66 |
+| big and a chain | 15% | 112, 48, 42, 36 |
+
+- The first island is home: the town starts at its middle. The others are placed round it (a
+  chain goes on from the last), 12 to 30 tiles of open sea from every other coast
+  (`clearOfAll()` checks every point near enough to matter), as compact as they'll go.
+- The map is moved so it starts at 0, with 12 tiles of sea beyond the furthest headland.
+  About 380 by 380 tiles for one big island, up to about 540 a side.
+- `modern` makes the land gentler: `Terrain` takes 0.7 off the biome's `hills`, so there are far
+  fewer hills, and no island is wetter than "medium" (fewer lakes; rivers stay).
+
+### The master plan (`shared/masterPlan.ts`)
+
+`masterPlan(world, terrain)` draws the whole plan; `planOf(map, terrain)` keeps the last few. It also gives each cell's island (`isle`). Like the land it's worked
+out the same way every time, so nothing is stored. It works on cells of 3 by 3 tiles: one
+cell is one road piece of the kits (`TILES_PER_UNIT` in `scripts/render/scene.ts`).
+
+| Step | How |
+|---|---|
+| Districts | seeds about 11 cells apart over the flat land, the start first; every buildable cell joins the nearest seed it can reach on its island, so hills and lakes make district edges |
+| Character | the world's flavour (`flavourOf()`: mixed 60%, rural 20%, metro 10%, scattered 10%) and how far a district is from the start. Mixed: city at the start (and every district within 16 cells), suburbs next, then villages and suburbs, then farmland with villages. One industrial estate (two in metro), mid-way out, by the coast if it can be. Other islands: a village or suburb core, farms and villages. A mixed world always has farms |
+| Main roads | a tree joining the districts' seeds, nearest first, found over the land (straight runs preferred, never hills; at most 5 cells of lake or river bridged, or 11 if nothing shorter will do) |
+| Bridge sites | each other island joined by the shortest straight crossing (3 to 11 cells of water) to one already joined; one that can't be is left for a ferry (`ferried`) |
+| Outside road | straight out from the home island to the nearest map edge, over open sea (to the mainland, off the map), joined to the main roads: the best such place that can be joined (a bit of coast cut off by hills would leave the town with no roads at all) |
+| Harbour site | 10 by 4 cells on the home island's coast, open sea in front, about 25 cells from the start; kept free of streets and plots |
+| Streets | a lattice per district by character, some stretches left out: city every 3 cells (blocks), industrial every 4, suburb every 4 (30% left out), village every 5 (half), farm lanes every 9 (half). Roads that don't join the outside road (or, on a ferried island, its main roads) are taken out |
+| Plots | along every road, on one district's flat land, their whole front on the road: city, suburb and village 2 by 2 cells, industrial 3 by 3, farmyards 4 by 4. Each has the side it faces (`front`) |
+
+About 300 to 400 plots a world, in about 50 ms.
+
+`npm run plans` (`scripts/render-plans.ts`) draws eight worlds from above into
+`assets/rendered/plans/` and `plans.html`: districts coloured by character, roads, plots with
+their front, bridge sites, the outside road, the harbour's site and the start.
+`--seeds 1,2,3` or `--project <folder>` draws others.
+
+
+### Modern bridges (`shared/modernBridges.ts`, `client/modernBridges.ts`)
+
+Where a modern town's roads cross water in a straight line, a modern bridge carries them (a bend
+over water keeps the plank bridge of `client/ways.ts`). `crossingsOf(map, terrain)` finds them;
+nothing is stored. The kind, length of the main span, towers and paint come from where the
+crossing is, so every world has its own.
+
+| Crossing | Bridge |
+|---|---|
+| the outside road (the big one) | a main span over the middle of the water, concrete viaducts either side, out past the map's edge (`BEYOND`, 16 tiles) where it fades into the haze; 2.6 tiles wide, four lanes, street lights, red lights on its towers at night |
+| a street over a river or lake (small) | one kind end to end, 1.6 tiles wide |
+
+| Kind | What | Picked for |
+|---|---|---|
+| `suspension` | two portal towers, main cables, hangers, anchorages | the outside road, 18 or more tiles of water |
+| `stayed` | cables fanned straight from towers (`h`, `a`, or one `mast` on a small one) | the outside road; small ones from 9 tiles |
+| `tiedArch` | steel arches either side over the road, hangers, braces across | both, from 5 tiles |
+| `truss` | steel trusses either side, a zigzag between two chords, pier to pier | both, from 5 tiles |
+| `boxGirder` | a deep painted steel box on a few big piers (the whole crossing) | the outside road |
+| `viaduct` | a concrete deck on pairs of columns | the outside road's approaches |
+| `deckArch` | a concrete arch under the deck, thin columns up to it | small, up to 14 tiles |
+| `beam` | low concrete beams on wall piers | small (always under 4 tiles) |
+
+Steel is painted one of seven colours (`PAINTS`). Where the deck meets land there's a concrete
+abutment. The trucks drive the big one in their lanes; the big one never gets a middle mast.
+
+Drawing: places are (a, c, z), tiles along the line, tiles across (+ faces you), pixels up. Each
+tile of the line gets its own pieces in layers: what's under the deck and the deck itself lie
+flat (behind everything standing), the far side is behind a truck on the deck and the near side
+in front. Long things (cables, chords, arches) are cut tile by tile. The pieces are filed under
+their tile like the old bridges', so the groundwork lays them bit by bit.

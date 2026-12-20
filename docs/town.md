@@ -1,5 +1,28 @@
 # The town
 
+## Modern towns (`server/town/planned.ts`)
+
+Every town is now built on its world's master plan (see [world.md](world.md), "Modern worlds").
+The older layout below is still in the code and its tests, but no new town uses it.
+
+| What | How |
+|---|---|
+| The world | `modernWorld(seedOf(project))`: big from the start, its islands not joined |
+| The hall | the plot nearest the plan's start (a city plot if there's one), kept for the hall even while the root has no files |
+| The gate | the stop where workers arrive and leave: the middle of the road cell in front of the hall's plot |
+| A folder | takes the best free plot on the home island: nearest its parent folder's building (or the hall), plus 45 if the plot's character doesn't suit it (`wanted()`: big folders want city or industry, data want industry or farms, scripts and tests want industry, suburb or city) |
+| Its building | fills the plot but a ring of lawn; solid (`solid`), its door in the middle of the side facing the street (`front`); `desks` only lists its files, all at its middle |
+| Streets | built when a plot is taken: from the road cell in front of it, along the plan's roads, to the nearest street already built (breadth first; over bridges on water too). A street runs through the cells' middle tiles |
+| Paths | from the doorstep straight out to the street, then along it to the front cell's middle |
+| Yards | each on a free plot facing south (gates are at the bottom), one tile in. The testing ground nearest the hall; the farm yards on big plots (industrial or farm), on a farm if that's at most 50 tiles further |
+| The outside road | after the yards: the plan's outside road is built from where it leaves the home island, joined to the streets, straight out over its bridge to the map's edge (`map.outside`, its middle line; also in `roads`) |
+| The depot | the free plot nearest the outside road's start (a small one unless a big one is 30 tiles nearer), one tile in (`map.depot`: `rect`, `front`, `gate`); a path from outside its gate to the street. The walking grid blocks it. Drawn by `client/depot.ts`: concrete yard, wire fence, a loading shed with roller doors, a parked van |
+| Growing | `growTown()` (grow.ts) does desks and emptied buildings as before, then `raiseModern()` for folders that need a building |
+| Not yet | structures and landmarks, the harbour, bridges to the other islands, new islands |
+| Saved before the outside road | `withOutside()` adds the outside road and depot when the town is opened, on free land: nothing built moves |
+
+Saved towns from before (`TOWN_VERSION` 1) are laid out afresh, once (now 2).
+
 ## From files to a town (`server/town/layout.ts`)
 
 - One building per folder that directly holds files; one desk per file, plus
@@ -80,6 +103,68 @@ and extras only. Storeys: 1, 2 from 12 files, 3 from 30 (hall and keep at least 
 Inside, one item per file by kind: code a workbench, docs a bookcase, data a
 crate, media a display case, other a barrel.
 
+## Modern buildings (`shared/modernLooks.ts`, drawn by `client/modernBuildings.ts`)
+
+A modern town's buildings are pictures rendered from Kenney's City Kit (and farm buildings made in its
+style), picked by three things:
+
+| What | From | Picks |
+|---|---|---|
+| use | the folder's kind (`shared/kinds.ts`): hall, code (keep, market, guild, workshop), docs, data, media, scripts, tests | which building |
+| character | the district its plot is in (the master plan): farmland, village, suburb, city, industrial | its style |
+| level | the work on its folder (`shared/work.ts`), 0 to 4 | how big and modern |
+
+So a busy code folder in a city goes from a low brick block to a glass tower; in a village from a
+cottage to a shop; on a farm it stays a barn, a bigger one. Round it, extras by character and level:
+fields (bare, then young, grown, ripe), hay, a tractor, silos, a greenhouse, solar panels and a wind
+turbine on a farm; trees, planters and parasols in villages, suburbs and the city; containers, tanks,
+chimneys and solar panels in industry. A big plot (farms, industry) has its building at the back and
+the extras in front.
+
+The picture is turned so its door faces the street (`pictureTurn`: the commercial and industrial kits
+face the other way from the houses), and scaled to fill its plot (between 0.8 and 1.25 of its own
+size). A new one rises from the ground inside the scaffolding, and its extras drop in; an upgrade keeps
+the lower 40% standing and rebuilds the rest (`client/construction.ts`). Old props (barrels, crates)
+are left out round them.
+
+No windows light up at night yet, and no chimney smokes.
+
+## Modern streets (`shared/modernRoads.ts`, drawn by `client/modernRoads.ts`)
+
+Each road cell (3 by 3 tiles) the town has built gets a City Kit road piece, picked by which sides
+its street goes out of: a rounded dead end, straight on, a bend, a T junction or a crossroads
+(`pieceFor`). Two cells are linked where a road in `map.roads` steps from one into the other. Cells
+on water are left to the bridges. Footpaths from doors and gates are paved strips. Nothing wild
+grows on a street cell (`shared/decor.ts`). Pavements, lights and roundabouts come later, with road upgrades.
+
+## Work and levels (`shared/work.ts`)
+
+The more work is done on something, the more developed it gets. The server counts the work
+from the same events that move the workers (`server/project.ts`), keeps it in the saved
+town (`map.work`), and puts the levels on the map for the page.
+
+| Work | Counted from | Gives the level of |
+|---|---|---|
+| per folder | each edit (or write) of a file in it | its building (`building.level`) |
+| per district (modern towns) | the work of the buildings standing in it | the district (`map.levels.districts`), for its roads and public places later |
+| the whole project | every edit | `map.levels.town`: the bridges and the next island, later |
+| the whole project and outside trips | every edit, and each web research or install as `TRIP_WORK` edits | `map.levels.harbour`, later |
+
+A level is 0 to 4 (`MAX_LEVEL`), and starts at these amounts of work (tune them in `shared/work.ts`):
+
+| Level | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| a building (`BUILDING_STEPS`) | 10 | 40 | 120 | 300 |
+| a district (`DISTRICT_STEPS`) | 40 | 150 | 500 | 1200 |
+| the town, the harbour (`TOWN_STEPS`) | 50 | 200 | 600 | 1500 |
+
+Work only goes up, so levels do too. A folder whose building goes and comes back keeps its
+work. The work is saved 2 seconds after the last edit (not on every one), and when the
+project closes. A level that goes up sends the map to the pages again.
+
+On the page, a building's name has a star a level (`docs ★★`), and the tooltip says its
+level. What each level looks like: see "Modern buildings" above.
+
 ## Building it (`client/construction.ts`)
 
 First the land is made ready, over about 12 seconds (`client/groundwork.ts`): a crew of
@@ -96,6 +181,12 @@ Then it goes up in stages over about 18 seconds (faster in a fast
 replay): rope and pegs, the floor, walls storey by storey inside scaffolding,
 the roof, then its items. Several new buildings queue one after another.
 A new file in a standing building drops in with a bounce.
+
+A building that goes up a level is upgraded the same way, on the building as it stands
+(`Construction` with `upgrade`): the crew comes, scaffolding goes up round it, the roof
+comes off, the top storey is re-laid piece by piece in puffs of dust, and the roof settles
+back on. Its name shows `⬆️` and how far along it is. Upgrades queue with the new buildings.
+Not when a replay starts or ends, or on a jump: those towns show the levels of another time.
 
 ## Yards
 
