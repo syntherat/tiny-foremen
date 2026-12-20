@@ -3,7 +3,8 @@
 
 import assert from 'node:assert/strict';
 import { terrainOf } from '../../shared/terrain.ts';
-import { lotOf, yardGate, yardsOf, type Point, type Rect, type TownMap, type Way } from '../../shared/town.ts';
+import { buildGrid, isWalkable } from '../../shared/grid.ts';
+import { depotStep, doorstepOf, lotOf, yardGate, yardsOf, type Point, type Rect, type TownMap, type Way } from '../../shared/town.ts';
 
 const inside = (x: number, y: number, r: Rect) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 const onEdge = (x: number, y: number, r: Rect) => x === r.x || y === r.y || x === r.x + r.w - 1 || y === r.y + r.h - 1;
@@ -42,15 +43,16 @@ function flood(town: TownMap, starts: Point[], open: (i: number) => boolean): Ui
 }
 
 function builtRects(town: TownMap): Rect[] {
-  return [...town.buildings.map((b) => b.rect), ...yardsOf(town).map((y) => y.rect), ...town.structures.map((s) => s.rect)];
+  return [...town.buildings.map((b) => b.rect), ...yardsOf(town).map((y) => y.rect), ...town.structures.map((s) => s.rect), ...(town.depot ? [town.depot.rect] : [])];
 }
 
 // Where every road or path to a thing starts.
 export function doorsteps(town: TownMap): Point[] {
   return [
-    ...town.buildings.map((b) => ({ x: b.door.x, y: b.door.y + 1 })),
+    ...town.buildings.map((b) => doorstepOf(b)),
     ...yardsOf(town).map(({ rect }) => ({ x: yardGate(rect).x, y: yardGate(rect).y + 1 })),
     ...town.structures.map(({ rect }) => ({ x: rect.x + Math.floor(rect.w / 2), y: rect.y + rect.h })), // the middle of the front
+    ...(town.depot ? [depotStep(town.depot)] : []),
   ];
 }
 
@@ -90,6 +92,7 @@ export function assertWaysAreChains(town: TownMap): void {
       assert.equal(Math.abs(p.x - points[i]!.x) + Math.abs(p.y - points[i]!.y), 1, `a gap in a way at ${key(p)}`);
     });
     const end = key(points.at(-1)!);
+    if (isGateRoad && town.world.modern) return void points.forEach((p) => older.add(key(p))); // the first street: where the town starts
     if (isGateRoad) assert.equal(end, key(town.gate), 'the first road ends at the gate');
     else if (gates.has(end)) return void points.forEach((p) => older.add(key(p))); // a port's own pier
     else assert.ok(older.has(end), `a way to nowhere at ${end}`);
@@ -162,7 +165,28 @@ export function assertDesksReachable(town: TownMap): void {
   }
 }
 
+// A modern town (planned.ts): the gate is the stop on the hall's street, buildings are solid,
+// and a worker from the gate can walk to every doorstep and yard gate.
+export function assertModernTownSound(town: TownMap): void {
+  const roads = markTiles(town, tilesOn(town.roads)), ways = markTiles(town, tilesOn([...town.roads, ...town.paths]));
+  const { width: W } = town;
+  assert.ok(roads[town.gate.y * W + town.gate.x], 'the gate is on a road');
+  assert.deepEqual(flood(town, [town.gate], (i) => roads[i] === 1), roads, 'all roads are joined');
+  assert.deepEqual(flood(town, [town.gate], (i) => ways[i] === 1), ways, 'all paths are joined');
+  for (const d of doorsteps(town)) assert.ok(ways[d.y * W + d.x], `no road or path at the doorstep ${d.x},${d.y}`);
+  for (const b of town.buildings) assert.ok(b.solid && b.front, `${b.folder || 'the hall'} is a modern building`);
+  const grid = buildGrid(town);
+  const seen = flood(town, [town.gate], (i) => isWalkable(grid, i % W, Math.floor(i / W)));
+  for (const d of doorsteps(town)) assert.ok(seen[d.y * W + d.x], `the doorstep ${d.x},${d.y} can be reached from the gate`);
+}
+
 export function assertSoundTown(town: TownMap): void {
+  if (town.world.modern) {
+    assertNothingTouches(town);
+    assertOnGoodLand(town);
+    assertWaysAreChains(town);
+    return assertModernTownSound(town);
+  }
   assertNothingTouches(town);
   assertOnGoodLand(town);
   assertWaysAreChains(town);

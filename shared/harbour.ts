@@ -186,6 +186,7 @@ export function settled({ design, piers, moles, span }: Harbour): HarbourDesign 
 
 // The harbour of this map, or undefined if it has no pier (no gate road yet).
 export function harbourOf(map: TownMap): Harbour | undefined {
+  if (map.world.modern && !map.harbour) return undefined; // a modern town has none until it's built
   const cached = cache.get(map);
   if (cached) return cached;
   const road = map.roads[0]?.points ?? [];

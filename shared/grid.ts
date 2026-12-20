@@ -44,12 +44,16 @@ export function buildGrid(map: TownMap, decor: Decor = decorate(map)): Grid {
     for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) block(x, y);
   }
 
-  for (const { rect: r } of map.structures) {
+  for (const { rect: r } of [...map.structures, ...(map.depot ? [map.depot] : [])]) {
     for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) block(x, y);
   }
 
   for (const b of map.buildings) {
     const { x, y, w, h } = b.rect;
+    if (b.solid) {
+      for (let tx = x; tx < x + w; tx++) for (let ty = y; ty < y + h; ty++) block(tx, ty); // no going in
+      continue;
+    }
     for (let tx = x; tx < x + w; tx++) {
       for (let ty = y; ty < y + h; ty++) {
         const onWall = tx === x || ty === y || tx === x + w - 1 || ty === y + h - 1;

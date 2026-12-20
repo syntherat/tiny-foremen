@@ -19,6 +19,7 @@
 import path from 'node:path';
 import { lotOf, type Building, type Point, type TownMap } from '../../shared/town.ts';
 import { buildingBlockSize, deskSlots, raiseBuilding } from './layout.ts';
+import { raiseModern } from './planned.ts';
 import { Settler } from './settle.ts';
 
 const NEW_FOLDER_SPARE = 4; // free desks in a new folder's building
@@ -45,8 +46,9 @@ export function growTown(town: TownMap, files: string[], truncated: boolean): To
   }
   if (homeless.size === 0) return grown;
 
-  // 3. The rest get new buildings. A brand-new folder is usually being filled
-  //    right now, so it gets room for a few more files.
+  // 3. The rest get new buildings. A modern town takes plots from its plan (planned.ts).
+  if (town.world.modern) return raiseModern(grown, homeless);
+  //    Else a brand-new folder is usually being filled right now, so it gets room for a few more files.
   const settler = new Settler(grown, { spreads: true });
   for (const [folder, newFiles] of homeless) {
     const isNewFolder = !buildings.some((b) => b.folder === folder);

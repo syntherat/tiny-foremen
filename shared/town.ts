@@ -3,7 +3,9 @@
 
 import type { BuildingKind } from './kinds.ts';
 import type { DockKind, HarbourDesign } from './harbourDesign.ts';
+import type { Dir } from './masterPlan.ts';
 import type { World } from './terrain.ts';
+import type { Levels, Work } from './work.ts';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Point = { x: number; y: number };
@@ -27,7 +29,20 @@ export type Building = {
   // back: what it will be once they are, so it doesn't change type or height
   // halfway (see server/replay/rebuild.ts).
   planned?: { kind: BuildingKind; files: number };
+  // A modern town's buildings (docs/world.md, "Modern worlds"): the door is on the side facing
+  // its street (`front`), and the building is solid: workers go to its door, not to desks
+  // inside, so `desks` only says which files are in it. Neither: a door at the bottom, desks inside.
+  front?: Dir;
+  solid?: boolean;
+  // How developed it is, 0 to 4, from the work done on its folder (shared/work.ts). None: 0.
+  level?: number;
 };
+
+// Outside the door: where a building's path starts and its workers stand.
+export function doorstepOf(b: { door: Point; front?: Dir }): Point {
+  const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[b.front ?? 'S'];
+  return { x: b.door.x + dx!, y: b.door.y + dy! };
+}
 
 // The fenced yards: open ground with a gate, where a kind of task is done.
 export type YardKind = 'testing' | 'farmland' | 'pasture';
@@ -121,6 +136,16 @@ export function deckOf({ from, to }: BigBridge): Rect {
   };
 }
 
+// A modern town's depot (see docs/workers.md, "The outside road's trucks"): a fenced yard by the outside road,
+// where the trucks for web research and installs go from. Workers wait at its gate, on the
+// side facing its street (`front`); a truck drives out of it and back in.
+export type Depot = { rect: Rect; front: Dir; gate: Point };
+
+// Outside the gate: where the depot's path starts and its workers wait.
+export function depotStep(d: Depot): Point {
+  return doorstepOf({ door: d.gate, front: d.front });
+}
+
 // The harbour of an island you can only reach by ship. Its pier is a road like the gate's.
 export type Port = { landing: Point; gate: Point; harbour: HarbourDesign };
 
@@ -139,17 +164,25 @@ export type TownMap = {
   farmland: Rect; //      to-do lists: one crop row per item (shared/plan.ts)
   pasture: Rect; //       builds: workers tend the animals
   world: World; // the natural land under and around the town (shared/terrain.ts)
-  harbour?: HarbourDesign; // (none: CLASSIC, as every harbour was before designs)
-  gate: Point; // the end of the pier, where workers arrive and leave, and ships tie up beside
+  harbour?: HarbourDesign; // (none: CLASSIC, as every harbour was before designs; in a modern world: no harbour yet)
+  gate: Point; // where workers arrive and leave: the end of the pier, or in a modern world the stop on the street by the hall
   roads: Way[]; // the main ways: wide, worn by carts; all joined up and reaching the gate (or their island's port)
   bridges?: BigBridge[]; // between islands; a road runs over each
   ports?: Port[]; //     harbours on islands with no bridge
   ferries?: Ferry[]; // and the ferries that go there
   paths: Way[]; // narrow footpaths, from doors and gates to a road or another path
+  // A modern town's way out (no harbour yet): the outside road's middle line, from where it
+  // leaves the home island's streets, over its bridge, to the edge of the map (also in `roads`),
+  // and the depot by it.
+  outside?: Point[];
+  depot?: Depot;
   structures: Structure[]; // statues, windmills...: in the order they were put up
   cleared: Rect[]; // lots whose building is gone: still open, filled land
   fileCount: number;
   truncated: boolean; // true if the project had more files than we draw
+  // The work done on the project so far, and the levels it gives (shared/work.ts). None: no work yet.
+  work?: Work;
+  levels?: Levels;
 };
 
 // One project the server knows, for the switcher: a town each.

@@ -82,6 +82,8 @@ export type BuildingView = {
   outline: { x: number; y: number }[]; //  screen area the roof and walls cover (see boxOutline)
   frontDepth: number; //                   things in front of this aren't hidden by it
   all: Phaser.GameObjects.GameObject[]; // everything drawn, to destroy on redraw
+  // A modern building (client/modernBuildings.ts): pictures, not storeys. `top`: pixels from the ground to its top.
+  pictures?: { main: Phaser.GameObjects.Image; extras: Phaser.GameObjects.Image[]; top: number };
 };
 
 export function drawBuilding(scene: Phaser.Scene, b: Building, grid: Grid, flatDepth: number, biome: Biome, world: World): BuildingView {
@@ -110,7 +112,7 @@ export function drawBuilding(scene: Phaser.Scene, b: Building, grid: Grid, flatD
         const length = side === 'N' || side === 'S' ? w : h;
         const window = along % WINDOW_EVERY === 1 && along < length - 1;
         for (let storey = 0; storey < storeyCount; storey++) {
-          const isDoor = storey === 0 && side === 'S' && tx === b.door.x && ty === b.door.y;
+          const isDoor = storey === 0 && side === (b.front ?? 'S') && side === 'S' && tx === b.door.x && ty === b.door.y; // only a door facing you shows
           const key = isDoor ? pieces.door : `${window ? pieces.window : pieces.wall}_${side}`;
           const wall = placePiece(scene, key, tx, ty, depthOf(tx, ty) + storey * 0.01, storey * STOREY_HEIGHT);
           storeys[storey]!.push(wall.setTint(style.tint));
@@ -122,8 +124,8 @@ export function drawBuilding(scene: Phaser.Scene, b: Building, grid: Grid, flatD
   }
   const walls = storeys.flat();
 
-  // One item per file, facing the walkway beside it.
-  const items = b.desks.map((desk) => ({ desk, image: placeItem(scene, desk, grid) }));
+  // One item per file, facing the walkway beside it (a solid building's files aren't seen).
+  const items = b.solid ? [] : b.desks.map((desk) => ({ desk, image: placeItem(scene, desk, grid) }));
 
   const plan = roofPlan(b, style);
   const roof = scene.add.graphics().setDepth(depthOf(x + w - 1, y + h - 1) + 0.6);
@@ -445,7 +447,7 @@ function roofPlan(b: Building, style: Looks): Plan {
     }
   }
   // A little roof over the door, sloping down and out.
-  if (style.awning) {
+  if (style.awning && (b.front ?? 'S') === 'S') {
     const dx = b.door.x, dy = b.door.y + 1; // the door's outer edge (doors face +y)
     const hi = STOREY_HEIGHT * 0.9, lo = STOREY_HEIGHT * 0.68;
     const inner = [{ x: dx - 0.05, y: dy, z: hi }, { x: dx + 1.05, y: dy, z: hi }];

@@ -107,6 +107,6 @@ test('the land and harbour under saved towns have not changed', () => {
       hash.update(terrain.isHill(x, y) ? 'h' : terrain.isSea(x, y) ? 's' : terrain.isWater(x, y) ? 'w' : '.');
     }
   }
-  assert.equal(`${TOWN_VERSION} ${hash.digest('hex').slice(0, 16)}`, '1 183880a43d2a4e19',
+  assert.equal(`${TOWN_VERSION} ${hash.digest('hex').slice(0, 16)}`, '2 183880a43d2a4e19',
     'saved towns no longer fit: add 1 to TOWN_VERSION in saved.ts, and put the new value here');
 });

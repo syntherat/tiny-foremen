@@ -207,7 +207,8 @@ export class Worker {
   }
 
   // `faceTo`: the tile it works at (a desk), so it turns to face it on arrival.
-  goTo(journey: Journey, goal: Goal, label: string, faceTo?: Point): void {
+  // `icon`: in place of the goal's own (a truck, not an anchor, for a job that goes by road).
+  goTo(journey: Journey, goal: Goal, label: string, faceTo?: Point, icon?: string): void {
     if (this.isLeaving) return;
     this.setOut(journey);
     this.goal = goal;
@@ -216,9 +217,9 @@ export class Worker {
     this.lowerHand();
     if (this.path.length > 0 || this.crossing) this.state = 'walking';
     else this.arrive();
-    const icon = goal === 'resting' ? '' : `${ICON[goal]} `;
+    const mark = goal === 'resting' ? '' : `${icon ?? ICON[goal]} `;
     this.label = label;
-    this.say(`${icon}${label}`, 1);
+    this.say(`${mark}${label}`, 1);
   }
 
   // What it's doing or on its way to do; null when resting.

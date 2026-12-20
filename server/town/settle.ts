@@ -20,7 +20,7 @@ import { harboursOf } from '../../shared/harbour.ts';
 import { openIsle } from './isles.ts';
 import {
   deckOf, isEarned, isLandmark, lotOf, yardGate, yardsOf,
-  type BigBridge, type Building, type Point, type Rect, type Structure, type StructureKind, type TownMap, type Way, type YardKind,
+  doorstepOf, type BigBridge, type Building, type Point, type Rect, type Structure, type StructureKind, type TownMap, type Way, type YardKind,
 } from '../../shared/town.ts';
 
 type Size = { w: number; h: number };
@@ -580,9 +580,7 @@ export function centreOf(r: Rect): Point {
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }
 
-export function doorstepOf(b: Building): Point {
-  return below(b.door);
-}
+export { doorstepOf };
 
 // Where a structure's path arrives: below the middle of its front side.
 export function structureFront(r: Rect): Point {

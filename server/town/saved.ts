@@ -19,14 +19,15 @@ import path from 'node:path';
 import type { TownMap } from '../../shared/town.ts';
 import { growTown } from './grow.ts';
 import { withHarbourDesign } from './harbours.ts';
-import { buildTown } from './layout.ts';
+import { buildModernTown, withOutside } from './planned.ts';
 import type { ScanResult } from './scan.ts';
 
 // Add 1 when a saved town would no longer fit the code that reads it: TownMap
 // changed, or the land or harbour under it did (neither is in the file: both are
 // worked out again from `world` and the pier). Saved towns of another version are
 // laid out afresh. A test in saved.test.ts fails if the land or harbour changes.
-export const TOWN_VERSION = 1;
+// 2 (2026-12-20): modern towns, built on a master plan (planned.ts); every older town is laid out afresh.
+export const TOWN_VERSION = 2;
 
 export const DIR = process.env.TINY_FOREMEN_DIR ?? path.join(os.homedir(), '.claude', 'tiny-foremen');
 
@@ -103,15 +104,15 @@ export function forgetTown(project: string, dir = DIR): boolean {
 // town is shown as it was, and nothing is saved, so it's all still there next time.
 export function openTown(project: string, scan: () => ScanResult, dir = DIR): TownMap {
   const loaded = loadTown(project, dir);
-  const saved = loaded && withHarbourDesign(loaded);
+  const saved = loaded && (loaded.world.modern ? withOutside(loaded) : withHarbourDesign(loaded));
   let found: ScanResult;
   try {
     found = scan();
   } catch (err) {
     console.warn(`could not read ${project}:`, (err as Error).message);
-    return saved ?? buildTown(project, []);
+    return saved ?? buildModernTown(project, []);
   }
-  const town = saved ? growTown(saved, found.files, found.truncated) : buildTown(project, found.files, found.truncated);
+  const town = saved ? growTown(saved, found.files, found.truncated) : buildModernTown(project, found.files, found.truncated);
   if (town !== loaded) saveTown(town, dir);
   return town;
 }
