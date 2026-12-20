@@ -15,10 +15,14 @@ import {
   DESK_HEIGHT, loadArt, makeAnimations, placePiece, STOREY_HEIGHT, type Facing,
 } from './art.ts';
 import { buildingHeight, drawBuilding, type BuildingView } from './buildings.ts';
+import { drawModernBuilding, isModern } from './modernBuildings.ts';
+import { drawModernRoads, hasModernRoads } from './modernRoads.ts';
 import { Pasture, PlanField } from './farm.ts';
 import { Fleet } from './ships.ts';
 import { deckAcross, drawBigBridges, Gates, roadsOnLand, type BigBridgesView } from './bigBridges.ts';
 import { Rovers } from './rovers.ts';
+import { Trucks } from './trucks.ts';
+import { drawDepot } from './depot.ts';
 import { Ferries } from './ferries.ts';
 import { drawHarbours, type HarbourView } from './harbour.ts';
 import { hatFor } from './hats.ts';
@@ -34,6 +38,8 @@ import { loadNature, placeWild, prepareNature } from './nature.ts';
 import { PALETTES } from './palette.ts';
 import { drawStructure, STRUCTURE_LABEL, type StructureView } from './structures.ts';
 import { drawWays, prepareWays, type Drawn } from './ways.ts';
+import { drawModernBridges, roadsOffDecks, type ModernBridgesView } from './modernBridges.ts';
+import { crossingsOf } from '../shared/modernBridges.ts';
 import { terrainOf, type Terrain, type World } from '../shared/terrain.ts';
 import { BLOCKS_WALKING, type Wild } from '../shared/wilds.ts';
 import { decorate, type Decor, type PropKind } from '../shared/decor.ts';
@@ -55,7 +61,7 @@ import type { DiffStat } from '../shared/diff.ts';
 import type { ReplayJump, ReplayStatus } from '../shared/replay.ts';
 import type { WorldEvent } from '../shared/events.ts';
 import { progressOf, type Todo } from '../shared/plan.ts';
-import { deckOf, lotOf, yardGate, yardsOf, type Building, type Desk, type Point, type ProjectInfo, type Rect, type TownMap, type YardKind } from '../shared/town.ts';
+import { deckOf, doorstepOf, lotOf, yardGate, yardsOf, type Building, type Desk, type Point, type ProjectInfo, type Rect, type TownMap, type YardKind } from '../shared/town.ts';
 
 const FLAT_DEPTH = -1; // ground and floors: behind everything raised
 const LABEL_DEPTH = 1_000_000; // labels always on top
@@ -157,6 +163,7 @@ export class TownScene extends Phaser.Scene {
       (tiles) => [...this.workers.values()].some((w) => { const t = tileAt(w.body.x, w.body.y); return isInside(tiles, t.x, t.y); }),
       (t) => isWalkable(this.walkGrid, t.x + (t.w >> 1), t.y + (t.h >> 1)));
     this.rovers = new Rovers(this, this.map, this.gates);
+    this.trucks = new Trucks(this, this.map);
     this.drawTown(this.decor);
     this.resetFarView();
     this.highlight = this.add.graphics().setDepth(LABEL_DEPTH - 1);
@@ -221,7 +228,12 @@ export class TownScene extends Phaser.Scene {
     });
     this.gates.update(deltaMs / 1000);
     this.bigBridges?.update(this.light.glow, (i) => this.gates.openness(i));
+    this.modernBridges?.update(this.light.glow);
     this.rovers.update(deltaMs / 1000, [...this.fleets.flatMap((f) => f.places()), ...this.ferries.places()], this.cameras.main.worldView);
+    this.trucks.update(deltaMs / 1000, (key) => {
+      const worker = this.workers.get(key);
+      return worker?.working === 'docking' ? worker.destination() : null;
+    });
     for (const fleet of this.fleets) {
       fleet.update(deltaMs / 1000, (key) => {
         const worker = this.workers.get(key);
@@ -321,7 +333,7 @@ export class TownScene extends Phaser.Scene {
   // building sites: they change all the time, so they stay live until they're
   // done, and then the picture is made again (endSite).
   private farObjects(): Phaser.GameObjects.GameObject[] {
-    const live = new Set<Phaser.GameObjects.GameObject>([...this.structures.flatMap((v) => v.live), ...this.harbourViews.flatMap((v) => v.live), ...(this.bigBridges?.live ?? [])]);
+    const live = new Set<Phaser.GameObjects.GameObject>([...this.structures.flatMap((v) => v.live), ...this.harbourViews.flatMap((v) => v.live), ...(this.bigBridges?.live ?? []), ...(this.modernBridges?.live ?? [])]);
     for (const [view, site] of this.sites) for (const o of [...view.all, ...site.objects]) live.add(o);
     for (const view of this.structureSites.values()) for (const o of view.objects) live.add(o);
     for (const plan of this.plans.values()) {
@@ -475,6 +487,7 @@ export class TownScene extends Phaser.Scene {
   // Its job is over, whichever harbour its ship is at.
   private releaseShip(key: string, ok: boolean): void {
     for (const fleet of this.fleets) fleet.release(key, ok);
+    this.trucks.release(key);
   }
   private field: PlanField | null = null;
   private todoLists = new Map<string, Todo[]>(); // session -> its to-do list
@@ -577,6 +590,7 @@ export class TownScene extends Phaser.Scene {
   private crews = new Map<string, Crew>();
   private leavingCrews: Crew[] = [];
   private buildSpeed = 1; // the replay's speed, or 1 when live
+  private upgrades = new Set<string>(); // sites that are a building going up a level, not a new one
 
   private build(dt: number): void {
     const viewAt = new Map([...this.sites.keys()].map((v) => [rectKey(v.building.rect), v]));
@@ -651,6 +665,7 @@ export class TownScene extends Phaser.Scene {
     this.farStale = true; // into the far view's picture with it
     this.plans.delete(key);
     this.progress.delete(key);
+    this.upgrades.delete(key);
     for (const image of this.lateObjects.get(key) ?? []) if (image.scene) image.setVisible(true);
     this.lateObjects.delete(key);
     const crew = this.crews.get(key);
@@ -855,9 +870,18 @@ export class TownScene extends Phaser.Scene {
         if (event.kind === 'plan') this.showPlan(event.sessionId, event.todos ?? []);
         if (activity === 'docking') {
           // Its ship sails in; it waits on the pier beside where the ship ties up, facing it.
+          // With no harbour yet (a modern town), a truck goes out on the outside road instead,
+          // and it waits at the depot's gate for it to come back.
           const fleet = this.fleetFor(worker);
           this.releaseShip(key, true); // one ship per worker: an older one goes
           fleet?.call(key, event.cargo ?? 'small', event.command ?? '', instant);
+          if (!fleet && this.trucks.usable) {
+            this.trucks.call(key, event.cargo ?? 'small', instant);
+            this.send(worker, this.targets.spotsFor(event), activity, labelFor(event), instant, this.map.depot!.gate, '🚚');
+            this.setDesk(key, undefined);
+            this.noticed(worker);
+            break;
+          }
           const ship = fleet?.shipOf(key);
           const beside = (fleet?.dockSpotsOf(key) ?? []).filter((p) => isWalkable(this.grid, p.x, p.y));
           const spots = beside.length > 0 ? beside : this.targets.spotsFor(event);
@@ -899,13 +923,13 @@ export class TownScene extends Phaser.Scene {
 
   // Walk to the nearest free spot, or (instant) just be there.
   // `desk`: what it works at, to face it.
-  private send(worker: Worker, spots: Point[], goal: Activity | 'resting', label: string, instant: boolean, desk?: Point): void {
+  private send(worker: Worker, spots: Point[], goal: Activity | 'resting', label: string, instant: boolean, desk?: Point, icon?: string): void {
     const journey = this.journeyFor(worker, spots);
     if (instant) {
       worker.placeAt(endOf(journey) ?? worker.destination());
-      worker.goTo({ path: [] }, goal, label, desk);
+      worker.goTo({ path: [] }, goal, label, desk, icon);
     } else {
-      worker.goTo(journey, goal, label, desk);
+      worker.goTo(journey, goal, label, desk, icon);
     }
   }
 
@@ -1070,7 +1094,7 @@ export class TownScene extends Phaser.Scene {
     const added = map.buildings.filter((b) => !oldBuildings.has(rectKey(b.rect)));
     const oldStructures = new Set(this.map.structures.map((s) => rectKey(s.rect)));
     const sites = [
-      ...added.map((b) => ({ key: rectKey(b.rect), rect: b.rect, doorstep: { x: b.door.x, y: b.door.y + 1 } })),
+      ...added.map((b) => ({ key: rectKey(b.rect), rect: b.rect, doorstep: doorstepOf(b) })),
       ...map.structures.filter((s) => !oldStructures.has(rectKey(s.rect)))
         .map((s) => ({ key: rectKey(s.rect), rect: s.rect, doorstep: { x: s.rect.x + 1, y: s.rect.y + s.rect.h } })),
     ];
@@ -1081,6 +1105,17 @@ export class TownScene extends Phaser.Scene {
       // Behind the last one in the queue, if any are waiting or going up.
       const first = this.progress.size > 0 ? Math.min(-GROUNDWORK, ...this.progress.values()) - BUILD_STAGGER : -GROUNDWORK;
       sites.forEach((s, i) => this.progress.set(s.key, first - i * BUILD_STAGGER));
+    }
+    // Buildings that went up a level: the crew comes and builds the upgrade (not when a replay
+    // starts or ends, whose town has the levels of another time, nor on a jump).
+    const upgraded = instant || !sameWorld || isReplayTown(this.map) !== isReplayTown(map) ? [] : upgradesBetween(this.map, map)
+      .filter((b) => !this.progress.has(rectKey(b.rect)));
+    if (upgraded.length > 0 && upgraded.length + this.progress.size <= MAX_BUILDS) {
+      const first = this.progress.size > 0 ? Math.min(0, ...this.progress.values()) - BUILD_STAGGER : 0;
+      upgraded.forEach((b, i) => {
+        this.progress.set(rectKey(b.rect), first - i * BUILD_STAGGER);
+        this.upgrades.add(rectKey(b.rect));
+      });
     }
     const present = new Set([...map.buildings, ...map.structures].map((b) => rectKey(b.rect)));
     for (const key of [...this.progress.keys()]) if (!present.has(key) || instant) this.endSite(key);
@@ -1115,10 +1150,15 @@ export class TownScene extends Phaser.Scene {
     this.ferries.setMap(map);
     this.gates.setMap(map);
     this.rovers.setMap(map);
+    this.trucks.setMap(map);
     this.drawLand();
     const gone = this.growWilds(this.decor.wilds);
     if (watching) this.planSites(sites, oldDecor, gone, this.decor);
     else for (const f of gone) f.image.destroy();
+    for (const b of upgraded) {
+      const key = rectKey(b.rect);
+      if (this.upgrades.has(key)) this.plans.set(key, { lot: lotOf(b.rect), doorstep: doorstepOf(b), felled: [], fills: [], way: [] });
+    }
     this.drawTown(this.decor);
     this.resetFarView();
 
@@ -1177,8 +1217,10 @@ export class TownScene extends Phaser.Scene {
   private wildImages = new Map<string, { wild: Wild; image: Phaser.GameObjects.Image }>(); // "x,y,kind" -> drawn
   private structures: StructureView[] = [];
   private bigBridges: BigBridgesView | null = null;
+  private modernBridges: ModernBridgesView | null = null; // a modern town's: the outside road's, and over rivers and lakes
   private gates!: Gates; //   which of them are open for a ship
   private rovers!: Rovers; // ships out at sea, with no job here
+  private trucks!: Trucks; // the outside road's, for research and installs while there's no harbour
   private wayTiles = new Map<string, Drawn[]>(); //  what each road, track and bridge tile is drawn with,
   private fillTiles = new Map<string, Drawn[]>(); // and each filled one: the groundwork lays them one by one
 
@@ -1222,24 +1264,32 @@ export class TownScene extends Phaser.Scene {
     // Any open water, not just under the way, so tracks stay narrow along a shore.
     const terrain = terrainOf(this.map), filled = new Set(decor.filled.map((p) => `${p.x},${p.y}`));
     const wet = (x: number, y: number) => terrain.isWater(x, y) && !filled.has(`${x},${y}`);
-    this.wayTiles = drawWays(this, { roads: roadsOnLand(this.map), paths: this.map.paths }, wet, FLAT_DEPTH);
+    const crossings = crossingsOf(this.map, terrain); // a modern town's bridges
+    // A modern town's streets are City Kit road pieces and paved footpaths (client/modernRoads.ts).
+    this.wayTiles = hasModernRoads(this, this.map)
+      ? drawModernRoads(this, this.map, wet, FLAT_DEPTH)
+      : drawWays(this, { roads: roadsOffDecks(roadsOnLand(this.map), crossings), paths: this.map.paths }, wet, FLAT_DEPTH);
     this.bigBridges = drawBigBridges(this, this.map, terrain, FLAT_DEPTH);
-    for (const [key, objects] of this.bigBridges.tiles) this.wayTiles.set(key, [...(this.wayTiles.get(key) ?? []), ...objects]);
-    this.townObjects.push(...this.bigBridges.objects);
+    this.modernBridges = drawModernBridges(this, crossings, terrain, this.map, FLAT_DEPTH);
+    for (const view of [this.bigBridges, this.modernBridges]) {
+      for (const [key, objects] of view.tiles) this.wayTiles.set(key, [...(this.wayTiles.get(key) ?? []), ...objects]);
+      this.townObjects.push(...view.objects);
+    }
     for (const objects of this.wayTiles.values()) this.townObjects.push(...objects);
     this.drawYards();
+    if (this.map.depot) this.townObjects.push(...drawDepot(this, this.map.depot, FLAT_DEPTH));
     this.harbourViews = drawHarbours(this, this.map, terrainOf(this.map), FLAT_DEPTH);
     for (const view of this.harbourViews) this.townObjects.push(...view.objects);
 
     for (const b of this.map.buildings) {
-      const view = drawBuilding(this, b, this.grid, FLAT_DEPTH, terrainOf(this.map).biome, this.map.world);
+      const view = isModern(this, b, this.map) ? drawModernBuilding(this, b, this.map) : drawBuilding(this, b, this.grid, FLAT_DEPTH, terrainOf(this.map).biome, this.map.world);
       this.views.push(view);
       this.townObjects.push(...view.all);
       for (const desk of b.desks) this.deskAt.set(`${desk.x},${desk.y}`, desk);
       const top = iso(b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2);
-      const label = this.addLabel(b.label, top.x, top.y - buildingHeight(b, terrainOf(this.map).biome, this.map.world) - 10, (b.rect.w + b.rect.h) * TILE_W * 0.5);
+      const label = this.addLabel(b.label + stars(b.level), top.x, top.y - (view.pictures?.top ?? buildingHeight(b, terrainOf(this.map).biome, this.map.world)) - 10, (b.rect.w + b.rect.h) * TILE_W * 0.5);
       if (this.progress.has(rectKey(b.rect))) {
-        const site = new Construction(this, view, FLAT_DEPTH, label);
+        const site = new Construction(this, view, FLAT_DEPTH, label, this.upgrades.has(rectKey(b.rect)));
         this.townObjects.push(...site.objects);
         this.sites.set(view, site);
       }
@@ -1477,7 +1527,7 @@ export class TownScene extends Phaser.Scene {
       const r = b.rect;
       if (tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h) {
         const n = b.desks.length;
-        return `${b.folder || this.map.name + ' (root)'}/  ·  ${n} ${n === 1 ? 'file' : 'files'}`;
+        return `${b.folder || this.map.name + ' (root)'}/  ·  ${n} ${n === 1 ? 'file' : 'files'}  ·  level ${b.level ?? 0}`;
       }
     }
     return null;
@@ -1533,6 +1583,17 @@ function outlineDesk(g: Phaser.GameObjects.Graphics, d: Point): void {
 }
 
 // A replay's town: its buildings say what they'll become (see server/replay/rebuild.ts).
+// Buildings standing in both towns that are a level higher in the new one.
+function upgradesBetween(old: TownMap, now: TownMap): Building[] {
+  const was = new Map(old.buildings.map((b) => [rectKey(b.rect), b.level ?? 0]));
+  return now.buildings.filter((b) => (b.level ?? 0) > (was.get(rectKey(b.rect)) ?? Infinity));
+}
+
+// A building's level after its name: one star a level.
+function stars(level: number | undefined): string {
+  return level ? ` ${'★'.repeat(level)}` : '';
+}
+
 function isReplayTown(map: TownMap): boolean {
   return map.buildings.some((b) => b.planned);
 }

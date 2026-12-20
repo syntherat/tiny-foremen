@@ -20,6 +20,7 @@
 
 import { harboursOf } from './harbour.ts';
 import { buildingKind, type BuildingKind } from './kinds.ts';
+import { CELL } from './masterPlan.ts';
 import { noise } from './noise.ts';
 import { terrainOf } from './terrain.ts';
 import { deckOf, lotOf, yardGate, yardsOf, type Point, type Rect, type TownMap, type Way, type YardKind } from './town.ts';
@@ -100,13 +101,18 @@ export function decorate(map: TownMap): Decor {
   const inHarbour = (x: number, y: number) => areas.some((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h);
   const besideRoad = (x: number, y: number) =>
     road.has(key(x + 1, y)) || road.has(key(x - 1, y)) || road.has(key(x, y + 1)) || road.has(key(x, y - 1));
+  // A modern town's streets are a whole road cell wide (client/modernRoads.ts): nothing wild on them.
+  const streetCells = new Set(map.world.modern ? map.roads.flatMap((way) => way.points.map((p) => `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`)) : []);
+  const onStreet = (x: number, y: number) => streetCells.has(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`);
   const wilds = wildsOf(terrain).filter((w) =>
-    !inLot(w.x, w.y) && !onWay(w.x, w.y) && !decks.has(key(w.x, w.y)) && !inHarbour(w.x, w.y) && !(BLOCKS_WALKING.has(w.kind) && besideRoad(w.x, w.y)));
+    !inLot(w.x, w.y) && !onStreet(w.x, w.y) && !onWay(w.x, w.y) && !decks.has(key(w.x, w.y)) && !inHarbour(w.x, w.y) && !(BLOCKS_WALKING.has(w.kind) && besideRoad(w.x, w.y)));
 
-  // 5. Props against each building's walls.
+  // 5. Props against each building's walls (not a modern building's: its extras are in its picture,
+  // shared/modernLooks.ts).
   const decor: Decor = { road, path, bridge, filled, wilds, props: [] };
   const used = new Set<string>();
   for (const b of map.buildings) {
+    if (b.solid && map.world.modern) continue;
     const kinds = PROPS_BY_KIND[buildingKind(b)];
     forEachTile(lotOf(b.rect), (x, y) => {
       if (!inside(x, y) || built[y * W + x] || onWay(x, y) || noise(x, y, 4) >= PROP_CHANCE) return;

@@ -1,0 +1,290 @@
+{
+  "made-barn": {
+    "width": 160,
+    "height": 130,
+    "originX": 80,
+    "originY": 89
+  },
+  "made-barn-t1": {
+    "width": 160,
+    "height": 130,
+    "originX": 80,
+    "originY": 89
+  },
+  "made-barn-t2": {
+    "width": 160,
+    "height": 130,
+    "originX": 80,
+    "originY": 89
+  },
+  "made-barn-t3": {
+    "width": 160,
+    "height": 130,
+    "originX": 80,
+    "originY": 89
+  },
+  "made-barn-long": {
+    "width": 199,
+    "height": 149,
+    "originX": 99,
+    "originY": 99
+  },
+  "made-barn-long-t1": {
+    "width": 199,
+    "height": 149,
+    "originX": 99,
+    "originY": 99
+  },
+  "made-barn-long-t2": {
+    "width": 199,
+    "height": 149,
+    "originX": 99,
+    "originY": 99
+  },
+  "made-barn-long-t3": {
+    "width": 199,
+    "height": 149,
+    "originX": 99,
+    "originY": 99
+  },
+  "made-field-bare": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-field-bare-t1": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-field-bare-t2": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-field-bare-t3": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-field-grown": {
+    "width": 198,
+    "height": 109,
+    "originX": 99,
+    "originY": 57
+  },
+  "made-field-grown-t1": {
+    "width": 198,
+    "height": 109,
+    "originX": 99,
+    "originY": 57
+  },
+  "made-field-grown-t2": {
+    "width": 198,
+    "height": 109,
+    "originX": 99,
+    "originY": 57
+  },
+  "made-field-grown-t3": {
+    "width": 198,
+    "height": 109,
+    "originX": 99,
+    "originY": 57
+  },
+  "made-field-ripe": {
+    "width": 198,
+    "height": 112,
+    "originX": 99,
+    "originY": 60
+  },
+  "made-field-ripe-t1": {
+    "width": 198,
+    "height": 112,
+    "originX": 99,
+    "originY": 60
+  },
+  "made-field-ripe-t2": {
+    "width": 198,
+    "height": 112,
+    "originX": 99,
+    "originY": 60
+  },
+  "made-field-ripe-t3": {
+    "width": 198,
+    "height": 112,
+    "originX": 99,
+    "originY": 60
+  },
+  "made-field-young": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-field-young-t1": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-field-young-t2": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-field-young-t3": {
+    "width": 198,
+    "height": 106,
+    "originX": 99,
+    "originY": 54
+  },
+  "made-grain-silos": {
+    "width": 142,
+    "height": 161,
+    "originX": 71,
+    "originY": 123
+  },
+  "made-grain-silos-t1": {
+    "width": 142,
+    "height": 161,
+    "originX": 71,
+    "originY": 123
+  },
+  "made-grain-silos-t2": {
+    "width": 142,
+    "height": 167,
+    "originX": 71,
+    "originY": 129
+  },
+  "made-grain-silos-t3": {
+    "width": 142,
+    "height": 167,
+    "originX": 71,
+    "originY": 129
+  },
+  "made-greenhouse": {
+    "width": 137,
+    "height": 99,
+    "originX": 68,
+    "originY": 62
+  },
+  "made-greenhouse-t1": {
+    "width": 137,
+    "height": 99,
+    "originX": 68,
+    "originY": 62
+  },
+  "made-greenhouse-t2": {
+    "width": 137,
+    "height": 99,
+    "originX": 68,
+    "originY": 62
+  },
+  "made-greenhouse-t3": {
+    "width": 137,
+    "height": 99,
+    "originX": 68,
+    "originY": 62
+  },
+  "made-greenhouse-long": {
+    "width": 190,
+    "height": 125,
+    "originX": 95,
+    "originY": 75
+  },
+  "made-greenhouse-long-t1": {
+    "width": 190,
+    "height": 125,
+    "originX": 95,
+    "originY": 75
+  },
+  "made-greenhouse-long-t2": {
+    "width": 190,
+    "height": 125,
+    "originX": 95,
+    "originY": 75
+  },
+  "made-greenhouse-long-t3": {
+    "width": 190,
+    "height": 125,
+    "originX": 95,
+    "originY": 75
+  },
+  "made-hay-bales": {
+    "width": 52,
+    "height": 49,
+    "originX": 30,
+    "originY": 34
+  },
+  "made-hay-bales-t1": {
+    "width": 52,
+    "height": 49,
+    "originX": 21,
+    "originY": 34
+  },
+  "made-hay-bales-t2": {
+    "width": 52,
+    "height": 51,
+    "originX": 21,
+    "originY": 41
+  },
+  "made-hay-bales-t3": {
+    "width": 52,
+    "height": 51,
+    "originX": 30,
+    "originY": 41
+  },
+  "made-livestock-shed": {
+    "width": 156,
+    "height": 120,
+    "originX": 78,
+    "originY": 82
+  },
+  "made-livestock-shed-t1": {
+    "width": 156,
+    "height": 120,
+    "originX": 78,
+    "originY": 82
+  },
+  "made-livestock-shed-t2": {
+    "width": 156,
+    "height": 110,
+    "originX": 78,
+    "originY": 73
+  },
+  "made-livestock-shed-t3": {
+    "width": 156,
+    "height": 110,
+    "originX": 78,
+    "originY": 73
+  },
+  "made-silo": {
+    "width": 52,
+    "height": 130,
+    "originX": 26,
+    "originY": 115
+  },
+  "made-silo-t1": {
+    "width": 52,
+    "height": 130,
+    "originX": 26,
+    "originY": 115
+  },
+  "made-silo-t2": {
+    "width": 52,
+    "height": 130,
+    "originX": 26,
+    "originY": 115
+  },
+  "made-silo-t3": {
+    "width": 52,
+    "height": 130,
+    "originX": 26,
+    "originY": 115
+  }
+}

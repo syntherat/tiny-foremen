@@ -18,6 +18,8 @@
 
 import * as Phaser from 'phaser';
 import { iso, TILE_W } from './iso.ts';
+import { loadTrucks } from './trucks.ts';
+import { loadModernBuildings } from './modernBuildings.ts';
 
 export const ART_SCALE = TILE_W / 256;
 const TILE_ORIGIN = { x: 0.5, y: 428 / 512 }; // the tile centre on a Kenney canvas
@@ -56,6 +58,8 @@ const ANIMATIONS = [
 // ---------- loading ----------
 
 export function loadArt(scene: Phaser.Scene): void {
+  loadTrucks(scene, BASE);
+  loadModernBuildings(scene, BASE);
   for (const [pack, pieces] of Object.entries(KENNEY)) {
     for (const p of pieces) scene.load.image(`kenney/${pack}/${p}`, `${BASE}kenney/${pack}/${p}.png`);
   }

@@ -1,0 +1,746 @@
+{
+  "industrial-building-a": {
+    "width": 320,
+    "height": 315,
+    "originX": 157,
+    "originY": 231
+  },
+  "industrial-building-a-t1": {
+    "width": 320,
+    "height": 315,
+    "originX": 157,
+    "originY": 233
+  },
+  "industrial-building-a-t2": {
+    "width": 320,
+    "height": 315,
+    "originX": 162,
+    "originY": 233
+  },
+  "industrial-building-a-t3": {
+    "width": 320,
+    "height": 315,
+    "originX": 162,
+    "originY": 231
+  },
+  "industrial-building-b": {
+    "width": 320,
+    "height": 276,
+    "originX": 157,
+    "originY": 193
+  },
+  "industrial-building-b-t1": {
+    "width": 281,
+    "height": 315,
+    "originX": 119,
+    "originY": 233
+  },
+  "industrial-building-b-t2": {
+    "width": 320,
+    "height": 295,
+    "originX": 162,
+    "originY": 233
+  },
+  "industrial-building-b-t3": {
+    "width": 281,
+    "height": 294,
+    "originX": 162,
+    "originY": 211
+  },
+  "industrial-building-c": {
+    "width": 362,
+    "height": 246,
+    "originX": 179,
+    "originY": 151
+  },
+  "industrial-building-c-t1": {
+    "width": 320,
+    "height": 273,
+    "originX": 135,
+    "originY": 184
+  },
+  "industrial-building-c-t2": {
+    "width": 362,
+    "height": 253,
+    "originX": 183,
+    "originY": 183
+  },
+  "industrial-building-c-t3": {
+    "width": 320,
+    "height": 243,
+    "originX": 184,
+    "originY": 151
+  },
+  "industrial-building-c-variation-a": {
+    "width": 362,
+    "height": 246,
+    "originX": 179,
+    "originY": 151
+  },
+  "industrial-building-c-variation-a-t1": {
+    "width": 320,
+    "height": 273,
+    "originX": 135,
+    "originY": 184
+  },
+  "industrial-building-c-variation-a-t2": {
+    "width": 362,
+    "height": 253,
+    "originX": 183,
+    "originY": 183
+  },
+  "industrial-building-c-variation-a-t3": {
+    "width": 320,
+    "height": 243,
+    "originX": 184,
+    "originY": 151
+  },
+  "industrial-building-d": {
+    "width": 220,
+    "height": 257,
+    "originX": 100,
+    "originY": 202
+  },
+  "industrial-building-d-t1": {
+    "width": 220,
+    "height": 257,
+    "originX": 115,
+    "originY": 205
+  },
+  "industrial-building-d-t2": {
+    "width": 220,
+    "height": 263,
+    "originX": 120,
+    "originY": 205
+  },
+  "industrial-building-d-t3": {
+    "width": 220,
+    "height": 263,
+    "originX": 104,
+    "originY": 202
+  },
+  "industrial-building-e": {
+    "width": 281,
+    "height": 269,
+    "originX": 165,
+    "originY": 201
+  },
+  "industrial-building-e-t1": {
+    "width": 243,
+    "height": 250,
+    "originX": 112,
+    "originY": 165
+  },
+  "industrial-building-e-t2": {
+    "width": 281,
+    "height": 288,
+    "originX": 116,
+    "originY": 230
+  },
+  "industrial-building-e-t3": {
+    "width": 243,
+    "height": 327,
+    "originX": 130,
+    "originY": 266
+  },
+  "industrial-building-f": {
+    "width": 281,
+    "height": 349,
+    "originX": 203,
+    "originY": 301
+  },
+  "industrial-building-f-t1": {
+    "width": 244,
+    "height": 299,
+    "originX": 152,
+    "originY": 195
+  },
+  "industrial-building-f-t2": {
+    "width": 281,
+    "height": 262,
+    "originX": 78,
+    "originY": 183
+  },
+  "industrial-building-f-t3": {
+    "width": 244,
+    "height": 331,
+    "originX": 92,
+    "originY": 289
+  },
+  "industrial-building-g": {
+    "width": 287,
+    "height": 257,
+    "originX": 144,
+    "originY": 203
+  },
+  "industrial-building-g-t1": {
+    "width": 220,
+    "height": 238,
+    "originX": 111,
+    "originY": 163
+  },
+  "industrial-building-g-t2": {
+    "width": 287,
+    "height": 243,
+    "originX": 142,
+    "originY": 184
+  },
+  "industrial-building-g-t3": {
+    "width": 220,
+    "height": 295,
+    "originX": 108,
+    "originY": 225
+  },
+  "industrial-building-h": {
+    "width": 249,
+    "height": 175,
+    "originX": 203,
+    "originY": 126
+  },
+  "industrial-building-h-t1": {
+    "width": 216,
+    "height": 194,
+    "originX": 118,
+    "originY": 90
+  },
+  "industrial-building-h-t2": {
+    "width": 249,
+    "height": 175,
+    "originX": 45,
+    "originY": 116
+  },
+  "industrial-building-h-t3": {
+    "width": 216,
+    "height": 182,
+    "originX": 98,
+    "originY": 160
+  },
+  "industrial-building-i": {
+    "width": 216,
+    "height": 175,
+    "originX": 170,
+    "originY": 126
+  },
+  "industrial-building-i-t1": {
+    "width": 216,
+    "height": 175,
+    "originX": 118,
+    "originY": 90
+  },
+  "industrial-building-i-t2": {
+    "width": 216,
+    "height": 175,
+    "originX": 45,
+    "originY": 116
+  },
+  "industrial-building-i-t3": {
+    "width": 216,
+    "height": 178,
+    "originX": 98,
+    "originY": 156
+  },
+  "industrial-building-j": {
+    "width": 216,
+    "height": 183,
+    "originX": 170,
+    "originY": 134
+  },
+  "industrial-building-j-t1": {
+    "width": 216,
+    "height": 190,
+    "originX": 118,
+    "originY": 105
+  },
+  "industrial-building-j-t2": {
+    "width": 216,
+    "height": 179,
+    "originX": 45,
+    "originY": 120
+  },
+  "industrial-building-j-t3": {
+    "width": 216,
+    "height": 183,
+    "originX": 98,
+    "originY": 161
+  },
+  "industrial-building-k": {
+    "width": 216,
+    "height": 196,
+    "originX": 108,
+    "originY": 143
+  },
+  "industrial-building-k-t1": {
+    "width": 216,
+    "height": 175,
+    "originX": 108,
+    "originY": 121
+  },
+  "industrial-building-k-t2": {
+    "width": 216,
+    "height": 182,
+    "originX": 107,
+    "originY": 129
+  },
+  "industrial-building-k-t3": {
+    "width": 216,
+    "height": 196,
+    "originX": 107,
+    "originY": 143
+  },
+  "industrial-building-l": {
+    "width": 335,
+    "height": 279,
+    "originX": 206,
+    "originY": 212
+  },
+  "industrial-building-l-t1": {
+    "width": 281,
+    "height": 289,
+    "originX": 151,
+    "originY": 183
+  },
+  "industrial-building-l-t2": {
+    "width": 335,
+    "height": 351,
+    "originX": 128,
+    "originY": 273
+  },
+  "industrial-building-l-t3": {
+    "width": 281,
+    "height": 366,
+    "originX": 130,
+    "originY": 301
+  },
+  "industrial-building-m": {
+    "width": 293,
+    "height": 264,
+    "originX": 146,
+    "originY": 191
+  },
+  "industrial-building-m-t1": {
+    "width": 293,
+    "height": 295,
+    "originX": 146,
+    "originY": 223
+  },
+  "industrial-building-m-t2": {
+    "width": 293,
+    "height": 295,
+    "originX": 146,
+    "originY": 223
+  },
+  "industrial-building-m-t3": {
+    "width": 293,
+    "height": 264,
+    "originX": 146,
+    "originY": 191
+  },
+  "industrial-building-n": {
+    "width": 216,
+    "height": 265,
+    "originX": 208,
+    "originY": 202
+  },
+  "industrial-building-n-t1": {
+    "width": 220,
+    "height": 288,
+    "originX": 92,
+    "originY": 185
+  },
+  "industrial-building-n-t2": {
+    "width": 216,
+    "height": 312,
+    "originX": 8,
+    "originY": 264
+  },
+  "industrial-building-n-t3": {
+    "width": 220,
+    "height": 285,
+    "originX": 127,
+    "originY": 281
+  },
+  "industrial-building-o": {
+    "width": 204,
+    "height": 210,
+    "originX": 202,
+    "originY": 147
+  },
+  "industrial-building-o-t1": {
+    "width": 204,
+    "height": 210,
+    "originX": 83,
+    "originY": 107
+  },
+  "industrial-building-o-t2": {
+    "width": 204,
+    "height": 210,
+    "originX": 2,
+    "originY": 166
+  },
+  "industrial-building-o-t3": {
+    "width": 204,
+    "height": 210,
+    "originX": 121,
+    "originY": 206
+  },
+  "industrial-building-p": {
+    "width": 253,
+    "height": 194,
+    "originX": 126,
+    "originY": 126
+  },
+  "industrial-building-p-t1": {
+    "width": 243,
+    "height": 194,
+    "originX": 112,
+    "originY": 128
+  },
+  "industrial-building-p-t2": {
+    "width": 253,
+    "height": 194,
+    "originX": 126,
+    "originY": 135
+  },
+  "industrial-building-p-t3": {
+    "width": 243,
+    "height": 196,
+    "originX": 130,
+    "originY": 133
+  },
+  "industrial-building-q": {
+    "width": 368,
+    "height": 267,
+    "originX": 203,
+    "originY": 181
+  },
+  "industrial-building-q-t1": {
+    "width": 323,
+    "height": 251,
+    "originX": 154,
+    "originY": 147
+  },
+  "industrial-building-q-t2": {
+    "width": 368,
+    "height": 234,
+    "originX": 165,
+    "originY": 155
+  },
+  "industrial-building-q-t3": {
+    "width": 323,
+    "height": 289,
+    "originX": 169,
+    "originY": 207
+  },
+  "industrial-building-r": {
+    "width": 325,
+    "height": 238,
+    "originX": 178,
+    "originY": 144
+  },
+  "industrial-building-r-t1": {
+    "width": 320,
+    "height": 315,
+    "originX": 137,
+    "originY": 223
+  },
+  "industrial-building-r-t2": {
+    "width": 325,
+    "height": 315,
+    "originX": 147,
+    "originY": 244
+  },
+  "industrial-building-r-t3": {
+    "width": 320,
+    "height": 238,
+    "originX": 182,
+    "originY": 165
+  },
+  "industrial-building-s": {
+    "width": 293,
+    "height": 213,
+    "originX": 146,
+    "originY": 141
+  },
+  "industrial-building-s-t1": {
+    "width": 293,
+    "height": 213,
+    "originX": 146,
+    "originY": 141
+  },
+  "industrial-building-s-t2": {
+    "width": 293,
+    "height": 213,
+    "originX": 146,
+    "originY": 141
+  },
+  "industrial-building-s-t3": {
+    "width": 293,
+    "height": 213,
+    "originX": 146,
+    "originY": 141
+  },
+  "industrial-building-t": {
+    "width": 287,
+    "height": 210,
+    "originX": 147,
+    "originY": 153
+  },
+  "industrial-building-t-t1": {
+    "width": 238,
+    "height": 213,
+    "originX": 122,
+    "originY": 137
+  },
+  "industrial-building-t-t2": {
+    "width": 287,
+    "height": 224,
+    "originX": 139,
+    "originY": 160
+  },
+  "industrial-building-t-t3": {
+    "width": 238,
+    "height": 248,
+    "originX": 115,
+    "originY": 179
+  },
+  "industrial-chimney-large": {
+    "width": 150,
+    "height": 266,
+    "originX": 75,
+    "originY": 229
+  },
+  "industrial-chimney-large-t1": {
+    "width": 150,
+    "height": 266,
+    "originX": 75,
+    "originY": 229
+  },
+  "industrial-chimney-large-t2": {
+    "width": 150,
+    "height": 266,
+    "originX": 75,
+    "originY": 229
+  },
+  "industrial-chimney-large-t3": {
+    "width": 150,
+    "height": 266,
+    "originX": 75,
+    "originY": 229
+  },
+  "industrial-chimney-medium": {
+    "width": 70,
+    "height": 262,
+    "originX": 35,
+    "originY": 242
+  },
+  "industrial-chimney-medium-t1": {
+    "width": 70,
+    "height": 262,
+    "originX": 35,
+    "originY": 242
+  },
+  "industrial-chimney-medium-t2": {
+    "width": 70,
+    "height": 262,
+    "originX": 35,
+    "originY": 242
+  },
+  "industrial-chimney-medium-t3": {
+    "width": 70,
+    "height": 262,
+    "originX": 35,
+    "originY": 242
+  },
+  "industrial-detail-tank": {
+    "width": 108,
+    "height": 89,
+    "originX": 48,
+    "originY": 60
+  },
+  "industrial-detail-tank-t1": {
+    "width": 108,
+    "height": 93,
+    "originX": 48,
+    "originY": 69
+  },
+  "industrial-detail-tank-t2": {
+    "width": 108,
+    "height": 93,
+    "originX": 59,
+    "originY": 69
+  },
+  "industrial-detail-tank-t3": {
+    "width": 108,
+    "height": 89,
+    "originX": 59,
+    "originY": 60
+  },
+  "industrial-detail-tank-large": {
+    "width": 213,
+    "height": 200,
+    "originX": 106,
+    "originY": 145
+  },
+  "industrial-detail-tank-large-t1": {
+    "width": 213,
+    "height": 200,
+    "originX": 106,
+    "originY": 145
+  },
+  "industrial-detail-tank-large-t2": {
+    "width": 213,
+    "height": 200,
+    "originX": 106,
+    "originY": 145
+  },
+  "industrial-detail-tank-large-t3": {
+    "width": 213,
+    "height": 200,
+    "originX": 106,
+    "originY": 145
+  },
+  "industrial-shipping-container-a": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-a-t1": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-a-t2": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-a-t3": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-b": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-b-t1": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-b-t2": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-b-t3": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-c": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-c-t1": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-c-t2": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-shipping-container-c-t3": {
+    "width": 112,
+    "height": 101,
+    "originX": 56,
+    "originY": 71
+  },
+  "industrial-solar-panel-flat": {
+    "width": 112,
+    "height": 68,
+    "originX": 56,
+    "originY": 37
+  },
+  "industrial-solar-panel-flat-t1": {
+    "width": 112,
+    "height": 68,
+    "originX": 56,
+    "originY": 37
+  },
+  "industrial-solar-panel-flat-t2": {
+    "width": 112,
+    "height": 68,
+    "originX": 56,
+    "originY": 37
+  },
+  "industrial-solar-panel-flat-t3": {
+    "width": 112,
+    "height": 68,
+    "originX": 56,
+    "originY": 37
+  },
+  "industrial-solar-panel-landscape-group": {
+    "width": 235,
+    "height": 136,
+    "originX": 117,
+    "originY": 75
+  },
+  "industrial-solar-panel-landscape-group-t1": {
+    "width": 235,
+    "height": 136,
+    "originX": 118,
+    "originY": 75
+  },
+  "industrial-solar-panel-landscape-group-t2": {
+    "width": 235,
+    "height": 150,
+    "originX": 118,
+    "originY": 90
+  },
+  "industrial-solar-panel-landscape-group-t3": {
+    "width": 235,
+    "height": 150,
+    "originX": 117,
+    "originY": 90
+  },
+  "industrial-windmill": {
+    "width": 120,
+    "height": 304,
+    "originX": 81,
+    "originY": 288
+  },
+  "industrial-windmill-t1": {
+    "width": 121,
+    "height": 283,
+    "originX": 81,
+    "originY": 267
+  },
+  "industrial-windmill-t2": {
+    "width": 120,
+    "height": 283,
+    "originX": 39,
+    "originY": 267
+  },
+  "industrial-windmill-t3": {
+    "width": 121,
+    "height": 304,
+    "originX": 39,
+    "originY": 289
+  }
+}
