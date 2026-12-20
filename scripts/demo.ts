@@ -70,10 +70,10 @@ async function leadWork(): Promise<void> {
   await tool(LEAD, 'Bash', { command: 'git status' }, 1500); // not a test: stays put
   const plan = (todos: [string, string][]) => ({ todos: todos.map(([content, status]) => ({ content, status, activeForm: content })) });
   await tool(LEAD, 'TodoWrite', plan([['Look round the code', 'in_progress'], ['Find a layout', 'pending'], ['Install the parts', 'pending'], ['Run the tests', 'pending']]), 1500); // the farmland
-  await tool(LEAD, 'WebSearch', { query: 'isometric town layout ideas' }, 3500); // a small boat to the harbour
+  await tool(LEAD, 'WebSearch', { query: 'isometric town layout ideas' }, 3500); // a small boat to the harbour, or the van out on the outside road
   await tool(LEAD, 'WebFetch', { url: 'https://example.com/guide', prompt: 'summarise' }, 2500);
   await tool(LEAD, 'TodoWrite', plan([['Look round the code', 'completed'], ['Find a layout', 'completed'], ['Install the parts', 'in_progress'], ['Run the tests', 'pending']]), 1200);
-  await tool(LEAD, 'Bash', { command: 'npm install' }, 6000); // a big cargo ship
+  await tool(LEAD, 'Bash', { command: 'npm install' }, 6000); // a big cargo ship, or a flatbed lorry
   await tool(LEAD, 'Bash', { command: 'npm run build' }, 3000); // the pasture
   // Ask before running a command, as Claude does when it needs your OK.
   const command = { command: 'npm test' };
