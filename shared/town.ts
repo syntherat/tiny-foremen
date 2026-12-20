@@ -184,6 +184,9 @@ export type TownMap = {
   pasture: Rect; //       builds: workers tend the animals
   world: World; // the natural land under and around the town (shared/terrain.ts)
   harbour?: HarbourDesign; // (none: CLASSIC, as every harbour was before designs; in a modern world: no harbour yet)
+  // A modern town's harbour, once the agents have built it (server/town/planned.ts): its main pier's
+  // first tile, on the shore of the plan's harbour site, and the step out to sea.
+  harbourAt?: { landing: Point; out: Point };
   gate: Point; // where workers arrive and leave: the end of the pier, or in a modern world the stop on the street by the hall
   roads: Way[]; // the main ways: wide, worn by carts; all joined up and reaching the gate (or their island's port)
   bridges?: BigBridge[]; // between islands; a road runs over each

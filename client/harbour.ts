@@ -16,11 +16,14 @@
 import * as Phaser from 'phaser';
 import { depthOf, iso, shade } from './iso.ts';
 import { drawStructure, type StructureView } from './structures.ts';
-import { harboursOf, harbourTile, type Harbour } from '../shared/harbour.ts';
+import { drawModernDock } from './modernStructures.ts';
+import type { Dir } from '../shared/masterPlan.ts';
+import { harboursOf, harbourTile, pavedOf, type Harbour } from '../shared/harbour.ts';
 import type { DockKind, HarbourSize } from '../shared/harbourDesign.ts';
 import { noise } from '../shared/noise.ts';
 import type { Biome, Terrain } from '../shared/terrain.ts';
 import type { Point, TownMap } from '../shared/town.ts';
+import { CELL } from '../shared/masterPlan.ts';
 
 const WALL = 9; // pixels of quay wall above the water
 export const STONE: Record<Biome, number> = {
@@ -43,14 +46,26 @@ export type HarbourView = {
   frontage: StructureView[]; //                 to update every frame, and set busy
   update(time: number, night: number): void;
   describe(tile: Point): string | null;
+  paved: Set<string>; // its tiles ("x,y"), to tell what an upgrade adds
+  // Show it `progress` 0..1 built by the crew (a modern town's, client/townScene.ts). `before`: the tiles
+  // it had already (empty for a new harbour; an upgrade's old `paved`): those stand from the start. True once finished.
+  build(progress: number, before?: Set<string>): boolean;
+  // Where the crew works at this progress, and at what.
+  crewJob(progress: number, before?: Set<string>): { x: number; y: number; task: 'lay' | 'build' } | null;
 };
 
+const LAID_BY = 0.5; //  share of the build when the last stone is laid; then the warehouses go up
+const FITTED_AT = 0.9; // bollards, lamps and breakwater boulders go on
+
 // Every harbour of the town, in the order of harboursOf().
-export function drawHarbours(scene: Phaser.Scene, map: TownMap, terrain: Terrain, flatDepth: number): HarbourView[] {
-  return harboursOf(map).map((h) => drawHarbour(scene, h, terrain, flatDepth));
+// `before`: what the first harbour had before an upgrade the crew is building now (its old `paved`).
+export function drawHarbours(scene: Phaser.Scene, map: TownMap, terrain: Terrain, flatDepth: number, before?: Set<string>): HarbourView[] {
+  return harboursOf(map).map((h, port) => drawHarbour(scene, h, terrain, flatDepth, !!map.world.modern, port === 0 ? before : undefined, port === 0 ? map : undefined));
 }
 
-function drawHarbour(scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDepth: number): HarbourView {
+function drawHarbour(
+  scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDepth: number, modern: boolean, before?: Set<string>, map?: TownMap,
+): HarbourView {
   const stone = shade(STONE[terrain.biome], h.design.tone);
   const objects: Phaser.GameObjects.GameObject[] = [];
   const live: Phaser.GameObjects.GameObject[] = [];
@@ -58,20 +73,45 @@ function drawHarbour(scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDept
   const paved = new Set<string>();
 
   // Everything paved: the quay, the fingers, and under the frontage and the road in.
-  const tiles: Point[] = [...h.quay];
-  for (const r of h.frontage) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) tiles.push({ x, y });
-  for (let k = -4 * h.design.rows; k <= 0; k++) for (let j = -1; j <= 1; j++) tiles.push(harbourTile(h, k, j));
-  for (const p of tiles) if (!terrain.isHill(p.x, p.y)) paved.add(key(p));
+  // (A modern town's main pier is stone too, not a road over the water.)
+  const stoneTiles = pavedOf(h, modern);
+  for (const k of stoneTiles) {
+    const [x, y] = k.split(',').map(Number) as [number, number];
+    if (!terrain.isHill(x, y)) paved.add(k);
+  }
+  // A modern town's road in has no road piece on a cell whose middle is paved, or on water (a bridge's):
+  // its own land tiles there are paved, so the stone runs up to the street or the bridge.
+  if (modern && map) {
+    const road = map.roads.find((w) => w.points.some((p) => p.x === h.gate.x && p.y === h.gate.y));
+    for (const p of road?.points ?? []) {
+      const mx = Math.floor(p.x / CELL) * CELL + Math.floor(CELL / 2), my = Math.floor(p.y / CELL) * CELL + Math.floor(CELL / 2);
+      if ((stoneTiles.has(`${mx},${my}`) || terrain.isWater(mx, my)) && !terrain.isWater(p.x, p.y) && !terrain.isHill(p.x, p.y)) paved.add(key(p));
+    }
+  }
 
   // The finger piers of some are timber.
   const timber = new Set<string>();
   if (h.design.wood) for (const { j, length } of h.piers.slice(1)) for (let k = 2; k <= length; k++) timber.add(key(harbourTile(h, k, j)));
 
-  // The paving: one flat layer, just under the roads.
-  const top = scene.add.graphics().setDepth(flatDepth - 0.05);
-  objects.push(top);
+  // The paving, just under the roads, in pieces laid one after another by the crew: from the
+  // landing out, nearest first. Each piece has its paving and its walls.
+  // What it had before an upgrade is one piece, already there.
+  const order = [...paved].filter((k) => !before?.has(k)).sort((a, b) => fromLanding(h, a) - fromLanding(h, b) || (a < b ? -1 : 1));
+  const rank = new Map(order.map((k, i) => [k, i]));
+  const idOf = (k: string) => (rank.has(k) ? String(Math.floor((rank.get(k)! * PIECES) / Math.max(1, order.length))) : OLD);
+  const pieces = new Map<string, { top: Phaser.GameObjects.Graphics; walls: Phaser.GameObjects.Graphics }>();
+  const pieceOf = (k: string) => {
+    const id = idOf(k);
+    if (!pieces.has(id)) {
+      const piece = { top: scene.add.graphics().setDepth(flatDepth - 0.05), walls: scene.add.graphics().setDepth(flatDepth - 0.04) };
+      objects.push(piece.top, piece.walls);
+      pieces.set(id, piece);
+    }
+    return pieces.get(id)!;
+  };
   for (const k of paved) {
     const [x, y] = k.split(',').map(Number) as [number, number];
+    const top = pieceOf(k).top;
     const shadeBy = 0.9 + noise(x, y, 61) * 0.12;
     if (timber.has(k)) {
       planks(top, h, x, y);
@@ -82,11 +122,10 @@ function drawHarbour(scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDept
   }
 
   // The walls: on each paved tile's sides that face you (+x, +y) with water below.
-  const walls = scene.add.graphics().setDepth(flatDepth - 0.04);
-  objects.push(walls);
   const wet = (x: number, y: number) => terrain.isWater(x, y) && !paved.has(`${x},${y}`) && !h.pier.some((p) => p.x === x && p.y === y);
   for (const k of paved) {
     const [x, y] = k.split(',').map(Number) as [number, number];
+    const walls = pieceOf(k).walls;
     if (!terrain.isWater(x, y)) continue; // on land, no wall
     if (timber.has(k)) {
       piles(walls, wet, x, y);
@@ -96,8 +135,12 @@ function drawHarbour(scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDept
     if (wet(x, y + 1)) face(walls, iso(x, y + 1), iso(x + 1, y + 1), shade(stone, 0.66));
   }
 
-  // Bollards along the fingers' edges, a lamp at each pier's end.
+  // Bollards along the fingers' edges, a lamp at each pier's end. Each knows the pier it stands on
+  // (`on`, a tile of it), so an upgrade's new ones wait for their pier to be laid.
+  const laidSoFar = objects.length;
+  const onPier = (from: number, j: number, k: number) => { for (const o of objects.slice(from)) if (!o.getData('on')) o.setData('on', key(harbourTile(h, k, j))); };
   for (const { j, length } of h.piers) {
+    const start = objects.length;
     for (let k = 2; k <= length; k += 2) {
       for (const side of [-0.42, 0.42]) {
         const c = centre(h, k, j + side);
@@ -106,28 +149,66 @@ function drawHarbour(scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDept
     }
     const end = centre(h, length, j + 0.35);
     lamp(scene, objects, live, end, depthOf(Math.floor(end.tx), Math.floor(end.ty)) + 0.35);
+    onPier(start, j, length);
   }
 
   // The breakwaters: boulders piled along both sides, a beacon at the end.
   for (const { j, length } of h.moles) {
+    const start = objects.length;
     for (let k = 1; k <= length + 0.5; k += 0.5) {
       for (const side of [-0.55, 0.55]) boulder(scene, objects, h, k, j + side, stone);
     }
     for (const side of [-0.3, 0, 0.3]) boulder(scene, objects, h, length + 0.75, j + side, stone);
     const at = centre(h, length, j);
     beacon(scene, objects, live, at, depthOf(Math.floor(at.tx), Math.floor(at.ty)) + 0.4, h.out);
+    onPier(start, j, length);
   }
 
+  const fittings = objects.slice(laidSoFar); // and the breakwaters' boulders and beacons
+
   // The frontage, drawn as docks structures.
-  const frontage = h.frontage.map(({ dock, ...rect }) => drawStructure(scene, { kind: 'docks', rect, dock }, terrain.biome, flatDepth));
+  // A modern town's: City Kit warehouses, a container crane, sheds and tanks (client/modernStructures.ts), facing the quay.
+  const quayward: Dir = h.out.x > 0 ? 'E' : h.out.x < 0 ? 'W' : h.out.y > 0 ? 'S' : 'N';
+  const frontage = h.frontage.map(({ dock, ...rect }) => modern && scene.cache.json.exists('kenney/ships/origins')
+    ? drawModernDock(scene, rect, dock, quayward)
+    : drawStructure(scene, { kind: 'docks', rect, dock }, terrain.biome, flatDepth));
   for (const v of frontage) {
     objects.push(...v.objects);
     live.push(...v.live);
   }
 
   const inside = (t: Point, r: { x: number; y: number; w: number; h: number }) => t.x >= r.x && t.y >= r.y && t.x < r.x + r.w && t.y < r.y + r.h;
+  const tilesOf = new Map<string, string[]>();
+  for (const k of order) tilesOf.set(idOf(k), [...(tilesOf.get(idOf(k)) ?? []), k]);
+  // What's new in this build: the pieces laid now (not the old one), docks it didn't have.
+  const newPieces = (_before?: Set<string>) => [...tilesOf.keys()].sort((a, b) => Number(a) - Number(b));
+  const newDocks = (before?: Set<string>) => frontage.filter((v) => !before?.has(`${v.structure.rect.x},${v.structure.rect.y}:dock`));
+  const share = (p: number, from: number, to: number) => Math.min(1, Math.max(0, (p - from) / (to - from)));
   return {
-    harbour: h, objects, live, frontage,
+    harbour: h, objects, live, frontage, paved: new Set([...paved, ...h.frontage.map((r) => `${r.x},${r.y}:dock`)]),
+    build(progress, before) {
+      const laying = newPieces(before), docks = newDocks(before);
+      laying.forEach((id, i) => {
+        const shown = share(progress, (LAID_BY * i) / laying.length, (LAID_BY * (i + 1)) / laying.length);
+        const { top, walls } = pieces.get(id)!;
+        for (const g of [top, walls]) g.setVisible(shown > 0).setAlpha(shown).setY((1 - shown) * -6);
+      });
+      docks.forEach((v, i) => v.build(share(progress, LAID_BY + ((FITTED_AT - LAID_BY) * i) / docks.length, LAID_BY + ((FITTED_AT - LAID_BY) * (i + 1)) / docks.length)));
+      // Fittings go on at the end; an upgrade's old ones (on a pier it had) stay.
+      for (const o of fittings) if (!o.getData('lamp')) (o as Phaser.GameObjects.Graphics).setVisible(progress >= FITTED_AT || !!before?.has(o.getData('on'))); // a lamp's glow is update()'s
+      return progress >= 1;
+    },
+    crewJob(progress, before) {
+      const laying = newPieces(before), docks = newDocks(before);
+      if (progress < LAID_BY && laying.length > 0) {
+        const tiles = tilesOf.get(laying[Math.min(laying.length - 1, Math.floor((progress / LAID_BY) * laying.length))]!)!;
+        const [x, y] = tiles[Math.floor(tiles.length / 2)]!.split(',').map(Number) as [number, number];
+        return { x, y, task: 'lay' };
+      }
+      const v = docks[Math.min(docks.length - 1, Math.floor(share(progress, LAID_BY, FITTED_AT) * docks.length))];
+      if (v) return { x: v.structure.rect.x, y: v.structure.rect.y + v.structure.rect.h - 1, task: 'build' };
+      return null;
+    },
     update(time, night) {
       for (const v of frontage) v.update(time, night);
       for (const o of live) if (o.getData('lamp')) (o as Phaser.GameObjects.Graphics).setVisible(night > 0.02).setAlpha(night);
@@ -149,6 +230,15 @@ function drawHarbour(scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDept
 }
 
 // A tile of timber pier: planks across it.
+const PIECES = 12; // the paving is laid in this many goes
+const OLD = 'old'; // the piece of what was there before an upgrade
+
+// How far a tile ("x,y") is from the landing, along the shore and out to sea.
+function fromLanding(h: Harbour, k: string): number {
+  const [x, y] = k.split(',').map(Number) as [number, number];
+  return Math.abs(x - h.landing.x) + Math.abs(y - h.landing.y);
+}
+
 function planks(g: Phaser.GameObjects.Graphics, h: Harbour, x: number, y: number): void {
   const PLANKS = 4, alongX = h.out.x !== 0;
   for (let n = 0; n < PLANKS; n++) {

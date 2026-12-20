@@ -170,7 +170,10 @@ export const SECTIONS: Section[] = [
     note: 'Every building and extra a modern town draws (shared/modernLooks.ts), turned to face each side of its plot.',
     items: allModernPictures().flatMap((id) => {
       const { kit, model, skin } = pieceOf(id);
-      return [0, 1, 2, 3].map((turn) => one(kit, model, turn ? '' : id, skin ? { skin } : {}, turn));
+      const turns = [0, 1, 2, 3].map((turn) => one(kit, model, turn ? '' : id, skin ? { skin } : {}, turn));
+      // Ships sail any way at sea: half turns too (`-h<turn>`: an eighth past that turn).
+      const halves = kit === 'ships' ? [0, 1, 2, 3].map((turn): Item => ({ job: { id: `${id}-h${turn}`, pieces: [{ kit, model }], turn, eighth: 1 }, label: '' })) : [];
+      return [...turns, ...halves];
     }),
   },
   {

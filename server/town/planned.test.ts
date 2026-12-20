@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { harboursOf } from '../../shared/harbour.ts';
+import { harbourOf, harboursOf } from '../../shared/harbour.ts';
 import { buildGrid } from '../../shared/grid.ts';
 import { cellOf, planOf } from '../../shared/masterPlan.ts';
 import { Targets } from '../../shared/targets.ts';
@@ -9,7 +9,8 @@ import { depotStep, doorstepOf, isLandmark, structureStep, type TownMap } from '
 import { characterAt, LANDMARKS_FOR, STRUCTURES_FOR } from '../../shared/modernLooks.ts';
 import { structuresEarned } from './settle.ts';
 import { growTown } from './grow.ts';
-import { buildModernTown, withOutside, mendTown } from './planned.ts';
+import { buildModernTown, withHarbour, withOutside, mendTown } from './planned.ts';
+import { withLevels } from '../../shared/work.ts';
 import { assertSoundTown, deskFiles } from './townChecks.ts';
 
 // A project of a few kinds of folder, some big.
@@ -184,4 +185,31 @@ test('a modern town saved before structures gets them, and nothing built moves',
   assert.deepEqual(mended.buildings, town.buildings);
   assert.equal(mended.structures.length, town.structures.length);
   assertSoundTown(mended);
+});
+
+test('the harbour is built once its level reaches 1, on the plan\'s site, joined to the streets by road', () => {
+  let built = 0;
+  for (const project of PROJECTS) {
+    const town = buildModernTown(project, FILES);
+    assert.equal(harbourOf(town), undefined, `${project}: none at the start`);
+    assert.equal(withHarbour(withLevels(town, { folders: {}, total: 49, trips: 0 })).harbourAt, undefined, `${project}: not before level 1`);
+    const earned = withHarbour(withLevels(town, { folders: {}, total: 20, trips: 10 })); // 20 + 3 * 10 = 50
+    if (!earned.harbourAt) continue; // a world with no harbour site
+    built++;
+    const h = harbourOf(earned)!;
+    assert.ok(h, `${project}: there is one`);
+    assert.equal(h.berths.length > 0, true);
+    assert.deepEqual(earned.buildings, town.buildings, `${project}: nothing built moves`);
+    assertSoundTown(earned); // its road joins the gate
+    const road = earned.roads.at(-1)!.points;
+    assert.deepEqual(road[0], h.gate, `${project}: the road runs from the pier's end`);
+    // It grows with its level, piers first, and stays on its site.
+    const big = withLevels(earned, { folders: {}, total: 2000, trips: 0 });
+    const grown = harbourOf(big)!;
+    assert.equal(h.piers.length, 1, `${project}: a jetty at first`);
+    assert.ok(grown.piers.length > h.piers.length || grown.quay.length > h.quay.length, `${project}: it grows`);
+    assert.ok(Math.max(...grown.span.map(Math.abs)) <= 13 + 3 + 1, `${project}: within its site`);
+    assert.equal(withHarbour(earned), earned, `${project}: only once`);
+  }
+  assert.ok(built >= PROJECTS.length - 1, `harbours built in ${built} of ${PROJECTS.length} worlds`);
 });

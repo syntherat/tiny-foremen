@@ -22,7 +22,7 @@ import type { Dir } from '../shared/masterPlan.ts';
 
 type Origin = { width: number; height: number; originX: number; originY: number; base: Base };
 
-const KITS = ['suburban', 'commercial', 'industrial', 'made', 'roads'];
+const KITS = ['suburban', 'commercial', 'industrial', 'made', 'roads', 'ships'];
 const WITH_WINDOWS = ['suburban', 'commercial', 'industrial', 'made'];
 const SHARP = 2; //       pictures are drawn at twice the town's size (scripts/render/scene.ts)
 const LIT_LATE = 0.55; //  of an idle building's windows have a light on at night
@@ -34,6 +34,7 @@ export function loadModernBuildings(scene: Phaser.Scene, base: string): void {
   for (const id of allModernPictures()) {
     if (TRUCKS.has(id)) continue;
     for (let turn = 0; turn < 4; turn++) scene.load.image(pictureKey(id, turn), `${base}${pictureKey(id, turn)}.png`);
+    if (id.startsWith('ships-')) for (let half = 0; half < 4; half++) scene.load.image(`${pictureKey(id, 0)}-h${half}`, `${base}${pictureKey(id, 0)}-h${half}.png`); // sailing any way
   }
 }
 

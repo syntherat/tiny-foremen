@@ -24,7 +24,11 @@ import { openTown, saveTown } from './town/saved.ts';
 import { watchProject } from './town/watch.ts';
 import type { WorldEvent } from '../shared/events.ts';
 import { PlanBook } from '../shared/plan.ts';
-import { countWork, levelsChanged, noWork, withLevels, workWithout, type Work } from '../shared/work.ts';
+import { countWork, levelsChanged, noWork, withLevels as levelsOnly, workWithout, type Work } from '../shared/work.ts';
+import { withHarbour } from './town/planned.ts';
+
+// The levels, and the harbour if they've earned it (a modern town's agents build it then).
+const withLevels = (town: TownMap, work: Work): TownMap => withHarbour(levelsOnly(town, work));
 
 export const SPEEDS = [1, 2, 4, 8];
 const SAVE_WORK_MS = 2000; // work is saved this long after the last edit, not on every one

@@ -5,8 +5,9 @@
 import * as Phaser from 'phaser';
 import { puff } from './construction.ts';
 import { depthOf, iso } from './iso.ts';
-import { Deck, drawShip, FUNNEL, SCALE, STEAMERS, wheelTurn, type ShipKind } from './ships.ts';
+import { Deck, drawShip, FUNNEL, isModernShip, SCALE, showShipPicture, STEAMERS, wheelTurn, type ShipKind } from './ships.ts';
 import type { Sketch } from './structures.ts';
+import { drawWake } from './wake.ts';
 import { SHIP_LENGTH, type ShipSize } from '../shared/harbour.ts';
 import type { Point } from '../shared/town.ts';
 
@@ -27,6 +28,8 @@ export class Vessel {
   private wake: Phaser.GameObjects.Graphics;
   private deck: Deck | null = null;
   private drawn = -1; // which of DIRECTIONS
+  private picture: Phaser.GameObjects.Image | null = null; // a modern ship's (shared with the harbour's ships: client/ships.ts)
+  private pictureAt = { x: 0, y: 0, length: 0 };
   private wheelAngle = 0;
   private sinceSmoke = 0;
 
@@ -40,14 +43,15 @@ export class Vessel {
     this.body = scene.add.graphics();
     this.wheel = scene.add.graphics();
     this.cargo = scene.add.graphics();
+    if (isModernShip(kind)) this.picture = scene.add.image(0, 0, '__DEFAULT');
   }
 
   destroy(): void {
     for (const o of this.objects) o.destroy();
   }
 
-  private get objects(): Phaser.GameObjects.Graphics[] {
-    return [this.wake, this.body, this.wheel, this.cargo];
+  private get objects(): Phaser.GameObjects.GameObject[] {
+    return [this.wake, this.body, this.wheel, this.cargo, ...(this.picture ? [this.picture] : [])];
   }
 
   // Turn towards this angle, by at most `most` radians.
@@ -92,11 +96,18 @@ export class Vessel {
     this.body.setPosition(p.x, p.y + bob).setDepth(depth).setAlpha(alpha); // always: someone may be on deck
 
     const seen = p.x > view.x - 150 && p.x < view.right + 150 && p.y > view.y - 100 && p.y < view.bottom + 150;
-    for (const o of this.objects) o.setVisible(seen);
+    for (const o of this.objects) (o as Phaser.GameObjects.Graphics).setVisible(seen);
     if (!seen) return;
 
     const facing = ((Math.round((this.angle / (Math.PI * 2)) * DIRECTIONS) % DIRECTIONS) + DIRECTIONS) % DIRECTIONS;
-    if (facing !== this.drawn) {
+    if (this.picture) {
+      if (facing !== this.drawn) {
+        this.drawn = facing;
+        this.pictureAt = showShipPicture(this.picture, this.kind, this.size, this.angle);
+      }
+      const at = iso(x + this.pictureAt.x, y + this.pictureAt.y);
+      this.picture.setPosition(at.x, at.y + bob).setDepth(depth).setAlpha(alpha);
+    } else if (facing !== this.drawn) {
       this.drawn = facing;
       const a = (facing / DIRECTIONS) * Math.PI * 2;
       this.body.clear();
@@ -111,18 +122,10 @@ export class Vessel {
     this.wheel.setPosition(p.x, p.y + bob).setDepth(depth + 0.005).setAlpha(alpha);
     this.cargo.setPosition(p.x, p.y + bob).setDepth(depth + 0.01).setAlpha(alpha);
 
-    // Its wake, wider and longer the harder it goes.
+    // Its wake (client/wake.ts): propeller wash and the V behind it, the harder it goes the more.
     const wake = this.wake.setPosition(p.x, p.y).setDepth(depth - 0.5).clear();
-    if (pace > 0.1) {
-      const back = SHIP_LENGTH[this.size] / 2, long = 1 + 1.6 * pace, c = Math.cos(this.angle), s = Math.sin(this.angle);
-      const at = (along: number, across: number) => this.kit.at(c * along - s * across, s * along + c * across);
-      for (const side of [-1, 1]) {
-        for (const [n, share] of [0.5, 1].entries()) {
-          const from = at(-back + 0.2, side * 0.25), to = at(-back - long * share, side * (0.3 + 0.55 * share));
-          wake.lineStyle(2 - n, 0xffffff, (0.4 - n * 0.18) * pace * alpha).lineBetween(from.x, from.y, to.x, to.y);
-        }
-      }
-    }
+    const c = Math.cos(this.angle), s = Math.sin(this.angle);
+    drawWake(wake, (along, across) => this.kit.at(c * along - s * across, s * along + c * across), this.picture ? this.pictureAt.length : SHIP_LENGTH[this.size], pace, this.age, alpha);
     if (!STEAMERS.has(this.kind) || !steaming) return;
     this.sinceSmoke += dt;
     if (this.sinceSmoke < 0.8) return;

@@ -12,7 +12,7 @@ const C = {
   wood: 0xb0643f, busYellow: 0xffc14a, busBlue: 0x5b7fd0, window: 0x6f8fc9, tyre: 0x3a3a40, door: 0x5a4034,
   pitch: 0x6fb45a, pitchDark: 0x5ea24c, line: 0xf7f7f2, seat: 0xd8584e, seatBlue: 0x5b7fd0, water: 0x6fb7e8,
   stone: 0xd9d4c7, stoneDark: 0xa9a396, bronze: 0x8c6a45, play: 0xf2b134, playRed: 0xe0604f, sand: 0xe8d6a0,
-  lamp: 0xfff2b0, mast: 0xd94f45, leaf: 0x58a65c,
+  lamp: 0xfff2b0, mast: 0xd94f45, leaf: 0x58a65c, crane: 0x3f6fb5, craneDark: 0x2c4f86,
 };
 
 const mat = (color: number, more: THREE.MeshStandardMaterialParameters = {}) =>
@@ -367,6 +367,29 @@ function botanicGarden(): THREE.Group {
   return g;
 }
 
+// A ship-to-shore container crane: a portal on four legs straddling the quay, its boom
+// reaching out over the water (+z, its front), the machinery house at the back. Its trolley,
+// ropes and the container they lift are drawn in the town, moving (client/modernStructures.ts).
+function containerCrane(): THREE.Group {
+  const g = new THREE.Group();
+  const legH = 0.55, w = 0.36, d = 0.3;
+  for (const x of [-w / 2, w / 2]) {
+    for (const z of [-d / 2, d / 2]) g.add(box(0.035, legH, 0.035, C.crane, x, 0, z, 0.006));
+    g.add(box(0.03, 0.03, d + 0.04, C.craneDark, x, 0.18, 0, 0.006), box(0.05, 0.025, d + 0.1, C.metalDark, x, 0, 0, 0.006)); // a brace, the rail bogies
+  }
+  g.add(box(w + 0.04, 0.035, 0.035, C.crane, 0, legH, -d / 2, 0.006), box(w + 0.04, 0.035, 0.035, C.crane, 0, legH, d / 2, 0.006));
+  // the boom: from behind the portal far out to sea, on two girders
+  for (const x of [-0.07, 0.07]) g.add(box(0.03, 0.04, 1.15, C.crane, x, legH + 0.035, 0.22, 0.006));
+  g.add(box(0.1, 0.12, 0.16, C.line, 0, legH + 0.075, -d / 2 - 0.04, 0.01)); // machinery house
+  g.add(box(0.06, 0.18, 0.06, C.crane, 0, legH + 0.075, -0.02, 0.006)); // the A-frame's top
+  for (const z of [-0.2, 0.5]) {
+    const stay = box(0.012, 0.012, 0.45, C.craneDark, 0, legH + 0.2, z * 0.55, 0.002);
+    stay.rotation.x = z < 0 ? 0.35 : -0.35;
+    g.add(stay);
+  }
+  return g;
+}
+
 export const MADE: Record<string, () => THREE.Group> = {
   barn: () => barn(),
   'barn-long': () => barn(1.3),
@@ -391,4 +414,5 @@ export const MADE: Record<string, () => THREE.Group> = {
   stadium,
   'tv-tower': tvTower,
   'botanic-garden': botanicGarden,
+  'container-crane': containerCrane,
 };

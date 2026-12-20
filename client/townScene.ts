@@ -47,7 +47,7 @@ import { terrainOf, type Terrain, type World } from '../shared/terrain.ts';
 import { BLOCKS_WALKING, type Wild } from '../shared/wilds.ts';
 import { decorate, type Decor, type PropKind } from '../shared/decor.ts';
 import { Worker, type Activity } from './worker.ts';
-import { harboursOf } from '../shared/harbour.ts';
+import { harbourOf, harboursOf } from '../shared/harbour.ts';
 import { endOf, landsOf, planJourney, type Journey } from '../shared/journey.ts';
 import { buildGrid, closeTiles, isWalkable, isWay, type Grid } from '../shared/grid.ts';
 import { Targets } from '../shared/targets.ts';
@@ -81,6 +81,7 @@ const WORKER_HEAD = 24; //    pixels from a worker's feet to the top of its head
 const BUILD_STAGGER = 2.5 / BUILD_SECONDS; // several new buildings at once: start them one after another (2.5 s apart)
 const GROUNDWORK = GROUNDWORK_SECONDS / BUILD_SECONDS; // clearing the land, as a share of the building time
 const UPGRADE_PAUSE = 1.5 / BUILD_SECONDS; // between one level of a building and the next
+const HARBOUR_SITE = 'harbour'; // a modern town's harbour, going up or growing, among the sites (progress, crews...)
 const MAX_BUILDS = 20; //         more than this at once or waiting is a new town, not growth: just show them
 const SMOKE_EVERY_MS = 600;
 const MINIMAP_EVERY_MS = 100;
@@ -645,6 +646,7 @@ export class TownScene extends Phaser.Scene {
   private leavingCrews: Crew[] = [];
   private buildSpeed = 1; // the replay's speed, or 1 when live
   private upgrades = new Map<string, Upgrade>(); // buildings going up, level by level
+  private harbourBefore: Set<string> | null = null; // the harbour's site: what it had before (empty: it's new)
 
   private build(dt: number): void {
     const viewAt = new Map([...this.sites.keys()].map((v) => [rectKey(v.building.rect), v]));
@@ -662,6 +664,7 @@ export class TownScene extends Phaser.Scene {
       const view = viewAt.get(key), structure = this.structureSites.get(key);
       if (view) this.sites.get(view)!.update(progress);
       structure?.build(Math.max(0, progress));
+      if (key === HARBOUR_SITE) this.harbourViews[0]?.build(Math.max(0, progress), this.harbourBefore ?? undefined);
       const upgrade = this.upgrades.get(key);
       if (upgrade?.stage === 'waiting' && progress >= 0) this.startUpgrade(key, upgrade);
       if (progress < 1) continue;
@@ -741,7 +744,9 @@ export class TownScene extends Phaser.Scene {
     const ring = [[0, 1], [1, 0], [0.5, 1], [1, 0.6]] as const; // the sides you can see
     const [fx, fy] = ring[Math.floor(Math.max(0, progress) * 12) % ring.length]!;
     const { x, y, w, h } = plan.lot;
-    crew.update(dt * Math.max(1, this.buildSpeed), job ?? { x: x + Math.round(fx * (w - 1)), y: y + Math.round(fy * (h - 1)), task: 'build' });
+    // The harbour: along the stones being laid, then at the warehouses going up.
+    const atHarbour = key === HARBOUR_SITE && progress >= 0 ? this.harbourViews[0]?.crewJob(progress, this.harbourBefore ?? undefined) : null;
+    crew.update(dt * Math.max(1, this.buildSpeed), job ?? atHarbour ?? { x: x + Math.round(fx * (w - 1)), y: y + Math.round(fy * (h - 1)), task: 'build' });
   }
 
   private endGroundwork(key: string): void {
@@ -760,6 +765,7 @@ export class TownScene extends Phaser.Scene {
     this.plans.delete(key);
     this.progress.delete(key);
     this.upgrades.delete(key);
+    if (key === HARBOUR_SITE) this.harbourBefore = null;
     for (const image of this.lateObjects.get(key) ?? []) if (image.scene) image.setVisible(true);
     this.lateObjects.delete(key);
     const crew = this.crews.get(key);
@@ -966,11 +972,13 @@ export class TownScene extends Phaser.Scene {
         if (activity === 'docking') {
           // Its ship sails in; it waits on the pier beside where the ship ties up, facing it.
           // With no harbour yet (a modern town), a truck goes out on the outside road instead,
-          // and it waits at the depot's gate for it to come back.
+          // and it waits at the depot's gate for it to come back. So it does for a small job
+          // (a search or fetch) when every berth is taken: no ship would tie up for a while.
           const fleet = this.fleetFor(worker);
           this.releaseShip(key, true); // one ship per worker: an older one goes
-          fleet?.call(key, event.cargo ?? 'small', event.command ?? '', instant);
-          if (!fleet && this.trucks.usable) {
+          const byRoad = this.trucks.usable && (!fleet || ((event.cargo ?? 'small') === 'small' && fleet.full));
+          if (!byRoad) fleet?.call(key, event.cargo ?? 'small', event.command ?? '', instant);
+          if (byRoad) {
             this.trucks.call(key, event.cargo ?? 'small', instant);
             this.send(worker, this.targets.atDepot(), activity, labelFor(event), instant, this.map.depot!.gate, '🚚');
             this.setDesk(key, undefined);
@@ -1193,6 +1201,14 @@ export class TownScene extends Phaser.Scene {
       ...map.structures.filter((s) => !oldStructures.has(rectKey(s.rect)))
         .map((s) => ({ key: rectKey(s.rect), rect: s.rect, doorstep: structureStep(s) })),
     ];
+    // A modern town's harbour, new or grown: the crew builds it, from its landing (not on a replay's start or end).
+    const harbourNow = map.world.modern ? harbourOf(map) : undefined;
+    const harbourGrew = !!harbourNow && (map.levels?.harbour ?? 0) > (this.map.levels?.harbour ?? 0) && isReplayTown(this.map) === isReplayTown(map);
+    if (harbourGrew && !this.progress.has(HARBOUR_SITE)) {
+      const { landing } = harbourNow;
+      sites.push({ key: HARBOUR_SITE, rect: { x: landing.x, y: landing.y, w: 1, h: 1 }, doorstep: landing });
+      this.harbourBefore = harbourOf(this.map) ? new Set(this.harbourViews[0]?.paved ?? []) : new Set();
+    }
     const sameWorld = isSameWorld(this.map.world, map.world); // else it was laid out afresh: another island
     const watching = sites.length > 0 && sites.length + this.progress.size <= MAX_BUILDS && !instant && sameWorld;
     if (!instant) for (const b of added) this.tracker.built(b.desks.map((d) => d.file));
@@ -1218,6 +1234,7 @@ export class TownScene extends Phaser.Scene {
       next -= BUILD_STAGGER;
     }
     const present = new Set([...map.buildings, ...map.structures].map((b) => rectKey(b.rect)));
+    if (harbourNow) present.add(HARBOUR_SITE);
     for (const key of [...this.progress.keys()]) if (!present.has(key) || instant) this.endSite(key);
 
     this.destroyAll(this.townObjects);
@@ -1377,7 +1394,7 @@ export class TownScene extends Phaser.Scene {
     for (const objects of this.wayTiles.values()) this.townObjects.push(...objects);
     this.drawYards();
     if (this.map.depot) this.townObjects.push(...drawDepot(this, this.map.depot, FLAT_DEPTH));
-    this.harbourViews = drawHarbours(this, this.map, terrainOf(this.map), FLAT_DEPTH);
+    this.harbourViews = drawHarbours(this, this.map, terrainOf(this.map), FLAT_DEPTH, this.progress.has(HARBOUR_SITE) ? this.harbourBefore ?? undefined : undefined);
     for (const view of this.harbourViews) this.townObjects.push(...view.objects);
 
     for (const b of this.map.buildings) this.drawOneBuilding(b);

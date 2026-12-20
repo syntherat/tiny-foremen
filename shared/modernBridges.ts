@@ -20,6 +20,7 @@
 //
 // Nothing here is stored: it's worked out from the map and its land, like the decor.
 
+import { harbourOf } from './harbour.ts';
 import { noise } from './noise.ts';
 import type { Terrain } from './terrain.ts';
 import type { Point, TownMap } from './town.ts';
@@ -53,6 +54,7 @@ export function crossingsOf(map: TownMap, terrain: Terrain): Crossing[] {
   const seen = new Set<string>();
   const key = (p: Point) => `${p.x},${p.y}`;
   const outsideKey = map.outside?.length ? key(map.outside[0]!) : '';
+  for (const p of harbourOf(map)?.pier ?? []) seen.add(key(p)); // the harbour's main pier is the quay's, not a bridge
   for (const way of map.roads) {
     const pts = way.points;
     const isOutside = !!map.outside && pts.length === map.outside.length && key(pts.at(-1)!) === outsideKey;

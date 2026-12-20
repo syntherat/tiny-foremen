@@ -13,6 +13,7 @@ import { buildingKind, type BuildingKind } from './kinds.ts';
 import { planOf, type Character, type Dir } from './masterPlan.ts';
 import { terrainOf } from './terrain.ts';
 import { ROAD_PIECES } from './modernRoads.ts';
+import type { DockKind } from './harbourDesign.ts';
 import type { Building, ModernStructureKind, Point, Rect, TownMap, YardKind } from './town.ts';
 
 // The kinds of the plan's table: what a folder is, whatever its building's old name.
@@ -270,12 +271,31 @@ export const YARD_LOOKS: Record<YardKind, ModernLook> = {
 };
 export const PASTURE_BACK = 0.34; // the share of the pasture, at its back, that the shed takes: the animals keep off it
 
+// A modern harbour's frontage blocks (4 by 4, facing the quay), by the kind of dock (shared/harbourDesign.ts).
+const container = (l: string, u: number, v: number, size?: number): Placed => ({ id: `industrial-shipping-container-${l}`, u, v, ...(size ? { size } : {}) });
+export const DOCK_LOOKS: Record<DockKind, ModernLook> = {
+  warehouse: { main: { id: i('s'), u: 0.5, v: 0.62 }, extras: [container('a', 0.15, 0.08), container('b', 0.85, 0.08)], room: { across: 0.95, deep: 0.7 } },
+  containers: { main: { id: m('container-crane'), u: 0.5, v: 0.45 }, extras: [container('a', 0.1, 0.92, 0.5), container('b', 0.3, 0.92, 0.5), container('c', 0.7, 0.92, 0.5), container('a', 0.9, 0.92, 0.5)], room: { across: 1, deep: 0.95 } },
+  shed: { main: { id: i('j'), u: 0.5, v: 0.6 }, extras: [container('c', 0.85, 0.08)], room: { across: 0.95, deep: 0.72 } },
+  timber: { main: { id: i('k'), u: 0.5, v: 0.62 }, extras: [container('b', 0.15, 0.08)], room: { across: 0.95, deep: 0.7 } },
+  tanks: { main: { id: 'industrial-detail-tank-large', u: 0.35, v: 0.6 }, extras: [{ id: 'industrial-detail-tank', u: 0.85, v: 0.7 }, { id: 'industrial-detail-tank', u: 0.85, v: 0.2 }], room: { across: 0.6, deep: 0.7 } },
+};
+
+// A modern town's ships (client/ships.ts): the Watercraft Kit's, by the size of the job, as old towns' steamers are.
+export const MODERN_SHIPS: Record<'small' | 'medium' | 'large', string[]> = {
+  small: ['ships-boat-speed-a', 'ships-boat-tow-a', 'ships-boat-fishing-small'], //  speedboat, workboat, fishing boat
+  medium: ['ships-boat-tug-a', 'ships-boat-tug-b', 'ships-boat-tow-b'], //            tugs, a tow boat
+  large: ['ships-ship-cargo-a', 'ships-ship-cargo-b', 'ships-ship-cargo-c'], //       feeder, container ship, bulk carrier
+};
+
 // Every picture a modern town can use, for rendering and copying.
 export function allModernPictures(): string[] {
   const ids = new Set<string>();
   for (const byUse of Object.values(MAIN)) for (const ladder of Object.values(byUse)) for (const id of ladder) ids.add(id);
   for (const levels of Object.values(EXTRAS)) for (const list of levels) for (const p of list) ids.add(p.id);
   for (const id of ROAD_PIECES) ids.add(id); // the streets (shared/modernRoads.ts)
+  for (const id of Object.values(MODERN_SHIPS).flat()) ids.add(id);
+  for (const look of Object.values(DOCK_LOOKS)) for (const p of [look.main, ...look.extras]) ids.add(p.id);
   for (const look of [...Object.keys(STRUCTURE_LOOKS).map((k) => lookOfStructure(k as ModernStructureKind)), ...Object.values(YARD_LOOKS)]) {
     for (const p of [look.main, ...look.extras]) ids.add(p.id);
   }

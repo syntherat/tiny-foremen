@@ -54,6 +54,50 @@ Until a modern town has its harbour, what comes from outside comes by road.
   turns for the way it heads.
 - The roaming ships keep clear of the bridge's part past the map's edge (`shared/seaLanes.ts`).
 
+## A modern town's harbour, built by the agents (`server/town/planned.ts`, `grownTo()` in `shared/harbour.ts`)
+
+A modern town starts with none. The first time the harbour's level reaches 1 (`shared/work.ts`: the
+project's edits plus three for every outside trip, 50 in all), the server builds it (`withHarbour()`,
+run with the levels in `server/project.ts`):
+
+- on the plan's kept harbour site (`shared/masterPlan.ts`): its main pier runs out to sea from the
+  middle of the site's shore (`map.harbourAt`: `landing`, `out`), and its design is picked from the world's
+  seed (`map.harbour`);
+- a road runs from the pier's end back over the site to the nearest street (built if it isn't yet),
+  so it's joined to everything else;
+- its design (`map.harbour`) is medium, large or massive: what it can grow into. It grows with the harbour's level: a jetty at 1, up to 2 finger piers at 2, 4 at 3, all its design's
+  at 4, with more quay and a second row of warehouses at 3 and breakwaters at 4, always within
+  13 tiles of the main pier (the site's width);
+- the crew builds it, and each time it grows (`client/townScene.ts`, the site `harbour`): first the road to it (groundwork),
+  then the stone laid in 12 pieces from the landing outwards (an upgrade lays only what's new), then its warehouses go up,
+  then bollards, lamps and breakwaters (`build()` and `crewJob()` of the harbour's view, `client/harbour.ts`);
+- its ships are modern (`client/ships.ts`): speedboats, workboats and fishing boats for searches; tugs and tow boats for
+  a few packages; feeder, container and cargo ships for an install: the Watercraft Kit's, as pictures turned the four
+  ways a ship lies in the harbour, as long as their size says and no broader than clears their pier. No smoke.
+  The kit's ships point their bows to +y in their own turn 0 (the pointed end; the cargo ships' bridge is forward);
+- its frontage is modern too (`drawModernDock()` in `client/modernStructures.ts`, `DOCK_LOOKS` in `shared/modernLooks.ts`):
+  a long warehouse with loading doors (City Kit industrial `s`), a container crane with its stacks (`made-container-crane`),
+  a curved-roof transit shed (`j`), a sawtooth timber shed (`k`), or tanks, facing the quay, with shipping containers.
+  A container crane's picture is its portal and boom only: its trolley, ropes, spreader and load are drawn in code
+  (`CraneLoad`), in kit units so they're in proportion. While a ship unloads, every 7 s: out along the boom, down,
+  up with a container, back, down onto the quay, up empty; idle, it parks part way out; The harbour's paving (`pavedOf()` in `shared/harbour.ts`) has no road pieces on it: the street
+  stops where the stone starts, and the road in's own tiles are paved where no road piece covers them;
+- ships out at sea are modern too (`client/rovers.ts`, `MODERN_ABOUT`): fishing cutters, speedboats, workboats, tugs,
+  tow boats and cargo ships, drawn from 8 pictures an eighth of a turn apart (the `-h<n>` half turns, rendered for ships
+  only), so they sail any way. An old town keeps its steamers;
+- a ship's wake (`client/wake.ts`, both in the harbour and at sea) is drawn as a real one looks from above: a soft, paler
+  band of churned water behind the stern with foam streaming out of it and scattering as it thins, the arms of the V
+  (about 20 degrees) as uneven rows of short feathered crests, faint transverse arcs across the track, and a curl at the
+  bow; all of it longer, brighter and with its waves further apart the faster the ship goes;
+- from then on, research and installs go by ship as below, and the trucks stop; the main pier is
+  paved stone like the quay (not a bridge), and a replay of a time before it was built shows none.
+
+- once it's built, the trucks keep the small jobs when it's full: a search or fetch goes by road (the worker waits at the
+  depot) if every berth has a working ship or a queue (`Fleet.full`; a parked ship makes way, so it doesn't count).
+  Packages and installs still wait for a ship.
+
+Not yet: modern ferries (a modern town has none yet). A lamp's glow can show at night on a pier still to be laid.
+
 ## The harbour (`shared/harbour.ts`, `client/harbour.ts`, `client/ships.ts`)
 
 Whatever comes from outside comes by sea, to a working harbour built round the pier.

@@ -54,7 +54,7 @@ uninstalling and troubleshooting.
 | read or edit a file | walk to its building's door, and read 📖 or build 🔨 |
 | run tests | the testing ground, which flashes green or red 🧪 |
 | run a build | the pasture, tending the animals 🐑 |
-| search the web or install packages | a ship comes in to the harbour ⚓ (in the new modern towns, there's no harbour yet: a truck drives out over the bridge and back, and the worker waits at the depot 🚚) |
+| search the web or install packages | a ship comes in to the harbour ⚓ (a new modern town has no harbour at first: a truck drives out over the bridge and back while the worker waits at the depot 🚚, until the agents have done enough work to build the harbour) |
 | write a to-do list | crops on the farmland, ripe when done 🌱 |
 | any other command | typed where the worker stands ⌨️ |
 | ask for your permission | a hand goes up and a bell chimes ✋ |
@@ -70,7 +70,7 @@ There's more to find:
 - **Replays**: play back a saved session, with pause, step, speed and a timeline.
 - **Day, night and weather**: the light follows your clock, and failing tests bring rain.
 - **Towns that last**: what's built never moves, also after a restart.
-- **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets are asphalt with kerbs. The workers are characters of their own, with faces and moves for each task; the yards are a sports pitch and modern farms, and towns earn water towers, playgrounds, wind turbines, stadiums and TV towers. Towns saved by an older version are laid out afresh once. The harbour, bridges built by the agents and traffic are still to come.
+- **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets are asphalt with kerbs. The workers are characters of their own, with faces and moves for each task; the yards are a sports pitch and modern farms, and towns earn water towers, playgrounds, wind turbines, stadiums and TV towers. Towns saved by an older version are laid out afresh once. The agents build the harbour once they've done enough work, and it grows from a jetty, with modern ships. Bridges built by the agents and traffic are still to come.
 
 ## Controls
 
@@ -117,6 +117,7 @@ The code is [MIT](LICENSE). The art keeps its own licences:
 | [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
 | [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
+| [Watercraft Kit](https://kenney.nl/assets/watercraft-kit) (a modern harbour's ships; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [Mini Characters](https://kenney.nl/assets/mini-characters) (the workers and the crew; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
 | [Free isometric plants-pack](https://opengameart.org/content/free-isometric-plants-pack) | rubberduck | CC0 |
 | [Isometric Trees](https://opengameart.org/content/isometric-trees) | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

@@ -66,7 +66,7 @@ What no kit has is made in the same style:
 
 | File | Makes |
 |---|---|
-| `scripts/render/made.ts` | farm buildings (barns, silos, grain silos, greenhouses, a livestock shed, hay bales, fields at four stages), buses, the sports pitch, and the structures and landmarks no kit has (bus stop, playground, fountain, monument, radio mast, stadium, TV tower, botanic garden), from simple shapes in the kits' colours; used as kit `made` |
+| `scripts/render/made.ts` | farm buildings (barns, silos, grain silos, greenhouses, a livestock shed, hay bales, fields at four stages), buses, the sports pitch, a container crane (portal and boom; its moving parts are drawn in code), and the structures and landmarks no kit has (bus stop, playground, fountain, monument, radio mast, stadium, TV tower, botanic garden), from simple shapes in the kits' colours; used as kit `made` |
 | `scripts/render/people.ts` | faces: the kit's eyes and mouth are small dark shapes in front of the head; `setFace()` takes them off and puts on one of 8 expressions (neutral, focused, determined, happy, frustrated, worried, expectant, sleepy), on the head's bone. Characters with a visor or no such shapes keep their own face |
 | `scripts/render/people.ts` | moves the kit lacks (read, type, hand up, cheer, sleep): a kit animation as the base (`MOVE_BASE`), then some of the 7 joints set by hand (`pose()`), with props such as the book | `--only <section>` renders one section again. Nothing it makes is in git yet.
 
@@ -82,6 +82,7 @@ ground origin). They're drawn at half size (`SHARP`). So far:
 | `kenney/cars` | `cars-tractor` | a farm's extras at level 2 |
 | `kenney/suburban`, `kenney/commercial`, `kenney/industrial`, `kenney/made` | every building and extra a modern town uses (`allModernPictures()` in `shared/modernLooks.ts`) | `client/modernBuildings.ts` |
 | `kenney/roads` | straight, bend, T junction, crossroads, rounded end | `client/modernRoads.ts` |
+| `kenney/ships` | 9 of the Watercraft Kit's boats and ships (`MODERN_SHIPS` in `shared/modernLooks.ts`), each at 8 turns: the 4 usual and `-h0` to `-h3`, an eighth past each (rendered with `eighth: 1`) | a modern harbour's ships and ships at sea (`client/ships.ts`, `client/vessel.ts`) |
 
 They're rendered by the sheet's `buildings` section (`node scripts/render-models.ts --only buildings`), which
 takes the list from `shared/modernLooks.ts`, so adding a picture there is enough. With python3 and Pillow,

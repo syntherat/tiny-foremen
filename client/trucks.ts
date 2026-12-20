@@ -64,7 +64,7 @@ export class Trucks {
   }
 
   setMap(map: TownMap): void {
-    this.route = map.harbour ? [] : truckRoute(map);
+    this.route = truckRoute(map); // with a harbour too: the trucks keep the small jobs when it's full (client/townScene.ts)
     this.edge = edgeOf(this.route, map);
     for (const t of this.trucks) t.at = Math.min(t.at, this.route.length - 1);
   }

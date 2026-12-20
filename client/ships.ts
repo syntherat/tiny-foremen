@@ -17,6 +17,10 @@
 //
 // It's drawn in code with the structures' lit solids (client/structures.ts),
 // along whichever axis the pier runs, facing in or out.
+//
+// A modern town's harbour (the agents build it) gets modern ships instead: the Watercraft Kit's
+// speedboats, workboats, tugs and cargo ships (MODERN_SHIPS in shared/modernLooks.ts), as pictures
+// turned to the four ways a ship lies in the harbour.
 
 import * as Phaser from 'phaser';
 import { puff } from './construction.ts';
@@ -27,31 +31,72 @@ import {
   workBerths, type Berth, type Harbour, type ShipSize,
 } from '../shared/harbour.ts';
 import type { Point, TownMap } from '../shared/town.ts';
+import { drawWake } from './wake.ts';
+import { MODERN_SHIPS, pictureKey } from '../shared/modernLooks.ts';
+import { originOf } from './modernBuildings.ts';
+
+const SHARP = 2; // pictures are drawn at twice the town's size (scripts/render/scene.ts)
 
 export type ShipKind =
   | 'fishingBoat' // only out at sea (client/rovers.ts)
   | 'launch' | 'runabout' | 'pilotBoat'
   | 'tug' | 'lighter' | 'paddleSteamer'
-  | 'coaster' | 'freighter' | 'liner';
+  | 'coaster' | 'freighter' | 'liner'
+  | 'speedboat' | 'workboat' | 'fishingCutter' | 'motorTug' | 'harbourTug' | 'towboat' // a modern harbour's
+  | 'feeder' | 'containerShip' | 'bulkCarrier';
 
 const KINDS: Record<ShipSize, ShipKind[]> = {
   small: ['launch', 'runabout', 'pilotBoat'],
   medium: ['tug', 'lighter', 'paddleSteamer'],
   large: ['coaster', 'freighter', 'liner'],
 };
+const MODERN_KINDS: Record<ShipSize, ShipKind[]> = {
+  small: ['speedboat', 'workboat', 'fishingCutter'],
+  medium: ['motorTug', 'harbourTug', 'towboat'],
+  large: ['feeder', 'containerShip', 'bulkCarrier'],
+};
+// Each modern kind's picture, in the order of MODERN_SHIPS.
+const PICTURE_OF = new Map<ShipKind, string>((Object.keys(MODERN_KINDS) as ShipSize[]).flatMap((size) => MODERN_KINDS[size].map((kind, i) => [kind, MODERN_SHIPS[size][i]!] as const)));
+const BEAM: Record<ShipSize, number> = { small: 1.2, medium: 1.4, large: 1.9 }; // tiles across, at most: clear of the pier at its berth
+
+export function isModernShip(kind: ShipKind): boolean {
+  return PICTURE_OF.has(kind);
+}
+
+// Show a modern ship's picture on `image`, heading `angle` (radians, 0 = +x, in tiles), as long as its
+// size says (SHIP_LENGTH) but no broader than clears a pier. There are 8 pictures, an eighth of a turn
+// apart: the kit's ships point their bows to +y as drawn (the pointed end; the cargo ships' bridge is
+// forward), each turn (`-t<n>`) swings them a quarter round (S, E, N, W), and each half turn (`-h<n>`)
+// an eighth past that. Returns where its picture's ground origin is from the ship's middle, in tiles,
+// and how long it's drawn (for its wake).
+export function showShipPicture(image: Phaser.GameObjects.Image, kind: ShipKind, size: ShipSize, angle: number): Point & { length: number } {
+  const id = PICTURE_OF.get(kind)!;
+  const view = ((Math.round((Math.PI / 2 - angle) / (Math.PI / 4)) % 8) + 8) % 8;
+  const key = view % 2 === 0 ? pictureKey(id, view / 2) : `${pictureKey(id, 0)}-h${(view - 1) / 2}`;
+  const scene = image.scene;
+  const [l0, w0, l1, w1] = originOf(scene, pictureKey(id, 0)).base;
+  const scale = Math.min(SHIP_LENGTH[size] / Math.max(l1 - l0, w1 - w0), BEAM[size] / Math.min(l1 - l0, w1 - w0));
+  const origin = originOf(scene, key);
+  const [x0, y0, x1, y1] = origin.base;
+  image.setTexture(key).setOrigin(origin.originX / origin.width, origin.originY / origin.height).setScale(scale / SHARP);
+  return { x: -((x0 + x1) / 2) * scale, y: -((y0 + y1) / 2) * scale, length: Math.max(l1 - l0, w1 - w0) * scale };
+}
 
 export const SHIP_LABEL: Record<ShipKind, string> = {
   fishingBoat: 'fishing boat',
   launch: 'steam launch', runabout: 'motor runabout', pilotBoat: 'pilot boat',
   tug: 'steam tug', lighter: 'steam lighter', paddleSteamer: 'paddle steamer',
   coaster: 'coastal steamer', freighter: 'tramp freighter', liner: 'cargo liner',
+  speedboat: 'speedboat', workboat: 'workboat', fishingCutter: 'fishing cutter',
+  motorTug: 'tug', harbourTug: 'harbour tug', towboat: 'tow boat',
+  feeder: 'feeder ship', containerShip: 'container ship', bulkCarrier: 'cargo ship',
 };
 
 // Which ship of this size brings this job: the same job, the same ship.
-export function shipKindFor(size: ShipSize, job: string): ShipKind {
+export function shipKindFor(size: ShipSize, job: string, modern = false): ShipKind {
   let h = 2166136261;
   for (let i = 0; i < job.length; i++) h = Math.imul(h ^ job.charCodeAt(i), 16777619);
-  const kinds = KINDS[size];
+  const kinds = (modern ? MODERN_KINDS : KINDS)[size];
   return kinds[(h >>> 0) % kinds.length]!;
 }
 
@@ -86,6 +131,7 @@ class Ship {
   sinceHop = 0;
   sinceSmoke = 0;
   clock = Math.random() * 10;
+  speedNow = 0; // tiles per second, this frame (for its wake)
   readonly body: Phaser.GameObjects.Graphics;
   readonly cargo: Phaser.GameObjects.Graphics;
   readonly wheel: Phaser.GameObjects.Graphics; // the paddle steamer's turning spokes
@@ -93,6 +139,8 @@ class Ship {
   private deck: Deck | undefined;
   private wheelAngle = 0;
   private drawnFacing = '';
+  readonly picture: Phaser.GameObjects.Image | null = null; // a modern ship's
+  private pictureAt = { x: 0, y: 0, length: 0 }; // its ground origin from the ship's middle, in tiles; its length drawn
 
   constructor(scene: Phaser.Scene, key: string, kind: ShipKind, size: ShipSize, start: Point, berth: BerthState) {
     this.key = key;
@@ -107,10 +155,21 @@ class Ship {
     this.body = scene.add.graphics();
     this.wheel = scene.add.graphics();
     this.cargo = scene.add.graphics();
+    if (PICTURE_OF.has(kind)) this.picture = scene.add.image(0, 0, '__DEFAULT');
   }
 
-  get objects(): Phaser.GameObjects.Graphics[] {
-    return [this.wake, this.body, this.wheel, this.cargo];
+  get objects(): Phaser.GameObjects.GameObject[] {
+    return [this.wake, this.body, this.wheel, this.cargo, ...(this.picture ? [this.picture] : [])];
+  }
+
+  // Where its picture goes on screen, from where its middle is.
+  // How long it's drawn, in tiles.
+  get length(): number {
+    return this.picture ? this.pictureAt.length : SHIP_LENGTH[this.size];
+  }
+
+  pictureSpot(p: Point): Point {
+    return iso(p.x + this.pictureAt.x, p.y + this.pictureAt.y);
   }
 
   // Redraw if it turned about.
@@ -119,11 +178,17 @@ class Ship {
     const facing = `${heading.x},${heading.y}`;
     if (facing === this.drawnFacing) return;
     this.drawnFacing = facing;
+    if (this.picture) return this.showPicture(heading);
     this.body.clear();
     this.cargo.clear();
     this.deck = new Deck(kit, heading, this.body, this.cargo, SCALE[this.size]);
     drawShip(this.deck, this.kind);
     this.turnWheel(0, 1);
+  }
+
+  // A modern ship: its picture turned the way it heads.
+  private showPicture(heading: Point): void {
+    this.pictureAt = showShipPicture(this.picture!, this.kind, this.size, Math.atan2(heading.y, heading.x));
   }
 
   // It sailed `distance` tiles in `dt` seconds: its paddle wheel turns with it, the top
@@ -159,6 +224,7 @@ export class Fleet {
   private kit: Sketch;
   private parkedMade = 0;
   private nextTraffic = TRAFFIC_EVERY[0]!;
+  private modern = false; // a modern town's harbour: modern ships
 
   constructor(scene: Phaser.Scene, map: TownMap, port: number) {
     this.scene = scene;
@@ -170,6 +236,7 @@ export class Fleet {
   // A new map: if the harbour is as it was, the ships carry on; else a new
   // harbour, with its ships already lying at some of the berths.
   setMap(map: TownMap): void {
+    this.modern = !!map.world.modern && this.scene.cache.json.exists('kenney/ships/origins');
     const next = harboursOf(map)[this.port], berths = next ? workBerths(map, this.port) : [];
     if (this.berths.length > 0 && JSON.stringify([next, berths]) === JSON.stringify([this.harbour, this.berths.map((b) => b.berth)])) return;
     for (const ship of this.ships) ship.destroy();
@@ -177,6 +244,11 @@ export class Fleet {
     this.harbour = next;
     this.berths = berths.map((berth) => ({ berth, occupant: null, queue: [] }));
     for (let i = 0; i < this.parkedWanted; i++) this.park(true);
+  }
+
+  // Is every berth taken by a ship with work (or a queue for it)? A parked one makes way, so it doesn't count.
+  get full(): boolean {
+    return this.berths.length > 0 && this.berths.every((b) => b.queue.length > 0 || (b.occupant !== null && !b.occupant.parked));
   }
 
   // Is a ship unloading for a worker (the cranes work hard)?
@@ -222,7 +294,7 @@ export class Fleet {
 
   private launch(key: string, size: ShipSize, job: string, berth: BerthState, instant: boolean): void {
     const h = this.harbour!;
-    const ship = new Ship(this.scene, key, shipKindFor(size, job), size, { x: 0, y: 0 }, berth);
+    const ship = new Ship(this.scene, key, shipKindFor(size, job, this.modern), size, { x: 0, y: 0 }, berth);
     const moor = mooring(h, berth.berth, size);
     ship.pos = offing(h, moor);
     ship.face({ x: -h.out.x, y: -h.out.y }, this.kit);
@@ -357,6 +429,7 @@ export class Fleet {
   private steer(ship: Ship, dt: number, h: Harbour): void {
     const dx = ship.target.x - ship.pos.x, dy = ship.target.y - ship.pos.y;
     const dist = Math.hypot(dx, dy);
+    ship.speedNow = 0;
     if (dist < 0.01) {
       if (ship.state === 'arriving') {
         if (ship.berth.occupant === ship) this.dock(ship);
@@ -371,6 +444,7 @@ export class Fleet {
       ? Math.min(TOP_SPEED, 1 + Math.hypot(ship.pos.x - h.gate.x, ship.pos.y - h.gate.y) * 0.9) // gathers way
       : Math.max(LEAST_SPEED, Math.min(TOP_SPEED, dist * SLOW_DOWN));
     const step = Math.min(dist, speed * dt);
+    ship.speedNow = dt > 0 ? step / dt : 0;
     ship.pos = { x: ship.pos.x + (dx / dist) * step, y: ship.pos.y + (dy / dist) * step };
     ship.turnWheel(step, dt);
     if (ship.state === 'waiting' && dist > 0.05) ship.state = 'arriving'; // moving up the queue
@@ -424,23 +498,23 @@ export class Fleet {
     ship.body.setPosition(p.x, p.y + bob).setDepth(depth);
     ship.wheel.setPosition(p.x, p.y + bob).setDepth(depth + 0.005);
     ship.cargo.setPosition(p.x, p.y + bob).setDepth(depth + 0.01);
+    if (ship.picture) {
+      const at = ship.pictureSpot(ship.pos);
+      ship.picture.setPosition(at.x, at.y + bob).setDepth(depth);
+    }
     // Fade in from (and out to) the open sea: how far it is from there, along its line.
     const h = this.harbour!;
     const seaward = (q: Point) => q.x * h.out.x + q.y * h.out.y;
     const line = mooring(h, ship.berth.berth, ship.size);
     const fromOffing = seaward(line) + OFFING - seaward(ship.pos);
     const alpha = Math.max(0, Math.min(1, fromOffing / FADE_TILES));
-    for (const o of ship.objects) o.setAlpha(alpha);
-    // A wake behind it while it moves.
+    for (const o of ship.objects) (o as Phaser.GameObjects.Image).setAlpha(alpha);
+    // Its wake while it moves (client/wake.ts), by how fast it goes. Backing in, its heading is the
+    // other way: the wash is at whichever end leads away from where it's going.
     ship.wake.setPosition(p.x, p.y).setDepth(depth - 0.5).clear();
-    const moving = ship.state === 'arriving' || ship.state === 'leaving';
-    if (!moving) return;
-    const back = SHIP_LENGTH[ship.size] / 2;
-    const a = this.kit.at(-ship.heading.x * back, -ship.heading.y * back);
-    for (const side of [-1, 1]) {
-      const b = this.kit.at(-ship.heading.x * (back + 1.6) + side * ship.heading.y * 0.7, -ship.heading.y * (back + 1.6) + side * ship.heading.x * 0.7);
-      ship.wake.lineStyle(2, 0xffffff, 0.45).lineBetween(a.x, a.y, b.x, b.y);
-    }
+    const { x: hx, y: hy } = ship.heading;
+    const pace = Math.min(1, ship.speedNow / 5);
+    drawWake(ship.wake, (along, across) => this.kit.at(hx * along - hy * across, hy * along + hx * across), ship.length, pace, ship.clock, alpha);
   }
 
   // The top of its funnel on screen, for the smoke.
@@ -693,11 +767,11 @@ const PADDLE = { R: 0.44, up: 11.5, hub: 6.5, inner: 0.4, outer: 0.56, count: 9 
 const SACKS = [0xc8a36a, 0xb8925a, 0xd6b47a];
 
 export function drawShip(d: Deck, kind: ShipKind): void {
-  DRAW_SHIP[kind](d);
+  DRAW_SHIP[kind]?.(d); // a modern one is a picture (Ship.showPicture)
   d.finish();
 }
 
-const DRAW_SHIP: Record<ShipKind, (d: Deck) => void> = {
+const DRAW_SHIP: Partial<Record<ShipKind, (d: Deck) => void>> = {
   // A fishing boat: a blue hull, a little wheelhouse aft, nets hung from its
   // mast, and fish boxes and floats on deck.
   fishingBoat(d) {

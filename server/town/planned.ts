@@ -20,11 +20,17 @@
 // Structures and landmarks are earned as in an old town (one for every third building, a landmark
 // for every 60), each on a free plot of its own, its kind picked by the district's character
 // (shared/modernLooks.ts), and joined to the streets by road like everything else.
+// The harbour is built by the agents (step 6): the first time the harbour's level reaches 1
+// (shared/work.ts: the project's edits, and its outside trips counted three times), on the
+// plan's kept site, with a road from its main pier to the streets. It grows with its level
+// (grownTo() in shared/harbour.ts).
 
 import path from 'node:path';
 import { buildingKind } from '../../shared/kinds.ts';
 import { cellMiddle, cellOf, CELL, planOf, type Character, type Dir, type MasterPlan, type Plot } from '../../shared/masterPlan.ts';
 import { seedOf, terrainOf } from '../../shared/terrain.ts';
+import { designOf } from '../../shared/harbourDesign.ts';
+import { PIER_LENGTH } from '../../shared/harbour.ts';
 import { depotStep, doorstepOf, isLandmark, structureStep, yardsOf, type Building, type Structure, type Point, type Rect, type TownMap, type Way, type YardKind } from '../../shared/town.ts';
 import { modernWorld } from '../../shared/worldShape.ts';
 import { LANDMARKS_FOR, STRUCTURES_FOR } from '../../shared/modernLooks.ts';
@@ -89,6 +95,14 @@ export function withOutside(town: TownMap): TownMap {
   const planner = new Planner({ ...town, roads: [...town.roads], paths: [...town.paths] });
   planner.addOutside();
   return planner.map;
+}
+
+// The harbour, once the town has earned it (its level is 1 or more) and hasn't built it yet.
+// The same town back if not.
+export function withHarbour(town: TownMap): TownMap {
+  if (!town.world.modern || town.harbourAt || (town.levels?.harbour ?? 0) < 1) return town;
+  const planner = new Planner({ ...town, roads: [...town.roads], paths: [...town.paths] });
+  return planner.addHarbour() ? planner.map : town;
 }
 
 // Mends towns saved before 2026-12-20's fixes; nothing already built moves. A yard that found
@@ -234,6 +248,35 @@ class Planner {
     this.map.structures.push(s);
     const joint = this.streetTo(plot);
     this.map.paths.push({ points: walk(structureStep(s), joint, plot.front) });
+    return true;
+  }
+
+  // The harbour on the plan's site: its main pier out from the middle of the site's shore, and a
+  // road from the pier's end back over the site to the nearest street. False if there's no site
+  // or no shore there to build on.
+  addHarbour(): boolean {
+    const site = this.plan.harbour;
+    if (!site) return false;
+    const terrain = terrainOf(this.map);
+    const [dx, dy] = STEP[site.facing];
+    const r = site.rect;
+    let landing = { x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) };
+    for (let n = 0; n < r.w + r.h && !terrain.isSea(landing.x + dx, landing.y + dy); n++) landing = { x: landing.x + dx, y: landing.y + dy };
+    const end = { x: landing.x + dx * PIER_LENGTH, y: landing.y + dy * PIER_LENGTH };
+    if (!terrain.isSea(end.x, end.y)) return false;
+
+    // The nearest road cell you can drive to, behind the site.
+    const roads = [...this.reach].map((i) => ({ x: i % this.plan.cols, y: Math.floor(i / this.plan.cols) }));
+    const cell = minBy(roads, (c) => dist(cellMiddle(c), landing));
+    if (!cell) return false;
+    const joint = this.streetToCell(cell);
+    const pier = Array.from({ length: PIER_LENGTH + 1 }, (_, k) => ({ x: end.x - dx * k, y: end.y - dy * k })); // from its end to the landing
+    const inland = walk(landing, joint, site.facing).slice(1);
+    this.map.roads.push({ points: [...pier, ...inland] }); // from its new end, out at sea, to where it joins
+    // Its design is what it can grow into (a medium harbour at least); its level says how much of it stands.
+    const seed = seedOf(this.map.project) + 7;
+    this.map.harbour = designOf(seed, (['medium', 'large', 'massive'] as const)[seed % 3]);
+    this.map.harbourAt = { landing, out: { x: dx, y: dy } };
     return true;
   }
 

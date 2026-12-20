@@ -7,7 +7,7 @@
 // before it until it's up, sails through, and the bridge closes behind it.
 
 import * as Phaser from 'phaser';
-import { SHIP_LABEL, type ShipKind } from './ships.ts';
+import { isModernShip, SHIP_LABEL, type ShipKind } from './ships.ts';
 import { angleBetween, apart, lengthOf, pointAlong, Vessel } from './vessel.ts';
 import { solidsKit, type Sketch } from './structures.ts';
 import type { Gates } from './bigBridges.ts';
@@ -28,6 +28,18 @@ const ABOUT: { kind: ShipKind; size: ShipSize; speed: number; share: number }[] 
   { kind: 'freighter', size: 'large', speed: 1.7, share: 2 },
   { kind: 'liner', size: 'large', speed: 2.5, share: 2 },
 ];
+// A modern town's: the Watercraft Kit's (client/ships.ts). No sailing ships, as before.
+const MODERN_ABOUT: { kind: ShipKind; size: ShipSize; speed: number; share: number }[] = [
+  { kind: 'fishingCutter', size: 'small', speed: 1.5, share: 5 },
+  { kind: 'speedboat', size: 'small', speed: 3.8, share: 2 },
+  { kind: 'workboat', size: 'small', speed: 2.2, share: 2 },
+  { kind: 'motorTug', size: 'medium', speed: 2, share: 2 },
+  { kind: 'harbourTug', size: 'medium', speed: 2, share: 1 },
+  { kind: 'towboat', size: 'medium', speed: 1.6, share: 2 },
+  { kind: 'feeder', size: 'large', speed: 1.8, share: 2 },
+  { kind: 'containerShip', size: 'large', speed: 1.9, share: 2 },
+  { kind: 'bulkCarrier', size: 'large', speed: 1.6, share: 2 },
+];
 const SQUARES_EACH = 420; // of open sea per ship...
 const FEWEST = 3, MOST = 12; // ...within these
 const TURN = 0.7; //       radians per second
@@ -43,9 +55,10 @@ class Rover extends Vessel {
   passing: Gate | null = null;
   rest = 0; //                seconds it lies still
 
-  constructor(scene: Phaser.Scene, kit: Sketch, at: Point) {
-    let n = Math.random() * ABOUT.reduce((sum, a) => sum + a.share, 0);
-    const pick = ABOUT.find((a) => (n -= a.share) < 0) ?? ABOUT[0]!;
+  constructor(scene: Phaser.Scene, kit: Sketch, at: Point, modern: boolean) {
+    const about = modern ? MODERN_ABOUT : ABOUT;
+    let n = Math.random() * about.reduce((sum, a) => sum + a.share, 0);
+    const pick = about.find((a) => (n -= a.share) < 0) ?? about[0]!;
     super(scene, kit, pick.kind, pick.size, at);
     this.speed = pick.speed * (0.85 + Math.random() * 0.3);
   }
@@ -68,6 +81,13 @@ export class Rovers {
   // A new map: the same ships go on, but any that would now be on land or a pier.
   setMap(map: TownMap): void {
     this.chart = new SeaChart(map);
+    const modern = !!map.world.modern && this.scene.cache.json.exists('kenney/ships/origins');
+    // A town of the other kind (old or modern): its own ships.
+    for (const ship of this.ships.filter((s) => isModernShip(s.kind) !== modern)) {
+      this.gates.release(ship);
+      ship.destroy();
+    }
+    this.ships = this.ships.filter((s) => isModernShip(s.kind) === modern);
     const { open } = this.chart;
     for (const ship of this.ships) {
       if (ship.passing) continue; // between two bridge towers: it goes on through
@@ -87,7 +107,7 @@ export class Rovers {
       this.gates.release(ship);
       ship.destroy();
     }
-    while (this.ships.length < wanted) this.ships.push(new Rover(this.scene, this.kit, this.anywhere()));
+    while (this.ships.length < wanted) this.ships.push(new Rover(this.scene, this.kit, this.anywhere(), modern));
   }
 
   // `others`: where the harbour's own ships are. `view`: the camera's worldView.
@@ -102,7 +122,7 @@ export class Rovers {
   describe(tile: Point): string | null {
     const ship = this.ships.find((s) => Math.hypot(tile.x + 0.5 - s.pos.x, tile.y + 0.5 - s.pos.y) < SHIP_LENGTH[s.size] * 0.45);
     if (!ship) return null;
-    const doing = ship.rest > 0 ? (ship.kind === 'fishingBoat' ? 'fishing' : 'lying at anchor')
+    const doing = ship.rest > 0 ? (ship.kind === 'fishingBoat' || ship.kind === 'fishingCutter' ? 'fishing' : 'lying at anchor')
       : ship.next && ship.line.length === 0 ? 'waiting for the bridge' : 'at sea';
     return `${SHIP_LABEL[ship.kind]} (${doing})`;
   }
@@ -156,7 +176,7 @@ export class Rovers {
         this.afterGate.set(ship, after);
         return;
       }
-      if (ship.age > 2 && Math.random() < (ship.kind === 'fishingBoat' ? 0.7 : 0.15)) ship.rest = 6 + Math.random() * 20;
+      if (ship.age > 2 && Math.random() < (ship.kind === 'fishingBoat' || ship.kind === 'fishingCutter' ? 0.7 : 0.15)) ship.rest = 6 + Math.random() * 20;
       this.setCourse(ship);
       return;
     }

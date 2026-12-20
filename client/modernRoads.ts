@@ -5,6 +5,7 @@
 // Everything is filed under a tile, as the old ways are, so the groundwork can lay a new street
 // cell by cell: a road piece under its cell's middle tile, a footpath piece under its tile.
 
+import { harbourOf, pavedOf } from '../shared/harbour.ts';
 import * as Phaser from 'phaser';
 import { iso } from './iso.ts';
 import type { Drawn } from './ways.ts';
@@ -43,10 +44,14 @@ export function drawModernRoads(scene: Phaser.Scene, map: TownMap, wet: (x: numb
   }
 
   const origins = scene.cache.json.get('kenney/roads/origins') as Record<string, Origin>;
+  // The harbour is paved stone: the road in stops where it starts (its pieces are a whole cell wide, and would
+  // run over the warehouses beside it).
+  const harbour = harbourOf(map), paved = harbour ? pavedOf(harbour, true) : new Set<string>();
   for (const [key, links] of roadCells(map.roads)) {
     const [cx, cy] = key.split(',').map(Number) as [number, number];
     const mx = cx * CELL + Math.floor(CELL / 2), my = cy * CELL + Math.floor(CELL / 2);
     if (mx < 0 || my < 0 || mx >= map.width || my >= map.height || wet(mx, my)) continue; // off the map, or on a bridge
+    if (paved.has(`${mx},${my}`)) continue;
     const { id, turn } = pieceFor(links);
     const texture = pictureKey(id, turn);
     const origin = origins[texture.split('/').pop()!];

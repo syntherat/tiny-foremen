@@ -30,6 +30,7 @@ const KITS: [string, string, string[]][] = [
   ['kenney_city-kit-industrial', 'industrial', ofKit('industrial')],
   ['', 'made', ofKit('made')],
   ['kenney_city-kit-roads', 'roads', ofKit('roads')],
+  ['kenney_watercraft-kit', 'ships', ofKit('ships')], // a modern harbour's ships
 ];
 const shrinks = (() => {
   try {
@@ -41,6 +42,7 @@ const shrinks = (() => {
   }
 })();
 const TURNS = ['', '-t1', '-t2', '-t3'];
+const HALVES = ['-h0', '-h1', '-h2', '-h3']; // ships: the eighths between the turns, for sailing any way
 
 type Origin = { width: number; height: number; originX: number; originY: number; base?: number[] };
 const meta = JSON.parse(fs.readFileSync(path.join(FROM, 'parts.json'), 'utf8')) as Record<string, Origin & { windows?: number[][] }>;
@@ -52,7 +54,7 @@ for (const [kit, folder, names] of KITS) {
   const origins: Record<string, Origin> = {};
   const windows: string[] = []; // a line each, so the file stays small and its changes readable
   for (const name of names) {
-    for (const turn of TURNS) {
+    for (const turn of folder === 'ships' ? [...TURNS, ...HALVES] : TURNS) {
       const id = `${name}${turn}`;
       if (!meta[id]) throw new Error(`${id} is not rendered: run npm run render first`);
       fs.copyFileSync(path.join(FROM, 'parts', `${id}.png`), path.join(out, `${id}.png`));

@@ -25,7 +25,7 @@
 // It all follows from the design, the pier and the land: only the design is stored.
 // layout.ts picks the pier's spot to give the harbour room (planHarbour scores it).
 
-import { CLASSIC, SHORTEST_PIER, type DockKind, type HarbourDesign } from './harbourDesign.ts';
+import { CLASSIC, SHORTEST_PIER, type DockKind, type Finger, type HarbourDesign } from './harbourDesign.ts';
 import { noise } from './noise.ts';
 import { terrainOf, type Terrain } from './terrain.ts';
 import type { Point, Rect, TownMap } from './town.ts';
@@ -67,6 +67,16 @@ export type Harbour = {
   span: [number, number]; // the quay's ends, in j
   berths: Berth[]; // the main pier's first, the far side first; then outwards
 };
+
+// Every tile the harbour paves: its quay, piers and breakwaters, under its frontage, the road in
+// behind the quay, and (in a modern town) its main pier. A modern town's streets stop where it starts.
+export function pavedOf(h: Harbour, modern: boolean): Set<string> {
+  const tiles: Point[] = [...h.quay];
+  for (const r of h.frontage) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) tiles.push({ x, y });
+  for (let k = -4 * h.design.rows; k <= 0; k++) for (let j = -1; j <= 1; j++) tiles.push(harbourTile(h, k, j));
+  if (modern) tiles.push(...h.pier);
+  return new Set(tiles.map((p) => `${p.x},${p.y}`));
+}
 
 // The tile at (k, j).
 export function harbourTile(h: { landing: Point; out: Point; across: Point }, k: number, j: number): Point {
@@ -184,9 +194,39 @@ export function settled({ design, piers, moles, span }: Harbour): HarbourDesign 
   return { ...design, fingers: [side(-1), side(1)], moles: [mole(-1), mole(1)], quay: [end(0, -1), end(1, 1)] };
 }
 
+// A modern town's harbour grows with its level (shared/work.ts): a jetty at level 1, then more
+// of its design's piers, quay and warehouses, and its breakwaters last. It stays on the plan's
+// harbour site, which reaches HARBOUR_REACH tiles along the shore either side of the main pier.
+const PIERS_AT = [0, 0, 2, 4, Infinity]; // finger piers, by level
+export const HARBOUR_REACH = 13;
+
+export function grownTo(design: HarbourDesign, level: number): HarbourDesign {
+  const l = Math.max(1, Math.min(4, level));
+  const keep = (fingers: Finger[], most: number): Finger[] => {
+    const out: Finger[] = [];
+    let j = 0;
+    for (const f of fingers) {
+      if (out.length >= most || j + f.gap > HARBOUR_REACH - 2) break;
+      out.push(f);
+      j += f.gap;
+    }
+    return out;
+  };
+  const piers = PIERS_AT[l]!;
+  const reach = (n: number) => Math.min(n, HARBOUR_REACH, 2 + 3 * l);
+  return {
+    ...design,
+    fingers: [keep(design.fingers[0], Math.ceil(piers / 2)), keep(design.fingers[1], Math.floor(piers / 2))],
+    quay: [reach(design.quay[0]), reach(design.quay[1])],
+    rows: l >= 3 ? design.rows : 1,
+    fill: l >= 2 ? design.fill : Math.min(design.fill, 0.5),
+    moles: l >= 4 ? design.moles : [0, 0],
+  };
+}
+
 // The harbour of this map, or undefined if it has no pier (no gate road yet).
 export function harbourOf(map: TownMap): Harbour | undefined {
-  if (map.world.modern && !map.harbour) return undefined; // a modern town has none until it's built
+  if (map.world.modern) return modernHarbourOf(map);
   const cached = cache.get(map);
   if (cached) return cached;
   const road = map.roads[0]?.points ?? [];
@@ -202,6 +242,17 @@ export function harbourOf(map: TownMap): Harbour | undefined {
   return h;
 }
 const cache = new WeakMap<TownMap, Harbour>();
+
+// A modern town has none until the agents build it, and in a replay of a time before that, none.
+function modernHarbourOf(map: TownMap): Harbour | undefined {
+  if (!map.harbour || !map.harbourAt || (map.levels?.harbour ?? 0) < 1) return undefined;
+  const cached = cache.get(map);
+  if (cached) return cached;
+  const { landing, out } = map.harbourAt;
+  const { score: _, ...h } = planHarbour(terrainOf(map), map, landing, out, grownTo(map.harbour, map.levels!.harbour));
+  cache.set(map, h);
+  return h;
+}
 
 // Every harbour: the town's first (if it has one yet), then those of map.ports, in order.
 export function harboursOf(map: TownMap): Harbour[] {
