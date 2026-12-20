@@ -24,8 +24,10 @@ import { openTown, saveTown } from './town/saved.ts';
 import { watchProject } from './town/watch.ts';
 import type { WorldEvent } from '../shared/events.ts';
 import { PlanBook } from '../shared/plan.ts';
+import { countWork, levelsChanged, noWork, withLevels, workWithout, type Work } from '../shared/work.ts';
 
 export const SPEEDS = [1, 2, 4, 8];
+const SAVE_WORK_MS = 2000; // work is saved this long after the last edit, not on every one
 
 export class Project {
   readonly folder: string;
@@ -38,7 +40,9 @@ export class Project {
   private plans = new PlanBook();
   // While a replay plays, the town as it was then (see replay/rebuild.ts).
   // `before`: the files there before the session (they're always shown).
-  private rebuilding: { created: Set<string>; before: Set<string>; shown: Set<string> } | null = null;
+  // `base`: the work done before the session; `work`: that, plus what the replay has played so far.
+  private rebuilding: { created: Set<string>; before: Set<string>; shown: Set<string>; base: Work; work: Work } | null = null;
+  private saveTimer: NodeJS.Timeout | undefined;
   private replaySession = ''; // the replayed session's id, as its hooks carry it
   private player: Player;
   private onEvent: () => void;
@@ -48,7 +52,8 @@ export class Project {
   constructor(folder: string, onEvent: () => void) {
     this.folder = folder;
     this.onEvent = onEvent;
-    this.town = openTown(folder, () => scanProject(folder));
+    const town = openTown(folder, () => scanProject(folder));
+    this.town = withLevels(town, town.work ?? noWork());
     this.stopWatching = watchProject(folder, () => this.rescan());
     this.player = new Player({
       deliver: (hook) => this.deliverReplayed(hook),
@@ -74,13 +79,17 @@ export class Project {
   }
 
   close(): void {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      saveTown(this.town);
+    }
     this.stopWatching();
     this.player.stop();
   }
 
   // The map the pages see: the real town, or the replay's.
   shownMap(): TownMap {
-    return this.rebuilding ? townWith(this.town, this.rebuilding.shown) : this.town;
+    return this.rebuilding ? withLevels(townWith(this.town, this.rebuilding.shown), this.rebuilding.work) : this.town;
   }
 
   // A page starts listening: catch it up first.
@@ -90,13 +99,40 @@ export class Project {
   }
 
   // An event whose folder is in this project (the caller checked).
-  receive(event: WorldEvent): void {
+  // `replayed`: from a replay, so it counts towards the replay's work, not the town's.
+  receive(event: WorldEvent, replayed = false): void {
     const found = forProject(event, this.folder);
     if (!found) return;
+    if (replayed) this.countReplayed(found);
+    else this.count(found);
     const local = withTodos(this.plans, found);
     this.roster.record(local);
     broadcast(this.folder, local);
     this.onEvent();
+  }
+
+  // Work done: counted, and when a level goes up, the pages see it (the crew builds the upgrade).
+  private count(event: WorldEvent): void {
+    const work = countWork(this.town.work ?? noWork(), event);
+    if (!work) return;
+    const before = this.town;
+    this.town = withLevels(before, work);
+    if (levelsChanged(before, this.town) && !this.rebuilding) broadcastMap(this.folder, this.town);
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = undefined;
+      saveTown(this.town);
+    }, SAVE_WORK_MS);
+  }
+
+  private countReplayed(event: WorldEvent): void {
+    if (!this.rebuilding) return;
+    const work = countWork(this.rebuilding.work, event);
+    if (!work) return;
+    const before = this.shownMap();
+    this.rebuilding.work = work;
+    const after = this.shownMap();
+    if (levelsChanged(before, after)) broadcastMap(this.folder, after);
   }
 
   listSessions() {
@@ -111,6 +147,7 @@ export class Project {
     } catch (err) {
       console.warn(`could not rescan ${this.folder}:`, (err as Error).message);
     }
+    grown = withLevels(grown, this.town.work ?? noWork()); // new buildings get the level their folder's work gives
     if (grown === this.town) return;
     const added = grown.fileCount - this.town.fileCount;
     console.log(`${grown.name}: ${grown.fileCount} files (${added >= 0 ? '+' : ''}${added}), ${grown.buildings.length} buildings`);
@@ -131,7 +168,7 @@ export class Project {
     }
     const cwd = typeof hook.cwd === 'string' && hook.cwd ? hook.cwd : this.folder;
     const event = claudeToWorldEvent(hook, cwd);
-    if (event) this.receive(event);
+    if (event) this.receive(event, true);
   }
 
   // Jumped: show the town and the replayed team as they'd be after `played`,
@@ -139,7 +176,10 @@ export class Project {
   private jumpReplay(played: TimedHook[]): void {
     if (this.rebuilding) {
       this.rebuilding.shown = new Set(this.rebuilding.before);
+      this.rebuilding.work = this.rebuilding.base;
       for (const { hook } of played) {
+        const local = localEvent(hook, this.folder);
+        if (local) this.rebuilding.work = countWork(this.rebuilding.work, local) ?? this.rebuilding.work;
         const file = writtenFile(hook, this.folder);
         if (file && this.rebuilding.created.has(file)) this.rebuilding.shown.add(file);
       }
@@ -170,7 +210,9 @@ export class Project {
     const files = this.town.buildings.flatMap((b) => b.desks.map((d) => d.file));
     const created = filesCreated(hooks, this.folder, files);
     const before = new Set(files.filter((f) => !created.has(f)));
-    this.rebuilding = { created, before, shown: new Set(before) };
+    // The work as it was before the session: what it did is counted again as it plays.
+    const base = workWithout(this.town.work ?? noWork(), sessionWork(hooks, this.folder));
+    this.rebuilding = { created, before, shown: new Set(before), base, work: base };
     broadcastMap(this.folder, this.shownMap());
     this.player.start(session.id, session.title, hooks, SPEEDS.includes(Number(speed)) ? Number(speed) : 1);
     return hooks.length;
@@ -188,6 +230,22 @@ export class Project {
   stopReplay(): void {
     this.player.stop();
   }
+}
+
+// The work a session's hooks did, counted as the live hooks would be.
+function sessionWork(hooks: TimedHook[], folder: string): Work {
+  let work = noWork();
+  for (const { hook } of hooks) {
+    const local = localEvent(hook, folder);
+    if (local) work = countWork(work, local) ?? work;
+  }
+  return work;
+}
+
+// A replayed hook as this project's event (its file relative to the project), if it's in it.
+function localEvent(hook: Hook, folder: string): WorldEvent | null {
+  const event = claudeToWorldEvent(hook, typeof hook.cwd === 'string' && hook.cwd ? hook.cwd : folder);
+  return event && forProject(event, folder);
 }
 
 // A plan event leaves with the session's whole to-do list, not just the change.
