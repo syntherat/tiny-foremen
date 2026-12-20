@@ -2,7 +2,6 @@
 //
 //   kenney/dungeon, kenney/library, kenney/farm   Kenney "Isometric Miniature" packs (CC0, kenney.nl)
 //   kenney/nature                                 Kenney "Nature Kit" (CC0, kenney.nl)
-//   kenney/male                                   the worker, from the Dungeon pack (CC0)
 //   plants                                        "Free isometric plants-pack" by rubberduck (CC0, opengameart.org)
 //   trees                                         "Isometric Trees" by Chibizilla (CC-BY 4.0, opengameart.org)
 //
@@ -50,9 +49,6 @@ const files: [string, string][] = [
     ...turned(['woodWall', 'woodWallWindow', 'fenceLow', 'fenceHigh']),
   ]),
   ...kenney(src.nature!, 'nature', naturePieces()),
-  ...fs.readdirSync(path.join(src.dungeon!, 'Characters', 'Male'))
-    .filter((n) => n.endsWith('.png'))
-    .map((n): [string, string] => [path.join(src.dungeon!, 'Characters', 'Male', n), `kenney/male/${n}`]),
   ...plantNames().map((n): [string, string] => [path.join(src.plants!, 'isometric tiles', `${n}.png`), `plants/${n}.png`]),
   [src.trees!, 'trees/isometricTrees_green.png'],
 ];

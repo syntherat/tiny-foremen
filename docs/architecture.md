@@ -141,7 +141,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `client/projects.ts` | the page's project (`?project=`, `api()`), asking the server about projects, the panel's name and Map button |
 | `client/townScene.ts` | the scene: draws the town, handles events, camera, effects |
 | `client/farView.ts` | zoomed far out: one baked picture of the town instead of all its images |
-| `client/worker.ts`, `client/hats.ts`, `client/heads.ts` | a worker, its hat, where its head is per frame |
+| `client/worker.ts`, `client/hats.ts`, `client/people.ts` | a worker, its hat, the cast's sheets played as animations |
 | `client/buildings.ts`, `client/construction.ts`, `client/farm.ts` | buildings, building them, the farm yards |
 | `client/looks.ts` | what each building looks like: by kind, quarter of the town, land and name |
 | `client/bigBridges.ts` | the bridges between islands, and opening them for ships (`Gates`) |

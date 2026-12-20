@@ -10,11 +10,12 @@
 
 import * as THREE from 'three';
 
-export type Expression = 'neutral' | 'focused' | 'determined' | 'happy' | 'frustrated' | 'worried' | 'expectant' | 'sleepy';
+import type { Expression, Move } from '../../shared/faces.ts';
+
+export type { Expression, Move };
 export const EXPRESSIONS: Expression[] = ['neutral', 'focused', 'determined', 'happy', 'frustrated', 'worried', 'expectant', 'sleepy'];
 
-export type Move = 'read' | 'type' | 'hand-up' | 'cheer' | 'sleep';
-export const MOVES: Move[] = ['read', 'type', 'hand-up', 'cheer', 'sleep'];
+export const MOVES: Move[] = ['read', 'type', 'hand-up', 'cheer', 'sleep', 'carry', 'hammer'];
 
 // ---- Faces --------------------------------------------------------------------
 
@@ -169,13 +170,15 @@ export function setFace(model: THREE.Object3D, e: Expression): boolean {
 
 // ---- Moves --------------------------------------------------------------------
 
-// Which kit animation each move starts from, and at what point of it.
-export const MOVE_BASE: Record<Move, { anim: string; t: number }> = {
+// Which kit animation each move starts from, and at what point of it (none: it plays along).
+export const MOVE_BASE: Record<Move, { anim: string; t?: number }> = {
   read: { anim: 'idle', t: 0 },
   type: { anim: 'idle', t: 0 },
   'hand-up': { anim: 'idle', t: 0 },
   cheer: { anim: 'idle', t: 0 },
   sleep: { anim: 'sit', t: 0.5 },
+  carry: { anim: 'walk' },
+  hammer: { anim: 'idle', t: 0 },
 };
 
 const wave = (t: number, k = 1) => Math.sin(t * Math.PI * 2 * k);
@@ -218,6 +221,21 @@ export function pose(model: THREE.Object3D, move: Move, t: number): THREE.Object
       if (root) root.position.y += 0.12 * up;
       break;
     }
+    case 'carry': { // both arms out, a crate on them
+      turn(model, 'arm-right', 1.3, 0, 0.1);
+      turn(model, 'arm-left', 1.3, 0, -0.1);
+      props.push(crate());
+      break;
+    }
+    case 'hammer': { // up slowly, down fast
+      const up = t < 0.6 ? Math.sin((t / 0.6) * (Math.PI / 2)) : Math.cos(((t - 0.6) / 0.4) * (Math.PI / 2));
+      turn(model, 'arm-right', 0.95 + 1.5 * up, 0, 0.12);
+      turn(model, 'arm-left', 0.7, 0, -0.2);
+      turn(model, 'torso', 0.22 * (1 - up), 0, 0);
+      turn(model, 'head', 0.12, 0, 0);
+      props.push(hammer());
+      break;
+    }
     case 'sleep': {
       turn(model, 'head', 0.38, 0, 0.32);
       turn(model, 'torso', 0.04 * wave(t), 0, 0);
@@ -244,5 +262,33 @@ function book(): THREE.Object3D {
   g.rotation.x = -0.9; // tilted up towards the face
   g.position.set(0, 0.11, 0.2);
   g.userData.joint = 'torso';
+  return g;
+}
+
+// A crate held in front of the chest (on the torso).
+function crate(): THREE.Object3D {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0xc48a52 }), edge = new THREE.MeshStandardMaterial({ color: 0x8a5a34 });
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.19), wood));
+  for (const y of [-0.08, 0.08]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.03, 0.2), edge);
+    band.position.y = y;
+    g.add(band);
+  }
+  g.position.set(0, 0.12, 0.24);
+  g.userData.joint = 'torso';
+  return g;
+}
+
+// A hammer in the right hand: the arm hangs down, so its hand is below the shoulder.
+function hammer(): THREE.Object3D {
+  const g = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.028, 0.24), new THREE.MeshStandardMaterial({ color: 0x9a6a3c }));
+  handle.position.z = 0.1;
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.07), new THREE.MeshStandardMaterial({ color: 0x5c6270 }));
+  head.position.z = 0.22;
+  g.add(handle, head);
+  g.position.set(-0.06, -0.14, 0);
+  g.userData.joint = 'arm-right';
   return g;
 }

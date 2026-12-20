@@ -10,16 +10,19 @@ The older layout below is still in the code and its tests, but no new town uses 
 | The world | `modernWorld(seedOf(project))`: big from the start, its islands not joined |
 | The hall | the plot nearest the plan's start (a city plot if there's one), kept for the hall even while the root has no files |
 | The gate | the stop where workers arrive and leave: the middle of the road cell in front of the hall's plot |
-| A folder | takes the best free plot on the home island: nearest its parent folder's building (or the hall), plus 45 if the plot's character doesn't suit it (`wanted()`: big folders want city or industry, data want industry or farms, scripts and tests want industry, suburb or city) |
+| A folder | takes the best free plot on the home island: nearest its parent folder's building (or the hall), plus 45 if the plot's character doesn't suit it (`wanted()`: big folders want city or industry, data want industry or farms, scripts and tests want industry, suburb or city). With the home island full, the nearest free plot on an island the plan has a bridge to |
 | Its building | fills the plot but a ring of lawn; solid (`solid`), its door in the middle of the side facing the street (`front`); `desks` only lists its files, all at its middle |
 | Streets | built when a plot is taken: from the road cell in front of it, along the plan's roads, to the nearest street already built (breadth first; over bridges on water too). A street runs through the cells' middle tiles |
+| Joined up | everything built is joined to the stop by road. A street to a plot on another island goes over the plan's bridge, which is built with it. Only plots you can drive to are given out, so an island only a ferry could reach stays empty, and in a very big project folders past the last such plot have no building |
 | Paths | from the doorstep straight out to the street, then along it to the front cell's middle |
-| Yards | each on a free plot facing south (gates are at the bottom), one tile in. The testing ground nearest the hall; the farm yards on big plots (industrial or farm), on a farm if that's at most 50 tiles further |
+| Yards | each on a free plot facing south (gates are at the bottom), one tile in. The testing ground nearest the hall; the farm yards on big plots (industrial or farm), on a farm if that's at most 50 tiles further; a world with no big plot facing south gives them a small one |
 | The outside road | after the yards: the plan's outside road is built from where it leaves the home island, joined to the streets, straight out over its bridge to the map's edge (`map.outside`, its middle line; also in `roads`) |
 | The depot | the free plot nearest the outside road's start (a small one unless a big one is 30 tiles nearer), one tile in (`map.depot`: `rect`, `front`, `gate`); a path from outside its gate to the street. The walking grid blocks it. Drawn by `client/depot.ts`: concrete yard, wire fence, a loading shed with roller doors, a parked van |
-| Growing | `growTown()` (grow.ts) does desks and emptied buildings as before, then `raiseModern()` for folders that need a building |
-| Not yet | structures and landmarks, the harbour, bridges to the other islands, new islands |
+| Structures and landmarks | earned as buildings go up (one for every third building, a landmark for every 60, `structuresEarned()` and `landmarksEarned()` in settle.ts), each on the free plot nearest the building that earned it, one tile in, facing its street (`front`), with a path to it; only while at least 25 free plots are left for folders. A landmark goes up to 150 tiles further for a big plot. See "Modern structures" |
+| Growing | `growTown()` (grow.ts) does desks and emptied buildings as before, then `raiseModern()` for folders that need a building, and the structures they earn |
+| Not yet | the harbour, ferries, new islands |
 | Saved before the outside road | `withOutside()` adds the outside road and depot when the town is opened, on free land: nothing built moves |
+| Saved with something missing | `mendTown()` runs when a town is opened: a yard that never found a plot gets one, whatever isn't joined to the stop gets its street, and the structures it has earned go up (if there's land to spare). Nothing built moves |
 
 Saved towns from before (`TOWN_VERSION` 1) are laid out afresh, once (now 2).
 
@@ -118,16 +121,46 @@ So a busy code folder in a city goes from a low brick block to a glass tower; in
 cottage to a shop; on a farm it stays a barn, a bigger one. Round it, extras by character and level:
 fields (bare, then young, grown, ripe), hay, a tractor, silos, a greenhouse, solar panels and a wind
 turbine on a farm; trees, planters and parasols in villages, suburbs and the city; containers, tanks,
-chimneys and solar panels in industry. A big plot (farms, industry) has its building at the back and
-the extras in front.
+chimneys and solar panels in industry.
 
 The picture is turned so its door faces the street (`pictureTurn`: the commercial and industrial kits
-face the other way from the houses), and scaled to fill its plot (between 0.8 and 1.25 of its own
-size). A new one rises from the ground inside the scaffolding, and its extras drop in; an upgrade keeps
-the lower 40% standing and rebuilds the rest (`client/construction.ts`). Old props (barrels, crates)
-are left out round them.
+face the other way from the houses). Old props (barrels, crates) are left out round it.
 
-No windows light up at night yet, and no chimney smokes.
+**Where things go on the plot** (`shared/plotLayout.ts`). Each picture's ground (`base` in `origins.json`,
+measured from the 3D model) says how much room it takes, so nothing overlaps:
+
+1. The main building is scaled to fit its share of the plot (`ROOM` in `shared/modernLooks.ts`), at most 1.25 times its own size.
+2. Each extra goes on the free ground nearest to where it would like to be (`u`, `v`), a bit smaller if it
+   doesn't fit, left out if it can't.
+3. All are drawn back to front.
+
+Tests check every character, use, level and front: nothing touches, everything fits, no extra is left out.
+
+**Lit windows.** Each picture's windows are in `windows.json` (see [art.md](art.md), "Windows and footprints").
+At night about half of an idle building's are lit (`LIT_LATE`, the same ones every time), and all of a
+busy one's. The lights are drawn over the night shade, so a window with another building, an extra or a
+tree painted in front of it is left dark (`paintedOver()` in `client/townScene.ts`). None while it's being built.
+
+**Smoke.** The chimneys that smoke are listed in `CHIMNEYS` (`shared/modernLooks.ts`), in the models' own
+units, and turn with the picture (`chimneysOf`). A building with several puffs from one at a time.
+
+## Modern structures (`shared/modernLooks.ts`, drawn by `client/modernStructures.ts`)
+
+What a modern town puts up besides buildings and yards, picked by its plot's district, in turn:
+
+| District | Structures | Landmarks |
+|---|---|---|
+| farmland | wind turbines, water tower | botanic garden, stadium |
+| village | bus stop, playground, water tower, fountain | botanic garden, stadium |
+| suburb | playground, bus stop, fountain | stadium, botanic garden |
+| city | fountain, monument, bus stop | TV tower, stadium |
+| industrial | tank farm, radio mast, water tower, wind turbines | TV tower, stadium |
+
+Each is a look (`lookOfStructure()`): a main picture and a few extras (trees, a parked bus, smaller
+turbines or tanks), laid out on the plot as a building's are (`shared/plotLayout.ts`). The water
+tower, turbines and tanks are City Kit pictures; the rest are made in `scripts/render/made.ts`. The crew
+builds them: each picture rises from the ground in turn. Old towns' structures are drawn as before
+(`client/structures.ts`).
 
 ## Modern streets (`shared/modernRoads.ts`, drawn by `client/modernRoads.ts`)
 
@@ -168,7 +201,7 @@ level. What each level looks like: see "Modern buildings" above.
 ## Building it (`client/construction.ts`)
 
 First the land is made ready, over about 12 seconds (`client/groundwork.ts`): a crew of
-small builders in yellow hard hats (`client/crew.ts`, not agents: no name tags) lays the
+small builders, the cast's `worker` in its own hard hat (`client/crew.ts`, not agents: no name tags; they hammer at trees and buildings, and bend down with a shovel to fill and lay) lays the
 way there, felling the trees in front of it and laying bridges plank by plank, clears
 the lot, and fills in any water on it. Props and flower beds come when the building is done.
 
@@ -186,6 +219,12 @@ A building that goes up a level is upgraded the same way, on the building as it 
 (`Construction` with `upgrade`): the crew comes, scaffolding goes up round it, the roof
 comes off, the top storey is re-laid piece by piece in puffs of dust, and the roof settles
 back on. Its name shows `⬆️` and how far along it is. Upgrades queue with the new buildings.
+A modern building's old look stands while the scaffolding goes up, then the new look fades in over
+it and rises from its lower 40%; what stands round it hops into place last.
+
+A building that goes up several levels is built through each of them, one after another with a short
+breather, so every look is seen (`Upgrade` and `climbsBetween()` in `client/townScene.ts`). Work done
+while it's going up adds to the levels left. It shows its old level until the crew starts.
 Not when a replay starts or ends, or on a jump: those towns show the levels of another time.
 
 ## Yards
@@ -195,6 +234,11 @@ Not when a replay starts or ends, or on a jump: those towns show the levels of a
 | testing ground | test runs | planks, low fence; flashes green or red with the result |
 | farmland | to-do lists | a crop row per item: seedlings, young corn, ripe golden corn, withered; a scarecrow (`client/farm.ts`, see [workers.md](workers.md), "The plan field") |
 | pasture | builds | meadow, tall fence, wandering sheep, cows, chickens |
+
+In a modern town (`client/modernStructures.ts`, `YARD_LOOKS` in `shared/modernLooks.ts`) the testing ground is a
+sports pitch with goals and floodlights, the farmland keeps its crop rows with a tractor parked in the back corner,
+and the pasture has a livestock shed and hay at its back (`PASTURE_BACK`, a third of it: animals and workers
+keep in front of it). A low metal fence goes round each, with a gap at the gate.
 
 Installs and web research go to the harbour instead: quays, piers, warehouses and
 ships (see [workers.md](workers.md), "The harbour").

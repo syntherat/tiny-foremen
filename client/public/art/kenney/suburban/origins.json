@@ -1,626 +1,106 @@
 {
-  "suburban-building-type-a": {
-    "width": 222,
-    "height": 167,
-    "originX": 113,
-    "originY": 111
-  },
-  "suburban-building-type-a-t1": {
-    "width": 222,
-    "height": 167,
-    "originX": 108,
-    "originY": 111
-  },
-  "suburban-building-type-a-t2": {
-    "width": 222,
-    "height": 173,
-    "originX": 108,
-    "originY": 117
-  },
-  "suburban-building-type-a-t3": {
-    "width": 222,
-    "height": 173,
-    "originX": 113,
-    "originY": 117
-  },
-  "suburban-building-type-b": {
-    "width": 266,
-    "height": 203,
-    "originX": 127,
-    "originY": 137
-  },
-  "suburban-building-type-b-t1": {
-    "width": 255,
-    "height": 247,
-    "originX": 122,
-    "originY": 181
-  },
-  "suburban-building-type-b-t2": {
-    "width": 266,
-    "height": 242,
-    "originX": 138,
-    "originY": 181
-  },
-  "suburban-building-type-b-t3": {
-    "width": 255,
-    "height": 209,
-    "originX": 132,
-    "originY": 137
-  },
-  "suburban-building-type-c": {
-    "width": 218,
-    "height": 191,
-    "originX": 110,
-    "originY": 135
-  },
-  "suburban-building-type-c-t1": {
-    "width": 212,
-    "height": 191,
-    "originX": 99,
-    "originY": 135
-  },
-  "suburban-building-type-c-t2": {
-    "width": 218,
-    "height": 191,
-    "originX": 107,
-    "originY": 140
-  },
-  "suburban-building-type-c-t3": {
-    "width": 212,
-    "height": 197,
-    "originX": 112,
-    "originY": 141
-  },
-  "suburban-building-type-d": {
-    "width": 256,
-    "height": 222,
-    "originX": 132,
-    "originY": 159
-  },
-  "suburban-building-type-d-t1": {
-    "width": 250,
-    "height": 259,
-    "originX": 121,
-    "originY": 191
-  },
-  "suburban-building-type-d-t2": {
-    "width": 256,
-    "height": 259,
-    "originX": 123,
-    "originY": 197
-  },
-  "suburban-building-type-d-t3": {
-    "width": 250,
-    "height": 228,
-    "originX": 128,
-    "originY": 164
-  },
-  "suburban-building-type-e": {
-    "width": 222,
-    "height": 222,
-    "originX": 113,
-    "originY": 166
-  },
-  "suburban-building-type-e-t1": {
-    "width": 222,
-    "height": 222,
-    "originX": 108,
-    "originY": 166
-  },
-  "suburban-building-type-e-t2": {
-    "width": 222,
-    "height": 228,
-    "originX": 108,
-    "originY": 172
-  },
-  "suburban-building-type-e-t3": {
-    "width": 222,
-    "height": 228,
-    "originX": 113,
-    "originY": 172
-  },
-  "suburban-building-type-f": {
-    "width": 265,
-    "height": 224,
-    "originX": 132,
-    "originY": 156
-  },
-  "suburban-building-type-f-t1": {
-    "width": 225,
-    "height": 247,
-    "originX": 85,
-    "originY": 179
-  },
-  "suburban-building-type-f-t2": {
-    "width": 265,
-    "height": 210,
-    "originX": 133,
-    "originY": 165
-  },
-  "suburban-building-type-f-t3": {
-    "width": 225,
-    "height": 244,
-    "originX": 140,
-    "originY": 178
-  },
-  "suburban-building-type-g": {
-    "width": 241,
-    "height": 175,
-    "originX": 128,
-    "originY": 119
-  },
-  "suburban-building-type-g-t1": {
-    "width": 222,
-    "height": 175,
-    "originX": 108,
-    "originY": 112
-  },
-  "suburban-building-type-g-t2": {
-    "width": 241,
-    "height": 181,
-    "originX": 113,
-    "originY": 125
-  },
-  "suburban-building-type-g-t3": {
-    "width": 222,
-    "height": 194,
-    "originX": 113,
-    "originY": 135
-  },
-  "suburban-building-type-h": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-t1": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-t2": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-t3": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-a": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-a-t1": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-a-t2": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-a-t3": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-b": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-b-t1": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-b-t2": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-h-variation-b-t3": {
-    "width": 216,
-    "height": 175,
-    "originX": 108,
-    "originY": 122
-  },
-  "suburban-building-type-i": {
-    "width": 212,
-    "height": 157,
-    "originX": 110,
-    "originY": 102
-  },
-  "suburban-building-type-i-t1": {
-    "width": 212,
-    "height": 177,
-    "originX": 99,
-    "originY": 120
-  },
-  "suburban-building-type-i-t2": {
-    "width": 212,
-    "height": 175,
-    "originX": 102,
-    "originY": 124
-  },
-  "suburban-building-type-i-t3": {
-    "width": 212,
-    "height": 157,
-    "originX": 113,
-    "originY": 107
-  },
-  "suburban-building-type-j": {
-    "width": 216,
-    "height": 180,
-    "originX": 111,
-    "originY": 128
-  },
-  "suburban-building-type-j-t1": {
-    "width": 216,
-    "height": 216,
-    "originX": 111,
-    "originY": 161
-  },
-  "suburban-building-type-j-t2": {
-    "width": 216,
-    "height": 216,
-    "originX": 104,
-    "originY": 161
-  },
-  "suburban-building-type-j-t3": {
-    "width": 216,
-    "height": 180,
-    "originX": 104,
-    "originY": 128
-  },
-  "suburban-building-type-k": {
-    "width": 182,
-    "height": 224,
-    "originX": 93,
-    "originY": 177
-  },
-  "suburban-building-type-k-t1": {
-    "width": 176,
-    "height": 187,
-    "originX": 81,
-    "originY": 140
-  },
-  "suburban-building-type-k-t2": {
-    "width": 182,
-    "height": 190,
-    "originX": 89,
-    "originY": 149
-  },
-  "suburban-building-type-k-t3": {
-    "width": 176,
-    "height": 230,
-    "originX": 94,
-    "originY": 183
-  },
-  "suburban-building-type-l": {
-    "width": 194,
-    "height": 192,
-    "originX": 94,
-    "originY": 148
-  },
-  "suburban-building-type-l-t1": {
-    "width": 172,
-    "height": 191,
-    "originX": 82,
-    "originY": 142
-  },
-  "suburban-building-type-l-t2": {
-    "width": 194,
-    "height": 191,
-    "originX": 100,
-    "originY": 147
-  },
-  "suburban-building-type-l-t3": {
-    "width": 172,
-    "height": 206,
-    "originX": 89,
-    "originY": 154
-  },
-  "suburban-building-type-m": {
-    "width": 260,
-    "height": 177,
-    "originX": 127,
-    "originY": 108
-  },
-  "suburban-building-type-m-t1": {
-    "width": 225,
-    "height": 195,
-    "originX": 84,
-    "originY": 132
-  },
-  "suburban-building-type-m-t2": {
-    "width": 260,
-    "height": 163,
-    "originX": 133,
-    "originY": 119
-  },
-  "suburban-building-type-m-t3": {
-    "width": 225,
-    "height": 200,
-    "originX": 141,
-    "originY": 132
-  },
-  "suburban-building-type-n": {
-    "width": 293,
-    "height": 222,
-    "originX": 140,
-    "originY": 169
-  },
-  "suburban-building-type-n-t1": {
-    "width": 218,
-    "height": 206,
-    "originX": 114,
-    "originY": 136
-  },
-  "suburban-building-type-n-t2": {
-    "width": 293,
-    "height": 209,
-    "originX": 153,
-    "originY": 150
-  },
-  "suburban-building-type-n-t3": {
-    "width": 218,
-    "height": 261,
-    "originX": 103,
-    "originY": 183
-  },
-  "suburban-building-type-o": {
-    "width": 210,
-    "height": 203,
-    "originX": 109,
-    "originY": 148
-  },
-  "suburban-building-type-o-t1": {
-    "width": 210,
-    "height": 222,
-    "originX": 98,
-    "originY": 166
-  },
-  "suburban-building-type-o-t2": {
-    "width": 210,
-    "height": 222,
-    "originX": 101,
-    "originY": 171
-  },
-  "suburban-building-type-o-t3": {
-    "width": 210,
-    "height": 203,
-    "originX": 112,
-    "originY": 153
-  },
-  "suburban-building-type-p": {
-    "width": 204,
-    "height": 206,
-    "originX": 109,
-    "originY": 149
-  },
-  "suburban-building-type-p-t1": {
-    "width": 204,
-    "height": 206,
-    "originX": 95,
-    "originY": 149
-  },
-  "suburban-building-type-p-t2": {
-    "width": 204,
-    "height": 206,
-    "originX": 95,
-    "originY": 156
-  },
-  "suburban-building-type-p-t3": {
-    "width": 204,
-    "height": 206,
-    "originX": 109,
-    "originY": 156
-  },
-  "suburban-building-type-q": {
-    "width": 202,
-    "height": 168,
-    "originX": 100,
-    "originY": 114
-  },
-  "suburban-building-type-q-t1": {
-    "width": 202,
-    "height": 204,
-    "originX": 100,
-    "originY": 153
-  },
-  "suburban-building-type-q-t2": {
-    "width": 202,
-    "height": 204,
-    "originX": 102,
-    "originY": 153
-  },
-  "suburban-building-type-q-t3": {
-    "width": 202,
-    "height": 187,
-    "originX": 102,
-    "originY": 134
-  },
-  "suburban-building-type-r": {
-    "width": 183,
-    "height": 209,
-    "originX": 83,
-    "originY": 160
-  },
-  "suburban-building-type-r-t1": {
-    "width": 178,
-    "height": 209,
-    "originX": 83,
-    "originY": 165
-  },
-  "suburban-building-type-r-t2": {
-    "width": 183,
-    "height": 203,
-    "originX": 100,
-    "originY": 159
-  },
-  "suburban-building-type-r-t3": {
-    "width": 178,
-    "height": 203,
-    "originX": 94,
-    "originY": 154
-  },
-  "suburban-building-type-s": {
-    "width": 201,
-    "height": 206,
-    "originX": 102,
-    "originY": 147
-  },
-  "suburban-building-type-s-t1": {
-    "width": 201,
-    "height": 213,
-    "originX": 84,
-    "originY": 162
-  },
-  "suburban-building-type-s-t2": {
-    "width": 201,
-    "height": 213,
-    "originX": 99,
-    "originY": 171
-  },
-  "suburban-building-type-s-t3": {
-    "width": 201,
-    "height": 208,
-    "originX": 117,
-    "originY": 156
-  },
-  "suburban-building-type-t": {
-    "width": 256,
-    "height": 233,
-    "originX": 129,
-    "originY": 167
-  },
-  "suburban-building-type-t-t1": {
-    "width": 256,
-    "height": 232,
-    "originX": 126,
-    "originY": 166
-  },
-  "suburban-building-type-t-t2": {
-    "width": 256,
-    "height": 238,
-    "originX": 126,
-    "originY": 172
-  },
-  "suburban-building-type-t-t3": {
-    "width": 256,
-    "height": 238,
-    "originX": 129,
-    "originY": 172
-  },
-  "suburban-building-type-u": {
-    "width": 225,
-    "height": 203,
-    "originX": 106,
-    "originY": 143
-  },
-  "suburban-building-type-u-t1": {
-    "width": 238,
-    "height": 222,
-    "originX": 115,
-    "originY": 167
-  },
-  "suburban-building-type-u-t2": {
-    "width": 225,
-    "height": 236,
-    "originX": 119,
-    "originY": 176
-  },
-  "suburban-building-type-u-t3": {
-    "width": 238,
-    "height": 213,
-    "originX": 122,
-    "originY": 152
-  },
-  "suburban-planter": {
-    "width": 70,
-    "height": 49,
-    "originX": 35,
-    "originY": 30
-  },
-  "suburban-planter-t1": {
-    "width": 70,
-    "height": 53,
-    "originX": 35,
-    "originY": 33
-  },
-  "suburban-planter-t2": {
-    "width": 70,
-    "height": 50,
-    "originX": 35,
-    "originY": 30
-  },
-  "suburban-planter-t3": {
-    "width": 70,
-    "height": 53,
-    "originX": 35,
-    "originY": 33
-  },
-  "suburban-tree-large": {
-    "width": 40,
-    "height": 104,
-    "originX": 20,
-    "originY": 97
-  },
-  "suburban-tree-large-t1": {
-    "width": 40,
-    "height": 104,
-    "originX": 20,
-    "originY": 97
-  },
-  "suburban-tree-large-t2": {
-    "width": 40,
-    "height": 104,
-    "originX": 20,
-    "originY": 97
-  },
-  "suburban-tree-large-t3": {
-    "width": 40,
-    "height": 104,
-    "originX": 20,
-    "originY": 97
-  },
-  "suburban-tree-small": {
-    "width": 40,
-    "height": 80,
-    "originX": 20,
-    "originY": 73
-  },
-  "suburban-tree-small-t1": {
-    "width": 40,
-    "height": 80,
-    "originX": 20,
-    "originY": 73
-  },
-  "suburban-tree-small-t2": {
-    "width": 40,
-    "height": 80,
-    "originX": 20,
-    "originY": 73
-  },
-  "suburban-tree-small-t3": {
-    "width": 40,
-    "height": 80,
-    "originX": 20,
-    "originY": 73
-  }
+"suburban-building-type-a":{"width":222,"height":167,"originX":113,"originY":111,"base":[-1.95,-1.54,1.95,1.54]},
+"suburban-building-type-a-t1":{"width":222,"height":167,"originX":108,"originY":111,"base":[-1.54,-1.95,1.54,1.95]},
+"suburban-building-type-a-t2":{"width":222,"height":173,"originX":108,"originY":117,"base":[-1.95,-1.54,1.95,1.54]},
+"suburban-building-type-a-t3":{"width":222,"height":173,"originX":113,"originY":117,"base":[-1.54,-1.95,1.54,1.95]},
+"suburban-building-type-b":{"width":266,"height":203,"originX":127,"originY":137,"base":[-2.74,-1.71,2.74,1.71]},
+"suburban-building-type-b-t1":{"width":255,"height":247,"originX":122,"originY":181,"base":[-1.71,-2.74,1.71,2.74]},
+"suburban-building-type-b-t2":{"width":266,"height":242,"originX":138,"originY":181,"base":[-2.74,-1.71,2.74,1.71]},
+"suburban-building-type-b-t3":{"width":255,"height":209,"originX":132,"originY":137,"base":[-1.71,-2.74,1.71,2.74]},
+"suburban-building-type-c":{"width":218,"height":191,"originX":110,"originY":135,"base":[-1.93,-1.54,1.93,1.54]},
+"suburban-building-type-c-t1":{"width":212,"height":191,"originX":99,"originY":135,"base":[-1.54,-1.93,1.54,1.93]},
+"suburban-building-type-c-t2":{"width":218,"height":191,"originX":107,"originY":140,"base":[-1.93,-1.54,1.93,1.54]},
+"suburban-building-type-c-t3":{"width":212,"height":197,"originX":112,"originY":141,"base":[-1.54,-1.93,1.54,1.93]},
+"suburban-building-type-d":{"width":256,"height":222,"originX":132,"originY":159,"base":[-2.63,-1.54,2.63,1.54]},
+"suburban-building-type-d-t1":{"width":250,"height":259,"originX":121,"originY":191,"base":[-1.54,-2.63,1.54,2.63]},
+"suburban-building-type-d-t2":{"width":256,"height":259,"originX":123,"originY":197,"base":[-2.63,-1.54,2.63,1.54]},
+"suburban-building-type-d-t3":{"width":250,"height":228,"originX":128,"originY":164,"base":[-1.54,-2.63,1.54,2.63]},
+"suburban-building-type-e":{"width":222,"height":222,"originX":113,"originY":166,"base":[-1.95,-1.54,1.95,1.54]},
+"suburban-building-type-e-t1":{"width":222,"height":222,"originX":108,"originY":166,"base":[-1.54,-1.95,1.54,1.95]},
+"suburban-building-type-e-t2":{"width":222,"height":228,"originX":108,"originY":172,"base":[-1.95,-1.54,1.95,1.54]},
+"suburban-building-type-e-t3":{"width":222,"height":228,"originX":113,"originY":172,"base":[-1.54,-1.95,1.54,1.95]},
+"suburban-building-type-f":{"width":265,"height":224,"originX":132,"originY":156,"base":[-2.14,-2.11,2.14,2.11]},
+"suburban-building-type-f-t1":{"width":225,"height":247,"originX":85,"originY":179,"base":[-2.11,-2.14,2.11,2.14]},
+"suburban-building-type-f-t2":{"width":265,"height":210,"originX":133,"originY":165,"base":[-2.14,-2.11,2.14,2.11]},
+"suburban-building-type-f-t3":{"width":225,"height":244,"originX":140,"originY":178,"base":[-2.11,-2.14,2.11,2.14]},
+"suburban-building-type-g":{"width":241,"height":175,"originX":128,"originY":119,"base":[-2.18,-1.77,2.18,1.77]},
+"suburban-building-type-g-t1":{"width":222,"height":175,"originX":108,"originY":112,"base":[-1.77,-2.18,1.77,2.18]},
+"suburban-building-type-g-t2":{"width":241,"height":181,"originX":113,"originY":125,"base":[-2.18,-1.77,2.18,1.77]},
+"suburban-building-type-g-t3":{"width":222,"height":194,"originX":113,"originY":135,"base":[-1.77,-2.18,1.77,2.18]},
+"suburban-building-type-h":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.95,-1.37,1.95,1.37]},
+"suburban-building-type-h-t1":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.37,-1.95,1.37,1.95]},
+"suburban-building-type-h-t2":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.95,-1.37,1.95,1.37]},
+"suburban-building-type-h-t3":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.37,-1.95,1.37,1.95]},
+"suburban-building-type-h-variation-a":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.95,-1.37,1.95,1.37]},
+"suburban-building-type-h-variation-a-t1":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.37,-1.95,1.37,1.95]},
+"suburban-building-type-h-variation-a-t2":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.95,-1.37,1.95,1.37]},
+"suburban-building-type-h-variation-a-t3":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.37,-1.95,1.37,1.95]},
+"suburban-building-type-h-variation-b":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.95,-1.37,1.95,1.37]},
+"suburban-building-type-h-variation-b-t1":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.37,-1.95,1.37,1.95]},
+"suburban-building-type-h-variation-b-t2":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.95,-1.37,1.95,1.37]},
+"suburban-building-type-h-variation-b-t3":{"width":216,"height":175,"originX":108,"originY":122,"base":[-1.37,-1.95,1.37,1.95]},
+"suburban-building-type-i":{"width":212,"height":157,"originX":110,"originY":102,"base":[-1.93,-1.54,1.93,1.54]},
+"suburban-building-type-i-t1":{"width":212,"height":177,"originX":99,"originY":120,"base":[-1.54,-1.93,1.54,1.93]},
+"suburban-building-type-i-t2":{"width":212,"height":175,"originX":102,"originY":124,"base":[-1.93,-1.54,1.93,1.54]},
+"suburban-building-type-i-t3":{"width":212,"height":157,"originX":113,"originY":107,"base":[-1.54,-1.93,1.54,1.93]},
+"suburban-building-type-j":{"width":216,"height":180,"originX":111,"originY":128,"base":[-2.06,-1.37,2.06,1.37]},
+"suburban-building-type-j-t1":{"width":216,"height":216,"originX":111,"originY":161,"base":[-1.37,-2.06,1.37,2.06]},
+"suburban-building-type-j-t2":{"width":216,"height":216,"originX":104,"originY":161,"base":[-2.06,-1.37,2.06,1.37]},
+"suburban-building-type-j-t3":{"width":216,"height":180,"originX":104,"originY":128,"base":[-1.37,-2.06,1.37,2.06]},
+"suburban-building-type-k":{"width":182,"height":224,"originX":93,"originY":177,"base":[-1.38,-1.53,1.35,1.49]},
+"suburban-building-type-k-t1":{"width":176,"height":187,"originX":81,"originY":140,"base":[-1.53,-1.35,1.49,1.38]},
+"suburban-building-type-k-t2":{"width":182,"height":190,"originX":89,"originY":149,"base":[-1.35,-1.49,1.38,1.53]},
+"suburban-building-type-k-t3":{"width":176,"height":230,"originX":94,"originY":183,"base":[-1.49,-1.38,1.53,1.35]},
+"suburban-building-type-l":{"width":194,"height":192,"originX":94,"originY":148,"base":[-1.55,-1.53,1.55,1.53]},
+"suburban-building-type-l-t1":{"width":172,"height":191,"originX":82,"originY":142,"base":[-1.53,-1.55,1.53,1.55]},
+"suburban-building-type-l-t2":{"width":194,"height":191,"originX":100,"originY":147,"base":[-1.55,-1.53,1.55,1.53]},
+"suburban-building-type-l-t3":{"width":172,"height":206,"originX":89,"originY":154,"base":[-1.53,-1.55,1.53,1.55]},
+"suburban-building-type-m":{"width":260,"height":177,"originX":127,"originY":108,"base":[-2.14,-2.14,2.14,2.14]},
+"suburban-building-type-m-t1":{"width":225,"height":195,"originX":84,"originY":132,"base":[-2.14,-2.14,2.14,2.14]},
+"suburban-building-type-m-t2":{"width":260,"height":163,"originX":133,"originY":119,"base":[-2.14,-2.14,2.14,2.14]},
+"suburban-building-type-m-t3":{"width":225,"height":200,"originX":141,"originY":132,"base":[-2.14,-2.14,2.14,2.14]},
+"suburban-building-type-n":{"width":293,"height":222,"originX":140,"originY":169,"base":[-2.68,-2.07,2.68,2.07]},
+"suburban-building-type-n-t1":{"width":218,"height":206,"originX":114,"originY":136,"base":[-2.07,-2.68,2.07,2.68]},
+"suburban-building-type-n-t2":{"width":293,"height":209,"originX":153,"originY":150,"base":[-2.68,-2.07,2.68,2.07]},
+"suburban-building-type-n-t3":{"width":218,"height":261,"originX":103,"originY":183,"base":[-2.07,-2.68,2.07,2.68]},
+"suburban-building-type-o":{"width":210,"height":203,"originX":109,"originY":148,"base":[-1.91,-1.54,1.9,1.54]},
+"suburban-building-type-o-t1":{"width":210,"height":222,"originX":98,"originY":166,"base":[-1.54,-1.9,1.54,1.91]},
+"suburban-building-type-o-t2":{"width":210,"height":222,"originX":101,"originY":171,"base":[-1.9,-1.54,1.91,1.54]},
+"suburban-building-type-o-t3":{"width":210,"height":203,"originX":112,"originY":153,"base":[-1.54,-1.91,1.54,1.9]},
+"suburban-building-type-p":{"width":204,"height":206,"originX":109,"originY":149,"base":[-1.86,-1.49,1.86,1.49]},
+"suburban-building-type-p-t1":{"width":204,"height":206,"originX":95,"originY":149,"base":[-1.49,-1.86,1.49,1.86]},
+"suburban-building-type-p-t2":{"width":204,"height":206,"originX":95,"originY":156,"base":[-1.86,-1.49,1.86,1.49]},
+"suburban-building-type-p-t3":{"width":204,"height":206,"originX":109,"originY":156,"base":[-1.49,-1.86,1.49,1.86]},
+"suburban-building-type-q":{"width":202,"height":168,"originX":100,"originY":114,"base":[-1.86,-1.27,1.86,1.39]},
+"suburban-building-type-q-t1":{"width":202,"height":204,"originX":100,"originY":153,"base":[-1.27,-1.86,1.39,1.86]},
+"suburban-building-type-q-t2":{"width":202,"height":204,"originX":102,"originY":153,"base":[-1.86,-1.39,1.86,1.27]},
+"suburban-building-type-q-t3":{"width":202,"height":187,"originX":102,"originY":134,"base":[-1.39,-1.86,1.27,1.86]},
+"suburban-building-type-r":{"width":183,"height":209,"originX":83,"originY":160,"base":[-1.54,-1.53,1.54,1.53]},
+"suburban-building-type-r-t1":{"width":178,"height":209,"originX":83,"originY":165,"base":[-1.53,-1.54,1.53,1.54]},
+"suburban-building-type-r-t2":{"width":183,"height":203,"originX":100,"originY":159,"base":[-1.54,-1.53,1.54,1.53]},
+"suburban-building-type-r-t3":{"width":178,"height":203,"originX":94,"originY":154,"base":[-1.53,-1.54,1.53,1.54]},
+"suburban-building-type-s":{"width":201,"height":206,"originX":102,"originY":147,"base":[-2.11,-1.63,2.11,1.63]},
+"suburban-building-type-s-t1":{"width":201,"height":213,"originX":84,"originY":162,"base":[-1.63,-2.11,1.63,2.11]},
+"suburban-building-type-s-t2":{"width":201,"height":213,"originX":99,"originY":171,"base":[-2.11,-1.63,2.11,1.63]},
+"suburban-building-type-s-t3":{"width":201,"height":208,"originX":117,"originY":156,"base":[-1.63,-2.11,1.63,2.11]},
+"suburban-building-type-t":{"width":256,"height":233,"originX":129,"originY":167,"base":[-1.99,-2.11,1.95,2.11]},
+"suburban-building-type-t-t1":{"width":256,"height":232,"originX":126,"originY":166,"base":[-2.11,-1.95,2.11,1.99]},
+"suburban-building-type-t-t2":{"width":256,"height":238,"originX":126,"originY":172,"base":[-1.95,-2.11,1.99,2.11]},
+"suburban-building-type-t-t3":{"width":256,"height":238,"originX":129,"originY":172,"base":[-2.11,-1.99,2.11,1.95]},
+"suburban-building-type-u":{"width":225,"height":203,"originX":106,"originY":143,"base":[-2.14,-1.63,2.14,1.63]},
+"suburban-building-type-u-t1":{"width":238,"height":222,"originX":115,"originY":167,"base":[-1.63,-2.14,1.63,2.14]},
+"suburban-building-type-u-t2":{"width":225,"height":236,"originX":119,"originY":176,"base":[-2.14,-1.63,2.14,1.63]},
+"suburban-building-type-u-t3":{"width":238,"height":213,"originX":122,"originY":152,"base":[-1.63,-2.14,1.63,2.14]},
+"suburban-planter":{"width":70,"height":49,"originX":35,"originY":30,"base":[-0.6,-0.45,0.6,0.45]},
+"suburban-planter-t1":{"width":70,"height":53,"originX":35,"originY":33,"base":[-0.45,-0.6,0.45,0.6]},
+"suburban-planter-t2":{"width":70,"height":50,"originX":35,"originY":30,"base":[-0.6,-0.45,0.6,0.45]},
+"suburban-planter-t3":{"width":70,"height":53,"originX":35,"originY":33,"base":[-0.45,-0.6,0.45,0.6]},
+"suburban-tree-large":{"width":40,"height":104,"originX":20,"originY":97,"base":[-0.32,-0.36,0.32,0.36]},
+"suburban-tree-large-t1":{"width":40,"height":104,"originX":20,"originY":97,"base":[-0.36,-0.32,0.36,0.32]},
+"suburban-tree-large-t2":{"width":40,"height":104,"originX":20,"originY":97,"base":[-0.32,-0.36,0.32,0.36]},
+"suburban-tree-large-t3":{"width":40,"height":104,"originX":20,"originY":97,"base":[-0.36,-0.32,0.36,0.32]},
+"suburban-tree-small":{"width":40,"height":80,"originX":20,"originY":73,"base":[-0.32,-0.36,0.32,0.36]},
+"suburban-tree-small-t1":{"width":40,"height":80,"originX":20,"originY":73,"base":[-0.36,-0.32,0.36,0.32]},
+"suburban-tree-small-t2":{"width":40,"height":80,"originX":20,"originY":73,"base":[-0.32,-0.36,0.32,0.36]},
+"suburban-tree-small-t3":{"width":40,"height":80,"originX":20,"originY":73,"base":[-0.36,-0.32,0.36,0.32]}
 }

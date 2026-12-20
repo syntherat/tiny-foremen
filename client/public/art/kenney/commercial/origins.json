@@ -1,530 +1,90 @@
 {
-  "commercial-building-a": {
-    "width": 167,
-    "height": 238,
-    "originX": 85,
-    "originY": 191
-  },
-  "commercial-building-a-t1": {
-    "width": 167,
-    "height": 238,
-    "originX": 77,
-    "originY": 193
-  },
-  "commercial-building-a-t2": {
-    "width": 167,
-    "height": 238,
-    "originX": 81,
-    "originY": 197
-  },
-  "commercial-building-a-t3": {
-    "width": 167,
-    "height": 238,
-    "originX": 90,
-    "originY": 195
-  },
-  "commercial-building-b-variation-a": {
-    "width": 177,
-    "height": 238,
-    "originX": 92,
-    "originY": 188
-  },
-  "commercial-building-b-variation-a-t1": {
-    "width": 166,
-    "height": 238,
-    "originX": 72,
-    "originY": 195
-  },
-  "commercial-building-b-variation-a-t2": {
-    "width": 177,
-    "height": 235,
-    "originX": 85,
-    "originY": 199
-  },
-  "commercial-building-b-variation-a-t3": {
-    "width": 166,
-    "height": 238,
-    "originX": 94,
-    "originY": 193
-  },
-  "commercial-building-c": {
-    "width": 178,
-    "height": 191,
-    "originX": 93,
-    "originY": 140
-  },
-  "commercial-building-c-t1": {
-    "width": 166,
-    "height": 191,
-    "originX": 69,
-    "originY": 142
-  },
-  "commercial-building-c-t2": {
-    "width": 178,
-    "height": 191,
-    "originX": 85,
-    "originY": 154
-  },
-  "commercial-building-c-t3": {
-    "width": 166,
-    "height": 197,
-    "originX": 97,
-    "originY": 152
-  },
-  "commercial-building-d": {
-    "width": 166,
-    "height": 199,
-    "originX": 82,
-    "originY": 156
-  },
-  "commercial-building-d-t1": {
-    "width": 166,
-    "height": 219,
-    "originX": 84,
-    "originY": 175
-  },
-  "commercial-building-d-t2": {
-    "width": 166,
-    "height": 238,
-    "originX": 84,
-    "originY": 193
-  },
-  "commercial-building-d-t3": {
-    "width": 166,
-    "height": 219,
-    "originX": 82,
-    "originY": 174
-  },
-  "commercial-building-e": {
-    "width": 244,
-    "height": 191,
-    "originX": 125,
-    "originY": 126
-  },
-  "commercial-building-e-t1": {
-    "width": 243,
-    "height": 229,
-    "originX": 117,
-    "originY": 164
-  },
-  "commercial-building-e-t2": {
-    "width": 244,
-    "height": 229,
-    "originX": 118,
-    "originY": 168
-  },
-  "commercial-building-e-t3": {
-    "width": 243,
-    "height": 191,
-    "originX": 125,
-    "originY": 130
-  },
-  "commercial-building-f": {
-    "width": 178,
-    "height": 285,
-    "originX": 88,
-    "originY": 238
-  },
-  "commercial-building-f-t1": {
-    "width": 170,
-    "height": 285,
-    "originX": 81,
-    "originY": 238
-  },
-  "commercial-building-f-t2": {
-    "width": 178,
-    "height": 285,
-    "originX": 89,
-    "originY": 244
-  },
-  "commercial-building-f-t3": {
-    "width": 170,
-    "height": 291,
-    "originX": 88,
-    "originY": 244
-  },
-  "commercial-building-g": {
-    "width": 181,
-    "height": 285,
-    "originX": 87,
-    "originY": 238
-  },
-  "commercial-building-g-t1": {
-    "width": 170,
-    "height": 285,
-    "originX": 80,
-    "originY": 244
-  },
-  "commercial-building-g-t2": {
-    "width": 181,
-    "height": 285,
-    "originX": 93,
-    "originY": 244
-  },
-  "commercial-building-g-t3": {
-    "width": 170,
-    "height": 285,
-    "originX": 89,
-    "originY": 238
-  },
-  "commercial-building-h": {
-    "width": 176,
-    "height": 238,
-    "originX": 85,
-    "originY": 191
-  },
-  "commercial-building-h-t1": {
-    "width": 176,
-    "height": 238,
-    "originX": 87,
-    "originY": 193
-  },
-  "commercial-building-h-t2": {
-    "width": 176,
-    "height": 240,
-    "originX": 91,
-    "originY": 197
-  },
-  "commercial-building-h-t3": {
-    "width": 176,
-    "height": 240,
-    "originX": 89,
-    "originY": 195
-  },
-  "commercial-building-i": {
-    "width": 247,
-    "height": 323,
-    "originX": 122,
-    "originY": 260
-  },
-  "commercial-building-i-t1": {
-    "width": 247,
-    "height": 323,
-    "originX": 124,
-    "originY": 260
-  },
-  "commercial-building-i-t2": {
-    "width": 247,
-    "height": 323,
-    "originX": 124,
-    "originY": 261
-  },
-  "commercial-building-i-t3": {
-    "width": 247,
-    "height": 323,
-    "originX": 122,
-    "originY": 261
-  },
-  "commercial-building-j": {
-    "width": 320,
-    "height": 362,
-    "originX": 157,
-    "originY": 278
-  },
-  "commercial-building-j-t1": {
-    "width": 320,
-    "height": 362,
-    "originX": 157,
-    "originY": 280
-  },
-  "commercial-building-j-t2": {
-    "width": 320,
-    "height": 362,
-    "originX": 162,
-    "originY": 280
-  },
-  "commercial-building-j-t3": {
-    "width": 320,
-    "height": 362,
-    "originX": 162,
-    "originY": 278
-  },
-  "commercial-building-k": {
-    "width": 285,
-    "height": 295,
-    "originX": 139,
-    "originY": 221
-  },
-  "commercial-building-k-t1": {
-    "width": 285,
-    "height": 295,
-    "originX": 141,
-    "originY": 223
-  },
-  "commercial-building-k-t2": {
-    "width": 285,
-    "height": 295,
-    "originX": 145,
-    "originY": 224
-  },
-  "commercial-building-k-t3": {
-    "width": 285,
-    "height": 295,
-    "originX": 143,
-    "originY": 222
-  },
-  "commercial-building-l": {
-    "width": 247,
-    "height": 370,
-    "originX": 121,
-    "originY": 301
-  },
-  "commercial-building-l-t1": {
-    "width": 247,
-    "height": 370,
-    "originX": 113,
-    "originY": 307
-  },
-  "commercial-building-l-t2": {
-    "width": 247,
-    "height": 370,
-    "originX": 126,
-    "originY": 313
-  },
-  "commercial-building-l-t3": {
-    "width": 247,
-    "height": 370,
-    "originX": 133,
-    "originY": 307
-  },
-  "commercial-building-m": {
-    "width": 243,
-    "height": 438,
-    "originX": 121,
-    "originY": 375
-  },
-  "commercial-building-m-t1": {
-    "width": 243,
-    "height": 438,
-    "originX": 121,
-    "originY": 375
-  },
-  "commercial-building-m-t2": {
-    "width": 243,
-    "height": 438,
-    "originX": 121,
-    "originY": 375
-  },
-  "commercial-building-m-t3": {
-    "width": 243,
-    "height": 438,
-    "originX": 121,
-    "originY": 375
-  },
-  "commercial-building-n": {
-    "width": 364,
-    "height": 409,
-    "originX": 180,
-    "originY": 306
-  },
-  "commercial-building-n-t1": {
-    "width": 364,
-    "height": 429,
-    "originX": 162,
-    "originY": 338
-  },
-  "commercial-building-n-t2": {
-    "width": 364,
-    "height": 429,
-    "originX": 184,
-    "originY": 347
-  },
-  "commercial-building-n-t3": {
-    "width": 364,
-    "height": 432,
-    "originX": 201,
-    "originY": 338
-  },
-  "commercial-building-skyscraper-a": {
-    "width": 243,
-    "height": 462,
-    "originX": 121,
-    "originY": 398
-  },
-  "commercial-building-skyscraper-a-t1": {
-    "width": 243,
-    "height": 462,
-    "originX": 121,
-    "originY": 398
-  },
-  "commercial-building-skyscraper-a-t2": {
-    "width": 243,
-    "height": 462,
-    "originX": 121,
-    "originY": 398
-  },
-  "commercial-building-skyscraper-a-t3": {
-    "width": 243,
-    "height": 462,
-    "originX": 121,
-    "originY": 398
-  },
-  "commercial-building-skyscraper-b": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-b-t1": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-b-t2": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-b-t3": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-b-variation-a": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-b-variation-a-t1": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-b-variation-a-t2": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-b-variation-a-t3": {
-    "width": 243,
-    "height": 650,
-    "originX": 121,
-    "originY": 587
-  },
-  "commercial-building-skyscraper-c": {
-    "width": 243,
-    "height": 567,
-    "originX": 126,
-    "originY": 501
-  },
-  "commercial-building-skyscraper-c-t1": {
-    "width": 243,
-    "height": 558,
-    "originX": 116,
-    "originY": 493
-  },
-  "commercial-building-skyscraper-c-t2": {
-    "width": 243,
-    "height": 567,
-    "originX": 116,
-    "originY": 506
-  },
-  "commercial-building-skyscraper-c-t3": {
-    "width": 243,
-    "height": 589,
-    "originX": 126,
-    "originY": 529
-  },
-  "commercial-building-skyscraper-d": {
-    "width": 243,
-    "height": 746,
-    "originX": 126,
-    "originY": 681
-  },
-  "commercial-building-skyscraper-d-t1": {
-    "width": 243,
-    "height": 746,
-    "originX": 116,
-    "originY": 681
-  },
-  "commercial-building-skyscraper-d-t2": {
-    "width": 243,
-    "height": 746,
-    "originX": 116,
-    "originY": 686
-  },
-  "commercial-building-skyscraper-d-t3": {
-    "width": 243,
-    "height": 746,
-    "originX": 126,
-    "originY": 686
-  },
-  "commercial-building-skyscraper-e": {
-    "width": 243,
-    "height": 605,
-    "originX": 118,
-    "originY": 541
-  },
-  "commercial-building-skyscraper-e-t1": {
-    "width": 243,
-    "height": 605,
-    "originX": 119,
-    "originY": 544
-  },
-  "commercial-building-skyscraper-e-t2": {
-    "width": 243,
-    "height": 605,
-    "originX": 124,
-    "originY": 544
-  },
-  "commercial-building-skyscraper-e-t3": {
-    "width": 243,
-    "height": 605,
-    "originX": 124,
-    "originY": 541
-  },
-  "commercial-detail-parasol-a": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  },
-  "commercial-detail-parasol-a-t1": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  },
-  "commercial-detail-parasol-a-t2": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  },
-  "commercial-detail-parasol-a-t3": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  },
-  "commercial-detail-parasol-b": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  },
-  "commercial-detail-parasol-b-t1": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  },
-  "commercial-detail-parasol-b-t2": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  },
-  "commercial-detail-parasol-b-t3": {
-    "width": 61,
-    "height": 69,
-    "originX": 30,
-    "originY": 59
-  }
+"commercial-building-a":{"width":167,"height":238,"originX":85,"originY":191,"base":[-1.33,-1.41,1.33,1.41]},
+"commercial-building-a-t1":{"width":167,"height":238,"originX":77,"originY":193,"base":[-1.41,-1.33,1.41,1.33]},
+"commercial-building-a-t2":{"width":167,"height":238,"originX":81,"originY":197,"base":[-1.33,-1.41,1.33,1.41]},
+"commercial-building-a-t3":{"width":167,"height":238,"originX":90,"originY":195,"base":[-1.41,-1.33,1.41,1.33]},
+"commercial-building-b-variation-a":{"width":177,"height":238,"originX":92,"originY":188,"base":[-1.46,-1.41,1.46,1.41]},
+"commercial-building-b-variation-a-t1":{"width":166,"height":238,"originX":72,"originY":195,"base":[-1.41,-1.46,1.41,1.46]},
+"commercial-building-b-variation-a-t2":{"width":177,"height":235,"originX":85,"originY":199,"base":[-1.46,-1.41,1.46,1.41]},
+"commercial-building-b-variation-a-t3":{"width":166,"height":238,"originX":94,"originY":193,"base":[-1.41,-1.46,1.41,1.46]},
+"commercial-building-c":{"width":178,"height":191,"originX":93,"originY":140,"base":[-1.33,-1.64,1.33,1.64]},
+"commercial-building-c-t1":{"width":166,"height":191,"originX":69,"originY":142,"base":[-1.64,-1.33,1.64,1.33]},
+"commercial-building-c-t2":{"width":178,"height":191,"originX":85,"originY":154,"base":[-1.33,-1.64,1.33,1.64]},
+"commercial-building-c-t3":{"width":166,"height":197,"originX":97,"originY":152,"base":[-1.64,-1.33,1.64,1.33]},
+"commercial-building-d":{"width":166,"height":199,"originX":82,"originY":156,"base":[-1.26,-1.35,1.26,1.35]},
+"commercial-building-d-t1":{"width":166,"height":219,"originX":84,"originY":175,"base":[-1.35,-1.26,1.35,1.26]},
+"commercial-building-d-t2":{"width":166,"height":238,"originX":84,"originY":193,"base":[-1.26,-1.35,1.26,1.35]},
+"commercial-building-d-t3":{"width":166,"height":219,"originX":82,"originY":174,"base":[-1.35,-1.26,1.35,1.26]},
+"commercial-building-e":{"width":244,"height":191,"originX":125,"originY":126,"base":[-2.46,-1.51,2.46,1.51]},
+"commercial-building-e-t1":{"width":243,"height":229,"originX":117,"originY":164,"base":[-1.51,-2.46,1.51,2.46]},
+"commercial-building-e-t2":{"width":244,"height":229,"originX":118,"originY":168,"base":[-2.46,-1.51,2.46,1.51]},
+"commercial-building-e-t3":{"width":243,"height":191,"originX":125,"originY":130,"base":[-1.51,-2.46,1.51,2.46]},
+"commercial-building-f":{"width":178,"height":285,"originX":88,"originY":238,"base":[-1.26,-1.54,1.26,1.55]},
+"commercial-building-f-t1":{"width":170,"height":285,"originX":81,"originY":238,"base":[-1.54,-1.26,1.55,1.26]},
+"commercial-building-f-t2":{"width":178,"height":285,"originX":89,"originY":244,"base":[-1.26,-1.55,1.26,1.54]},
+"commercial-building-f-t3":{"width":170,"height":291,"originX":88,"originY":244,"base":[-1.55,-1.26,1.54,1.26]},
+"commercial-building-g":{"width":181,"height":285,"originX":87,"originY":238,"base":[-1.46,-1.38,1.46,1.38]},
+"commercial-building-g-t1":{"width":170,"height":285,"originX":80,"originY":244,"base":[-1.38,-1.46,1.38,1.46]},
+"commercial-building-g-t2":{"width":181,"height":285,"originX":93,"originY":244,"base":[-1.46,-1.38,1.46,1.38]},
+"commercial-building-g-t3":{"width":170,"height":285,"originX":89,"originY":238,"base":[-1.38,-1.46,1.38,1.46]},
+"commercial-building-h":{"width":176,"height":238,"originX":85,"originY":191,"base":[-1.33,-1.51,1.33,1.51]},
+"commercial-building-h-t1":{"width":176,"height":238,"originX":87,"originY":193,"base":[-1.51,-1.33,1.51,1.33]},
+"commercial-building-h-t2":{"width":176,"height":240,"originX":91,"originY":197,"base":[-1.33,-1.51,1.33,1.51]},
+"commercial-building-h-t3":{"width":176,"height":240,"originX":89,"originY":195,"base":[-1.51,-1.33,1.51,1.33]},
+"commercial-building-i":{"width":247,"height":323,"originX":122,"originY":260,"base":[-1.86,-1.95,1.86,1.95]},
+"commercial-building-i-t1":{"width":247,"height":323,"originX":124,"originY":260,"base":[-1.95,-1.86,1.95,1.86]},
+"commercial-building-i-t2":{"width":247,"height":323,"originX":124,"originY":261,"base":[-1.86,-1.95,1.86,1.95]},
+"commercial-building-i-t3":{"width":247,"height":323,"originX":122,"originY":261,"base":[-1.95,-1.86,1.95,1.86]},
+"commercial-building-j":{"width":320,"height":362,"originX":157,"originY":278,"base":[-3.13,-2.01,3.13,2.01]},
+"commercial-building-j-t1":{"width":320,"height":362,"originX":157,"originY":280,"base":[-2.01,-3.13,2.01,3.13]},
+"commercial-building-j-t2":{"width":320,"height":362,"originX":162,"originY":280,"base":[-3.13,-2.01,3.13,2.01]},
+"commercial-building-j-t3":{"width":320,"height":362,"originX":162,"originY":278,"base":[-2.01,-3.13,2.01,3.13]},
+"commercial-building-k":{"width":285,"height":295,"originX":139,"originY":221,"base":[-3.13,-1.41,3.13,1.41]},
+"commercial-building-k-t1":{"width":285,"height":295,"originX":141,"originY":223,"base":[-1.41,-3.13,1.41,3.13]},
+"commercial-building-k-t2":{"width":285,"height":295,"originX":145,"originY":224,"base":[-3.13,-1.41,3.13,1.41]},
+"commercial-building-k-t3":{"width":285,"height":295,"originX":143,"originY":222,"base":[-1.41,-3.13,1.41,3.13]},
+"commercial-building-l":{"width":247,"height":370,"originX":121,"originY":301,"base":[-2.06,-2.1,2.06,2.1]},
+"commercial-building-l-t1":{"width":247,"height":370,"originX":113,"originY":307,"base":[-2.1,-2.06,2.1,2.06]},
+"commercial-building-l-t2":{"width":247,"height":370,"originX":126,"originY":313,"base":[-2.06,-2.1,2.06,2.1]},
+"commercial-building-l-t3":{"width":247,"height":370,"originX":133,"originY":307,"base":[-2.1,-2.06,2.1,2.06]},
+"commercial-building-m":{"width":243,"height":438,"originX":121,"originY":375,"base":[-1.86,-1.86,1.86,1.86]},
+"commercial-building-m-t1":{"width":243,"height":438,"originX":121,"originY":375,"base":[-1.86,-1.86,1.86,1.86]},
+"commercial-building-m-t2":{"width":243,"height":438,"originX":121,"originY":375,"base":[-1.86,-1.86,1.86,1.86]},
+"commercial-building-m-t3":{"width":243,"height":438,"originX":121,"originY":375,"base":[-1.86,-1.86,1.86,1.86]},
+"commercial-building-n":{"width":364,"height":409,"originX":180,"originY":306,"base":[-3.48,-2.73,3.48,2.73]},
+"commercial-building-n-t1":{"width":364,"height":429,"originX":162,"originY":338,"base":[-2.73,-3.48,2.73,3.48]},
+"commercial-building-n-t2":{"width":364,"height":429,"originX":184,"originY":347,"base":[-3.48,-2.73,3.48,2.73]},
+"commercial-building-n-t3":{"width":364,"height":432,"originX":201,"originY":338,"base":[-2.73,-3.48,2.73,3.48]},
+"commercial-building-skyscraper-a":{"width":243,"height":462,"originX":121,"originY":398,"base":[-1.86,-1.86,1.86,1.87]},
+"commercial-building-skyscraper-a-t1":{"width":243,"height":462,"originX":121,"originY":398,"base":[-1.86,-1.86,1.87,1.86]},
+"commercial-building-skyscraper-a-t2":{"width":243,"height":462,"originX":121,"originY":398,"base":[-1.86,-1.87,1.86,1.86]},
+"commercial-building-skyscraper-a-t3":{"width":243,"height":462,"originX":121,"originY":398,"base":[-1.87,-1.86,1.86,1.86]},
+"commercial-building-skyscraper-b":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.86,-1.86,1.86,1.87]},
+"commercial-building-skyscraper-b-t1":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.86,-1.86,1.87,1.86]},
+"commercial-building-skyscraper-b-t2":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.86,-1.87,1.86,1.86]},
+"commercial-building-skyscraper-b-t3":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.87,-1.86,1.86,1.86]},
+"commercial-building-skyscraper-b-variation-a":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.86,-1.86,1.86,1.87]},
+"commercial-building-skyscraper-b-variation-a-t1":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.86,-1.86,1.87,1.86]},
+"commercial-building-skyscraper-b-variation-a-t2":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.86,-1.87,1.86,1.86]},
+"commercial-building-skyscraper-b-variation-a-t3":{"width":243,"height":650,"originX":121,"originY":587,"base":[-1.87,-1.86,1.86,1.86]},
+"commercial-building-skyscraper-c":{"width":243,"height":567,"originX":126,"originY":501,"base":[-1.86,-2.08,1.86,2.03]},
+"commercial-building-skyscraper-c-t1":{"width":243,"height":558,"originX":116,"originY":493,"base":[-2.08,-1.86,2.03,1.86]},
+"commercial-building-skyscraper-c-t2":{"width":243,"height":567,"originX":116,"originY":506,"base":[-1.86,-2.03,1.86,2.08]},
+"commercial-building-skyscraper-c-t3":{"width":243,"height":589,"originX":126,"originY":529,"base":[-2.03,-1.86,2.08,1.86]},
+"commercial-building-skyscraper-d":{"width":243,"height":746,"originX":126,"originY":681,"base":[-1.86,-2.08,1.86,2.03]},
+"commercial-building-skyscraper-d-t1":{"width":243,"height":746,"originX":116,"originY":681,"base":[-2.08,-1.86,2.03,1.86]},
+"commercial-building-skyscraper-d-t2":{"width":243,"height":746,"originX":116,"originY":686,"base":[-1.86,-2.03,1.86,2.08]},
+"commercial-building-skyscraper-d-t3":{"width":243,"height":746,"originX":126,"originY":686,"base":[-2.03,-1.86,2.08,1.86]},
+"commercial-building-skyscraper-e":{"width":243,"height":605,"originX":118,"originY":541,"base":[-1.78,-1.86,1.94,1.86]},
+"commercial-building-skyscraper-e-t1":{"width":243,"height":605,"originX":119,"originY":544,"base":[-1.86,-1.94,1.86,1.78]},
+"commercial-building-skyscraper-e-t2":{"width":243,"height":605,"originX":124,"originY":544,"base":[-1.94,-1.86,1.78,1.86]},
+"commercial-building-skyscraper-e-t3":{"width":243,"height":605,"originX":124,"originY":541,"base":[-1.86,-1.78,1.86,1.94]},
+"commercial-detail-parasol-a":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.52,-0.6,0.52,0.6]},
+"commercial-detail-parasol-a-t1":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.6,-0.52,0.6,0.52]},
+"commercial-detail-parasol-a-t2":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.52,-0.6,0.52,0.6]},
+"commercial-detail-parasol-a-t3":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.6,-0.52,0.6,0.52]},
+"commercial-detail-parasol-b":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.52,-0.6,0.52,0.6]},
+"commercial-detail-parasol-b-t1":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.6,-0.52,0.6,0.52]},
+"commercial-detail-parasol-b-t2":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.52,-0.6,0.52,0.6]},
+"commercial-detail-parasol-b-t3":{"width":61,"height":69,"originX":30,"originY":59,"base":[-0.6,-0.52,0.6,0.52]}
 }

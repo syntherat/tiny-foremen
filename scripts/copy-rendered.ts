@@ -1,5 +1,6 @@
 // Copy the rendered pictures the town uses (from `npm run render`, see docs/art.md, "The modern
-// kits") into client/public/art/kenney/, with each kit's licence and the pictures' ground origins.
+// kits") into client/public/art/kenney/, with each kit's licence, the pictures' ground origins
+// and footprints (origins.json), and their windows (windows.json, for the lights at night).
 //
 //   node scripts/copy-rendered.ts
 //
@@ -41,23 +42,28 @@ const shrinks = (() => {
 })();
 const TURNS = ['', '-t1', '-t2', '-t3'];
 
-const meta = JSON.parse(fs.readFileSync(path.join(FROM, 'parts.json'), 'utf8')) as Record<string, { width: number; height: number; originX: number; originY: number }>;
+type Origin = { width: number; height: number; originX: number; originY: number; base?: number[] };
+const meta = JSON.parse(fs.readFileSync(path.join(FROM, 'parts.json'), 'utf8')) as Record<string, Origin & { windows?: number[][] }>;
 for (const [kit, folder, names] of KITS) {
   const out = path.join(OUT, folder);
   fs.mkdirSync(out, { recursive: true });
   if (kit) fs.copyFileSync(path.join(ROOT, 'assets', kit, 'License.txt'), path.join(out, 'License.txt'));
   const copied: string[] = [];
-  const origins: Record<string, { width: number; height: number; originX: number; originY: number }> = {};
+  const origins: Record<string, Origin> = {};
+  const windows: string[] = []; // a line each, so the file stays small and its changes readable
   for (const name of names) {
     for (const turn of TURNS) {
       const id = `${name}${turn}`;
       if (!meta[id]) throw new Error(`${id} is not rendered: run npm run render first`);
       fs.copyFileSync(path.join(FROM, 'parts', `${id}.png`), path.join(out, `${id}.png`));
       copied.push(path.join(out, `${id}.png`));
-      origins[id] = meta[id];
+      const { windows: panes = [], ...origin } = meta[id];
+      origins[id] = origin;
+      if (panes.length > 0) windows.push(`${JSON.stringify(id)}:${JSON.stringify(panes)}`);
     }
   }
   if (shrinks) execFileSync('python3', [path.join(ROOT, 'scripts', 'render', 'shrink.py'), ...copied]);
-  fs.writeFileSync(path.join(out, 'origins.json'), JSON.stringify(origins, null, 2) + '\n');
+  fs.writeFileSync(path.join(out, 'origins.json'), `{\n${Object.entries(origins).map(([id, o]) => `${JSON.stringify(id)}:${JSON.stringify(o)}`).join(',\n')}\n}\n`);
+  if (windows.length > 0) fs.writeFileSync(path.join(out, 'windows.json'), `{\n${windows.join(',\n')}\n}\n`);
   console.log(`${folder}: ${names.length * TURNS.length} pictures`);
 }

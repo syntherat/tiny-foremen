@@ -1,6 +1,6 @@
 // Pieces no kit has, made here in the kits' style: low, chunky, flat colours, bevelled
 // edges. Sizes are in road units (a road tile is 1 by 1), like the kits' after scaling.
-// Farm buildings and a bus.
+// Farm buildings and a bus; the yards' and the town's structures and landmarks.
 
 import * as THREE from 'three';
 
@@ -10,6 +10,9 @@ const C = {
   metal: 0xa3aac2, metalDark: 0x7d8298, concrete: 0xc8c6c0, glass: 0xcfe6ff, frame: 0xf2f4f7,
   hay: 0xe8c065, hayDark: 0xc99b45, soil: 0x8a5a3c, soilDark: 0x6e4630, crop: 0x5fbf7a, cropRipe: 0xe6c24a,
   wood: 0xb0643f, busYellow: 0xffc14a, busBlue: 0x5b7fd0, window: 0x6f8fc9, tyre: 0x3a3a40, door: 0x5a4034,
+  pitch: 0x6fb45a, pitchDark: 0x5ea24c, line: 0xf7f7f2, seat: 0xd8584e, seatBlue: 0x5b7fd0, water: 0x6fb7e8,
+  stone: 0xd9d4c7, stoneDark: 0xa9a396, bronze: 0x8c6a45, play: 0xf2b134, playRed: 0xe0604f, sand: 0xe8d6a0,
+  lamp: 0xfff2b0, mast: 0xd94f45, leaf: 0x58a65c,
 };
 
 const mat = (color: number, more: THREE.MeshStandardMaterialParameters = {}) =>
@@ -200,6 +203,170 @@ function bus(color = C.busYellow): THREE.Group {
   return g;
 }
 
+// A floodlight: a slim pole with a bank of lamps on top, turned to face the middle.
+function floodlight(x: number, z: number, h = 0.42): THREE.Group {
+  const g = group(cylinder(0.012, h, C.metalDark, 0, 0, 0, 8), box(0.09, 0.05, 0.02, C.metal, 0, h, 0.0, 0.004));
+  g.add(box(0.08, 0.04, 0.008, C.lamp, 0, h + 0.005, 0.012, 0.002, { emissive: C.lamp, emissiveIntensity: 0.4 }));
+  g.position.set(x, 0, z);
+  g.lookAt(0, 0, 0);
+  return g;
+}
+
+// The testing ground: a sports pitch with white lines, two goals and floodlights at the corners.
+function sportsField(): THREE.Group {
+  const w = 1.1, d = 0.8;
+  const g = group(box(w + 0.08, 0.015, d + 0.08, C.concrete), box(w, 0.02, d, C.pitch, 0, 0.005));
+  for (let i = 0; i < 6; i++) if (i % 2) g.add(box(w / 6, 0.002, d, C.pitchDark, -w / 2 + (w / 6) * (i + 0.5), 0.025, 0, 0)); // mown stripes
+  const line = (lw: number, ld: number, x = 0, z = 0) => g.add(box(lw, 0.003, ld, C.line, x, 0.027, z, 0));
+  line(w - 0.04, 0.008, 0, -d / 2 + 0.02); line(w - 0.04, 0.008, 0, d / 2 - 0.02);
+  line(0.008, d - 0.04, -w / 2 + 0.02); line(0.008, d - 0.04, w / 2 - 0.02); line(0.008, d - 0.04);
+  for (const sx of [-1, 1]) {
+    line(0.008, 0.3, sx * (w / 2 - 0.15)); line(0.13, 0.008, sx * (w / 2 - 0.085), -0.15); line(0.13, 0.008, sx * (w / 2 - 0.085), 0.15);
+    g.add(box(0.012, 0.07, 0.16, C.line, sx * (w / 2 - 0.02), 0.025, 0, 0.003)); // goal
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.004, 4, 24), mat(C.line));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.028;
+  g.add(ring);
+  for (const x of [-w / 2 - 0.02, w / 2 + 0.02]) for (const z of [-d / 2 - 0.02, d / 2 + 0.02]) g.add(floodlight(x, z));
+  return g;
+}
+
+// A bus stop: a glass shelter with a bench, a sign on a pole.
+function busStop(): THREE.Group {
+  const glass = { transparent: true, opacity: 0.45, roughness: 0.1 };
+  const g = group(box(0.5, 0.02, 0.24, C.concrete));
+  g.add(box(0.36, 0.17, 0.01, C.glass, 0, 0.02, -0.08, 0.002, glass));
+  for (const x of [-0.18, 0.18]) g.add(box(0.012, 0.18, 0.16, C.metalDark, x, 0.02, 0, 0.003));
+  g.add(box(0.4, 0.015, 0.2, C.roof, 0, 0.2, 0, 0.004), box(0.26, 0.04, 0.06, C.wood, 0, 0.02, -0.05, 0.004));
+  g.add(cylinder(0.008, 0.26, C.metalDark, 0.23, 0.02, 0.06, 8), box(0.012, 0.06, 0.06, C.busYellow, 0.23, 0.24, 0.06, 0.004));
+  return g;
+}
+
+// A playground: a sandpit, a slide, swings and a climbing frame on soft ground.
+function playground(): THREE.Group {
+  const g = group(box(0.9, 0.02, 0.7, C.pitchDark), box(0.3, 0.025, 0.25, C.sand, -0.25, 0.005, 0.15, 0.03));
+  // swings
+  for (const x of [0.12, 0.38]) g.add(box(0.015, 0.22, 0.015, C.playRed, x, 0.02, -0.2, 0.003));
+  g.add(box(0.28, 0.015, 0.015, C.playRed, 0.25, 0.235, -0.2, 0.003));
+  for (const x of [0.2, 0.3]) g.add(box(0.004, 0.14, 0.004, C.metalDark, x, 0.1, -0.2, 0), box(0.05, 0.01, 0.03, C.tyre, x, 0.09, -0.2, 0.002));
+  // slide: a tower and a chute
+  g.add(box(0.12, 0.16, 0.12, C.play, 0.25, 0.02, 0.18, 0.01), box(0.14, 0.06, 0.14, C.playRed, 0.25, 0.18, 0.18, 0.01));
+  const chute = box(0.07, 0.012, 0.28, C.seatBlue, 0.25, 0.1, 0.36, 0.004);
+  chute.rotation.x = 0.5;
+  g.add(chute);
+  // a climbing dome
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.seatBlue, { wireframe: true }));
+  dome.position.set(-0.25, 0.03, -0.15);
+  g.add(dome);
+  return g;
+}
+
+// A fountain: a round stone basin of water, a tiered spout in the middle.
+function fountain(): THREE.Group {
+  const g = group(box(0.8, 0.02, 0.8, C.stone, 0, 0, 0, 0.06));
+  g.add(cylinder(0.3, 0.06, C.stoneDark, 0, 0.02, 0, 28), cylinder(0.27, 0.062, C.water, 0, 0.02, 0, 28));
+  g.add(cylinder(0.04, 0.16, C.stone, 0, 0.02, 0, 12), cylinder(0.12, 0.025, C.stoneDark, 0, 0.12, 0, 20), cylinder(0.1, 0.027, C.water, 0, 0.12, 0, 20));
+  g.add(cylinder(0.025, 0.1, C.stone, 0, 0.14, 0, 10));
+  const jet = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.08, 10), mat(C.water, { transparent: true, opacity: 0.7 }));
+  jet.position.y = 0.27;
+  g.add(jet);
+  return g;
+}
+
+// A monument: a statue on a tall plinth in a paved square, with low hedges.
+function monument(): THREE.Group {
+  const g = group(box(0.8, 0.02, 0.8, C.stone, 0, 0, 0, 0.03));
+  g.add(box(0.26, 0.05, 0.26, C.stoneDark, 0, 0.02), box(0.18, 0.2, 0.18, C.stone, 0, 0.07));
+  g.add(box(0.07, 0.12, 0.05, C.bronze, 0, 0.27, 0, 0.02), cylinder(0.03, 0.04, C.bronze, 0, 0.39, 0, 10));
+  g.add(box(0.03, 0.08, 0.02, C.bronze, 0.05, 0.33, 0, 0.008));
+  for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]] as const) g.add(box(0.14, 0.06, 0.14, C.leaf, x, 0.02, z, 0.04));
+  return g;
+}
+
+// A radio mast: a red and white lattice tower with dishes, a hut at its foot.
+function radioMast(): THREE.Group {
+  const g = group(box(0.5, 0.02, 0.5, C.concrete), box(0.16, 0.1, 0.12, C.metal, 0.15, 0.02, 0.15, 0.01));
+  const h = 1.3, parts = 6;
+  for (let i = 0; i < parts; i++) {
+    const r = 0.06 * (1 - i / parts) + 0.015;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, h / parts, 3, 1, true), mat(i % 2 ? C.line : C.mast, { wireframe: true }));
+    seg.position.y = 0.02 + (h / parts) * (i + 0.5);
+    g.add(seg, cylinder(0.006, h / parts, i % 2 ? C.line : C.mast, 0, 0.02 + (h / parts) * i, 0, 6));
+  }
+  for (const [y, a] of [[0.7, 0.4], [0.95, 2.4]] as const) {
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.02, 14), mat(C.line));
+    dish.rotation.set(Math.PI / 2, 0, a);
+    dish.position.set(Math.cos(a) * 0.05, y, Math.sin(a) * 0.05);
+    g.add(dish);
+  }
+  g.add(cylinder(0.012, 0.02, C.mast, 0, 0.02 + h, 0, 8, { emissive: C.mast, emissiveIntensity: 0.6 }));
+  return g;
+}
+
+// A stadium: an oval bowl of stands round a pitch, a roof over the long sides, floodlights.
+function stadium(): THREE.Group {
+  const w = 1.5, d = 1.1;
+  const g = group(box(w + 0.1, 0.02, d + 0.1, C.concrete), box(w - 0.5, 0.02, d - 0.45, C.pitch, 0, 0.01));
+  g.add(box(0.008, 0.003, d - 0.5, C.line, 0, 0.032, 0, 0));
+  const tiers = 4;
+  for (let t = 0; t < tiers; t++) {
+    const y = 0.02 + t * 0.05, inset = 0.25 - t * 0.055;
+    for (const sz of [-1, 1]) g.add(box(w - 2 * inset, 0.05, 0.06, t % 2 ? C.seat : C.seatBlue, 0, y, sz * (d / 2 - inset + 0.03), 0.004));
+    for (const sx of [-1, 1]) g.add(box(0.06, 0.05, d - 2 * inset, t % 2 ? C.seat : C.seatBlue, sx * (w / 2 - inset + 0.03), y, 0, 0.004));
+  }
+  for (const sz of [-1, 1]) {
+    g.add(box(w - 0.1, 0.24, 0.04, C.concrete, 0, 0.02, sz * (d / 2 + 0.01), 0.006));
+    const roof = box(w - 0.2, 0.015, 0.22, C.metal, 0, 0.28, sz * (d / 2 - 0.08), 0.004);
+    roof.rotation.x = sz * -0.12;
+    g.add(roof);
+  }
+  for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) g.add(floodlight(x, z, 0.5));
+  return g;
+}
+
+// A TV tower: a tall concrete shaft with a pod and a mast on top, a low hall at its foot.
+function tvTower(): THREE.Group {
+  const g = group(box(0.9, 0.02, 0.9, C.stone, 0, 0, 0, 0.04), box(0.5, 0.1, 0.24, C.concrete, 0, 0.02, 0.25, 0.02));
+  g.add(box(0.48, 0.03, 0.22, C.glass, 0, 0.05, 0.25, 0.005));
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.07, 1.5, 16), mat(C.concrete));
+  shaft.position.y = 0.02 + 0.75;
+  g.add(shaft);
+  const pod = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), mat(C.metal));
+  pod.position.y = 1.35;
+  g.add(pod, cylinder(0.135, 0.04, C.glass, 0, 1.33, 0, 20, { emissive: C.lamp, emissiveIntensity: 0.15 }));
+  g.add(cylinder(0.012, 0.45, C.line, 0, 1.47, 0, 8), cylinder(0.014, 0.05, C.mast, 0, 1.75, 0, 8));
+  for (const [x, z] of [[-0.32, -0.3], [0.32, -0.3]] as const) g.add(box(0.14, 0.08, 0.14, C.leaf, x, 0.02, z, 0.05));
+  return g;
+}
+
+// A botanic garden: a great glass dome among lawns, beds and paths.
+function botanicGarden(): THREE.Group {
+  const glass = { transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.1 };
+  const g = group(box(1.3, 0.02, 1.1, C.pitch, 0, 0, 0, 0.05));
+  g.add(box(1.2, 0.004, 0.08, C.stone, 0, 0.02, 0.3, 0), box(0.08, 0.004, 1, C.stone, 0.3, 0.02, 0, 0));
+  for (const [x, z] of [[-0.35, 0.42], [0.05, 0.42], [0.5, 0.42], [0.5, -0.1], [0.5, -0.4]] as const) {
+    g.add(box(0.2, 0.03, 0.12, C.soil, x, 0.02, z, 0.02));
+    for (const dx of [-0.06, 0, 0.06]) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 5), mat(dx === 0 ? C.playRed : C.play));
+      f.position.set(x + dx, 0.07, z);
+      g.add(f);
+    }
+  }
+  g.add(cylinder(0.33, 0.03, C.concrete, -0.2, 0.02, -0.15, 28));
+  for (let i = 0; i < 5; i++) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mat(C.leaf));
+    p.position.set(-0.2 + Math.cos(i * 1.3) * 0.15, 0.1 + (i % 2) * 0.06, -0.15 + Math.sin(i * 1.3) * 0.15);
+    g.add(p);
+  }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.glass, glass));
+  dome.position.set(-0.2, 0.05, -0.15);
+  const ribs = new THREE.Mesh(new THREE.SphereGeometry(0.322, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.frame, { wireframe: true }));
+  ribs.position.copy(dome.position);
+  g.add(dome, ribs);
+  return g;
+}
+
 export const MADE: Record<string, () => THREE.Group> = {
   barn: () => barn(),
   'barn-long': () => barn(1.3),
@@ -215,4 +382,13 @@ export const MADE: Record<string, () => THREE.Group> = {
   'livestock-shed': livestockShed,
   bus: () => bus(),
   'bus-blue': () => bus(C.busBlue),
+  'sports-field': sportsField,
+  'bus-stop': busStop,
+  playground,
+  fountain,
+  monument,
+  'radio-mast': radioMast,
+  stadium,
+  'tv-tower': tvTower,
+  'botanic-garden': botanicGarden,
 };

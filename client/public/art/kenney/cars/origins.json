@@ -1,98 +1,18 @@
 {
-  "cars-van": {
-    "width": 67,
-    "height": 56,
-    "originX": 33,
-    "originY": 41
-  },
-  "cars-van-t1": {
-    "width": 67,
-    "height": 56,
-    "originX": 34,
-    "originY": 41
-  },
-  "cars-van-t2": {
-    "width": 67,
-    "height": 53,
-    "originX": 34,
-    "originY": 37
-  },
-  "cars-van-t3": {
-    "width": 67,
-    "height": 53,
-    "originX": 33,
-    "originY": 37
-  },
-  "cars-delivery": {
-    "width": 76,
-    "height": 68,
-    "originX": 37,
-    "originY": 51
-  },
-  "cars-delivery-t1": {
-    "width": 76,
-    "height": 68,
-    "originX": 39,
-    "originY": 51
-  },
-  "cars-delivery-t2": {
-    "width": 76,
-    "height": 58,
-    "originX": 39,
-    "originY": 42
-  },
-  "cars-delivery-t3": {
-    "width": 76,
-    "height": 58,
-    "originX": 37,
-    "originY": 42
-  },
-  "cars-delivery-flat": {
-    "width": 76,
-    "height": 48,
-    "originX": 37,
-    "originY": 31
-  },
-  "cars-delivery-flat-t1": {
-    "width": 76,
-    "height": 48,
-    "originX": 39,
-    "originY": 31
-  },
-  "cars-delivery-flat-t2": {
-    "width": 76,
-    "height": 55,
-    "originX": 39,
-    "originY": 40
-  },
-  "cars-delivery-flat-t3": {
-    "width": 76,
-    "height": 55,
-    "originX": 37,
-    "originY": 40
-  },
-  "cars-tractor": {
-    "width": 59,
-    "height": 57,
-    "originX": 28,
-    "originY": 43
-  },
-  "cars-tractor-t1": {
-    "width": 59,
-    "height": 57,
-    "originX": 30,
-    "originY": 43
-  },
-  "cars-tractor-t2": {
-    "width": 59,
-    "height": 51,
-    "originX": 30,
-    "originY": 38
-  },
-  "cars-tractor-t3": {
-    "width": 59,
-    "height": 51,
-    "originX": 28,
-    "originY": 38
-  }
+"cars-van":{"width":67,"height":56,"originX":33,"originY":41},
+"cars-van-t1":{"width":67,"height":56,"originX":34,"originY":41},
+"cars-van-t2":{"width":67,"height":53,"originX":34,"originY":37},
+"cars-van-t3":{"width":67,"height":53,"originX":33,"originY":37},
+"cars-delivery":{"width":76,"height":68,"originX":37,"originY":51},
+"cars-delivery-t1":{"width":76,"height":68,"originX":39,"originY":51},
+"cars-delivery-t2":{"width":76,"height":58,"originX":39,"originY":42},
+"cars-delivery-t3":{"width":76,"height":58,"originX":37,"originY":42},
+"cars-delivery-flat":{"width":76,"height":48,"originX":37,"originY":31},
+"cars-delivery-flat-t1":{"width":76,"height":48,"originX":39,"originY":31},
+"cars-delivery-flat-t2":{"width":76,"height":55,"originX":39,"originY":40},
+"cars-delivery-flat-t3":{"width":76,"height":55,"originX":37,"originY":40},
+"cars-tractor":{"width":59,"height":57,"originX":28,"originY":43,"base":[-0.32,-0.53,0.32,0.53]},
+"cars-tractor-t1":{"width":59,"height":57,"originX":30,"originY":43,"base":[-0.53,-0.32,0.53,0.32]},
+"cars-tractor-t2":{"width":59,"height":51,"originX":30,"originY":38,"base":[-0.32,-0.53,0.32,0.53]},
+"cars-tractor-t3":{"width":59,"height":51,"originX":28,"originY":38,"base":[-0.53,-0.32,0.53,0.32]}
 }

@@ -13,7 +13,7 @@ import { buildingKind, type BuildingKind } from './kinds.ts';
 import { planOf, type Character, type Dir } from './masterPlan.ts';
 import { terrainOf } from './terrain.ts';
 import { ROAD_PIECES } from './modernRoads.ts';
-import type { Building, Point, Rect, TownMap } from './town.ts';
+import type { Building, ModernStructureKind, Point, Rect, TownMap, YardKind } from './town.ts';
 
 // The kinds of the plan's table: what a folder is, whatever its building's old name.
 export type Use = 'hall' | 'code' | 'docs' | 'data' | 'media' | 'scripts' | 'tests';
@@ -86,69 +86,105 @@ const MAIN: Record<Character, Record<Use, string[]>> = {
   },
 };
 
-// What stands round it. (u, v): across the plot from its front-left (0) to front-right (1),
-// and from its front (0) to its back (1). `size`: times the picture's own size.
+// What stands round it. (u, v): where it would like its middle to be, across the plot from its
+// front-left (0) to front-right (1), and from its front (0) to its back (1); shared/plotLayout.ts
+// finds it the nearest free ground to that. `size`: times the picture's own size.
 export type Placed = { id: string; u: number; v: number; size?: number };
 
-const field = (stage: string, u: number) => ({ id: m(`field-${stage}`), u, v: 0.2 });
+const field = (stage: string, u: number) => ({ id: m(`field-${stage}`), u, v: 0.16 });
+const tree = (size: 'small' | 'large', u: number): Placed => ({ id: `suburban-tree-${size}`, u, v: 0.1 });
 const EXTRAS: Record<Character, Placed[][]> = {
   farmland: [
-    [field('bare', 0.2)],
-    [field('young', 0.2), field('bare', 0.5), { id: m('hay-bales'), u: 0.85, v: 0.2 }],
-    [field('grown', 0.2), field('young', 0.5), { id: m('silo'), u: 0.88, v: 0.7 }, { id: 'cars-tractor', u: 0.85, v: 0.2 }],
-    [field('ripe', 0.2), field('grown', 0.5), field('young', 0.8), { id: m('grain-silos'), u: 0.85, v: 0.75 }, { id: m('greenhouse'), u: 0.15, v: 0.7 }],
-    [field('ripe', 0.2), field('ripe', 0.5), field('grown', 0.8), { id: m('grain-silos'), u: 0.85, v: 0.75 },
-      { id: m('greenhouse-long'), u: 0.15, v: 0.65 }, { id: 'industrial-solar-panel-landscape-group', u: 0.12, v: 0.92 },
-      { id: 'industrial-windmill', u: 0.9, v: 0.95 }],
+    [field('bare', 0.18)],
+    [field('young', 0.18), field('bare', 0.5), { id: m('hay-bales'), u: 0.85, v: 0.2 }],
+    [field('grown', 0.18), field('young', 0.5), { id: m('silo'), u: 0.9, v: 0.6 }, { id: 'cars-tractor', u: 0.85, v: 0.2 }],
+    [field('ripe', 0.18), field('grown', 0.5), field('young', 0.82), { id: m('grain-silos'), u: 0.8, v: 0.92 }, { id: m('greenhouse'), u: 0.2, v: 0.9 }],
+    [field('ripe', 0.18), field('ripe', 0.5), field('grown', 0.82), { id: m('greenhouse-long'), u: 0.24, v: 0.92 },
+      { id: m('grain-silos'), u: 0.8, v: 0.95 }, { id: 'industrial-solar-panel-landscape-group', u: 0.85, v: 0.6, size: 0.6 },
+      { id: 'industrial-windmill', u: 0.08, v: 0.6 }],
   ],
   village: [
     [],
-    [{ id: 'suburban-tree-small', u: 0.08, v: 0.1 }],
-    [{ id: 'suburban-tree-small', u: 0.08, v: 0.1 }, { id: 'suburban-planter', u: 0.92, v: 0.08 }],
-    [{ id: 'suburban-tree-large', u: 0.06, v: 0.1 }, { id: 'commercial-detail-parasol-a', u: 0.92, v: 0.08 }],
-    [{ id: 'suburban-tree-large', u: 0.06, v: 0.1 }, { id: 'commercial-detail-parasol-a', u: 0.92, v: 0.08 }, { id: 'suburban-tree-small', u: 0.06, v: 0.92 }],
+    [tree('small', 0.1)],
+    [tree('small', 0.1), { id: 'suburban-planter', u: 0.9, v: 0.1 }],
+    [tree('large', 0.1), { id: 'commercial-detail-parasol-a', u: 0.9, v: 0.1 }],
+    [tree('large', 0.1), tree('small', 0.28), { id: 'commercial-detail-parasol-a', u: 0.9, v: 0.1 }],
   ],
   suburb: [
     [],
-    [{ id: 'suburban-tree-small', u: 0.08, v: 0.1 }],
-    [{ id: 'suburban-tree-large', u: 0.06, v: 0.1 }],
-    [{ id: 'suburban-tree-large', u: 0.06, v: 0.1 }, { id: 'suburban-planter', u: 0.92, v: 0.08 }],
-    [{ id: 'suburban-tree-large', u: 0.06, v: 0.1 }, { id: 'suburban-planter', u: 0.92, v: 0.08 }, { id: 'suburban-tree-small', u: 0.94, v: 0.92 }],
+    [tree('small', 0.1)],
+    [tree('large', 0.1)],
+    [tree('large', 0.1), { id: 'suburban-planter', u: 0.9, v: 0.1 }],
+    [tree('large', 0.1), tree('small', 0.28), { id: 'suburban-planter', u: 0.9, v: 0.1 }],
   ],
   city: [
     [],
     [],
-    [{ id: 'suburban-tree-small', u: 0.08, v: 0.08 }],
-    [{ id: 'suburban-tree-small', u: 0.08, v: 0.08 }, { id: 'suburban-tree-small', u: 0.92, v: 0.08 }],
-    [{ id: 'suburban-tree-small', u: 0.08, v: 0.08 }, { id: 'suburban-tree-small', u: 0.92, v: 0.08 }, { id: 'commercial-detail-parasol-b', u: 0.5, v: 0.05, size: 0.8 }],
+    [tree('small', 0.1)],
+    [tree('small', 0.1), tree('small', 0.9)],
+    [tree('small', 0.1), tree('small', 0.9), { id: 'commercial-detail-parasol-b', u: 0.7, v: 0.05, size: 0.7 }],
   ],
   industrial: [
     [],
-    [{ id: 'industrial-shipping-container-a', u: 0.15, v: 0.12 }],
-    [{ id: 'industrial-shipping-container-a', u: 0.15, v: 0.12 }, { id: 'industrial-detail-tank', u: 0.85, v: 0.15 }],
-    [{ id: 'industrial-shipping-container-a', u: 0.15, v: 0.12 }, { id: 'industrial-shipping-container-b', u: 0.32, v: 0.1 },
-      { id: 'industrial-detail-tank', u: 0.85, v: 0.15 }, { id: 'industrial-chimney-medium', u: 0.9, v: 0.85 }],
-    [{ id: 'industrial-shipping-container-a', u: 0.15, v: 0.12 }, { id: 'industrial-shipping-container-c', u: 0.32, v: 0.1 },
-      { id: 'industrial-detail-tank-large', u: 0.85, v: 0.15 }, { id: 'industrial-chimney-large', u: 0.9, v: 0.85 },
-      { id: 'industrial-solar-panel-flat', u: 0.1, v: 0.88 }],
+    [{ id: 'industrial-shipping-container-a', u: 0.1, v: 0.16 }],
+    [{ id: 'industrial-shipping-container-a', u: 0.1, v: 0.16 }, { id: 'industrial-detail-tank', u: 0.85, v: 0.15, size: 0.8 }],
+    [{ id: 'industrial-shipping-container-a', u: 0.1, v: 0.16 }, { id: 'industrial-shipping-container-b', u: 0.27, v: 0.16 },
+      { id: 'industrial-detail-tank', u: 0.8, v: 0.15, size: 0.8 }, { id: 'industrial-chimney-medium', u: 0.55, v: 0.15, size: 0.9 }],
+    [{ id: 'industrial-shipping-container-a', u: 0.1, v: 0.16, size: 0.85 }, { id: 'industrial-shipping-container-c', u: 0.25, v: 0.16, size: 0.85 },
+      { id: 'industrial-detail-tank-large', u: 0.87, v: 0.15, size: 0.38 }, { id: 'industrial-chimney-large', u: 0.6, v: 0.15, size: 0.5 },
+      { id: 'industrial-solar-panel-flat', u: 0.4, v: 0.16, size: 0.75 }],
   ],
 };
 
-// A big plot (farms, industry): the main building at the back, the extras in front.
-const BIG = 6; // tiles across
+// The share of the plot (across, deep) its main building may take; the rest is for the extras. A
+// building is scaled to fit it. On a farm it stands behind the fields, elsewhere at the back.
+const ROOM: Record<Character, { across: number; deep: number; v: number }> = {
+  farmland: { across: 0.56, deep: 0.36, v: 0.54 },
+  industrial: { across: 1, deep: 0.64, v: 0.68 },
+  village: { across: 1, deep: 0.78, v: 0.61 },
+  suburb: { across: 1, deep: 0.78, v: 0.61 },
+  city: { across: 1, deep: 0.8, v: 0.6 },
+};
 
-export type ModernLook = { main: Placed; extras: Placed[]; fill: number };
+export type ModernLook = { main: Placed; extras: Placed[]; room: { across: number; deep: number } };
 
-export function modernLook(use: Use, character: Character, level: number, rect: Rect): ModernLook {
+export function modernLook(use: Use, character: Character, level: number): ModernLook {
   const l = Math.max(0, Math.min(4, Math.round(level)));
-  const big = Math.min(rect.w, rect.h) >= BIG;
   const main = MAIN[character][use][l]!;
+  const { v, ...room } = ROOM[character];
   return {
-    main: { id: main, u: 0.5, v: big ? 0.66 : 0.5 },
+    main: { id: main, u: 0.5, v },
     extras: EXTRAS[character][l]!.filter((e) => e.id !== main), // not a second of the same (a farm's silos)
-    fill: big ? (character === 'farmland' ? 0.45 : 0.7) : 0.85, // of the plot's width on screen
+    room,
   };
 }
+
+// The tops of the chimneys that smoke, in the kit's own units: across, up, and towards the
+// model's +z. (Measured from the models; a plain house's little roof vents don't smoke.)
+const CHIMNEYS: Record<string, [number, number, number][]> = {
+  'suburban-building-type-d': [[0.81, 1.24, 0.06]],
+  'suburban-building-type-j': [[0.62, 1.04, 0]],
+  'industrial-building-b': [[-0.73, 1.25, 0.35]],
+  'industrial-building-c': [[0.34, 1.25, 0.17], [0.34, 1.25, -0.18]],
+  'industrial-building-c-variation-a': [[0.34, 1.25, 0.17], [0.34, 1.25, -0.18]],
+  'industrial-building-e': [[-0.58, 1.65, 0.67], [-0.18, 1.65, 0.67]],
+  'industrial-building-f': [[-1.1, 1.92, -0.12]],
+  'industrial-building-l': [[-0.3, 1.92, 0.93]],
+  'industrial-building-m': [[0.33, 1.52, -0.4], [0.33, 1.52, 0], [0.33, 1.52, 0.4]],
+  'industrial-building-n': [[-0.18, 1.9, 0.82]],
+  'industrial-chimney-medium': [[0, 1.92, 0]],
+  'industrial-chimney-large': [[0, 1.7, 0]],
+};
+
+// Where a picture's chimneys are when it's turned: tiles from its ground origin, and pixels up.
+export function chimneysOf(id: string, turn: number): { x: number; y: number; up: number }[] {
+  return (CHIMNEYS[id] ?? []).map(([x, up, z]) => {
+    for (let n = 0; n < turn; n++) [x, z] = [z, -x]; // a quarter turn, as scripts/render/page.ts turns the model
+    return { x: x * TILES_PER_UNIT, y: z * TILES_PER_UNIT, up: up * UNIT_UP };
+  });
+}
+export const TILES_PER_UNIT = 3; // as scripts/render/scene.ts: a road piece is 3 by 3 tiles
+export const UNIT_UP = 58.8; //     pixels a kit unit stands up, at the town's size: 32 * 3 / sqrt(2), seen from 30 degrees up
 
 // Where (u, v) on a plot facing `front` is, in tiles.
 export function placeOnPlot(rect: Rect, front: Dir, u: number, v: number): Point {
@@ -178,7 +214,7 @@ export function pictureKey(id: string, turn: number): string {
 
 // What a modern town's building looks like: from its kind, its district and its level.
 export function lookOfBuilding(b: Building, map: TownMap): ModernLook {
-  return modernLook(useOf(buildingKind(b)), characterAt(map, b.rect), b.level ?? 0, b.rect);
+  return modernLook(useOf(buildingKind(b)), characterAt(map, b.rect), b.level ?? 0);
 }
 
 // The character of the district a building's plot is in (a village, off the plan).
@@ -189,11 +225,59 @@ export function characterAt(map: TownMap, r: Rect): Character {
   return plot?.character ?? 'village';
 }
 
+// ---------- structures, landmarks and yards (docs/town.md, "Modern structures") ----------
+
+// Which structures a district of each character earns, in turn; and its landmarks (one for every 60 buildings), in turn.
+export const STRUCTURES_FOR: Record<Character, ModernStructureKind[]> = {
+  farmland: ['windTurbine', 'waterTower'],
+  village: ['busStop', 'playground', 'waterTower', 'modernFountain'],
+  suburb: ['playground', 'busStop', 'modernFountain'],
+  city: ['modernFountain', 'monument', 'busStop'],
+  industrial: ['tankFarm', 'radioMast', 'waterTower', 'windTurbine'],
+};
+export const LANDMARKS_FOR: Record<Character, ModernStructureKind[]> = {
+  farmland: ['botanicGarden', 'stadium'], village: ['botanicGarden', 'stadium'], suburb: ['stadium', 'botanicGarden'],
+  city: ['tvTower', 'stadium'], industrial: ['tvTower', 'stadium'],
+};
+
+const PLACE: { across: number; deep: number } = { across: 0.8, deep: 0.7 }; // a structure's share of its plot
+const STRUCTURE_LOOKS: Record<ModernStructureKind, { main: string; extras: Placed[] }> = {
+  windTurbine: { main: 'industrial-windmill', extras: [{ id: 'industrial-windmill-low', u: 0.15, v: 0.2 }, { id: 'industrial-windmill', u: 0.85, v: 0.85, size: 0.8 }] },
+  waterTower: { main: 'industrial-water-tower', extras: [tree('small', 0.12), tree('large', 0.88)] },
+  busStop: { main: m('bus-stop'), extras: [{ id: m('bus'), u: 0.5, v: 0.05, size: 0.9 }, tree('small', 0.1), tree('small', 0.9)] },
+  playground: { main: m('playground'), extras: [tree('large', 0.08), tree('small', 0.92)] },
+  modernFountain: { main: m('fountain'), extras: [tree('small', 0.1), tree('small', 0.9), { id: 'suburban-planter', u: 0.5, v: 0.05 }] },
+  monument: { main: m('monument'), extras: [tree('large', 0.1), tree('large', 0.9)] },
+  radioMast: { main: m('radio-mast'), extras: [{ id: 'industrial-shipping-container-b', u: 0.15, v: 0.15 }] },
+  tankFarm: { main: 'industrial-detail-tank-large', extras: [{ id: 'industrial-detail-tank', u: 0.12, v: 0.15 }, { id: 'industrial-detail-tank', u: 0.88, v: 0.15 }] },
+  stadium: { main: m('stadium'), extras: [] },
+  tvTower: { main: m('tv-tower'), extras: [tree('large', 0.08), tree('large', 0.92)] },
+  botanicGarden: { main: m('botanic-garden'), extras: [{ id: m('greenhouse'), u: 0.85, v: 0.15, size: 0.7 }] },
+};
+
+export function lookOfStructure(kind: ModernStructureKind): ModernLook {
+  const { main, extras } = STRUCTURE_LOOKS[kind];
+  return { main: { id: main, u: 0.5, v: 0.55 }, extras, room: kind === 'stadium' || kind === 'botanicGarden' ? { across: 0.95, deep: 0.9 } : PLACE };
+}
+
+// The yards, modern: the testing ground a sports pitch with floodlights; the farmland keeps its crop rows
+// (a row per to-do item, client/farm.ts) with a tractor parked by them; the pasture a livestock shed at the
+// back, hay and the animals in front. Their gates face S.
+export const YARD_LOOKS: Record<YardKind, ModernLook> = {
+  testing: { main: { id: m('sports-field'), u: 0.5, v: 0.5 }, extras: [], room: { across: 0.98, deep: 0.98 } },
+  farmland: { main: { id: 'cars-tractor', u: 0.9, v: 0.92 }, extras: [], room: { across: 0.22, deep: 0.22 } },
+  pasture: { main: { id: m('livestock-shed'), u: 0.5, v: 0.84 }, extras: [{ id: m('hay-bales'), u: 0.9, v: 0.6 }], room: { across: 0.8, deep: 0.3 } },
+};
+export const PASTURE_BACK = 0.34; // the share of the pasture, at its back, that the shed takes: the animals keep off it
+
 // Every picture a modern town can use, for rendering and copying.
 export function allModernPictures(): string[] {
   const ids = new Set<string>();
   for (const byUse of Object.values(MAIN)) for (const ladder of Object.values(byUse)) for (const id of ladder) ids.add(id);
   for (const levels of Object.values(EXTRAS)) for (const list of levels) for (const p of list) ids.add(p.id);
   for (const id of ROAD_PIECES) ids.add(id); // the streets (shared/modernRoads.ts)
+  for (const look of [...Object.keys(STRUCTURE_LOOKS).map((k) => lookOfStructure(k as ModernStructureKind)), ...Object.values(YARD_LOOKS)]) {
+    for (const p of [look.main, ...look.extras]) ids.add(p.id);
+  }
   return [...ids].sort();
 }

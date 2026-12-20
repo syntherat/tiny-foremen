@@ -184,11 +184,26 @@ still being laid is closed: workers go round it, or wait at its edge until it's 
 
 ## Looks (`client/worker.ts`)
 
-- Kenney's character, tinted lightly in the team colour, with a coloured ring.
-  Runs while walking, bends over the desk (or crops, or animals) while working.
+- A character of the cast (`shared/cast.ts`: 13 of Kenney's Mini Characters), picked from the session and agent
+  ids, so the same agent always looks the same. No tint: a coloured ring under its feet says the team.
+- Its move and face follow what it does (`client/people.ts` plays them):
+
+  | Doing | Move (face) |
+  |---|---|
+  | walking | walk; carry, with a crate, after a delivery |
+  | reading, testing | read (focused) |
+  | editing | hammer (determined) |
+  | running a command | type (focused) |
+  | planting, tending | tend, bent down (happy); in a modern pasture, in front of the shed |
+  | waiting at the ship, the truck or a bridge | stand |
+  | hand up | ask, facing you (expectant) |
+  | a test run or build passed | cheer, for 1.6 s (happy) |
+  | anything failed | upset, for 1.6 s (frustrated) |
+  | stuck, resting | worry (worried) |
+  | its turn over | sleep (sleepy) |
 - Hats (`client/hats.ts`): lead a crown, Explore an explorer's hat, Plan a
   wizard's hat, general-purpose a hard hat, other helpers a beanie. The hat
-  follows the head frame by frame (`client/heads.ts`, measured from the images).
+  follows the head frame by frame (the heads in `cast.json`, measured when the sheets are drawn).
 - Helper colours by type: Explore teal, Plan purple, general-purpose yellow, others spare colours.
 - A dashed line on the ground from each helper to its lead.
 - Each trip takes at most 2 seconds, so workers keep up with fast agents. They walk the

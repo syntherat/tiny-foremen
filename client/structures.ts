@@ -47,7 +47,7 @@ import { depthOf, iso, shade } from './iso.ts';
 import { noise } from '../shared/noise.ts';
 import type { DockKind } from '../shared/harbourDesign.ts';
 import type { Biome } from '../shared/terrain.ts';
-import type { Structure, StructureKind } from '../shared/town.ts';
+import type { ModernStructureKind, Structure, StructureKind } from '../shared/town.ts';
 
 export type StructureView = {
   structure: Structure;
@@ -80,6 +80,18 @@ export const STRUCTURE_LABEL: Record<StructureKind, string> = {
   pyramid: 'pyramid',
   greatTree: 'great tree',
   docks: 'docks: ships bring in web pages and packages',
+  // a modern town's (client/modernStructures.ts)
+  waterTower: 'water tower',
+  windTurbine: 'wind turbines',
+  busStop: 'bus stop',
+  playground: 'playground',
+  modernFountain: 'fountain',
+  monument: 'monument',
+  radioMast: 'radio mast',
+  tankFarm: 'tank farm',
+  stadium: 'stadium',
+  tvTower: 'TV tower',
+  botanicGarden: 'botanic garden',
 };
 
 type Graphics = Phaser.GameObjects.Graphics;
@@ -114,7 +126,7 @@ const SMOKE_EVERY_MS = 700;
 
 export function drawStructure(scene: Phaser.Scene, s: Structure, biome: Biome, flatDepth: number): StructureView {
   const sketch = new Sketch(scene, s, flatDepth);
-  DRAW[s.kind](sketch, biome);
+  DRAW[s.kind as Exclude<StructureKind, ModernStructureKind>]?.(sketch, biome); // a modern one: client/modernStructures.ts
   return sketch;
 }
 
@@ -380,7 +392,7 @@ export class Sketch implements StructureView {
   }
 }
 
-const DRAW: Record<StructureKind, (s: Sketch, biome: Biome) => void> = {
+const DRAW: Record<Exclude<StructureKind, ModernStructureKind>, (s: Sketch, biome: Biome) => void> = {
   statue: drawStatue,
   fountain: drawFountain,
   obelisk: drawObelisk,

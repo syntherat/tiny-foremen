@@ -77,14 +77,19 @@ export type BuildingView = {
   walls: Phaser.GameObjects.Image[]; //    all of them
   items: { desk: Desk; image: Phaser.GameObjects.Image }[];
   roof: Phaser.GameObjects.Graphics; //    the roof and whatever stands on it
-  smoke: { x: number; y: number } | null; // a chimney top
+  smoke: { x: number; y: number }[]; // its chimneys' tops
   windows: { x: number; y: number }[]; //  front-facing window openings, to light up
+  panes?: Pane[]; //                       a modern building's windows, by their outlines
   outline: { x: number; y: number }[]; //  screen area the roof and walls cover (see boxOutline)
   frontDepth: number; //                   things in front of this aren't hidden by it
   all: Phaser.GameObjects.GameObject[]; // everything drawn, to destroy on redraw
-  // A modern building (client/modernBuildings.ts): pictures, not storeys. `top`: pixels from the ground to its top.
-  pictures?: { main: Phaser.GameObjects.Image; extras: Phaser.GameObjects.Image[]; top: number };
+  // A modern building (client/modernBuildings.ts): pictures, not storeys. `top`: pixels from the
+  // ground to its top; `middle`: where on screen the middle of the ground it stands on is.
+  pictures?: { main: Phaser.GameObjects.Image; extras: Phaser.GameObjects.Image[]; top: number; middle: { x: number; y: number } };
 };
+
+// A window in a modern building's picture. `late`: its light is on at night even with nobody at work.
+export type Pane = { points: Phaser.Math.Vector2[]; image: Phaser.GameObjects.Image; late: boolean };
 
 export function drawBuilding(scene: Phaser.Scene, b: Building, grid: Grid, flatDepth: number, biome: Biome, world: World): BuildingView {
   const style = looksOf(b, biome, world);
@@ -138,7 +143,7 @@ export function drawBuilding(scene: Phaser.Scene, b: Building, grid: Grid, flatD
     walls,
     items,
     roof,
-    smoke: plan.smoke ? up(plan.smoke) : null,
+    smoke: plan.smoke ? [up(plan.smoke)] : [],
     windows,
     outline: boxOutline(b.rect, plan.top),
     frontDepth: depthOf(x + w - 1, y + h - 1),

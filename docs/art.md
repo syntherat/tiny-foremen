@@ -25,8 +25,7 @@ texture when the page opens. The plants-pack and Chibizilla's trees are no longe
 - Kenney pieces are 256 by 512 canvases with the floor diamond centred at
   (128, 428); drawn at 32/256 scale on a tile. A storey is 22 pixels.
 - Facings N, E, S, W match the tile sides of the same names; only S and E walls face the viewer.
-- The worker: feet at (128, 456), drawn 1.5x; 8 directions; animations Run
-  (10 frames), Pickup (10), Idle (1). `client/heads.ts` has where its head is in every frame.
+- People (agents and the crew) are the cast's sheets, played by `client/people.ts`: see "Characters" below.
 - Window openings in the front wall pieces were measured from the images
   (`WINDOW_OPENING` in `client/buildings.ts`) for the lit windows.
 
@@ -67,7 +66,7 @@ What no kit has is made in the same style:
 
 | File | Makes |
 |---|---|
-| `scripts/render/made.ts` | farm buildings (barns, silos, grain silos, greenhouses, a livestock shed, hay bales, fields at four stages) and buses, from simple shapes in the kits' colours; used as kit `made` |
+| `scripts/render/made.ts` | farm buildings (barns, silos, grain silos, greenhouses, a livestock shed, hay bales, fields at four stages), buses, the sports pitch, and the structures and landmarks no kit has (bus stop, playground, fountain, monument, radio mast, stadium, TV tower, botanic garden), from simple shapes in the kits' colours; used as kit `made` |
 | `scripts/render/people.ts` | faces: the kit's eyes and mouth are small dark shapes in front of the head; `setFace()` takes them off and puts on one of 8 expressions (neutral, focused, determined, happy, frustrated, worried, expectant, sleepy), on the head's bone. Characters with a visor or no such shapes keep their own face |
 | `scripts/render/people.ts` | moves the kit lacks (read, type, hand up, cheer, sleep): a kit animation as the base (`MOVE_BASE`), then some of the 7 joints set by hand (`pose()`), with props such as the book | `--only <section>` renders one section again. Nothing it makes is in git yet.
 
@@ -90,6 +89,29 @@ the copies are shrunk to 256 colours (`scripts/render/shrink.py`): about 7 times
 (all of them come to about 2.6 MB).
 
 Turn 0 faces +y (down-left on screen), 1 +x, 2 -y, 3 -x.
+
+### Windows and footprints
+
+`npm run render` measures two more things for each picture, kept in `parts.json` and copied by `scripts/copy-rendered.ts`:
+
+| What | How | Copied to |
+|---|---|---|
+| `base`: the ground it stands on, `[x0, y0, x1, y1]` in tiles from its ground origin | the model's corners lower than 0.8 road units (so not a wind turbine's blades) | `origins.json` |
+| its windows, each as the corners of its outline in the picture's pixels | the model is drawn again in its plain texture colours with no light; the kits paint all their glass in the same light blues, so pixels of that colour that touch make a window (`scripts/render/windows.ts`). Skins use the kit's own colours for this, as some have walls as blue as the glass | `windows.json` (kits with windows only) |
+
+### Characters
+
+`node scripts/render-cast.ts` draws the Mini Characters as sheets of frames into
+`client/public/art/kenney/people/`: one per character, with every move in `CAST_MOVES` (`shared/cast.ts`),
+8 ways round or only towards you, each with its face. `cast.json` has a frame's size, where the feet are and the top of the
+head in every frame (for hats). Two moves were added to `scripts/render/people.ts`: `carry` (a crate) and
+`hammer` (both checked: the crate and hammer fit inside their cells).
+
+`client/people.ts` loads the sheets and `cast.json` and makes an animation of every move, each way round
+(`<character>:<move>:<direction>`, or `<character>:<move>` for the moves that only face you). A `Person` is one
+sprite with its feet at (0, 0), drawn at 0.44 of the sheet (an agent about 25 pixels tall), and `head()` gives the
+top of its head in the frame it shows, for hats and the storm cloud. The old Dungeon-pack figure (`kenney/male`,
+`client/heads.ts`) is gone.
 
 ## Adding art
 

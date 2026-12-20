@@ -16,6 +16,7 @@
 //
 // Each returns a list of tiles; the worker walks to the nearest free one.
 
+import { PASTURE_BACK } from './modernLooks.ts';
 import { isWalkable, type Grid } from './grid.ts';
 import { dockSpots, harboursOf, waitingSpots, type Harbour } from './harbour.ts';
 import { depotStep, doorstepOf, type Building, type Point, type Rect, type TownMap } from './town.ts';
@@ -68,7 +69,11 @@ export class Targets {
   // Tiles the worker may stand on for this event (it walks to the nearest one).
   spotsFor(event: WorldEvent): Point[] {
     if (event.kind === 'test') return this.insideFence(this.map.testingGround);
-    if (event.kind === 'build') return this.insideFence(this.map.pasture);
+    if (event.kind === 'build') {
+      // A modern pasture's back is its shed's (shared/modernLooks.ts): among the animals, in front of it.
+      const t = this.map.pasture, back = this.map.world.modern ? Math.round(t.h * PASTURE_BACK) : 0;
+      return this.insideFence(t).filter((p) => p.y >= t.y + back);
+    }
     if (event.kind === 'plan') return this.insideFence(this.map.farmland);
     if ((event.kind === 'install' || event.kind === 'research') && this.harbour) {
       const open = (spots: Point[]) => spots.filter((p) => isWalkable(this.grid, p.x, p.y));

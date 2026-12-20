@@ -10,24 +10,33 @@
 //
 // Buildings are solid: a building fills its plot but a ring of lawn, and its door is in the
 // middle of the side facing the street. Its files are inside, not at desks you can see.
-// Only the home island is built on for now: the bridges to the others come later (step 7).
+// The home island fills first. When it's full, folders go to the islands the plan has a bridge
+// to, and the street to their plot brings the bridge with it: everything built is joined to the
+// stop by the hall by road. An island only a ferry could reach isn't built on yet.
 // There's no harbour at the start (step 6), and workers arrive at the stop on the street
 // by the hall (the map's gate). What comes from outside comes by road (step 3): the plan's
 // outside road is built from the start, over its bridge to the map's edge, with a depot
 // by it where the trucks go from.
+// Structures and landmarks are earned as in an old town (one for every third building, a landmark
+// for every 60), each on a free plot of its own, its kind picked by the district's character
+// (shared/modernLooks.ts), and joined to the streets by road like everything else.
 
 import path from 'node:path';
 import { buildingKind } from '../../shared/kinds.ts';
 import { cellMiddle, cellOf, CELL, planOf, type Character, type Dir, type MasterPlan, type Plot } from '../../shared/masterPlan.ts';
 import { seedOf, terrainOf } from '../../shared/terrain.ts';
-import { depotStep, doorstepOf, type Building, type Point, type Rect, type TownMap, type Way, type YardKind } from '../../shared/town.ts';
+import { depotStep, doorstepOf, isLandmark, structureStep, yardsOf, type Building, type Structure, type Point, type Rect, type TownMap, type Way, type YardKind } from '../../shared/town.ts';
 import { modernWorld } from '../../shared/worldShape.ts';
+import { LANDMARKS_FOR, STRUCTURES_FOR } from '../../shared/modernLooks.ts';
+import { landmarksEarned, structuresEarned } from './settle.ts';
 
 const STEP: Record<Dir, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const BIG = 30; //   files: a folder this big wants a city or industrial plot
 const YARD_DETOUR = 50; // tiles further a yard will go to be on land that suits it
 const BIG_PLOT = 3 * CELL; // tiles across: an industrial or farm plot
 const SMALL_DEPOT = 30; // tiles further the depot will go for a small plot, leaving the big ones for farms and industry
+const KEEP_FREE = 25; // plots a structure leaves free for folders still to come: it isn't put up on fewer
+const SMALL_LANDMARK = 150; // tiles further a landmark will go for a big plot (a stadium on a house plot would be a toy)
 const YARD_FOR: Record<YardKind, Character[]> = {
   testing: ['city', 'suburb', 'village', 'industrial'],
   farmland: ['farmland'],
@@ -65,7 +74,11 @@ export function buildModernTown(project: string, files: string[], truncated = fa
   const size = new Map<string, number>();
   for (const f of folders) size.set(top(f), (size.get(top(f)) ?? 0) + tree.get(f)!.length);
   folders.sort((a, b) => (size.get(top(b))! - size.get(top(a))!) || (top(a) < top(b) ? -1 : top(a) > top(b) ? 1 : a < b ? -1 : 1));
-  for (const folder of folders) town.raise(folder, tree.get(folder)!);
+  for (const folder of folders) {
+    town.raise(folder, tree.get(folder)!);
+    town.addStructures(); // as they're earned, so a big town has some before its land runs out
+  }
+  town.addStructures();
   return town.map;
 }
 
@@ -78,10 +91,28 @@ export function withOutside(town: TownMap): TownMap {
   return planner.map;
 }
 
+// Mends towns saved before 2026-12-20's fixes; nothing already built moves. A yard that found
+// no plot gets one, and everything is joined to the stop by road (folders could once go to
+// another island without a bridge).
+export function mendTown(town: TownMap): TownMap {
+  if (!town.world.modern || town.roads.length === 0) return town;
+  const planner = new Planner({ ...town, roads: [...town.roads], paths: [...town.paths] });
+  const joined = planner.joinStreets();
+  const missing = yardsOf(town).filter((y) => y.rect.w === 0);
+  for (const { kind } of missing) planner.addYard(kind);
+  const found = yardsOf(planner.map).filter((y) => y.rect.w === 0).length < missing.length;
+  const earned = planner.addStructures(); // a town saved before modern structures
+  return joined || found || earned ? planner.map : town;
+}
+
 // New buildings for folders that need them, in a modern town (grow.ts does the rest).
 export function raiseModern(town: TownMap, homeless: Map<string, string[]>): TownMap {
   const planner = new Planner({ ...town, buildings: [...town.buildings], roads: [...town.roads], paths: [...town.paths] });
-  for (const [folder, files] of homeless) planner.raise(folder, files);
+  for (const [folder, files] of homeless) {
+    planner.raise(folder, files);
+    planner.addStructures();
+  }
+  planner.addStructures();
   return planner.map;
 }
 
@@ -99,12 +130,34 @@ class Planner {
   private plan: MasterPlan;
   private built = new Set<number>(); // road cells with a street built
   private hall: Plot | undefined;
+  private reach: Set<number>; // every road cell of the plan you can drive to from the town's start
 
   constructor(map: TownMap) {
     this.map = map;
     this.plan = planOf(map, terrainOf(map));
     for (const way of map.roads) for (const p of way.points) this.built.add(this.cellIndex(cellOf(p)));
     this.hall = this.hallPlot();
+    this.reach = this.flood(this.cellIndex(frontCell(this.hall)), (c) => this.isRoad(c));
+  }
+
+  // Every cell you get to from this one over cells where `open` is true.
+  private flood(start: number, open: (c: Point) => boolean): Set<number> {
+    const seen = new Set([start]);
+    for (const i of seen) {
+      for (const n of neighbours({ x: i % this.plan.cols, y: Math.floor(i / this.plan.cols) })) if (open(n)) seen.add(this.cellIndex(n));
+    }
+    return seen;
+  }
+
+  // Streets to whatever isn't joined to the gate by road. True if any were missing.
+  joinStreets(): boolean {
+    const before = this.map.roads.length, all = this.built;
+    this.built = this.flood(this.cellIndex(cellOf(this.map.gate)), (c) => all.has(this.cellIndex(c)));
+    for (const path of this.map.paths) {
+      const cell = cellOf(path.points.at(-1)!);
+      if (all.has(this.cellIndex(cell)) && this.reach.has(this.cellIndex(cell))) this.streetToCell(cell);
+    }
+    return this.map.roads.length > before;
   }
 
   // The plot nearest the start: the hall's, whether or not it's built yet.
@@ -138,9 +191,11 @@ class Planner {
   // (yards' gates are at the bottom: so a plot whose street is below it).
   addYard(kind: YardKind): void {
     const near = this.hall ? centre(this.hall.rect) : cellMiddle(this.plan.start);
-    const free = this.freePlots().filter((p) => p !== this.hall && this.isleOf(p) === 0);
-    // The farm yards need room for rows of crops and a herd: a big plot (industrial or farm).
-    const facing = free.filter((p) => p.front === 'S' && (kind === 'testing' || p.rect.w >= BIG_PLOT));
+    const free = this.freePlots().filter((p) => p !== this.hall && this.isleOf(p) === 0 && p.front === 'S');
+    // The farm yards would like room for rows of crops and a herd: a big plot (industrial or
+    // farm). A world with none left that faces the right way gives them a small one.
+    const big = free.filter((p) => p.rect.w >= BIG_PLOT);
+    const facing = kind === 'testing' || big.length === 0 ? free : big;
     // A farm yard would rather be on a farm, but not at the far end of the world: workers walk there often.
     const suits = (p: Plot) => YARD_FOR[kind].includes(p.character);
     const plot = minBy(facing, (p) => dist(centre(p.rect), near) + (suits(p) ? 0 : YARD_DETOUR));
@@ -152,6 +207,34 @@ class Planner {
     const gate = { x: rect.x + Math.floor(rect.w / 2), y: rect.y + rect.h - 1 };
     const joint = this.streetTo(plot);
     this.map.paths.push({ points: walk({ x: gate.x, y: gate.y + 1 }, joint, 'S') });
+  }
+
+  // The structures and landmarks the town has earned and hasn't put up yet. True if any were.
+  addStructures(): boolean {
+    this.map.structures = [...this.map.structures];
+    const before = this.map.structures.length;
+    const count = (landmark: boolean) => this.map.structures.filter((s) => isLandmark(s.kind) === landmark).length;
+    const n = this.map.buildings.length;
+    while (count(false) < structuresEarned(n) && this.addStructure(false));
+    while (count(true) < landmarksEarned(n) && this.addStructure(true));
+    return this.map.structures.length > before;
+  }
+
+  // One on the free plot nearest the building that earned it (every third, in the order they went up).
+  private addStructure(landmark: boolean): boolean {
+    const free = this.freePlots().filter((p) => p !== this.hall);
+    if (free.length < KEEP_FREE) return false;
+    const by = this.map.buildings[Math.min(this.map.buildings.length - 1, this.map.structures.length * 3)];
+    const near = by ? centre(by.rect) : cellMiddle(this.plan.start);
+    const plot = minBy(free, (p) => dist(centre(p.rect), near) + (landmark && p.rect.w < BIG_PLOT ? SMALL_LANDMARK : 0))!;
+    const kinds: string[] = (landmark ? LANDMARKS_FOR : STRUCTURES_FOR)[plot.character];
+    const kind = kinds[this.map.structures.filter((s) => kinds.includes(s.kind)).length % kinds.length] as Structure['kind'];
+    const rect = inset(plot.rect, 1);
+    const s: Structure = { kind, rect, front: plot.front };
+    this.map.structures.push(s);
+    const joint = this.streetTo(plot);
+    this.map.paths.push({ points: walk(structureStep(s), joint, plot.front) });
+    return true;
   }
 
   // The outside road: from the plan's first cell of it (on the home island's coast), joined to
@@ -199,8 +282,8 @@ class Planner {
 
   // Plots nothing stands on (a building, a yard; a cleared lot is free again).
   private freePlots(): Plot[] {
-    const used = [...this.map.buildings.map((b) => b.rect), this.map.testingGround, this.map.farmland, this.map.pasture, ...(this.map.depot ? [this.map.depot.rect] : [])].filter((r) => r.w > 0);
-    return this.plan.plots.filter((p) => !used.some((r) => overlaps(r, p.rect)));
+    const used = [...this.map.buildings.map((b) => b.rect), ...this.map.structures.map((s) => s.rect), this.map.testingGround, this.map.farmland, this.map.pasture, ...(this.map.depot ? [this.map.depot.rect] : [])].filter((r) => r.w > 0);
+    return this.plan.plots.filter((p) => this.reach.has(this.cellIndex(frontCell(p))) && !used.some((r) => overlaps(r, p.rect)));
   }
 
   private isleOf(p: Plot): number {
@@ -228,16 +311,22 @@ class Planner {
       return cellMiddle(front);
     }
     if (this.built.has(goal)) return cellMiddle(front);
-    // Breadth first from the front cell over the plan's roads on the home island, to a built cell.
+    const isle = this.plan.isle[goal]!; // by its own island's roads, and bridges over water (no island), if they get there
+    const route = this.routeToBuilt(goal, (i) => this.plan.isle[i] === -1 || this.plan.isle[i] === isle) ?? this.routeToBuilt(goal, () => true);
+    this.layStreet(route ?? [front]); // from the built street to the plot (layStreet turns it round)
+    return cellMiddle(front);
+  }
+
+  // Cells from the nearest street already built to this one, over the plan's roads.
+  private routeToBuilt(goal: number, allowed: (cell: number) => boolean): Point[] | undefined {
     const back = new Map<number, number>([[goal, -1]]);
     const queue = [goal];
     let found = -1;
     for (let head = 0; head < queue.length && found < 0; head++) {
-      const i = queue[head]!, c = { x: i % this.plan.cols, y: Math.floor(i / this.plan.cols) };
-      for (const n of neighbours(c)) {
+      const i = queue[head]!;
+      for (const n of neighbours({ x: i % this.plan.cols, y: Math.floor(i / this.plan.cols) })) {
         const j = this.cellIndex(n);
-        const isle = this.plan.isle[j]!; // its own island's roads, and bridges over water (no island)
-        if (back.has(j) || !this.isRoad(n) || (isle !== -1 && isle !== this.plan.isle[goal])) continue;
+        if (back.has(j) || !this.isRoad(n) || !allowed(j)) continue;
         back.set(j, i);
         if (this.built.has(j)) {
           found = j;
@@ -246,14 +335,10 @@ class Planner {
         queue.push(j);
       }
     }
-    if (found < 0) {
-      this.layStreet([front]);
-      return cellMiddle(front);
-    }
+    if (found < 0) return undefined;
     const cells: Point[] = [];
     for (let i = found; i !== -1; i = back.get(i)!) cells.push({ x: i % this.plan.cols, y: Math.floor(i / this.plan.cols) });
-    this.layStreet(cells); // from the built street to the plot (layStreet turns it round)
-    return cellMiddle(front);
+    return cells;
   }
 
   private isRoad(c: Point): boolean {

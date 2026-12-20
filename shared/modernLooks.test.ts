@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { buildModernTown } from '../server/town/planned.ts';
 import { CHARACTERS, type Dir } from './masterPlan.ts';
-import { allModernPictures, characterAt, lookOfBuilding, modernLook, pictureKey, pictureTurn, placeOnPlot, type Use } from './modernLooks.ts';
+import { allModernPictures, characterAt, chimneysOf, lookOfBuilding, modernLook, pictureKey, pictureTurn, placeOnPlot, type Use } from './modernLooks.ts';
 
 const USES: Use[] = ['hall', 'code', 'docs', 'data', 'media', 'scripts', 'tests'];
-const SMALL = { x: 10, y: 10, w: 4, h: 4 }, BIG = { x: 10, y: 10, w: 10, h: 10 };
+const SMALL = { x: 10, y: 10, w: 4, h: 4 };
 
 test('every kind, character and level has a look, and every picture of it is in the page art', () => {
   const art = new URL('../client/public/art/', import.meta.url);
@@ -23,7 +23,7 @@ test('every kind, character and level has a look, and every picture of it is in 
   for (const character of CHARACTERS) {
     for (const use of USES) {
       for (let level = 0; level <= 4; level++) {
-        const look = modernLook(use, character, level, character === 'farmland' ? BIG : SMALL);
+        const look = modernLook(use, character, level);
         assert.ok(allModernPictures().includes(look.main.id), `${character} ${use} ${level}`);
         assert.ok(!look.extras.some((e) => e.id === look.main.id), 'no second of the main building');
       }
@@ -33,10 +33,10 @@ test('every kind, character and level has a look, and every picture of it is in 
 
 test('a building grows with its level', () => {
   for (const character of CHARACTERS) {
-    const looks = [0, 4].map((level) => modernLook('code', character, level, SMALL));
+    const looks = [0, 4].map((level) => modernLook('code', character, level));
     assert.ok(looks[1]!.extras.length >= looks[0]!.extras.length, character);
   }
-  assert.notEqual(modernLook('code', 'city', 0, SMALL).main.id, modernLook('code', 'city', 4, SMALL).main.id);
+  assert.notEqual(modernLook('code', 'city', 0).main.id, modernLook('code', 'city', 4).main.id);
 });
 
 test('pictures turn to face the street; the commercial and industrial kits face the other way', () => {
@@ -60,4 +60,11 @@ test("a town's buildings take their district's character", () => {
     assert.ok(CHARACTERS.includes(characterAt(town, b.rect)));
     assert.ok(lookOfBuilding(b, town).main.id);
   }
+});
+
+test('chimneys turn with their building', () => {
+  const [a] = chimneysOf('industrial-building-f', 0), [b] = chimneysOf('industrial-building-f', 2);
+  assert.ok(a!.up > 100 && a!.up === b!.up);
+  assert.ok(Math.abs(a!.x + b!.x) < 1e-9 && Math.abs(a!.y + b!.y) < 1e-9, 'half a turn puts it opposite');
+  assert.deepEqual(chimneysOf('suburban-building-type-a', 1), []);
 });

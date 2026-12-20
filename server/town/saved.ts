@@ -19,7 +19,7 @@ import path from 'node:path';
 import type { TownMap } from '../../shared/town.ts';
 import { growTown } from './grow.ts';
 import { withHarbourDesign } from './harbours.ts';
-import { buildModernTown, withOutside } from './planned.ts';
+import { buildModernTown, withOutside, mendTown } from './planned.ts';
 import type { ScanResult } from './scan.ts';
 
 // Add 1 when a saved town would no longer fit the code that reads it: TownMap
@@ -104,7 +104,7 @@ export function forgetTown(project: string, dir = DIR): boolean {
 // town is shown as it was, and nothing is saved, so it's all still there next time.
 export function openTown(project: string, scan: () => ScanResult, dir = DIR): TownMap {
   const loaded = loadTown(project, dir);
-  const saved = loaded && (loaded.world.modern ? withOutside(loaded) : withHarbourDesign(loaded));
+  const saved = loaded && (loaded.world.modern ? mendTown(withOutside(loaded)) : withHarbourDesign(loaded));
   let found: ScanResult;
   try {
     found = scan();

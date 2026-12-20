@@ -218,7 +218,7 @@ export const SECTIONS: Section[] = [
     title: 'Moves made for us',
     note: 'Moves the kit lacks, made on the same skeleton, close up, each at three moments: reading, typing, hand up (asking), cheering, sleeping. With faces to match.',
     items: NEW_MOVES.flatMap((move) => [0, 0.33, 0.66].map((t) => one('people', 'character-male-e', t === 0 ? move : '', {
-      move, t, size: CLOSE, face: ({ read: 'focused', type: 'determined', 'hand-up': 'expectant', cheer: 'happy', sleep: 'sleepy' } as const)[move],
+      move, t, size: CLOSE, face: ({ read: 'focused', type: 'determined', 'hand-up': 'expectant', cheer: 'happy', sleep: 'sleepy', carry: 'neutral', hammer: 'determined' } as const)[move],
     }))),
   },
   {

@@ -54,7 +54,7 @@ try {
     for (const item of section.items) {
       const got = await page.evaluate((job: Job) => (window as unknown as { renderJob(j: Job): Promise<Rendered> }).renderJob(job), item.job);
       fs.writeFileSync(path.join(PARTS, `${got.id}.png`), Buffer.from(got.png.split(',')[1]!, 'base64'));
-      meta[got.id] = { width: got.width, height: got.height, originX: got.originX, originY: got.originY };
+      meta[got.id] = { width: got.width, height: got.height, originX: got.originX, originY: got.originY, base: got.base, windows: got.windows };
       done++;
       if (done % 25 === 0) console.log(`${done} of ${total}`);
     }

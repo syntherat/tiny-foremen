@@ -47,5 +47,10 @@ export type Job = {
 
 import type { Expression, Move } from './people.ts';
 
-// What the page reports for each picture: its size and where the ground origin (0,0,0) is in it.
-export type Rendered = { id: string; png: string; width: number; height: number; originX: number; originY: number };
+// What the page reports for each picture: its size, where the ground origin (0,0,0) is in it, the
+// ground it stands on ([x0, y0, x1, y1] in town tiles from that origin), and its windows (windows.ts).
+export type Rendered = {
+  id: string; png: string; width: number; height: number; originX: number; originY: number;
+  base: [number, number, number, number];
+  windows: number[][];
+};

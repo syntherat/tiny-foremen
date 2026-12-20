@@ -1,19 +1,19 @@
 // One worker: a little person that walks a path of tiles and then does something.
 //
-// Looks (Kenney's character, see art.ts):
-//   walking          -> runs, facing the way it goes
-//   reading          -> stands at the desk, facing it
-//   editing          -> bends over the desk, again and again (building)
-//   docking          -> waits on the pier by its ship (web research and installs),
+// Looks (a character of the cast, the same one every time for the same session and agent:
+// shared/cast.ts, played by client/people.ts):
+//   walking          -> walks, facing the way it goes; with a crate in its arms after a delivery
+//   reading, testing -> reads a book, facing what it works at
+//   editing          -> hammers away (building)
+//   running          -> types
+//   docking          -> waits by its ship or truck (web research and installs),
 //                       then carries a crate of what came in to wherever it goes next
-//   planting         -> bends over the crops (writing its to-do list, in the farmland)
-//   tending          -> bends down to the animals (builds, in the pasture)
-//   testing, running -> stands facing you, bobbing while it waits
-//   resting          -> stands facing you
-//   hand up          -> faces you and hops, with a yellow bubble
-// A coloured ring under its feet (and a light tint) says which team it's on,
-// and a hat says who it is (client/hats.ts): a crown for the lead, and one
-// per helper type.
+//   planting, tending-> bends down to the crops or the animals
+//   resting          -> stands; asleep after its turn; worried while stuck
+//   a result         -> cheers when tests or a build pass, slumps when something fails, for a moment
+//   hand up          -> faces you with its hand up, and a yellow bubble
+// A coloured ring under its feet says which team it's on, and a hat says who it is
+// (client/hats.ts): a crown for the lead, and one per helper type.
 //
 // States:
 //   walking  -> (arrives) -> its goal: reading / editing / testing / running, or resting
@@ -30,12 +30,13 @@
 // short trips are a stroll, long ones a sprint.
 
 import * as Phaser from 'phaser';
-import { depthOf, iso, lighten } from './iso.ts';
-import { directionOf, idleKey, TOWARDS_YOU, workerSprite } from './art.ts';
+import { depthOf, iso } from './iso.ts';
+import { directionOf, TOWARDS_YOU } from './art.ts';
+import { Person } from './people.ts';
+import type { MoveName } from '../shared/cast.ts';
 import { endOf, type Crossing, type Journey } from '../shared/journey.ts';
 import type { Point } from '../shared/town.ts';
 import { drawHat, type HatKind } from './hats.ts';
-import { HEADS } from './heads.ts';
 import { StormCloud } from './storm.ts';
 import type { StuckReason } from '../shared/stuck.ts';
 import { facingOf, STEPS, walkLine, type Ground } from '../shared/walk.ts';
@@ -51,6 +52,7 @@ const MIN_WORK_SECONDS = 0.8; // a read that takes 5ms still shows long enough t
 const UI_DEPTH = 2_000_000; // bubbles and name tags: above building labels
 const TURN_HOLD_SECONDS = 0.12; // a new walking direction must hold this long before it turns
 const STORM_ABOVE_HEAD = 14; // px from the top of its head up to the storm cloud
+const MOOD_SECONDS = 1.6; // how long it cheers or slumps at a result
 
 export type Activity = 'reading' | 'editing' | 'testing' | 'running' | 'docking' | 'planting' | 'tending';
 type Goal = Activity | 'resting';
@@ -59,11 +61,13 @@ type State = 'walking' | Goal | 'leaving';
 const ICON: Record<Activity, string> = {
   reading: '📖', editing: '🔨', testing: '🧪', running: '⌨️', docking: '⚓', planting: '🌱', tending: '🐑',
 };
-const BENDS_DOWN = new Set<State>(['editing', 'planting', 'tending']); // the Pickup animation
+// The move for each thing it does there.
+const MOVE: Record<Goal, MoveName> = {
+  reading: 'read', testing: 'read', editing: 'hammer', running: 'type', docking: 'stand', planting: 'tend', tending: 'tend', resting: 'stand',
+};
 
 const BUBBLE = { normal: '#ffffffee', hand: '#ffe066', failed: '#ffc2bdee' };
 const SHOWS_RESULT = new Set<Goal>(['testing', 'tending', 'docking']); // ✅ when these pass, not just ❌ when they fail
-const CRATE_AT = { x: 0, y: -13 }; // px from its feet: a crate held in front of it
 
 export class Worker {
   private tile: Point; // the tile it stands on (it changes half way between two)
@@ -84,7 +88,9 @@ export class Worker {
   private faceTo: Point | undefined; // what it works at (a desk), to turn towards
   private facing = TOWARDS_YOU; // direction 0-7, see art.ts
   private turning: { to: number; since: number } | null = null; // a new direction, not taken yet
-  private look = ''; // the animation or still it shows now
+  private carrying = false; // a crate of what came in, after a delivery
+  private asleep = false; // its turn is over
+  private mood: { move: 'cheer' | 'upset'; until: number } | null = null; // a result, for a moment
   private label = ''; // what its bubble says it's doing
   private destroyed = false; // destroyed: nothing more to draw
   private name: string; // the name tag without any storm note
@@ -97,15 +103,17 @@ export class Worker {
   private aboard = false;
 
   private root: Phaser.GameObjects.Container;
-  private figure: Phaser.GameObjects.Sprite; // bobs up and down
+  private person: Person; // bobs up and down
   private hat: Phaser.GameObjects.Graphics; // follows the head, frame by frame
-  private crate: Phaser.GameObjects.Graphics; // what a ship brought, carried in
   private bubble: Phaser.GameObjects.Text;
   private nameTag: Phaser.GameObjects.Text;
 
   readonly color: number; // its team colour
 
-  constructor(scene: Phaser.Scene, start: Point, color: number, name: string, small: boolean, hat: HatKind, ground: WorkerGround) {
+  // `character`: who plays it (castFor() in shared/cast.ts).
+  constructor(
+    scene: Phaser.Scene, start: Point, color: number, name: string, small: boolean, hat: HatKind, ground: WorkerGround, character: string,
+  ) {
     this.color = color;
     this.ground = ground;
     this.name = name;
@@ -115,12 +123,9 @@ export class Worker {
     const ring = scene.add.graphics()
       .fillStyle(color, 0.55).fillEllipse(0, 0, 16, 8)
       .lineStyle(1.5, color, 1).strokeEllipse(0, 0, 16, 8);
-    this.figure = workerSprite(scene).setTint(lighten(color, 0.55));
+    this.person = new Person(scene, character);
     this.hat = drawHat(scene, hat, color);
-    this.crate = scene.add.graphics().setVisible(false)
-      .fillStyle(0xb9854f).fillRect(CRATE_AT.x - 4, CRATE_AT.y - 4, 8, 6)
-      .lineStyle(1, 0x6b4a2a).strokeRect(CRATE_AT.x - 4, CRATE_AT.y - 4, 8, 6).lineBetween(CRATE_AT.x - 4, CRATE_AT.y - 1, CRATE_AT.x + 4, CRATE_AT.y - 1);
-    this.root = scene.add.container(0, 0, [ring, this.figure, this.hat, this.crate]);
+    this.root = scene.add.container(0, 0, [ring, this.person.sprite, this.hat]);
     if (small) this.root.setScale(0.8); // subagents are a bit smaller than their lead
 
     const text = (style: Phaser.Types.GameObjects.Text.TextStyle) =>
@@ -214,6 +219,7 @@ export class Worker {
     this.goal = goal;
     this.faceTo = faceTo;
     this.doneRequested = false;
+    this.asleep = false;
     this.lowerHand();
     if (this.path.length > 0 || this.crossing) this.state = 'walking';
     else this.arrive();
@@ -244,13 +250,16 @@ export class Worker {
     } else if (SHOWS_RESULT.has(this.goal)) {
       this.say(`✅ ${this.label}`, 1);
     }
-    if (ok && this.goal === 'docking') this.crate.setVisible(true); // takes the goods with it
+    if (!ok) this.mood = { move: 'upset', until: this.clock + MOOD_SECONDS };
+    else if (SHOWS_RESULT.has(this.goal) && this.goal !== 'docking') this.mood = { move: 'cheer', until: this.clock + MOOD_SECONDS };
+    if (ok && this.goal === 'docking') this.carrying = true; // takes the goods with it
   }
 
   // Needs your permission: hand up until something else happens.
   raiseHand(label: string): void {
     if (this.isLeaving) return;
     this.handUp = true;
+    this.asleep = false;
     this.say(`✋ ${label}`, 1);
     this.bubble.setBackgroundColor(BUBBLE.hand);
   }
@@ -260,6 +269,7 @@ export class Worker {
     if (this.isLeaving) return;
     this.lowerHand();
     this.goal = 'resting';
+    this.asleep = true;
     if (this.state !== 'walking') this.state = 'resting';
     this.say(label, 0.6);
   }
@@ -353,7 +363,7 @@ export class Worker {
 
   private arrive(): void {
     if (this.state === 'leaving') return this.gone();
-    this.crate.setVisible(false); // delivered
+    this.carrying = false; // delivered
     this.state = this.goal;
     this.workingSince = this.clock;
     this.facing = this.faceTo
@@ -428,44 +438,29 @@ export class Worker {
       else if (t - this.turning.since >= TURN_HOLD_SECONDS) [this.facing, this.turning] = [want, null];
     }
 
-    if (this.waiting || this.aboard || this.waitsFor) this.show(idleKey(this.facing)); // looking at the bridge being laid, or out to sea
-    else if (this.state === 'walking' || this.state === 'leaving') this.show(`Run-${this.facing}`);
-    else if (this.handUp) this.show(idleKey(TOWARDS_YOU));
-    else if (BENDS_DOWN.has(this.state)) this.show(`Pickup-${this.facing}`);
-    else this.show(idleKey(this.state === 'resting' && !this.faceTo ? TOWARDS_YOU : this.facing));
+    const walking = this.state === 'walking' || this.state === 'leaving';
+    if (this.mood && this.clock >= this.mood.until) this.mood = null;
+    if (this.waiting || this.aboard || this.waitsFor) this.person.show(this.carrying ? 'carry' : 'stand', this.facing); // looking at the bridge being laid, or out to sea
+    else if (walking) this.person.show(this.carrying ? 'carry' : 'walk', this.facing);
+    else if (this.handUp) this.person.show('ask', TOWARDS_YOU);
+    else if (this.mood) this.person.show(this.mood.move, TOWARDS_YOU);
+    else if (this.state === 'resting' && this.asleep) this.person.show('sleep', TOWARDS_YOU);
+    else if (this.state === 'resting' && this.stuck) this.person.show('worry', TOWARDS_YOU);
+    else this.person.show(MOVE[this.state as Goal], this.state === 'resting' && !this.faceTo ? TOWARDS_YOU : this.facing);
 
     const bob: Record<State, number> = {
-      walking: 0, leaving: 0, editing: 0, planting: 0, tending: 0, resting: 0, // the animation says it all
+      walking: 0, leaving: 0, editing: 0, planting: 0, tending: 0, resting: 0, reading: 0, running: 0, // the move says it all
       docking: Math.sin(t * 1.5) * 0.6, // looking out to sea
-      reading: Math.sin(t * 2) * 0.5, //  calm sway
       testing: -Math.abs(Math.sin(t * 6)) * 1.5, // waiting on the tests
-      running: Math.sin(t * 4) * 0.5, //  typing a command
     };
-    this.figure.y = this.handUp ? -Math.abs(Math.sin(t * 8)) * 3 : bob[this.state]; // a hand up: hop
-    const [hx, hy] = this.headTop();
-    this.hat.setPosition(hx, hy + this.figure.y);
-    if (this.stuck) this.storm?.object.setPosition(hx, hy + this.figure.y - STORM_ABOVE_HEAD);
-  }
-
-  // Where the top of its head is now, from the frame it shows (see heads.ts).
-  private headTop(): [number, number] {
-    if (this.look.startsWith('male_')) return HEADS.Idle[Number(this.look.split('_')[1])]![0]!; // a still: male_3_Idle0
-    const [name, dir] = this.look.split('-') as ['Run' | 'Pickup', string];
-    const anims = this.figure.anims;
-    const i = anims.currentAnim && anims.currentFrame ? anims.currentAnim.frames.indexOf(anims.currentFrame) : 0;
-    return HEADS[name]?.[Number(dir)]?.[Math.max(0, i)] ?? HEADS.Idle[3]![0]!;
-  }
-
-  // Play an animation ('Run-2') or show a still frame (an image key).
-  private show(look: string): void {
-    if (look === this.look) return;
-    this.look = look;
-    if (this.figure.scene.anims.exists(look)) this.figure.play(look);
-    else this.figure.stop().setTexture(look);
+    this.person.sprite.y = this.handUp || this.mood ? 0 : bob[this.state];
+    const [hx, hy] = this.person.head();
+    this.hat.setPosition(hx, hy);
+    if (this.stuck) this.storm?.object.setPosition(hx, hy - STORM_ABOVE_HEAD);
   }
 
   private placeText(p: { x: number; y: number }): void {
-    this.bubble.setPosition(p.x, p.y - 30 * this.root.scale);
+    this.bubble.setPosition(p.x, p.y - 34 * this.root.scale);
     this.nameTag.setPosition(p.x, p.y + 4);
   }
 

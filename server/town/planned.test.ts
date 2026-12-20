@@ -5,9 +5,11 @@ import { buildGrid } from '../../shared/grid.ts';
 import { cellOf, planOf } from '../../shared/masterPlan.ts';
 import { Targets } from '../../shared/targets.ts';
 import { terrainOf } from '../../shared/terrain.ts';
-import { depotStep, doorstepOf, type TownMap } from '../../shared/town.ts';
+import { depotStep, doorstepOf, isLandmark, structureStep, type TownMap } from '../../shared/town.ts';
+import { characterAt, LANDMARKS_FOR, STRUCTURES_FOR } from '../../shared/modernLooks.ts';
+import { structuresEarned } from './settle.ts';
 import { growTown } from './grow.ts';
-import { buildModernTown, withOutside } from './planned.ts';
+import { buildModernTown, withOutside, mendTown } from './planned.ts';
 import { assertSoundTown, deskFiles } from './townChecks.ts';
 
 // A project of a few kinds of folder, some big.
@@ -97,7 +99,7 @@ test('a worker on a file goes to its building\'s door', () => {
   assert.deepEqual(spots[0], doorstepOf(docs));
 });
 
-test('only the home island is built on, and the islands are not joined yet', () => {
+test('only the home island is built on while it has room, and the islands are not joined yet', () => {
   for (const project of PROJECTS) {
     const town = buildModernTown(project, FILES);
     const plan = planOf(town, terrainOf(town));
@@ -134,4 +136,52 @@ test('it grows in place: nothing built moves, new folders take new plots', () =>
     assert.deepEqual(after.roads.slice(0, before.roads.length), before.roads, `${project}: streets stay`);
     assert.ok(after.cleared.length > before.cleared.length, `${project}: the emptied docs building leaves its lot`);
   }
+});
+
+test('a town too big for its home island goes on over bridges: everything is joined by road', () => {
+  let away = 0;
+  for (const project of ['/x/p8', '/x/p17']) {
+    const files = ['README.md', ...Array.from({ length: 300 }, (_, k) => `d${k % 9}/s${k}/a.ts`)];
+    const town = buildModernTown(project, files);
+    assertSoundTown(town); // all roads join the gate, and every doorstep is on them
+    const plan = planOf(town, terrainOf(town));
+    const others = town.buildings.filter((b) => { const c = cellOf(b.rect); return plan.isle[c.y * plan.cols + c.x] !== 0; });
+    away += others.length;
+    // A town saved before this had no bridge: it gets one, and nothing else changes.
+    const cut: TownMap = { ...town, roads: town.roads.filter((w) => !w.points.some((p) => { const c = cellOf(p); return plan.road[c.y * plan.cols + c.x] && plan.isle[c.y * plan.cols + c.x] === -1 && !town.outside!.some((o) => o.x === p.x && o.y === p.y); })) };
+    const mended = mendTown(cut);
+    assert.deepEqual(mended.buildings, town.buildings);
+    assert.equal(mendTown(mended), mended, 'only once');
+  }
+  assert.ok(away > 0, 'some went to another island');
+});
+
+test('a modern town puts up the structures and landmarks it has earned, each on a plot of its own, joined by road', () => {
+  let landmarks = 0;
+  for (const [project, files] of [['/p/demo', FILES], ['/x/p8', ['README.md', ...Array.from({ length: 300 }, (_, k) => `d${k % 9}/s${k}/a.ts`)]]] as const) {
+    const town = buildModernTown(project, [...files]);
+    assertSoundTown(town); // nothing touches, and every structure's step is on a road joined to the gate
+    const small = town.structures.filter((s) => !isLandmark(s.kind));
+    // One for every third building, while there's land to spare (a big town runs out).
+    if (project === '/p/demo') assert.equal(small.length, structuresEarned(town.buildings.length), `${project}: one for every third building`);
+    else assert.ok(small.length >= structuresEarned(town.buildings.length) / 2, `${project}: ${small.length} for ${town.buildings.length} buildings`);
+    for (const s of town.structures) {
+      assert.ok(s.front, `${project}: ${s.kind} faces its street`);
+      const character = characterAt(town, s.rect);
+      const fits = (isLandmark(s.kind) ? LANDMARKS_FOR : STRUCTURES_FOR)[character].includes(s.kind as never);
+      assert.ok(fits, `${project}: a ${s.kind} suits ${character}`);
+    }
+    landmarks += town.structures.length - small.length;
+  }
+  assert.ok(landmarks > 0, 'a big town has a landmark');
+});
+
+test('a modern town saved before structures gets them, and nothing built moves', () => {
+  const town = buildModernTown('/p/land', FILES);
+  const steps = new Set(town.structures.map((st) => { const p = structureStep(st); return `${p.x},${p.y}`; }));
+  const bare: TownMap = { ...town, structures: [], paths: town.paths.filter((w) => !steps.has(`${w.points[0]!.x},${w.points[0]!.y}`)) };
+  const mended = mendTown(bare);
+  assert.deepEqual(mended.buildings, town.buildings);
+  assert.equal(mended.structures.length, town.structures.length);
+  assertSoundTown(mended);
 });

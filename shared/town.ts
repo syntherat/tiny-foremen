@@ -44,6 +44,16 @@ export function doorstepOf(b: { door: Point; front?: Dir }): Point {
   return { x: b.door.x + dx!, y: b.door.y + dy! };
 }
 
+// Where a structure's path ends: the tile in front of the middle of its front side (the bottom, for an old one).
+// A modern one's middle is nudged as a building's door is (server/town/planned.ts).
+export function structureStep(s: { rect: Rect; front?: Dir }): Point {
+  const r = s.rect;
+  if (!s.front) return { x: r.x + Math.floor(r.w / 2), y: r.y + r.h };
+  const mx = r.x + Math.floor((r.w - 1) / 2), my = r.y + Math.floor((r.h - 1) / 2);
+  const door = { N: { x: mx, y: r.y }, S: { x: mx, y: r.y + r.h - 1 }, W: { x: r.x, y: my }, E: { x: r.x + r.w - 1, y: my } }[s.front];
+  return doorstepOf({ door, front: s.front });
+}
+
 // The fenced yards: open ground with a gate, where a kind of task is done.
 export type YardKind = 'testing' | 'farmland' | 'pasture';
 export type Yard = { kind: YardKind; rect: Rect };
@@ -72,8 +82,14 @@ export type StructureKind =
   | 'statue' | 'fountain' | 'obelisk' | 'windmill' | 'lighthouse' //                    medium
   | 'pavilion' | 'watchtower' | 'mine' | 'stoneCircle' | 'camp' | 'greenhouse' | 'smithy'
   | 'castle' | 'colossus' | 'amphitheatre' | 'pyramid' | 'greatTree' //                 landmarks
-  | 'docks'; //                                                                         by the pier
-export type Structure = { kind: StructureKind; rect: Rect; dock?: DockKind }; // dock: which kind, for docks
+  | 'docks' //                                                                          by the pier
+  | ModernStructureKind;
+// A modern town's (docs/town.md, "Modern structures"): each on a plot of its own, facing its street.
+export type ModernStructureKind =
+  | 'waterTower' | 'windTurbine' | 'busStop' | 'playground' | 'modernFountain' | 'monument' | 'radioMast' | 'tankFarm'
+  | 'stadium' | 'tvTower' | 'botanicGarden'; //                                       landmarks
+// dock: which kind, for docks. front: a modern one's side facing its street.
+export type Structure = { kind: StructureKind; rect: Rect; dock?: DockKind; front?: 'N' | 'E' | 'S' | 'W' };
 
 export const STRUCTURE_SIDE: Record<StructureKind, number> = {
   well: 2, shrine: 2, beehives: 2,
@@ -81,6 +97,9 @@ export const STRUCTURE_SIDE: Record<StructureKind, number> = {
   stoneCircle: 3, camp: 3, greenhouse: 3, smithy: 3,
   castle: 5, colossus: 5, amphitheatre: 5, pyramid: 5, greatTree: 5,
   docks: 4,
+  // a modern town's fill their plot; landmarks are marked 5 like the old ones
+  waterTower: 3, windTurbine: 3, busStop: 3, playground: 3, modernFountain: 3, monument: 3, radioMast: 3, tankFarm: 3,
+  stadium: 5, tvTower: 5, botanicGarden: 5,
 };
 
 export function isLandmark(kind: StructureKind): boolean {

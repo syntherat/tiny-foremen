@@ -1,290 +1,90 @@
 {
-  "made-barn": {
-    "width": 160,
-    "height": 130,
-    "originX": 80,
-    "originY": 89
-  },
-  "made-barn-t1": {
-    "width": 160,
-    "height": 130,
-    "originX": 80,
-    "originY": 89
-  },
-  "made-barn-t2": {
-    "width": 160,
-    "height": 130,
-    "originX": 80,
-    "originY": 89
-  },
-  "made-barn-t3": {
-    "width": 160,
-    "height": 130,
-    "originX": 80,
-    "originY": 89
-  },
-  "made-barn-long": {
-    "width": 199,
-    "height": 149,
-    "originX": 99,
-    "originY": 99
-  },
-  "made-barn-long-t1": {
-    "width": 199,
-    "height": 149,
-    "originX": 99,
-    "originY": 99
-  },
-  "made-barn-long-t2": {
-    "width": 199,
-    "height": 149,
-    "originX": 99,
-    "originY": 99
-  },
-  "made-barn-long-t3": {
-    "width": 199,
-    "height": 149,
-    "originX": 99,
-    "originY": 99
-  },
-  "made-field-bare": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-field-bare-t1": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-field-bare-t2": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-field-bare-t3": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-field-grown": {
-    "width": 198,
-    "height": 109,
-    "originX": 99,
-    "originY": 57
-  },
-  "made-field-grown-t1": {
-    "width": 198,
-    "height": 109,
-    "originX": 99,
-    "originY": 57
-  },
-  "made-field-grown-t2": {
-    "width": 198,
-    "height": 109,
-    "originX": 99,
-    "originY": 57
-  },
-  "made-field-grown-t3": {
-    "width": 198,
-    "height": 109,
-    "originX": 99,
-    "originY": 57
-  },
-  "made-field-ripe": {
-    "width": 198,
-    "height": 112,
-    "originX": 99,
-    "originY": 60
-  },
-  "made-field-ripe-t1": {
-    "width": 198,
-    "height": 112,
-    "originX": 99,
-    "originY": 60
-  },
-  "made-field-ripe-t2": {
-    "width": 198,
-    "height": 112,
-    "originX": 99,
-    "originY": 60
-  },
-  "made-field-ripe-t3": {
-    "width": 198,
-    "height": 112,
-    "originX": 99,
-    "originY": 60
-  },
-  "made-field-young": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-field-young-t1": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-field-young-t2": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-field-young-t3": {
-    "width": 198,
-    "height": 106,
-    "originX": 99,
-    "originY": 54
-  },
-  "made-grain-silos": {
-    "width": 142,
-    "height": 161,
-    "originX": 71,
-    "originY": 123
-  },
-  "made-grain-silos-t1": {
-    "width": 142,
-    "height": 161,
-    "originX": 71,
-    "originY": 123
-  },
-  "made-grain-silos-t2": {
-    "width": 142,
-    "height": 167,
-    "originX": 71,
-    "originY": 129
-  },
-  "made-grain-silos-t3": {
-    "width": 142,
-    "height": 167,
-    "originX": 71,
-    "originY": 129
-  },
-  "made-greenhouse": {
-    "width": 137,
-    "height": 99,
-    "originX": 68,
-    "originY": 62
-  },
-  "made-greenhouse-t1": {
-    "width": 137,
-    "height": 99,
-    "originX": 68,
-    "originY": 62
-  },
-  "made-greenhouse-t2": {
-    "width": 137,
-    "height": 99,
-    "originX": 68,
-    "originY": 62
-  },
-  "made-greenhouse-t3": {
-    "width": 137,
-    "height": 99,
-    "originX": 68,
-    "originY": 62
-  },
-  "made-greenhouse-long": {
-    "width": 190,
-    "height": 125,
-    "originX": 95,
-    "originY": 75
-  },
-  "made-greenhouse-long-t1": {
-    "width": 190,
-    "height": 125,
-    "originX": 95,
-    "originY": 75
-  },
-  "made-greenhouse-long-t2": {
-    "width": 190,
-    "height": 125,
-    "originX": 95,
-    "originY": 75
-  },
-  "made-greenhouse-long-t3": {
-    "width": 190,
-    "height": 125,
-    "originX": 95,
-    "originY": 75
-  },
-  "made-hay-bales": {
-    "width": 52,
-    "height": 49,
-    "originX": 30,
-    "originY": 34
-  },
-  "made-hay-bales-t1": {
-    "width": 52,
-    "height": 49,
-    "originX": 21,
-    "originY": 34
-  },
-  "made-hay-bales-t2": {
-    "width": 52,
-    "height": 51,
-    "originX": 21,
-    "originY": 41
-  },
-  "made-hay-bales-t3": {
-    "width": 52,
-    "height": 51,
-    "originX": 30,
-    "originY": 41
-  },
-  "made-livestock-shed": {
-    "width": 156,
-    "height": 120,
-    "originX": 78,
-    "originY": 82
-  },
-  "made-livestock-shed-t1": {
-    "width": 156,
-    "height": 120,
-    "originX": 78,
-    "originY": 82
-  },
-  "made-livestock-shed-t2": {
-    "width": 156,
-    "height": 110,
-    "originX": 78,
-    "originY": 73
-  },
-  "made-livestock-shed-t3": {
-    "width": 156,
-    "height": 110,
-    "originX": 78,
-    "originY": 73
-  },
-  "made-silo": {
-    "width": 52,
-    "height": 130,
-    "originX": 26,
-    "originY": 115
-  },
-  "made-silo-t1": {
-    "width": 52,
-    "height": 130,
-    "originX": 26,
-    "originY": 115
-  },
-  "made-silo-t2": {
-    "width": 52,
-    "height": 130,
-    "originX": 26,
-    "originY": 115
-  },
-  "made-silo-t3": {
-    "width": 52,
-    "height": 130,
-    "originX": 26,
-    "originY": 115
-  }
+"made-barn":{"width":160,"height":130,"originX":80,"originY":89,"base":[-1.44,-0.93,1.44,0.93]},
+"made-barn-t1":{"width":160,"height":130,"originX":80,"originY":89,"base":[-0.93,-1.44,0.93,1.44]},
+"made-barn-t2":{"width":160,"height":130,"originX":80,"originY":89,"base":[-1.44,-0.93,1.44,0.93]},
+"made-barn-t3":{"width":160,"height":130,"originX":80,"originY":89,"base":[-0.93,-1.44,0.93,1.44]},
+"made-barn-long":{"width":199,"height":149,"originX":99,"originY":99,"base":[-2.04,-0.93,2.04,0.93]},
+"made-barn-long-t1":{"width":199,"height":149,"originX":99,"originY":99,"base":[-0.93,-2.04,0.93,2.04]},
+"made-barn-long-t2":{"width":199,"height":149,"originX":99,"originY":99,"base":[-2.04,-0.93,2.04,0.93]},
+"made-barn-long-t3":{"width":199,"height":149,"originX":99,"originY":99,"base":[-0.93,-2.04,0.93,2.04]},
+"made-botanic-garden":{"width":234,"height":131,"originX":117,"originY":70,"base":[-1.95,-1.65,1.95,1.65]},
+"made-botanic-garden-t1":{"width":234,"height":123,"originX":117,"originY":63,"base":[-1.65,-1.95,1.65,1.95]},
+"made-botanic-garden-t2":{"width":234,"height":123,"originX":117,"originY":63,"base":[-1.95,-1.65,1.95,1.65]},
+"made-botanic-garden-t3":{"width":234,"height":123,"originX":117,"originY":63,"base":[-1.65,-1.95,1.65,1.95]},
+"made-bus":{"width":78,"height":62,"originX":39,"originY":43,"base":[-0.22,-0.93,0.22,0.94]},
+"made-bus-t1":{"width":78,"height":62,"originX":39,"originY":43,"base":[-0.93,-0.22,0.94,0.22]},
+"made-bus-t2":{"width":78,"height":62,"originX":39,"originY":43,"base":[-0.22,-0.94,0.22,0.93]},
+"made-bus-t3":{"width":78,"height":62,"originX":39,"originY":43,"base":[-0.94,-0.22,0.93,0.22]},
+"made-bus-stop":{"width":78,"height":66,"originX":39,"originY":44,"base":[-0.75,-0.36,0.75,0.36]},
+"made-bus-stop-t1":{"width":78,"height":71,"originX":39,"originY":49,"base":[-0.36,-0.75,0.36,0.75]},
+"made-bus-stop-t2":{"width":78,"height":77,"originX":39,"originY":55,"base":[-0.75,-0.36,0.75,0.36]},
+"made-bus-stop-t3":{"width":78,"height":66,"originX":39,"originY":44,"base":[-0.36,-0.75,0.36,0.75]},
+"made-field-bare":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-bare-t1":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-bare-t2":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-bare-t3":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-grown":{"width":198,"height":109,"originX":99,"originY":57,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-grown-t1":{"width":198,"height":109,"originX":99,"originY":57,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-grown-t2":{"width":198,"height":109,"originX":99,"originY":57,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-grown-t3":{"width":198,"height":109,"originX":99,"originY":57,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-ripe":{"width":198,"height":112,"originX":99,"originY":60,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-ripe-t1":{"width":198,"height":112,"originX":99,"originY":60,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-ripe-t2":{"width":198,"height":112,"originX":99,"originY":60,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-ripe-t3":{"width":198,"height":112,"originX":99,"originY":60,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-young":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-young-t1":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-young-t2":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-field-young-t3":{"width":198,"height":106,"originX":99,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"made-fountain":{"width":156,"height":84,"originX":78,"originY":43,"base":[-1.2,-1.2,1.2,1.2]},
+"made-fountain-t1":{"width":156,"height":84,"originX":78,"originY":43,"base":[-1.2,-1.2,1.2,1.2]},
+"made-fountain-t2":{"width":156,"height":84,"originX":78,"originY":43,"base":[-1.2,-1.2,1.2,1.2]},
+"made-fountain-t3":{"width":156,"height":84,"originX":78,"originY":43,"base":[-1.2,-1.2,1.2,1.2]},
+"made-grain-silos":{"width":142,"height":161,"originX":71,"originY":123,"base":[-1.5,-0.6,1.5,0.6]},
+"made-grain-silos-t1":{"width":142,"height":161,"originX":71,"originY":123,"base":[-0.6,-1.5,0.6,1.5]},
+"made-grain-silos-t2":{"width":142,"height":167,"originX":71,"originY":129,"base":[-1.5,-0.6,1.5,0.6]},
+"made-grain-silos-t3":{"width":142,"height":167,"originX":71,"originY":129,"base":[-0.6,-1.5,0.6,1.5]},
+"made-greenhouse":{"width":137,"height":99,"originX":68,"originY":62,"base":[-1.33,-0.69,1.43,0.69]},
+"made-greenhouse-t1":{"width":137,"height":99,"originX":68,"originY":62,"base":[-0.69,-1.43,0.69,1.33]},
+"made-greenhouse-t2":{"width":137,"height":99,"originX":68,"originY":62,"base":[-1.43,-0.69,1.33,0.69]},
+"made-greenhouse-t3":{"width":137,"height":99,"originX":68,"originY":62,"base":[-0.69,-1.33,0.69,1.43]},
+"made-greenhouse-long":{"width":190,"height":125,"originX":95,"originY":75,"base":[-2.16,-0.69,2.26,0.69]},
+"made-greenhouse-long-t1":{"width":190,"height":125,"originX":95,"originY":75,"base":[-0.69,-2.26,0.69,2.16]},
+"made-greenhouse-long-t2":{"width":190,"height":125,"originX":95,"originY":75,"base":[-2.26,-0.69,2.16,0.69]},
+"made-greenhouse-long-t3":{"width":190,"height":125,"originX":95,"originY":75,"base":[-0.69,-2.16,0.69,2.26]},
+"made-hay-bales":{"width":52,"height":49,"originX":30,"originY":34,"base":[-0.33,-0.22,0.33,0.67]},
+"made-hay-bales-t1":{"width":52,"height":49,"originX":21,"originY":34,"base":[-0.22,-0.33,0.67,0.33]},
+"made-hay-bales-t2":{"width":52,"height":51,"originX":21,"originY":41,"base":[-0.33,-0.67,0.33,0.22]},
+"made-hay-bales-t3":{"width":52,"height":51,"originX":30,"originY":41,"base":[-0.67,-0.33,0.22,0.33]},
+"made-livestock-shed":{"width":156,"height":120,"originX":78,"originY":82,"base":[-1.44,-0.87,1.44,0.87]},
+"made-livestock-shed-t1":{"width":156,"height":120,"originX":78,"originY":82,"base":[-0.87,-1.44,0.87,1.44]},
+"made-livestock-shed-t2":{"width":156,"height":110,"originX":78,"originY":73,"base":[-1.44,-0.87,1.44,0.87]},
+"made-livestock-shed-t3":{"width":156,"height":110,"originX":78,"originY":73,"base":[-0.87,-1.44,0.87,1.44]},
+"made-monument":{"width":159,"height":99,"originX":79,"originY":57,"base":[-1.2,-1.2,1.2,1.2]},
+"made-monument-t1":{"width":159,"height":99,"originX":79,"originY":57,"base":[-1.2,-1.2,1.2,1.2]},
+"made-monument-t2":{"width":159,"height":99,"originX":79,"originY":57,"base":[-1.2,-1.2,1.2,1.2]},
+"made-monument-t3":{"width":159,"height":99,"originX":79,"originY":57,"base":[-1.2,-1.2,1.2,1.2]},
+"made-playground":{"width":161,"height":87,"originX":80,"originY":44,"base":[-1.35,-1.05,1.35,1.47]},
+"made-playground-t1":{"width":161,"height":105,"originX":80,"originY":62,"base":[-1.05,-1.35,1.47,1.35]},
+"made-playground-t2":{"width":161,"height":102,"originX":80,"originY":59,"base":[-1.35,-1.47,1.35,1.05]},
+"made-playground-t3":{"width":161,"height":87,"originX":80,"originY":44,"base":[-1.47,-1.35,1.05,1.35]},
+"made-radio-mast":{"width":103,"height":191,"originX":51,"originY":162,"base":[-0.75,-0.75,0.75,0.75]},
+"made-radio-mast-t1":{"width":103,"height":191,"originX":51,"originY":162,"base":[-0.75,-0.75,0.75,0.75]},
+"made-radio-mast-t2":{"width":103,"height":191,"originX":51,"originY":162,"base":[-0.75,-0.75,0.75,0.75]},
+"made-radio-mast-t3":{"width":103,"height":191,"originX":51,"originY":162,"base":[-0.75,-0.75,0.75,0.75]},
+"made-silo":{"width":52,"height":130,"originX":26,"originY":115,"base":[-0.48,-0.48,0.48,0.48]},
+"made-silo-t1":{"width":52,"height":130,"originX":26,"originY":115,"base":[-0.48,-0.48,0.48,0.48]},
+"made-silo-t2":{"width":52,"height":130,"originX":26,"originY":115,"base":[-0.48,-0.48,0.48,0.48]},
+"made-silo-t3":{"width":52,"height":130,"originX":26,"originY":115,"base":[-0.48,-0.48,0.48,0.48]},
+"made-sports-field":{"width":205,"height":161,"originX":102,"originY":108,"base":[-1.81,-1.38,1.81,1.38]},
+"made-sports-field-t1":{"width":205,"height":161,"originX":102,"originY":108,"base":[-1.38,-1.81,1.38,1.81]},
+"made-sports-field-t2":{"width":205,"height":161,"originX":102,"originY":108,"base":[-1.81,-1.38,1.81,1.38]},
+"made-sports-field-t3":{"width":205,"height":161,"originX":102,"originY":108,"base":[-1.38,-1.81,1.38,1.81]},
+"made-stadium":{"width":276,"height":204,"originX":138,"originY":132,"base":[-2.4,-1.8,2.4,1.8]},
+"made-stadium-t1":{"width":276,"height":204,"originX":138,"originY":132,"base":[-1.8,-2.4,1.8,2.4]},
+"made-stadium-t2":{"width":276,"height":204,"originX":138,"originY":132,"base":[-2.4,-1.8,2.4,1.8]},
+"made-stadium-t3":{"width":276,"height":204,"originX":138,"originY":132,"base":[-1.8,-2.4,1.8,2.4]},
+"made-tv-tower":{"width":177,"height":277,"originX":88,"originY":231,"base":[-1.35,-1.35,1.35,1.35]},
+"made-tv-tower-t1":{"width":177,"height":277,"originX":88,"originY":231,"base":[-1.35,-1.35,1.35,1.35]},
+"made-tv-tower-t2":{"width":177,"height":277,"originX":88,"originY":231,"base":[-1.35,-1.35,1.35,1.35]},
+"made-tv-tower-t3":{"width":177,"height":277,"originX":88,"originY":231,"base":[-1.35,-1.35,1.35,1.35]}
 }

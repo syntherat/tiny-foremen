@@ -10,12 +10,15 @@
 // Live events arrive from the server's /api/events stream (see listen()).
 
 import * as Phaser from 'phaser';
+import { castFor } from '../shared/cast.ts';
 import { depthOf, drawFlat, insidePolygon, iso, puffScale, tileAt, TILE_W } from './iso.ts';
 import {
   DESK_HEIGHT, loadArt, makeAnimations, placePiece, STOREY_HEIGHT, type Facing,
 } from './art.ts';
-import { buildingHeight, drawBuilding, type BuildingView } from './buildings.ts';
+import { buildingHeight, drawBuilding, type BuildingView, type Pane } from './buildings.ts';
 import { drawModernBuilding, isModern } from './modernBuildings.ts';
+import { drawModernFence, drawModernStructure, drawYardPictures, isModernStructure } from './modernStructures.ts';
+import { PASTURE_BACK } from '../shared/modernLooks.ts';
 import { drawModernRoads, hasModernRoads } from './modernRoads.ts';
 import { Pasture, PlanField } from './farm.ts';
 import { Fleet } from './ships.ts';
@@ -61,12 +64,13 @@ import type { DiffStat } from '../shared/diff.ts';
 import type { ReplayJump, ReplayStatus } from '../shared/replay.ts';
 import type { WorldEvent } from '../shared/events.ts';
 import { progressOf, type Todo } from '../shared/plan.ts';
-import { deckOf, doorstepOf, lotOf, yardGate, yardsOf, type Building, type Desk, type Point, type ProjectInfo, type Rect, type TownMap, type YardKind } from '../shared/town.ts';
+import { deckOf, doorstepOf, lotOf, structureStep, yardGate, yardsOf, type Building, type Desk, type Point, type ProjectInfo, type Rect, type TownMap, type YardKind } from '../shared/town.ts';
 
 const FLAT_DEPTH = -1; // ground and floors: behind everything raised
 const LABEL_DEPTH = 1_000_000; // labels always on top
 const SHADE_DEPTH = LABEL_DEPTH - 3; // day and night: over the town, under puffs, labels and bubbles
 const NIGHT_WINDOWS = 0.45; // how bright an idle building's windows are at full night (a busy one: 1)
+const NIGHT_PANES = 0.85; //  a modern building's, whose lit windows are only some of them
 const LIGHT_EVERY_MS = 60_000; // the light follows the clock, checked once a minute
 const LIGHT_MODE_KEY = 'tiny-foremen-light'; // where the N key's choice is kept
 const FADED_ALPHA = 0.4; //    a building hiding a worker: see-through, its shape still readable
@@ -76,6 +80,7 @@ const FADE_HOLD_MS = 800; //  stays see-through this long after it last hid some
 const WORKER_HEAD = 24; //    pixels from a worker's feet to the top of its head
 const BUILD_STAGGER = 2.5 / BUILD_SECONDS; // several new buildings at once: start them one after another (2.5 s apart)
 const GROUNDWORK = GROUNDWORK_SECONDS / BUILD_SECONDS; // clearing the land, as a share of the building time
+const UPGRADE_PAUSE = 1.5 / BUILD_SECONDS; // between one level of a building and the next
 const MAX_BUILDS = 20; //         more than this at once or waiting is a new town, not growth: just show them
 const SMOKE_EVERY_MS = 600;
 const MINIMAP_EVERY_MS = 100;
@@ -387,7 +392,7 @@ export class TownScene extends Phaser.Scene {
   // Windows shine: bright in a building where someone works at a desk, and,
   // at night, a little in every building (see shared/daylight.ts).
   private busy = new Set<BuildingView>(); // buildings with someone at a desk
-  private windowLights = new Map<BuildingView, Phaser.GameObjects.Graphics>();
+  private windowLights = new Map<BuildingView, { g: Phaser.GameObjects.Graphics; busy: boolean }>();
 
   private relight(): void {
     const desks = [...this.activeDesks.values()];
@@ -406,25 +411,74 @@ export class TownScene extends Phaser.Scene {
     for (const view of this.views) {
       const busy = this.busy.has(view);
       // No lights in a building still going up (its roof comes last), or they'd float over the lot.
-      const level = !view.roof.visible ? 0 : busy ? 1 : NIGHT_WINDOWS * this.light.glow;
-      let g = this.windowLights.get(view);
-      if (level < 0.01) {
-        if (g) g.destroy();
+      const level = !view.roof.visible || this.sites.has(view) ? 0 : busy ? 1 : (view.panes ? NIGHT_PANES : NIGHT_WINDOWS) * this.light.glow;
+      let lights = this.windowLights.get(view);
+      if (lights && (level < 0.01 || lights.busy !== busy)) {
+        lights.g.destroy();
         this.windowLights.delete(view);
-        continue;
+        lights = undefined;
       }
-      if (!g) {
-        g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
-        for (const w of view.windows) {
-          g.fillStyle(WINDOW_LIGHT, 0.35).fillEllipse(w.x, w.y, 9, 11); // halo
-          g.fillStyle(WINDOW_LIGHT, 0.9).fillEllipse(w.x, w.y, 3.5, 6); // the opening
-        }
-        this.windowLights.set(view, g);
+      if (level < 0.01) continue;
+      if (!lights) {
+        lights = { g: this.drawLights(view, busy), busy };
+        this.windowLights.set(view, lights);
       }
+      const { g } = lights;
       g.setDepth(this.light.glow > 0 ? SHADE_DEPTH + 0.1 : view.roof.depth + 0.01);
       const flicker = busy ? 0.85 + 0.15 * Math.sin(time / 90 + view.frontDepth) : 1;
       g.setAlpha(level * flicker * Math.max(0.7, view.roof.alpha));
     }
+  }
+
+  // Every window of a busy building is lit; of an idle modern one, some (Pane.late).
+  private drawLights(view: BuildingView, busy: boolean): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics();
+    if (view.panes) {
+      const inFront = this.paintedOver(view);
+      for (const pane of view.panes) {
+        if ((!busy && !pane.late) || inFront(pane)) continue;
+        g.lineStyle(3, WINDOW_LIGHT, 0.2).strokePoints(pane.points, true); // halo
+        g.fillStyle(WINDOW_LIGHT, 0.95).fillPoints(pane.points, true);
+      }
+      return g;
+    }
+    g.setBlendMode(Phaser.BlendModes.ADD);
+    for (const w of view.windows) {
+      g.fillStyle(WINDOW_LIGHT, 0.35).fillEllipse(w.x, w.y, 9, 11); // halo
+      g.fillStyle(WINDOW_LIGHT, 0.9).fillEllipse(w.x, w.y, 3.5, 6); // the opening
+    }
+    return g;
+  }
+
+  // The lights are drawn over everything (they must be brighter than the night), so a window
+  // behind another building or a tree has to be left out: is something painted in front of it?
+  private paintedOver(view: BuildingView): (pane: Pane) => boolean {
+    const own = view.all.filter((o): o is Phaser.GameObjects.Image => o instanceof Phaser.GameObjects.Image);
+    const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    for (const pane of view.panes ?? []) for (const p of pane.points) {
+      box.left = Math.min(box.left, p.x); box.right = Math.max(box.right, p.x);
+      box.top = Math.min(box.top, p.y); box.bottom = Math.max(box.bottom, p.y);
+    }
+    const others = this.views.filter((v) => v !== view && v.pictures && !this.sites.has(v)).flatMap((v) => v.walls);
+    const near = [...own, ...others, ...[...this.wildImages.values()].map((w) => w.image)].filter((i) => {
+      const left = i.x - i.displayOriginX * i.scaleX, top = i.y - i.displayOriginY * i.scaleY;
+      return left < box.right && left + i.displayWidth > box.left && top < box.bottom && top + i.displayHeight > box.top;
+    });
+    return ({ points, image }) => {
+      const x = points.reduce((sum, p) => sum + p.x, 0) / points.length, y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+      return near.some((i) => {
+        if (i.depth <= image.depth) return false;
+        const px = Math.floor((x - i.x) / i.scaleX + i.displayOriginX), py = Math.floor((y - i.y) / i.scaleY + i.displayOriginY);
+        if (px < 0 || py < 0 || px >= i.frame.width || py >= i.frame.height) return false;
+        return (this.textures.getPixelAlpha(px, py, i.texture.key, i.frame.name) ?? 0) > 128;
+      });
+    };
+  }
+
+  // Put out the lights, to draw them afresh (something new stands in front of them).
+  private clearLights(): void {
+    for (const { g } of this.windowLights.values()) g.destroy();
+    this.windowLights.clear();
   }
 
   // ---------- weather: follows how test runs and builds went ----------
@@ -590,7 +644,7 @@ export class TownScene extends Phaser.Scene {
   private crews = new Map<string, Crew>();
   private leavingCrews: Crew[] = [];
   private buildSpeed = 1; // the replay's speed, or 1 when live
-  private upgrades = new Set<string>(); // sites that are a building going up a level, not a new one
+  private upgrades = new Map<string, Upgrade>(); // buildings going up, level by level
 
   private build(dt: number): void {
     const viewAt = new Map([...this.sites.keys()].map((v) => [rectKey(v.building.rect), v]));
@@ -608,15 +662,54 @@ export class TownScene extends Phaser.Scene {
       const view = viewAt.get(key), structure = this.structureSites.get(key);
       if (view) this.sites.get(view)!.update(progress);
       structure?.build(Math.max(0, progress));
+      const upgrade = this.upgrades.get(key);
+      if (upgrade?.stage === 'waiting' && progress >= 0) this.startUpgrade(key, upgrade);
       if (progress < 1) continue;
       if (view) this.sites.delete(view);
       this.structureSites.delete(key);
-      this.endSite(key);
+      if (upgrade && upgrade.left.length > 0) {
+        // One level done, the next one after a breather: the crew stays.
+        upgrade.stage = 'waiting';
+        this.progress.set(key, -UPGRADE_PAUSE);
+        const plan = this.plans.get(key);
+        if (plan) this.plans.set(key, { ...plan, felled: [], fills: [], way: [] }); // the land is ready already
+        this.redrawBuilding(key);
+      } else this.endSite(key);
     }
     this.closeUnlaid(unlaid);
     for (const crew of this.leavingCrews) crew.update(dt, null);
     for (const crew of this.leavingCrews.filter((c) => c.gone)) crew.destroy();
     this.leavingCrews = this.leavingCrews.filter((c) => !c.gone);
+  }
+
+  // A building that went up several levels is built up through each of them, so you see every
+  // look on the way. It's drawn at `shown` until its crew starts on the next.
+  private startUpgrade(key: string, upgrade: Upgrade): void {
+    upgrade.shown = upgrade.left.shift()!;
+    upgrade.stage = 'building';
+    this.redrawBuilding(key);
+  }
+
+  // Draw one building again, at the level it shows now.
+  private redrawBuilding(key: string): void {
+    const i = this.views.findIndex((v) => rectKey(v.building.rect) === key);
+    const b = this.map.buildings.find((x) => rectKey(x.rect) === key);
+    if (i < 0 || !b) return;
+    const old = this.views[i]!, label = this.labelOf.get(old);
+    const going = [...old.all, ...(this.sites.get(old)?.objects ?? []), ...(label ? [label] : [])];
+    this.sites.delete(old);
+    this.views.splice(i, 1);
+    this.destroyAll(going);
+    const gone = new Set<Phaser.GameObjects.GameObject>(going);
+    this.townObjects = this.townObjects.filter((o) => !gone.has(o));
+    this.labels = this.labels.filter((l) => !gone.has(l));
+    if (this.hovered === old) this.hovered = null;
+    this.lastHid.delete(old);
+    this.drawOneBuilding(b);
+    this.clearLights();
+    this.relight();
+    this.farStale = true;
+    this.lastSkip = -Infinity;
   }
 
   // Workers can't walk on a bridge or filled land before it's laid.
@@ -663,6 +756,7 @@ export class TownScene extends Phaser.Scene {
   private endSite(key: string): void {
     this.endGroundwork(key);
     this.farStale = true; // into the far view's picture with it
+    this.clearLights();
     this.plans.delete(key);
     this.progress.delete(key);
     this.upgrades.delete(key);
@@ -728,8 +822,9 @@ export class TownScene extends Phaser.Scene {
     this.lastSmoke = now;
     const visible = this.cameras.main.worldView;
     for (const view of this.views) {
-      if (!view.smoke || this.sites.has(view) || !visible.contains(view.smoke.x, view.smoke.y)) continue;
-      puff(this, view.smoke.x, view.smoke.y, LABEL_DEPTH - 2, 0xd8d8d8, 26, 2600);
+      const top = view.smoke[Math.floor(Math.random() * view.smoke.length)]; // one of its chimneys at a time
+      if (!top || this.sites.has(view) || !visible.contains(top.x, top.y)) continue;
+      puff(this, top.x, top.y, LABEL_DEPTH - 2, 0xd8d8d8, 26, 2600);
     }
   }
 
@@ -877,7 +972,7 @@ export class TownScene extends Phaser.Scene {
           fleet?.call(key, event.cargo ?? 'small', event.command ?? '', instant);
           if (!fleet && this.trucks.usable) {
             this.trucks.call(key, event.cargo ?? 'small', instant);
-            this.send(worker, this.targets.spotsFor(event), activity, labelFor(event), instant, this.map.depot!.gate, '🚚');
+            this.send(worker, this.targets.atDepot(), activity, labelFor(event), instant, this.map.depot!.gate, '🚚');
             this.setDesk(key, undefined);
             this.noticed(worker);
             break;
@@ -976,7 +1071,7 @@ export class TownScene extends Phaser.Scene {
       mayStep: (p) => this.mayStep(p),
       isOpen: (x, y) => isWalkable(this.grid, x, y),
       isWay: (x, y) => isWay(this.grid, x, y) && !this.decor.bridge.has(`${x},${y}`), // bridges run straight
-    });
+    }, castFor(key));
     this.workers.set(key, worker);
     return worker;
   }
@@ -1096,7 +1191,7 @@ export class TownScene extends Phaser.Scene {
     const sites = [
       ...added.map((b) => ({ key: rectKey(b.rect), rect: b.rect, doorstep: doorstepOf(b) })),
       ...map.structures.filter((s) => !oldStructures.has(rectKey(s.rect)))
-        .map((s) => ({ key: rectKey(s.rect), rect: s.rect, doorstep: { x: s.rect.x + 1, y: s.rect.y + s.rect.h } })),
+        .map((s) => ({ key: rectKey(s.rect), rect: s.rect, doorstep: structureStep(s) })),
     ];
     const sameWorld = isSameWorld(this.map.world, map.world); // else it was laid out afresh: another island
     const watching = sites.length > 0 && sites.length + this.progress.size <= MAX_BUILDS && !instant && sameWorld;
@@ -1108,14 +1203,19 @@ export class TownScene extends Phaser.Scene {
     }
     // Buildings that went up a level: the crew comes and builds the upgrade (not when a replay
     // starts or ends, whose town has the levels of another time, nor on a jump).
-    const upgraded = instant || !sameWorld || isReplayTown(this.map) !== isReplayTown(map) ? [] : upgradesBetween(this.map, map)
-      .filter((b) => !this.progress.has(rectKey(b.rect)));
-    if (upgraded.length > 0 && upgraded.length + this.progress.size <= MAX_BUILDS) {
-      const first = this.progress.size > 0 ? Math.min(0, ...this.progress.values()) - BUILD_STAGGER : 0;
-      upgraded.forEach((b, i) => {
-        this.progress.set(rectKey(b.rect), first - i * BUILD_STAGGER);
-        this.upgrades.add(rectKey(b.rect));
-      });
+    const climbs = instant || !sameWorld || isReplayTown(this.map) !== isReplayTown(map) ? [] : climbsBetween(this.map, map, (key) => {
+      const u = this.upgrades.get(key);
+      return u && (u.left.at(-1) ?? u.shown);
+    });
+    const hasRoom = climbs.filter((c) => !this.progress.has(c.key)).length + this.progress.size <= MAX_BUILDS;
+    let next = this.progress.size > 0 ? Math.min(0, ...this.progress.values()) - BUILD_STAGGER : 0;
+    for (const { key, from, levels } of climbs) {
+      const under = this.upgrades.get(key), busy = this.progress.has(key);
+      if (under) under.left.push(...levels); // more work while it was going up: higher still
+      else if (busy || hasRoom) this.upgrades.set(key, { shown: from, left: levels, stage: busy ? 'new' : 'waiting' });
+      if (busy || !hasRoom) continue;
+      this.progress.set(key, next);
+      next -= BUILD_STAGGER;
     }
     const present = new Set([...map.buildings, ...map.structures].map((b) => rectKey(b.rect)));
     for (const key of [...this.progress.keys()]) if (!present.has(key) || instant) this.endSite(key);
@@ -1132,8 +1232,7 @@ export class TownScene extends Phaser.Scene {
     this.wayTiles.clear();
     this.fillTiles.clear();
     this.lateObjects.clear();
-    for (const light of this.windowLights.values()) light.destroy();
-    this.windowLights.clear();
+    this.clearLights();
     this.busy.clear();
     this.hovered = null;
     this.lastHid.clear();
@@ -1155,9 +1254,9 @@ export class TownScene extends Phaser.Scene {
     const gone = this.growWilds(this.decor.wilds);
     if (watching) this.planSites(sites, oldDecor, gone, this.decor);
     else for (const f of gone) f.image.destroy();
-    for (const b of upgraded) {
+    for (const b of map.buildings) {
       const key = rectKey(b.rect);
-      if (this.upgrades.has(key)) this.plans.set(key, { lot: lotOf(b.rect), doorstep: doorstepOf(b), felled: [], fills: [], way: [] });
+      if (this.upgrades.has(key) && !this.plans.has(key)) this.plans.set(key, { lot: lotOf(b.rect), doorstep: doorstepOf(b), felled: [], fills: [], way: [] });
     }
     this.drawTown(this.decor);
     this.resetFarView();
@@ -1281,21 +1380,9 @@ export class TownScene extends Phaser.Scene {
     this.harbourViews = drawHarbours(this, this.map, terrainOf(this.map), FLAT_DEPTH);
     for (const view of this.harbourViews) this.townObjects.push(...view.objects);
 
-    for (const b of this.map.buildings) {
-      const view = isModern(this, b, this.map) ? drawModernBuilding(this, b, this.map) : drawBuilding(this, b, this.grid, FLAT_DEPTH, terrainOf(this.map).biome, this.map.world);
-      this.views.push(view);
-      this.townObjects.push(...view.all);
-      for (const desk of b.desks) this.deskAt.set(`${desk.x},${desk.y}`, desk);
-      const top = iso(b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2);
-      const label = this.addLabel(b.label + stars(b.level), top.x, top.y - (view.pictures?.top ?? buildingHeight(b, terrainOf(this.map).biome, this.map.world)) - 10, (b.rect.w + b.rect.h) * TILE_W * 0.5);
-      if (this.progress.has(rectKey(b.rect))) {
-        const site = new Construction(this, view, FLAT_DEPTH, label, this.upgrades.has(rectKey(b.rect)));
-        this.townObjects.push(...site.objects);
-        this.sites.set(view, site);
-      }
-    }
+    for (const b of this.map.buildings) this.drawOneBuilding(b);
     for (const s of this.map.structures) {
-      const view = drawStructure(this, s, terrainOf(this.map).biome, FLAT_DEPTH);
+      const view = isModernStructure(s) && this.picturesLoaded() ? drawModernStructure(this, s) : drawStructure(this, s, terrainOf(this.map).biome, FLAT_DEPTH);
       this.structures.push(view);
       this.townObjects.push(...view.objects);
       if (this.progress.has(rectKey(s.rect))) this.structureSites.set(rectKey(s.rect), view);
@@ -1309,6 +1396,31 @@ export class TownScene extends Phaser.Scene {
       this.hideUntilBuilt(p, image);
     }
     for (const { wild, image } of this.wildImages.values()) this.hideUntilBuilt(wild, image);
+  }
+
+  private labelOf = new WeakMap<BuildingView, Phaser.GameObjects.Text>();
+
+  private drawOneBuilding(building: Building): void {
+    const key = rectKey(building.rect), upgrade = this.upgrades.get(key);
+    const at = (level: number | undefined): Building => (level === building.level ? building : { ...building, level });
+    const draw = (b: Building) => (isModern(this, b, this.map) ? drawModernBuilding(this, b, this.map)
+      : drawBuilding(this, b, this.grid, FLAT_DEPTH, terrainOf(this.map).biome, this.map.world));
+    const b = at(upgrade ? upgrade.shown : building.level);
+    const view = draw(b);
+    this.views.push(view);
+    this.townObjects.push(...view.all);
+    for (const desk of b.desks) this.deskAt.set(`${desk.x},${desk.y}`, desk);
+    const top = view.pictures?.middle ?? iso(b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2);
+    const label = this.addLabel(b.label + stars(b.level), top.x, top.y - (view.pictures?.top ?? buildingHeight(b, terrainOf(this.map).biome, this.map.world)) - 10, (b.rect.w + b.rect.h) * TILE_W * 0.5);
+    this.labelOf.set(view, label);
+    if (!this.progress.has(key) || upgrade?.stage === 'waiting') return;
+    const rising = upgrade?.stage === 'building';
+    // A modern building's upgrade starts from its look before (its pictures, till the new one takes over).
+    const before = rising && view.pictures ? draw(at(upgrade.shown - 1)).all as Phaser.GameObjects.Image[] : [];
+    const site = new Construction(this, view, FLAT_DEPTH, label, rising, before);
+    this.townObjects.push(...site.objects);
+    this.sites.set(view, site);
+    site.update(Math.max(0, this.progress.get(key)!));
   }
 
   // Hay and flower beds round a building come once it's finished, not while the land is still wild.
@@ -1339,10 +1451,34 @@ export class TownScene extends Phaser.Scene {
     this.townObjects.push(rim, top);
   }
 
+  // Are the modern pictures here? (A modern town's yards and structures are drawn with them.)
+  private picturesLoaded(): boolean {
+    return !!this.map.world.modern && this.cache.json.exists('kenney/made/origins');
+  }
+
   // The yards: what's inside, a fence round the edge with a gap for the gate, and a name.
+  // A modern town's: a sports pitch, crops with a tractor by them, a livestock farm (client/modernStructures.ts).
   private drawYards(): void {
+    const modern = this.picturesLoaded();
     for (const { kind, rect: t } of yardsOf(this.map)) {
+      if (t.w === 0) continue;
       const look = YARDS[kind];
+      if (modern) {
+        if (kind === 'farmland') {
+          this.field?.clear();
+          this.field = new PlanField(this, t, FLAT_DEPTH);
+          this.townObjects.push(...this.field.objects);
+          this.field.setPlan(this.todoLists.get(this.shownPlan) ?? []);
+        } else if (kind === 'pasture') {
+          const back = Math.round(t.h * PASTURE_BACK); // the shed's: the animals keep in front of it
+          this.townObjects.push(...new Pasture(this, { x: t.x, y: t.y + back - 1, w: t.w, h: t.h - back + 1 }, FLAT_DEPTH).objects);
+        }
+        this.townObjects.push(...drawYardPictures(this, kind, t), ...drawModernFence(this, t, yardGate(t)));
+        const top = iso(t.x, t.y);
+        const label = this.addLabel(look.label, top.x, top.y - STOREY_HEIGHT, t.w * TILE_W * 0.6);
+        if (kind === 'farmland') this.field?.setLabel(label);
+        continue;
+      }
       if (kind === 'testing') {
         for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + t.h; y++) {
           this.townObjects.push(placePiece(this, 'kenney/dungeon/planks_S', x, y, FLAT_DEPTH));
@@ -1543,6 +1679,10 @@ function isInside(r: Rect, x: number, y: number): boolean {
   return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
 }
 
+// A building going up: the level it shows, those still to build (lowest first), and what its crew is at:
+// building it in the first place, waiting to start on the next level, or building that level.
+type Upgrade = { shown: number; left: number[]; stage: 'new' | 'waiting' | 'building' };
+
 // A wild thing being cleared away, and how it stood (a redraw half way starts from there).
 type Felled = GroundPlan['felled'][number] & { home: { x: number; y: number; scaleX: number; scaleY: number } };
 
@@ -1583,10 +1723,15 @@ function outlineDesk(g: Phaser.GameObjects.Graphics, d: Point): void {
 }
 
 // A replay's town: its buildings say what they'll become (see server/replay/rebuild.ts).
-// Buildings standing in both towns that are a level higher in the new one.
-function upgradesBetween(old: TownMap, now: TownMap): Building[] {
+// Buildings standing in both towns that are higher in the new one, and every level on the way.
+// `reaching`: the level one already going up will get to.
+function climbsBetween(old: TownMap, now: TownMap, reaching: (key: string) => number | undefined): { key: string; from: number; levels: number[] }[] {
   const was = new Map(old.buildings.map((b) => [rectKey(b.rect), b.level ?? 0]));
-  return now.buildings.filter((b) => (b.level ?? 0) > (was.get(rectKey(b.rect)) ?? Infinity));
+  return now.buildings.flatMap((b) => {
+    const key = rectKey(b.rect), from = reaching(key) ?? was.get(key);
+    const levels = from === undefined ? [] : Array.from({ length: Math.max(0, (b.level ?? 0) - from) }, (_, i) => from + 1 + i);
+    return levels.length > 0 ? [{ key, from: from!, levels }] : [];
+  });
 }
 
 // A building's level after its name: one star a level.

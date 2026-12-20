@@ -5,10 +5,11 @@ Each pack keeps its own licence, next to its files.
 
 | Folder | Art | By | Licence |
 |---|---|---|---|
-| `kenney/dungeon`, `kenney/library`, `kenney/farm`, `kenney/male` | [Dungeon](https://kenney.nl/assets/isometric-miniature-dungeon), [Library](https://kenney.nl/assets/isometric-miniature-library), [Farm](https://kenney.nl/assets/isometric-miniature-farm) | [Kenney](https://kenney.nl) | CC0 |
+| `kenney/dungeon`, `kenney/library`, `kenney/farm` | [Dungeon](https://kenney.nl/assets/isometric-miniature-dungeon), [Library](https://kenney.nl/assets/isometric-miniature-library), [Farm](https://kenney.nl/assets/isometric-miniature-farm) | [Kenney](https://kenney.nl) | CC0 |
 | `kenney/nature` | [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
 | `kenney/cars` | [Car Kit](https://kenney.nl/assets/car-kit), rendered to isometric pictures by `npm run render` | [Kenney](https://kenney.nl) | CC0 |
 | `kenney/suburban`, `kenney/commercial`, `kenney/industrial`, `kenney/roads` | [City Kit](https://kenney.nl/assets/city-kit-roads) (Suburban, Commercial, Industrial, Roads), rendered to isometric pictures by `npm run render` | [Kenney](https://kenney.nl) | CC0 |
+| `kenney/people` | [Mini Characters](https://kenney.nl/assets/mini-characters), rendered to sheets of frames by `node scripts/render-cast.ts`, with faces and some moves made by this project | [Kenney](https://kenney.nl) | CC0 |
 | `kenney/made` | farm buildings and fields made in the City Kit's style (`scripts/render/made.ts`), rendered the same way | this project | MIT, like the code |
 | `plants` | [Free isometric plants-pack](https://opengameart.org/content/free-isometric-plants-pack) | rubberduck | CC0 |
 | `trees` | [Isometric Trees](https://opengameart.org/content/isometric-trees) | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep this credit if you share them |

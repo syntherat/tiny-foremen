@@ -1,122 +1,22 @@
 {
-  "roads-road-bend": {
-    "width": 144,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-bend-t1": {
-    "width": 200,
-    "height": 79,
-    "originX": 100,
-    "originY": 26
-  },
-  "roads-road-bend-t2": {
-    "width": 144,
-    "height": 107,
-    "originX": 44,
-    "originY": 54
-  },
-  "roads-road-bend-t3": {
-    "width": 200,
-    "height": 79,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-crossroad": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-crossroad-t1": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-crossroad-t2": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-crossroad-t3": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-end-round": {
-    "width": 172,
-    "height": 93,
-    "originX": 72,
-    "originY": 40
-  },
-  "roads-road-end-round-t1": {
-    "width": 172,
-    "height": 93,
-    "originX": 72,
-    "originY": 54
-  },
-  "roads-road-end-round-t2": {
-    "width": 172,
-    "height": 93,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-end-round-t3": {
-    "width": 172,
-    "height": 93,
-    "originX": 100,
-    "originY": 40
-  },
-  "roads-road-intersection": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-intersection-t1": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-intersection-t2": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-intersection-t3": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-straight": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-straight-t1": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-straight-t2": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  },
-  "roads-road-straight-t3": {
-    "width": 200,
-    "height": 107,
-    "originX": 100,
-    "originY": 54
-  }
+"roads-road-bend":{"width":144,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-bend-t1":{"width":200,"height":79,"originX":100,"originY":26,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-bend-t2":{"width":144,"height":107,"originX":44,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-bend-t3":{"width":200,"height":79,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-crossroad":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-crossroad-t1":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-crossroad-t2":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-crossroad-t3":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-end-round":{"width":172,"height":93,"originX":72,"originY":40,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-end-round-t1":{"width":172,"height":93,"originX":72,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-end-round-t2":{"width":172,"height":93,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-end-round-t3":{"width":172,"height":93,"originX":100,"originY":40,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-intersection":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-intersection-t1":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-intersection-t2":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-intersection-t3":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-straight":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-straight-t1":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-straight-t2":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]},
+"roads-road-straight-t3":{"width":200,"height":107,"originX":100,"originY":54,"base":[-1.5,-1.5,1.5,1.5]}
 }

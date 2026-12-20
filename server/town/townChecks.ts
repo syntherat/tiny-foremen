@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { terrainOf } from '../../shared/terrain.ts';
 import { buildGrid, isWalkable } from '../../shared/grid.ts';
-import { depotStep, doorstepOf, lotOf, yardGate, yardsOf, type Point, type Rect, type TownMap, type Way } from '../../shared/town.ts';
+import { depotStep, doorstepOf, lotOf, structureStep, yardGate, yardsOf, type Point, type Rect, type TownMap, type Way } from '../../shared/town.ts';
 
 const inside = (x: number, y: number, r: Rect) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 const onEdge = (x: number, y: number, r: Rect) => x === r.x || y === r.y || x === r.x + r.w - 1 || y === r.y + r.h - 1;
@@ -51,7 +51,7 @@ export function doorsteps(town: TownMap): Point[] {
   return [
     ...town.buildings.map((b) => doorstepOf(b)),
     ...yardsOf(town).map(({ rect }) => ({ x: yardGate(rect).x, y: yardGate(rect).y + 1 })),
-    ...town.structures.map(({ rect }) => ({ x: rect.x + Math.floor(rect.w / 2), y: rect.y + rect.h })), // the middle of the front
+    ...town.structures.map(structureStep), // the middle of the front
     ...(town.depot ? [depotStep(town.depot)] : []),
   ];
 }

@@ -14,7 +14,9 @@
 //
 // An upgrade (a building that went up a level, shared/work.ts) is built on the building as it
 // stands: scaffolding goes up round it, the roof comes off, the top storey is re-laid piece by
-// piece (each lifts and settles in a puff of dust), and the roof settles back on.
+// piece (each lifts and settles in a puff of dust), and the roof settles back on. A modern
+// building's look changes with its level: the old one stands while the scaffolding goes up,
+// then gives way to the new one, which rises from its lower part.
 //
 // The scene owns the clock (when each building started) and asks for a
 // progress from 0 to 1 every frame. A Construction only draws that progress,
@@ -27,8 +29,9 @@ import type { BuildingView } from './buildings.ts';
 
 export const BUILD_SECONDS = 18;
 
-const PIECE_TIME = 0.035;
-const UPGRADE_KEEPS = 0.4; // of a modern building's height, left standing while it's upgraded // share of the build one piece takes to drop in (~0.6 s)
+const PIECE_TIME = 0.035; // share of the build one piece takes to drop in (~0.6 s)
+const UPGRADE_KEEPS = 0.4; // of a modern building's height, there from the start of an upgrade
+const SWAP = [0.2, 0.3] as const; // when its old look gives way to the new one
 const SCAFFOLD_POLE = 0x7a5a32;
 const SCAFFOLD_PLANK = 0xc49a5c;
 const ROPE = 0xe8d9a8;
@@ -58,19 +61,22 @@ export class Construction {
   private wallTop: number;
   private scaffoldFrom: number; // where the scaffolding starts climbing from: the ground, or for an upgrade the top storey
   private upgrade: boolean;
+  private before: Phaser.GameObjects.Image[]; // a modern building's look before its upgrade
   private picture: { image: Phaser.GameObjects.Image; from: number } | undefined; // a modern building, shown from `from` of its height up
 
   private scene: Phaser.Scene;
   private view: BuildingView;
   private label: Phaser.GameObjects.Text | undefined;
 
-  constructor(scene: Phaser.Scene, view: BuildingView, flatDepth: number, label?: Phaser.GameObjects.Text, upgrade = false) {
+  constructor(scene: Phaser.Scene, view: BuildingView, flatDepth: number, label?: Phaser.GameObjects.Text, upgrade = false, before: Phaser.GameObjects.Image[] = []) {
     this.scene = scene;
     this.view = view;
     this.label = label;
     this.labelText = label?.text ?? '';
     this.wallTop = view.storeys.length * STOREY_HEIGHT;
     this.upgrade = upgrade;
+    this.before = before;
+    this.objects.push(...before);
     this.scaffoldFrom = upgrade ? Math.max(0, view.storeys.length - 1) * STOREY_HEIGHT : 0;
 
     // Back to front, so it grows towards you.
@@ -102,7 +108,6 @@ export class Construction {
 
   // Show the building at this progress (0 to 1). True once it's finished.
   update(progress: number): boolean {
-    if (this.upgrade && progress <= 0) return this.standing(); // waiting its turn: the building as it was
     const p = Math.min(1, Math.max(0, progress));
     for (const s of this.steps) {
       const k = Math.min(1, Math.max(0, (p - s.from) / (s.to - s.from)));
@@ -124,6 +129,7 @@ export class Construction {
     }
 
     this.first = false;
+    if (this.before.length > 0) this.swap(Math.min(1, Math.max(0, (p - SWAP[0]) / (SWAP[1] - SWAP[0]))), p);
     if (this.picture) this.reveal(this.picture.from + (1 - this.picture.from) * Math.min(1, Math.max(0, (p - 0.25) / 0.63)));
 
     // Rope: up for the first stages, then gone (an upgrade's plot is marked out already).
@@ -152,6 +158,12 @@ export class Construction {
     return true;
   }
 
+  // The new look fades in over the old one, then the old one fades out: never both see-through.
+  private swap(k: number, p: number): void {
+    for (const o of this.before) o.setVisible(k < 1 && p < 1).setAlpha(Math.min(1, 2 - 2 * k));
+    for (const o of [this.view.pictures!.main, ...this.view.pictures!.extras]) o.setAlpha(Math.min(1, 2 * k));
+  }
+
   // Show the modern building's picture from the ground up to `share` of its height.
   private reveal(share: number): void {
     const image = this.picture!.image;
@@ -161,16 +173,6 @@ export class Construction {
     }
     const { width, height } = image.frame;
     image.setVisible(share > 0).setCrop(0, height * (1 - share), width, height * share);
-  }
-
-  // Everything in place, no scaffolding: an upgrade before its crew comes.
-  private standing(): boolean {
-    for (const s of this.steps) s.obj.setVisible(true).setAlpha(1).y = s.y;
-    if (this.picture) this.reveal(1);
-    for (const o of this.objects) (o as Phaser.GameObjects.Graphics).setVisible(false);
-    if (this.label) this.label.setText(this.labelText);
-    this.first = false;
-    return false;
   }
 
   // Spread pieces evenly over [start, end] of the build.
