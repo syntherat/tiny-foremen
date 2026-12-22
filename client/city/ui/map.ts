@@ -14,6 +14,7 @@ export const DISTRICTS: Record<Zone, [string, string]> = {
   civic: ['City hall', '#6fc0b4'], waterfront: ['Waterfront', '#6cc4d6'], industrial: ['Industry', '#a39b92'], village: ['Village', '#c79f6d'], farmland: ['Farmland', '#86a84f'],
 };
 export type Layers = { railway: boolean; folders: boolean; districts: boolean };
+export type Part = 'land' | 'streets' | 'railway'; // drawn one over the other, they make the whole map
 type Room = { left: number; right: number; top: number; bottom: number };
 
 export class CityMap {
@@ -46,8 +47,8 @@ export class CityMap {
   // The building that stands at this tile.
   site(p: Point) { const x = p.x / CELL, y = p.y / CELL; return this.view.sites.find(({ rect: r }) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h); }
 
-  // `dense`: how many of the canvas's pixels one of the page's is. `line`: a track's width.
-  paint(canvas: HTMLCanvasElement, width: number, height: number, room: Room, layers: Layers, line: number, dense = Math.min(2, devicePixelRatio || 1)): void {
+  // `dense`: how many of the canvas's pixels one of the page's is. `line`: a track's width. `part`: only that, on clear paper.
+  paint(canvas: HTMLCanvasElement, width: number, height: number, room: Room, layers: Layers, line: number, dense = Math.min(2, devicePixelRatio || 1), part?: Part): void {
     const { view, box } = this, { cols } = view, g = canvas.getContext('2d')!;
     canvas.width = Math.round(width * dense); canvas.height = Math.round(height * dense);
     g.scale(dense, dense);
@@ -56,11 +57,13 @@ export class CityMap {
     this.left = room.left + (w - (box.x1 - box.x0) * this.scale) / 2 - box.x0 * this.scale;
     this.top = room.top + (h - (box.y1 - box.y0) * this.scale) / 2 - box.y0 * this.scale;
 
-    g.fillStyle = PAPER.sea; g.fillRect(0, 0, width, height);
-    g.strokeStyle = PAPER.grid; g.lineWidth = 1; g.beginPath();
-    for (let k = 0.5; k < width; k += 30) { g.moveTo(k, 0); g.lineTo(k, height); }
-    for (let k = 0.5; k < height; k += 30) { g.moveTo(0, k); g.lineTo(width, k); }
-    g.stroke();
+    if (!part) {
+      g.fillStyle = PAPER.sea; g.fillRect(0, 0, width, height);
+      g.strokeStyle = PAPER.grid; g.lineWidth = 1; g.beginPath();
+      for (let k = 0.5; k < width; k += 30) { g.moveTo(k, 0); g.lineTo(k, height); }
+      for (let k = 0.5; k < height; k += 30) { g.moveTo(0, k); g.lineTo(width, k); }
+      g.stroke();
+    }
     const quad = ({ x, y, w, h }: Rect, grow: number) => {
       const a = this.at({ x: (x - grow) * CELL, y: (y - grow) * CELL }), b = this.at({ x: (x + w + grow) * CELL, y: (y - grow) * CELL }), c = this.at({ x: (x + w + grow) * CELL, y: (y + h + grow) * CELL }), d = this.at({ x: (x - grow) * CELL, y: (y + h + grow) * CELL });
       g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath();
@@ -76,8 +79,18 @@ export class CityMap {
       g.fill();
     };
     const coast = 0.9 / (this.scale * 24);
-    g.fillStyle = PAPER.coast; cells(i => view.isle[i]! >= 0, coast);
-    g.fillStyle = PAPER.land; cells(i => view.isle[i]! >= 0, 0.02);
+    if (!part || part === 'land') {
+      g.fillStyle = PAPER.coast; cells(i => view.isle[i]! >= 0, coast);
+      g.fillStyle = PAPER.land; cells(i => view.isle[i]! >= 0, 0.02);
+    }
+    if (part === 'land') return;
+    if (part !== 'railway') this.streets(g, cells, quad, layers);
+    if (!layers.railway || part === 'streets') return;
+    this.railway(g, line);
+  }
+
+  private streets(g: CanvasRenderingContext2D, cells: (is: (i: number) => boolean, grow: number) => void, quad: (r: Rect, grow: number) => void, layers: Layers): void {
+    const { view } = this;
     if (layers.districts) for (const [n, zone] of (Object.keys(DISTRICTS) as Zone[]).entries()) {
       g.fillStyle = DISTRICTS[zone][1];
       cells(i => view.isle[i]! >= 0 && view.zone[i] === n, 0.02);
@@ -87,7 +100,10 @@ export class CityMap {
     g.fillStyle = layers.districts ? 'rgba(18, 40, 70, .38)' : PAPER.house; houses(false);
     if (layers.folders && !layers.districts) g.fillStyle = PAPER.folder; else if (layers.districts && layers.folders) g.fillStyle = '#1f1d18';
     houses(true);
-    if (!layers.railway) return;
+  }
+
+  private railway(g: CanvasRenderingContext2D, line: number): void {
+    const { view } = this;
     g.lineJoin = g.lineCap = 'round';
     const way = (curve: Point[]) => { g.beginPath(); curve.forEach((p, k) => { const q = this.at({ x: p.x * CELL, y: p.y * CELL }); if (k) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); };
     for (const l of view.lines) { way(l.curve); g.strokeStyle = PAPER.sea; g.lineWidth = line + 3; g.stroke(); }

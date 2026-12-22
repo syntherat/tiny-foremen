@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tiny Foremen</title>
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #2f4a26; font: 13px system-ui, sans-serif; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #123a63; font: 13px system-ui, sans-serif; }
       #game { position: fixed; inset: 0; }
       #hud {
         position: fixed; top: 10px; left: 10px; padding: 8px 10px; border-radius: 6px;
@@ -64,7 +64,7 @@
         position: fixed; inset: 0; z-index: 10; overflow-y: auto; padding: 0 28px 60px; color: #f3f7f4; outline: none;
         --sea: #2c6a8e; background: var(--sea);
       }
-      #atlas[hidden], #atlas [hidden], #clouds[hidden] { display: none; }
+      #atlas[hidden], #atlas [hidden], #blueprint[hidden] { display: none; }
       /* Rhumb lines from a point off the corner, as on old charts. */
       #atlas::before {
         content: ''; position: fixed; inset: 0; pointer-events: none;
@@ -132,19 +132,19 @@
       @keyframes wave { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
       @keyframes drift { from { transform: translateX(-7%); } to { transform: translateX(8%); } }
 
-      /* ---------- the clouds you travel through (client/clouds.ts) ---------- */
-      #clouds { position: fixed; inset: 0; z-index: 20; overflow: hidden; }
-      #clouds .sky { position: absolute; inset: 0; background: linear-gradient(#eef6fa, #d3e2ea); }
-      #clouds .puff { position: absolute; width: 0; height: 0; will-change: transform; }
-      #clouds .puff i {
-        position: absolute; width: max(46vw, 62vh); aspect-ratio: 8 / 5; left: calc(max(46vw, 62vh) / -2); top: calc(max(46vw, 62vh) / -3.2);
-        background-size: contain; background-repeat: no-repeat; animation: drift 9s ease-in-out infinite alternate;
-      }
-      #clouds .words { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 20px; text-align: center; color: #1f4a60; }
-      #clouds .words span { font-size: 16px; }
-      #clouds .words b { font-size: clamp(26px, 5vw, 46px); line-height: 1.15; overflow-wrap: anywhere; }
+      /* ---------- the blueprint between two projects (client/blueprint.ts) ---------- */
+      #blueprint { position: fixed; inset: 0; z-index: 20; overflow: hidden; color: #c4dcf2; font: 500 17px/1.4 "Avenir Next Condensed", "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; }
+      #blueprint .sheet { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
+      #blueprint .paper { position: absolute; inset: 0; will-change: transform; background: linear-gradient(#1b4a78 1px, transparent 1px) 0 0 / 30px 30px, linear-gradient(90deg, #1b4a78 1px, transparent 1px) 0 0 / 30px 30px, #123a63; }
+      #blueprint .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #blueprint .roll { position: absolute; top: -4px; bottom: -4px; left: -4px; width: 36px; border-radius: 8px; background: linear-gradient(90deg, #0c2a49, #3b6c9d 45%, #0c2a49); box-shadow: 12px 0 18px rgb(0 0 0 / .4); will-change: transform; }
+      #blueprint .block { position: absolute; right: 32px; bottom: 28px; min-width: 300px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 18px; border: 2px solid #c4dcf2; background: #123a63; }
+      #blueprint :is(small, b, span) { display: block; }
+      #blueprint small { font-size: 17px; }
+      #blueprint b { margin-bottom: 7px; padding-bottom: 5px; border-bottom: 2px solid rgb(196 220 242 / .4); color: #fff; font-size: clamp(28px, 4vw, 42px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+      @media (max-width: 700px) { #blueprint .block { left: 16px; right: 16px; bottom: 16px; min-width: 0; } }
       @media (prefers-reduced-motion: reduce) {
-        #atlas *, #atlas *::before, #atlas *::after, #clouds * { animation: none !important; transition: none !important; }
+        #atlas *, #atlas *::before, #atlas *::after { animation: none !important; transition: none !important; }
       }
     </style>
   </head>

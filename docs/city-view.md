@@ -21,7 +21,7 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 | The view | `GET /api/city`, `server/city/{keeper,worker}.ts` | how the saved city looks now; `event: city` says when that changes |
 | The art | `client/public/art/{city,models}` | put there by `node scripts/city-app-art.ts`, about 66 MB; a page fetches only what its city uses |
 
-- Another city, or the old town, loads the page again behind the clouds, so nothing of the last one stays in memory.
+- Another city, or the old town, loads the page again behind the blueprint ([map.md](map.md)), so nothing of the last one stays in memory.
 - A brand new project's first plan takes 20 to 50 s, in a thread of its own. Until then the old town shows, with a button that says so.
 - Replays play in the old town only. The city leaves their agents out.
 - Without new cities (`city.db`), everything is as before.

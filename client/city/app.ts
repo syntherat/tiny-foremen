@@ -3,7 +3,7 @@
 import * as Phaser from 'phaser';
 import type { Bell } from '../bell.ts';
 import { askLabel } from '../agentLooks.ts';
-import type { Clouds } from '../clouds.ts';
+import type { Blueprint } from '../blueprint.ts';
 import { originOf } from '../modernBuildings.ts';
 import { api, fetchChart, setProject, setState } from '../projects.ts';
 import type { WorldEvent } from '../../shared/events.ts';
@@ -18,12 +18,15 @@ import './city.css';
 const PAINTERS = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1)); // they paint the land
 
 // Resolves when the city is on screen.
-export async function openCity(city: City, bell: Bell, clouds: Clouds): Promise<void> {
+export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promise<void> {
   setProject(city.folder, false); // the server may have picked it
   document.getElementById('hud')!.hidden = true;
   const page = document.body.appendChild(document.createElement('div')), parent = document.getElementById('game')!;
   const manifest = await (await fetch('/art/city/manifest.json')).json() as Record<string, Picture>;
   const painters = Array.from({ length: PAINTERS }, () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+
+  sheet.draw(city.view, 'streets');
+  await sheet.shown();
 
   // What happens before the city is there waits for it.
   let ready = false, first: WorldEvent[] = [], early: WorldEvent[] = [], version = city.version, desk: Desk | undefined;
@@ -37,6 +40,7 @@ export async function openCity(city: City, bell: Bell, clouds: Clouds): Promise<
         files.url = path => path.replace(/^\/assets\//, '/art/models/');
         return new LiveTurn(parent, key => originOf(scene, key).base);
       },
+      onPlanned: () => sheet.draw(city.view, 'railway'),
       onTell: e => desk?.tell(e), onRestore: list => desk?.restore(list),
       onReady: () => {
         ready = true;
@@ -54,7 +58,7 @@ export async function openCity(city: City, bell: Bell, clouds: Clouds): Promise<
     });
 
     const waiting = () => bell.setWaiting(scene.people().filter(a => a.tone === 'hand').length); // the tab's title blinks
-    const travel = (folder: string, name: string) => { void clouds.close('Travelling to', name).then(() => { location.search = '?project=' + encodeURIComponent(folder); }); };
+    const travel = (folder: string, name: string) => { void sheet.close('Plan of', name).then(() => { location.search = '?project=' + encodeURIComponent(folder); }); };
     const ring = button('bell', '', '', () => ringer.click()), ringer = bell.button(), old = button('old', 'Old town', 'T', () => show('town'));
     const named = () => { const text = ringer.textContent!.replace(/^\P{L}+/u, ''), words = text[0]!.toUpperCase() + text.slice(1); ring.querySelector('span')!.textContent = words; ring.title = `${words}: ${ringer.title}`; };
     new MutationObserver(named).observe(ringer, { childList: true, characterData: true, subtree: true });

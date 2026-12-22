@@ -125,7 +125,7 @@ export class TownScene extends Phaser.Scene {
 
   private bell: Bell; // rings when a hand goes up (client/bell.ts)
 
-  private onReady: () => void; // drawn and on screen: the clouds may part
+  private onReady: () => void; // drawn and on screen: the blueprint may roll up
   private frames = 0;
 
   constructor(map: TownMap, bell: Bell, onReady: () => void) {
@@ -177,13 +177,13 @@ export class TownScene extends Phaser.Scene {
 
   // ---------- coming and going (client/travel.ts) ----------
 
-  // Off to another town: up into the clouds.
+  // Off to another town: up, as the blueprint unrolls.
   rise(ms: number): void {
     this.unfollow();
     this.cameras.main.zoomTo(Math.max(this.minZoom, this.cameras.main.zoom * 0.4), ms, 'Cubic.easeIn', true);
   }
 
-  // Down out of the clouds, to where the view is now.
+  // Down again, to where the view is now.
   descend(ms: number): void {
     const cam = this.cameras.main, zoom = cam.zoom;
     cam.setZoom(Math.max(this.minZoom, zoom * 0.5));
@@ -1248,7 +1248,7 @@ export class TownScene extends Phaser.Scene {
   private follow(worker: Worker): void {
     if (this.followed === worker) return;
     const cam = this.cameras.main;
-    if (!this.followed && cam.zoomEffect.isRunning) cam.zoomTo(Math.max(1.5, cam.zoomEffect.destination), 900, 'Cubic.easeOut', true); // still coming down from the clouds
+    if (!this.followed && cam.zoomEffect.isRunning) cam.zoomTo(Math.max(1.5, cam.zoomEffect.destination), 900, 'Cubic.easeOut', true); // still coming down after a trip
     else if (!this.followed && cam.zoom < 1.5) cam.setZoom(1.5); // close enough to see it work
     cam.startFollow(worker.body, false, 0.2, 0.2); // lerp: glide, don't snap, but keep up with sprints
     this.followed = worker;

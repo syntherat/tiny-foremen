@@ -43,7 +43,7 @@ One server shows every project Claude works in, a town each.
 - A page shows one project, named by `?project=<folder>` on `/api/` calls
   (`client/projects.ts`). Without it the server uses the first project, and the page
   puts the real one in its URL. A folder that isn't started gets a 404, and the page opens the map.
-- Going to another project swaps the scene behind clouds, without loading the page again ([map.md](map.md)).
+- Going to another project swaps the scene behind a blueprint of the next city, without loading the page again ([map.md](map.md)).
 
 ## Server endpoints
 
@@ -143,10 +143,11 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `shared/weather.ts` | recent test and build results to the weather, and its tint |
 | `shared/ruins.ts` | where deleted files and folders leave rubble |
 | `client/main.ts` | the page: the panel, and off to the first town |
-| `client/travel.ts` | going from town to town: starts Phaser, swaps the scene behind the clouds, history, keys M and L |
+| `client/travel.ts` | going from town to town: starts Phaser, swaps the scene behind the blueprint, history, keys M and L |
 | `client/atlas.ts` | the map of all projects |
 | `client/islandPicture.ts` | an island drawn small, for the map |
-| `client/clouds.ts` | the clouds you travel through, and the cloud pictures |
+| `client/blueprint.ts` | the blueprint that covers the page while travelling |
+| `client/clouds.ts` | the cloud pictures over foggy projects on the map |
 | `client/projects.ts` | the page's project (`?project=`, `api()`), asking the server about projects, the panel's name and Map button |
 | `client/townScene.ts` | the scene: draws the town, handles events, camera, effects |
 | `client/farView.ts` | zoomed far out: one baked picture of the town instead of all its images |

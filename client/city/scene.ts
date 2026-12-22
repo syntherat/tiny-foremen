@@ -40,7 +40,7 @@ const SLIP = 6; // pixels a click may slip before it's a drag
 const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
 
 type SquareAsk = Extract<Ask, { kind: 'square' }>;
-export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
+export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
 
 export class CityScene extends Phaser.Scene {
   readonly times: Record<string, number> = {}; // for the checks: when each part was done, and how long squares took
@@ -147,6 +147,7 @@ export class CityScene extends Phaser.Scene {
     makePeopleAnimations(this);
     const plants = this.plantsOf(await this.wilds);
     this.mark('land');
+    this.options.onPlanned?.();
     this.world = { view, terrain: this.terrain, scenery: this.scenery, flats: new Flats(this.scenery, this.terrain), ...plants };
     createImageBitmap(this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement).then(image => {
       this.atlas = image;

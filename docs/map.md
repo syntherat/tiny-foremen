@@ -36,16 +36,18 @@ are closed again. The town is saved, so nothing is lost.
 - Workers there: the island glows. A raised hand: a red flag on it, and ✋ on the panel's Map button.
 - Sorted by recent, busy or name (kept in `localStorage`).
 
-## The trip (`client/travel.ts`, `client/clouds.ts`)
+## The trip (`client/travel.ts`, `client/blueprint.ts`)
 
-1. The camera rises and clouds close over the page.
-2. Behind them: a foggy project is started, the town is fetched, the old scene is taken down
+1. The camera rises and a blueprint unrolls over the page, with the next project's name.
+2. Behind it: a foggy project is started, the town is fetched, the old scene is taken down
    (`TownScene.close()`) and a new one starts. The Phaser game and its pictures stay.
-3. The clouds part once the new town has drawn its third frame, and the camera comes down.
+3. For a new city its real plan is drawn as it loads: the land, then the streets and buildings, then the
+   railway, lined up with the city beneath. An old town shows only the grid and the name.
+4. The name block says the step: Fetching the plan, Surveying the land, Laying the streets, Raising the buildings.
+5. It rolls up once the new town has drawn its third frame, and the camera comes down.
 
-- The clouds are moved by the browser (transforms only), so they keep going while the page is
-  busy building the town. A trip takes about 2.5 seconds; a huge town (436 buildings) about 5.
-- Each trip to the same town is a little shorter, down to half. With reduced motion, the clouds
-  only fade.
+- The roll is moved by the browser, so it keeps going while the page is busy building the town.
+- Each trip to the same town is a little shorter, down to half. With reduced motion, the
+  blueprint only fades.
 - The URL keeps the town (`?project=`): reload stays, back and forward travel. `L` goes to the last town.
 - A town that can't be reached (say, its project isn't started): the chart opens and says why.

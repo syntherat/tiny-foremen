@@ -3,7 +3,7 @@
 
 import { setUpReplay } from './replay.ts';
 import { Bell } from './bell.ts';
-import { Clouds } from './clouds.ts';
+import { Blueprint } from './blueprint.ts';
 import { fetchCity, show, wantsCity } from './city/view.ts';
 import { projectInUrl } from './projects.ts';
 import type { Travel } from './travel.ts';
@@ -53,21 +53,22 @@ let travel: Travel;
 
 async function start(): Promise<void> {
   if (wantsCity()) {
-    const clouds = new Clouds(), folder = projectInUrl();
-    void clouds.close('Arriving at', folder.split(/[/\\]/).filter(Boolean).at(-1) ?? 'Tiny Foremen', 0.8, true);
+    const sheet = new Blueprint(), folder = projectInUrl();
+    void sheet.close('Plan of', folder.split(/[/\\]/).filter(Boolean).at(-1) ?? 'Tiny Foremen', 0.8, true);
     try {
       const city = await fetchCity();
       if (typeof city === 'object') {
+        sheet.draw(city.view, 'land');
         const { openCity } = await import('./city/app.ts');
-        await openCity(city, bell, clouds);
-        await clouds.open(0.8);
+        await openCity(city, bell, sheet);
+        await sheet.open(0.8);
         return;
       }
     } catch (err) {
       console.error('could not show the new city, so here is the town:', err);
       if (document.querySelector('.city-ui')) { show('town'); return; } // it was half there
     }
-    clouds.gone();
+    sheet.gone();
   }
   const { Travel } = await import('./travel.ts');
   travel = new Travel(bell, showPanel);

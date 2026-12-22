@@ -1,16 +1,16 @@
 // Going from one town to another in the same page:
 //
-//   the camera rises, clouds close over it    (client/clouds.ts)
-//   behind them: the new town is fetched (and built, if its island was in the
+//   the camera rises, a blueprint unrolls over it    (client/blueprint.ts)
+//   behind it: the new town is fetched (and built, if its island was in the
 //     fog), the old scene is taken down, the new one starts
-//   once it's drawn, the clouds part and the camera comes down
+//   once it's drawn, it rolls up and the camera comes down
 //
 // The game itself stays, with its pictures loaded, so only the first town waits
 // for them. The browser's back and forward buttons travel too.
 
 import * as Phaser from 'phaser';
 import { Atlas, type Destination } from './atlas.ts';
-import { Clouds, prefersStill } from './clouds.ts';
+import { Blueprint, prefersStill } from './blueprint.ts';
 import { currentProject, fetchTown, projectInUrl, setProject, setState } from './projects.ts';
 import { TownScene } from './townScene.ts';
 import type { Bell } from './bell.ts';
@@ -22,7 +22,7 @@ const QUICKEST = 0.5; // the trip's length once you know the way
 export class Travel {
   private game: Phaser.Game | null = null;
   private scene: TownScene | null = null;
-  private clouds = new Clouds();
+  private sheet = new Blueprint();
   private atlas = new Atlas((to) => void this.go(to));
   private bell: Bell;
   private showPanel: (map: TownMap) => void;
@@ -54,14 +54,14 @@ export class Travel {
   // The page just opened: the town in its URL, or the first. No town to show: the chart.
   async arrive(): Promise<void> {
     const folder = projectInUrl();
-    await this.trip(folder, folder ? nameOf(folder) : 'Tiny Foremen', { over: 'Arriving at', pace: 0.8, push: false, atOnce: true });
+    await this.trip(folder, folder ? nameOf(folder) : 'Tiny Foremen', { over: 'Plan of', pace: 0.8, push: false, atOnce: true });
   }
 
   async go(to: Destination, push = true): Promise<void> {
     if (this.moving || (this.scene && to.folder === currentProject() && !to.unexplored)) return;
     const from = this.scene ? currentProject() : '';
     const arrived = await this.trip(to.folder, to.name, {
-      over: to.unexplored ? 'Exploring' : 'Travelling to', pace: paceTo(to.folder), push, atOnce: false, explore: to.unexplored,
+      over: to.unexplored ? 'A new site' : 'Plan of', pace: paceTo(to.folder), push, atOnce: false, explore: to.unexplored,
     });
     if (!arrived) return;
     if (from && from !== to.folder) this.last = { folder: from, name: nameOf(from), unexplored: false };
@@ -72,7 +72,7 @@ export class Travel {
     this.moving = true;
     let problem = '';
     if (!prefersStill() && !this.atlas.isOpen) this.scene?.rise(700 * how.pace);
-    const closed = this.clouds.close(how.over, name, how.pace, how.atOnce);
+    const closed = this.sheet.close(how.over, name, how.pace, how.atOnce);
     try {
       if (how.explore) await setState(folder, 'started');
       const [map] = await Promise.all([fetchTown(folder), closed]);
@@ -90,7 +90,7 @@ export class Travel {
     }
     this.moving = false;
     if (!problem && !prefersStill()) this.scene?.descend(1700 * how.pace);
-    await this.clouds.open(how.pace);
+    await this.sheet.open(how.pace);
     return !problem;
   }
 
