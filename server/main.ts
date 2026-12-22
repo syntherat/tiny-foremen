@@ -5,6 +5,7 @@
 //   Browser     --GET  /api/events----> live stream of world events for one project (M2),
 //                                       the new map when files come and go (M4),
 //                                       and the started projects with their workers
+//   Browser     --GET  /api/city-----> a project's new city, if it has one; ?look=1 without opening it
 //   Browser     --GET  /api/chart----> the sea chart: every project, started or in the fog
 //   Browser     --GET  /api/island---> one island's town, to draw it small on the chart
 //   Browser     --POST /api/projects-> start a project, or send it back into the fog
@@ -26,15 +27,16 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { claudeToWorldEvent } from './adapters/claude.ts';
-import { broadcastProjects, isShown, projectOf, projectsMessage } from './stream.ts';
+import { broadcastCity, broadcastProjects, cityMessage, isShown, projectOf, projectsMessage } from './stream.ts';
 import { Project } from './project.ts';
 import { Registry } from './registry.ts';
+import { CityKeeper } from './city/keeper.ts';
 import { isLocalHost } from './localHost.ts';
 import { pageServer } from './page.ts';
 import { loadTown, savedAt } from './town/saved.ts';
 import { workedIn } from './unexplored.ts';
 import { sketchOf, type Chart, type ProjectState } from '../shared/chart.ts';
-import type { ProjectInfo } from '../shared/town.ts';
+import type { ProjectInfo, TownMap } from '../shared/town.ts';
 import type { ReplayControl } from '../shared/replay.ts';
 import type { WorldEvent } from '../shared/events.ts';
 
@@ -48,6 +50,8 @@ const CLOSE_QUIET_EVERY_MS = 60_000;
 const registry = new Registry();
 registry.set(FIRST, 'started');
 
+const cities = new CityKeeper(undefined, broadcastCity); // does nothing until the switch (docs/rebuild.md)
+
 // The started projects that are open now, by folder.
 const open = new Map<string, Project>();
 let lastSent = ''; // the projects list pages were last told
@@ -57,7 +61,7 @@ openProject(FIRST);
 function openProject(folder: string): Project {
   let project = open.get(folder);
   if (!project) {
-    project = new Project(folder, sendProjectsIfChanged);
+    project = new Project(folder, sendProjectsIfChanged, (town, files) => cities.follow(town, files));
     open.set(folder, project);
     console.log(`opened ${folder}`);
   }
@@ -67,6 +71,7 @@ function openProject(folder: string): Project {
 function closeProject(folder: string): void {
   open.get(folder)?.close();
   open.delete(folder);
+  cities.forget(folder);
 }
 
 // No page shows it and nobody works there: stop watching its files.
@@ -185,19 +190,31 @@ function sendJson(res: http.ServerResponse, status: number, data: unknown): void
   res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
 }
 
+// A city's view, or 202 while its first plan is being made, or 404 if it has none.
+async function sendCity(res: http.ServerResponse, folder: string, town?: TownMap): Promise<void> {
+  const city = registry.has(folder) ? await cities.look(folder, town) : undefined;
+  if (city === 'planning') sendJson(res, 202, { planning: true });
+  else if (!city) sendJson(res, 404, { error: 'no new city there' });
+  else res.writeHead(200, { 'Content-Type': 'application/json' }).end(`{"folder":${JSON.stringify(folder)},"version":${city.version},"view":${city.view}}`);
+}
+
 // The requests about one town.
 const TOWN_ROUTES = new Set([
-  'GET /api/events', 'GET /api/map', 'GET /api/sessions', 'POST /api/replay', 'POST /api/replay/control', 'POST /api/replay/stop',
+  'GET /api/events', 'GET /api/map', 'GET /api/city', 'GET /api/sessions', 'POST /api/replay', 'POST /api/replay/control', 'POST /api/replay/stop',
 ]);
 
 async function townRequest(route: string, project: Project, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   if (route === 'GET /api/events') {
     registry.visit(project.folder);
-    project.openStream(req, res, [projectsMessage(projectList())]);
+    project.openStream(req, res, [projectsMessage(projectList()), cityMessage(cities.versionOf(project.folder))]);
     return;
   }
   if (route === 'GET /api/map') {
     sendJson(res, 200, project.shownMap());
+    return;
+  }
+  if (route === 'GET /api/city') {
+    await sendCity(res, project.folder);
     return;
   }
   if (route === 'GET /api/sessions') {
@@ -265,6 +282,13 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       sendJson(res, 400, { error: (err as Error).message });
     }
+    return;
+  }
+
+  // For the plan drawer: a city as it was last saved, without opening its project.
+  if (route === 'GET /api/city' && url.searchParams.has('look')) {
+    const folder = url.searchParams.get('project') ?? '', town = registry.has(folder) && !open.has(folder) ? loadTown(folder) : undefined;
+    await sendCity(res, folder, town);
     return;
   }
 

@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import type { CityPlan } from '../../shared/city/cityPlan.ts';
+import { unpack, type Packed } from '../../shared/city/view.ts';
+import { noWork, withLevels } from '../../shared/work.ts';
+import { buildTown } from '../town/layout.ts';
+import { buildModernTown } from '../town/planned.ts';
+import { savedFile, saveTown } from '../town/saved.ts';
+import { CityKeeper } from './keeper.ts';
+import { loadCity } from './persistence/cities.ts';
+import { openStore, storeFile } from './persistence/store.ts';
+import { allWorlds, eventsOf, loadPlan, worldOf } from './persistence/worlds.ts';
+import { setPeople } from './people.ts';
+import { switchWorlds, undoSwitch } from './switch.ts';
+
+const FILES = ['README.md', 'src/a.ts', 'src/b.ts', 'docs/x.md', 'release/big.bin'];
+
+function setUp(t: { after: (fn: () => void) => void }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foremen-switch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const project = path.join(dir, 'project');
+  for (const f of FILES) { fs.mkdirSync(path.dirname(path.join(project, f)), { recursive: true }); fs.writeFileSync(path.join(project, f), ''); }
+  // Always the same city, whatever the folder is called: how much a city needs depends on its land.
+  const town = withLevels({ ...buildModernTown('/fixtures/Switch', FILES), project }, { folders: { src: 12 }, total: 12, trips: 0 });
+  saveTown(town, dir);
+  const gone = buildTown('/no/such/project', ['a.ts', 'lib/b.ts']);
+  fs.writeFileSync(savedFile(gone.project, dir), JSON.stringify({ version: 1, town: gone }));
+  const saves = () => Object.fromEntries(fs.readdirSync(path.join(dir, 'towns')).map(n => [n, fs.readFileSync(path.join(dir, 'towns', n), 'utf8')]));
+  return { dir, project, town, saves };
+}
+
+test('the switch moves every world, brings in what changed, leaves the saves alone, and can be undone', (t) => {
+  const { dir, project, saves } = setUp(t), before = saves();
+  fs.writeFileSync(path.join(project, '.tinyforemenignore'), 'release/\n.tinyforemenignore\n');
+  fs.mkdirSync(path.join(project, 'tests'));
+  fs.writeFileSync(path.join(project, 'tests', 't.ts'), '');
+  const done = switchWorlds(dir);
+  assert.deepEqual(saves(), before);
+  assert.deepEqual(done.worlds.map(w => [w.folders, w.folderGone]).sort(), [[2, true], [4, false]]);
+  const db = openStore(storeFile(dir)), world = worldOf(db, project)!, city = loadCity(db, world.id)!;
+  assert.equal(allWorlds(db).length, 2);
+  assert.deepEqual(city.addresses.map(a => a.folder).sort(), ['', 'docs', 'src', 'tests']);
+  assert.deepEqual([city.work.total, city.addresses.find(a => a.folder === 'src')!.level], [12, 1]);
+  assert.deepEqual(eventsOf(db, world.id).map(e => e.kind), ['world-created', 'plan-saved', 'city-saved', 'folder-added']);
+  db.close();
+  assert.throws(() => switchWorlds(dir), /already switched/);
+  const aside = undoSwitch(dir);
+  assert.ok(fs.existsSync(aside) && !fs.existsSync(storeFile(dir)));
+  assert.deepEqual(saves(), before);
+  assert.equal(switchWorlds(dir).worlds.length, 2, 'and it can be done again');
+});
+
+test('a switch that fails leaves nothing behind', (t) => {
+  const { dir, saves } = setUp(t), before = saves();
+  assert.throws(() => switchWorlds(dir, { scan: () => { throw Error('disk gone'); } }), /disk gone/);
+  assert.deepEqual(fs.readdirSync(dir).filter(n => n.startsWith('city.db')), []);
+  assert.deepEqual(saves(), before);
+});
+
+test('a broken save is left alone and named; the others move', (t) => {
+  const { dir } = setUp(t);
+  fs.writeFileSync(path.join(dir, 'towns', 'bad-0.json'), '{"version":2,"tow');
+  const { worlds, refused } = switchWorlds(dir);
+  assert.equal(worlds.length, 2);
+  assert.deepEqual(refused, [{ file: path.join('towns', 'bad-0.json'), why: 'the file is not whole' }]);
+});
+
+test('the server\'s keeper does nothing before the switch, then follows each town, new projects too', async (t) => {
+  const { dir, project, town } = setUp(t), keeper = new CityKeeper(dir);
+  keeper.follow(town, FILES);
+  await keeper.settled();
+  assert.ok(!fs.existsSync(storeFile(dir)));
+  switchWorlds(dir);
+  const later = new CityKeeper(dir), files = [...FILES, 'api/s.ts'];
+  later.follow(withLevels(town, { folders: { src: 41 }, total: 41, trips: 0 }), FILES);
+  later.follow(withLevels(town, { folders: { src: 45 }, total: 45, trips: 0 }), files);
+  const fresh = withLevels(buildModernTown('/fixtures/Later', ['a.ts', 'src/b.ts']), noWork());
+  later.follow(fresh, ['a.ts', 'src/b.ts']);
+  await later.close();
+  const db = openStore(storeFile(dir)), id = worldOf(db, project)!.id, city = loadCity(db, id)!;
+  assert.deepEqual([city.work.total, city.addresses.find(a => a.folder === 'src')!.level], [45, 2]);
+  assert.ok(city.addresses.some(a => a.folder === 'api'));
+  assert.equal(loadPlan<CityPlan>(db, id)!.seed, town.world.seed);
+  assert.equal(loadCity(db, worldOf(db, fresh.project)!.id)!.addresses.length, 2);
+  db.close();
+});
+
+test('supporting buildings come only once turned on, for new projects too, and can be taken away', async (t) => {
+  const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 });
+  assert.throws(() => setPeople(dir, true), /no new cities/);
+  switchWorlds(dir);
+  const run = async (...towns: [typeof town, string[]][]) => {
+    const keeper = new CityKeeper(dir);
+    for (const [map, files] of towns) keeper.follow(map, files);
+    await keeper.close();
+  };
+  const read = (folder = project) => {
+    const db = openStore(storeFile(dir)), { id } = worldOf(db, folder)!;
+    try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); }
+  };
+  const count = (folder?: string) => read(folder).city.sites.filter(s => s.use === 'support').length;
+  await run([worked(35), FILES]);
+  assert.equal(count(), 0, 'off: nothing is built');
+  const before = read().city;
+  assert.deepEqual(setPeople(dir, true).worlds.map(w => w.count).sort(), [0, 3]);
+  assert.equal(count(), 3, 'on: what was earned already');
+  assert.deepEqual(setPeople(dir, true).worlds, [], 'on twice changes nothing');
+  const files = ['a.ts', 'src/b.ts'], later = withLevels(buildModernTown('/fixtures/Later', files), { folders: { src: 20 }, total: 20, trips: 0 });
+  await run([worked(62), [...FILES, 'api/s.ts']], [later, files]);
+  assert.equal(count(), 6);
+  assert.equal(count(later.project), 2);
+  assert.equal(read().kinds.filter(k => k === 'support-built').length, 6);
+  assert.ok(read().city.addresses.some(a => a.folder === 'api'), 'and folders still get their buildings');
+  await run([worked(62), [...FILES, 'api/s.ts']]);
+  assert.equal(count(), 6, 'the same work builds nothing more');
+  setPeople(dir, false);
+  assert.equal(count(), 0);
+  for (const s of before.sites) assert.ok(read().city.sites.some(x => x.id === s.id));
+  await run([worked(80), FILES]);
+  assert.equal(count(), 0, 'off again');
+});
+
+test('the page gets a city as it looks now, and is told when it changes; looking saves nothing', async (t) => {
+  const { dir, town } = setUp(t), none = new CityKeeper(dir);
+  assert.equal(await none.look(town.project, town), undefined, 'no new cities before the switch');
+  switchWorlds(dir, { scan: undefined, ignore: () => [] });
+  const told: number[] = [], keeper = new CityKeeper(dir, (_, version) => told.push(version));
+  t.after(() => keeper.close());
+  assert.equal(await keeper.look('/nowhere'), undefined);
+  const read = () => { const db = openStore(storeFile(dir)), w = worldOf(db, town.project)!, all = { city: loadCity(db, w.id), events: eventsOf(db, w.id) }; db.close(); return all; };
+  const before = read(), seen = await keeper.look(town.project, town);
+  assert.ok(seen && seen !== 'planning');
+  assert.ok(unpack(JSON.parse(seen.view) as Packed).sites.some(s => s.folders?.some(f => f.path === 'src')));
+  assert.deepEqual(read(), before);
+  keeper.follow(town, FILES);
+  await keeper.settled();
+  const same = told.length;
+  keeper.follow(withLevels(town, { folders: { src: 45 }, total: 45, trips: 0 }), FILES);
+  await keeper.settled();
+  assert.equal(told.length, same + 1);
+  const names = read().city!.stations!;
+  assert.ok(Object.keys(names).length, 'the stations have names, and they are saved');
+  const now = await keeper.look(town.project);
+  assert.ok(now && now !== 'planning' && now.version > seen.version && now.version === keeper.versionOf(town.project));
+  const shown = unpack(JSON.parse(now.view) as Packed).stations;
+  for (const st of shown) if (st.name !== 'Central') assert.equal(names[st.rect.x + ',' + st.rect.y], st.name);
+});

@@ -20,6 +20,7 @@ import type { ProjectInfo, TownMap } from '../shared/town.ts';
 import { Roster } from './roster.ts';
 import { scanProject } from './town/scan.ts';
 import { growTown } from './town/grow.ts';
+import { pastWork, withPast } from './town/past.ts';
 import { openTown, saveTown } from './town/saved.ts';
 import { watchProject } from './town/watch.ts';
 import type { WorldEvent } from '../shared/events.ts';
@@ -52,14 +53,19 @@ export class Project {
   private player: Player;
   private onEvent: () => void;
   private stopWatching: () => void;
+  private files: string[] | undefined; // as last listed; none if the folder couldn't be read
+  private onTown: (town: TownMap, files: string[]) => void;
 
   // `onEvent`: told after every event, so the server can update the projects list.
-  constructor(folder: string, onEvent: () => void) {
+  // `onTown`: told when the town is opened, has grown, or its work is saved (the saved city follows it, city/keeper.ts).
+  constructor(folder: string, onEvent: () => void, onTown: (town: TownMap, files: string[]) => void = () => {}) {
     this.folder = folder;
     this.onEvent = onEvent;
-    const town = openTown(folder, () => scanProject(folder));
+    this.onTown = onTown;
+    const opened = openTown(folder, () => this.scan()), town = opened.past || !this.files?.length ? opened : withPast(opened, pastWork(folder, this.files));
     this.town = withAvenues(withLevels(town, town.work ?? noWork()));
-    if (this.town.streetUpgrades !== town.streetUpgrades) saveTown(this.town);
+    if (town !== opened || this.town.streetUpgrades !== town.streetUpgrades) saveTown(this.town);
+    this.tellTown();
     this.stopWatching = watchProject(folder, () => this.rescan());
     this.player = new Player({
       deliver: (hook) => this.deliverReplayed(hook),
@@ -72,6 +78,16 @@ export class Project {
         }
       },
     });
+  }
+
+  private scan() {
+    const found = scanProject(this.folder);
+    this.files = found.files;
+    return found;
+  }
+
+  private tellTown(): void {
+    if (this.files) this.onTown(this.town, this.files);
   }
 
   info(): ProjectInfo {
@@ -88,6 +104,7 @@ export class Project {
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
       saveTown(this.town);
+      this.tellTown();
     }
     this.stopWatching();
     this.player.stop();
@@ -129,6 +146,7 @@ export class Project {
     this.saveTimer = setTimeout(() => {
       this.saveTimer = undefined;
       saveTown(this.town);
+      this.tellTown();
     }, SAVE_WORK_MS);
   }
 
@@ -149,7 +167,7 @@ export class Project {
   private rescan(): void {
     let grown = this.town;
     try {
-      const { files, truncated } = scanProject(this.folder);
+      const { files, truncated } = this.scan();
       grown = growTown(this.town, files, truncated);
     } catch (err) {
       console.warn(`could not rescan ${this.folder}:`, (err as Error).message);
@@ -161,6 +179,7 @@ export class Project {
     console.log(`${grown.name}: ${grown.fileCount} files (${added >= 0 ? '+' : ''}${added}), ${grown.buildings.length} buildings`);
     this.town = grown;
     saveTown(grown);
+    this.tellTown();
     if (!this.rebuilding) broadcastMap(this.folder, this.town); // a replay shows its own town; this one comes back after it
   }
 

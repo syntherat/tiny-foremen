@@ -1,0 +1,89 @@
+// Brings one saved city at a time in step with its town, off the server's own thread (keeper.ts),
+// and gives back how it looks now (view.ts), for the page.
+import { parentPort, Worker, workerData } from 'node:worker_threads';
+import type { CityPlan } from '../../shared/city/cityPlan.ts';
+import { pack } from '../../shared/city/view.ts';
+import type { TownMap } from '../../shared/town.ts';
+import { follow } from './grow.ts';
+import type { Update } from './keeper.ts';
+import { loadCity, updateCity } from './persistence/cities.ts';
+import { openStore, type Store } from './persistence/store.ts';
+import { allWorlds, loadPlan, worldOf } from './persistence/worlds.ts';
+import type { Job } from './railway/layer.ts';
+import type { Relaid } from './railway/relay.ts';
+import { rebuild, type City } from './rebuild/rebuild.ts';
+import { linesOf, peopleOn, turnOn } from './people.ts';
+import { support } from './support.ts';
+import { settleWorld } from './switch.ts';
+import { viewOf, withNames } from './view.ts';
+
+// ended: that's all for the message it answers. planning: its first plan is still being made.
+export type Answer = { project: string; ended: boolean; view?: string; planning?: boolean; problem?: string };
+type World = { id: string; plan: CityPlan; city: City; people: boolean };
+
+let db: Store | undefined;
+const open = new Map<string, World>();
+const planning = new Map<string, Update>(); // new projects whose railway is being laid -> their latest town
+
+const say = (a: Answer) => parentPort!.postMessage(a);
+const look = (town: TownMap, w: World) => JSON.stringify(pack(viewOf(w.plan, w.city, town)));
+
+function saved(db: Store, project: string): World | undefined {
+  const found = worldOf(db, project);
+  return found && { id: found.id, people: peopleOn(db, found.id), plan: loadPlan<CityPlan>(db, found.id)!, city: loadCity(db, found.id)! };
+}
+
+function settle(db: Store, town: TownMap, plan: CityPlan, city: City, people: boolean): World {
+  const id = settleWorld(db, town, plan, city);
+  if (people) turnOn(db, id);
+  return { id, plan, city, people };
+}
+
+function step(db: Store, world: World, { town, files }: Update): World {
+  const grown = follow(world.plan, world.city, town, files);
+  const { city: next, built } = world.people ? support(world.plan, grown.city) : { city: grown.city, built: [] };
+  const city = withNames(world.plan, next, town.levels?.town ?? 0);
+  updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built)]);
+  open.set(town.project, { ...world, city });
+  return { ...world, city };
+}
+
+// A project started since the switch: its world is planned now, like the user's other worlds, and kept.
+// Undefined: its railway is being laid in a thread of its own, which takes most of a minute.
+function begin(db: Store, update: Update): World | undefined {
+  const { town } = update, others = allWorlds(db), people = others.some(w => peopleOn(db, w.id)), { plan, city } = rebuild(town);
+  if (!others.some(w => loadPlan<CityPlan>(db, w.id)?.laid)) return settle(db, town, plan, city, people);
+  planning.set(town.project, update);
+  const here = import.meta.url, job: Job = { plan, city: people ? support(plan, city).city : city, town };
+  const layer = new Worker(new URL('./railway/layer' + here.slice(here.lastIndexOf('.')), here), { workerData: job });
+  const end = (go: () => Omit<Answer, 'project' | 'ended'>) => {
+    const answer = attempt(town.project, go);
+    planning.delete(town.project);
+    say({ project: town.project, ended: false, ...answer });
+  };
+  layer.once('message', (r: Relaid) => end(() => {
+    const latest = planning.get(town.project)!; // it may have grown meanwhile
+    return { view: look(latest.town, step(db, settle(db, town, r.plan, r.city, people), latest)) };
+  }));
+  layer.once('error', err => end(() => { throw err; }));
+  return undefined;
+}
+
+function attempt(project: string, go: () => Omit<Answer, 'project' | 'ended'>): Omit<Answer, 'project' | 'ended'> {
+  try { return go(); } catch (err) {
+    open.delete(project); // read it again next time
+    return { problem: `${project}: ${(err as Error).message}` };
+  }
+}
+
+parentPort!.on('message', ({ town, files }: { town: TownMap; files?: string[] }) => {
+  const { project } = town;
+  say({ project, ended: true, ...attempt(project, () => {
+    db ??= openStore((workerData as { file: string }).file);
+    const world = open.get(project) ?? saved(db, project);
+    if (!files) return world ? { view: look(town, world) } : {}; // only to look at
+    if (planning.has(project)) { planning.set(project, { town, files }); return { planning: true }; }
+    const now = world ?? begin(db, { town, files });
+    return now ? { view: look(town, step(db, now, { town, files })) } : { planning: true };
+  }) });
+});

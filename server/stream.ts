@@ -9,6 +9,7 @@
 //   event: snapshot / data: [...]  who is in the town now (sent on connect)
 //   event: replay / data: {...}    a replay's progress, or null when none is playing
 //   event: jump / data: {...}      a replay jumped: the town and its team at that point
+//   event: city / data: 3          the project's new city looks different: fetch it (0: it has none yet)
 //   event: projects / data: [...]  every project's name and workers (for the switcher)
 // Each page shows one project, so it only gets that project's messages
 // (and the projects list, which every page gets).
@@ -53,6 +54,14 @@ export function broadcastMap(project: string, town: TownMap): void {
 
 export function mapMessage(town: TownMap): string {
   return `event: map\ndata: ${JSON.stringify(town)}\n\n`;
+}
+
+export function broadcastCity(project: string, version: number): void {
+  sendTo(project, cityMessage(version));
+}
+
+export function cityMessage(version: number): string {
+  return `event: city\ndata: ${version}\n\n`;
 }
 
 export function broadcastReplay(project: string, status: ReplayStatus): void {

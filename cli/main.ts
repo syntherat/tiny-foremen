@@ -5,6 +5,17 @@
 //                        add any missing Claude Code hooks, and open the page
 //   tiny-foremen hooks    only add the missing hooks (asks first, keeps a backup)
 //   tiny-foremen fresh [path]   forget a project's saved town: the next start lays it out afresh
+//   tiny-foremen backup  copy every saved town (and the city database, if there is one) into
+//                        ~/.claude/tiny-foremen/backups/, checked, without changing them
+//   tiny-foremen city     move every saved world to the new city plan: backed up, checked, all or
+//                        nothing (asks first). The page keeps showing today's towns for now
+//   tiny-foremen city undo   set the new cities aside again; the towns are as they were
+//   tiny-foremen city people   let the new cities build homes, shops and schools as work earns them
+//   tiny-foremen city people undo   take those buildings away again
+//   tiny-foremen city railway   lay every new city's railway again, round its buildings: backed up,
+//                        checked, all or nothing (asks first). Takes a few minutes
+//   tiny-foremen city railway undo   put the cities back as they were before that
+//   tiny-foremen restore <backup folder>   put a backup of the saved towns back
 //
 // PORT=5000 tiny-foremen  uses another port (and points the hooks there).
 // NO_OPEN=1 tiny-foremen  doesn't open the browser.
@@ -15,7 +26,12 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
-import { forgetTown } from '../server/town/saved.ts';
+import { DIR, forgetTown } from '../server/town/saved.ts';
+import { backupSaves, backupStore, restoreSaves } from '../server/city/persistence/backup.ts';
+import { backupDir, openStore, storeFile } from '../server/city/persistence/store.ts';
+import { setPeople } from '../server/city/people.ts';
+import { switchRailway, undoRailway } from '../server/city/railway/switch.ts';
+import { switchWorlds, undoSwitch } from '../server/city/switch.ts';
 import { mergeHooks, missingHooks, ourHooks, type Settings } from './hooks.ts';
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -25,13 +41,23 @@ const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 const BACKUP = `${SETTINGS}.bak-tinyforemen`;
 const TEMPLATE = fileURLToPath(new URL('../hooks/claude-settings.json', import.meta.url));
 
-const [first, ...rest] = process.argv.slice(2);
+const [first, ...rest] = process.argv.slice(2).filter((a) => a !== '--yes'); // --yes: no question asked
 if (first === 'hooks') {
   await offerHooks({ always: true });
 } else if (first === 'fresh' && rest.length <= 1) {
   await fresh(path.resolve(rest[0] ?? process.cwd()));
+} else if (first === 'backup' && rest.length === 0) {
+  backup();
+} else if (first === 'city' && (rest.length === 0 || (rest.length === 1 && rest[0] === 'undo'))) {
+  await city(rest[0] === 'undo');
+} else if (first === 'city' && rest[0] === 'people' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
+  await people(rest[1] !== 'undo');
+} else if (first === 'city' && rest[0] === 'railway' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
+  await railway(rest[1] === 'undo');
+} else if (first === 'restore' && rest.length === 1) {
+  await restore(path.resolve(rest[0]!));
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
-  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]');
+  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city [undo]   or   tiny-foremen city people [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
 } else {
   await start(path.resolve(first ?? process.cwd()));
 }
@@ -65,6 +91,84 @@ async function fresh(project: string): Promise<void> {
   console.log(forgetTown(project)
     ? `Forgot the town of ${project}. It will be laid out afresh next time.`
     : `No saved town for ${project}.`);
+}
+
+// Safe while the server runs: towns are saved whole (swapped in), and only read here.
+function backup(): void {
+  const { folder, manifest } = backupSaves(DIR);
+  console.log(`Backed up ${manifest.files.length} saved files to ${folder}`);
+  if (fs.existsSync(storeFile())) {
+    const db = openStore();
+    try {
+      console.log(`Backed up the city database to ${backupStore(db, backupDir())}`);
+    } finally {
+      db.close();
+    }
+  }
+}
+
+// These change what is saved, so never while the server runs, and only on a typed yes.
+async function stoppedAndSure(question: string): Promise<boolean> {
+  if (await running()) console.error(`Tiny Foremen is running on ${PAGE}. Stop it first, then run this again.`);
+  else if (process.argv.includes('--yes') || await ask(question)) return true;
+  process.exitCode = 1;
+  return false;
+}
+
+async function ask(question: string): Promise<boolean> {
+  if (!process.stdin.isTTY) return false;
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await prompt.question(`${question} [y/N] `);
+  prompt.close();
+  return /^y(es)?$/i.test(answer.trim());
+}
+
+async function city(undo: boolean): Promise<void> {
+  if (!await stoppedAndSure(undo ? 'Set the new cities aside?' : 'Move every saved world to the new city plan? A checked backup is made first.')) return;
+  if (undo) {
+    console.log(`Undone. The new cities were kept in ${undoSwitch(DIR)}`);
+    return;
+  }
+  const { backup, worlds, refused } = switchWorlds(DIR);
+  console.log(`Backup, checked against the originals: ${backup}`);
+  for (const w of worlds) console.log(`  ${w.name}: ${w.folders} folders, ${w.own} with a building of their own${w.changes ? `, ${w.changes} changes since it was saved` : ''}${w.folderGone ? ' (its project folder is missing)' : ''}`);
+  for (const r of refused) console.log(`  left alone: ${r.file} (${r.why})`);
+  console.log('Done. To go back: tiny-foremen city undo');
+}
+
+async function people(on: boolean): Promise<void> {
+  if (!await stoppedAndSure(on ? 'Let every new city build homes, shops and schools as work earns them?' : 'Take the supporting buildings out of every new city?')) return;
+  const { backup, worlds } = setPeople(DIR, on);
+  console.log(`City database backed up to ${backup}`);
+  for (const w of worlds) console.log(`  ${w.name}: ${w.count} supporting buildings ${on ? 'built' : 'taken away'}`);
+  console.log(on ? 'On. To go back: tiny-foremen city people undo' : 'Off.');
+}
+
+async function railway(undo: boolean): Promise<void> {
+  if (!await stoppedAndSure(undo ? 'Put every city back as it was before its new railway?' : 'Lay every new city\'s railway again, round its buildings? A checked backup is made first. It takes a few minutes.')) return;
+  try {
+    if (undo) {
+      const { aside, worlds, later } = await undoRailway(DIR, { running });
+      console.log(`Undone: ${worlds.join(', ')}. What it replaced was kept in ${aside}`);
+      console.log('Work done since comes back into each city when its town is next opened.');
+      if (later.length) console.log(`Started since, and planned again when next opened: ${later.join(', ')}`);
+      return;
+    }
+    const { saves, before, worlds, already, refused } = await switchRailway(DIR, { running, told: line => console.log(`  ${line}`) });
+    console.log(`Backups, checked against the originals: ${saves}\n  and ${before}`);
+    for (const w of worlds) console.log(`  ${w.name}: ${w.crossings[0]} level crossings to ${w.crossings[1]}, ${w.flyovers} flyovers, ${w.moved} stations moved`);
+    for (const name of already) console.log(`  ${name}: had its new railway already`);
+    for (const r of refused) console.log(`  left alone: ${r.name} (${r.why})`);
+    console.log('Done. To go back: tiny-foremen city railway undo');
+  } catch (err) {
+    console.error((err as Error).message);
+    process.exitCode = 1;
+  }
+}
+
+async function restore(folder: string): Promise<void> {
+  if (!await stoppedAndSure(`Put the saved towns back from ${folder}?`)) return;
+  console.log(`Restored. What it replaced was backed up to ${restoreSaves(folder, DIR)}`);
 }
 
 // Adds what's missing from the user's settings, if they say yes. Without `always`,
