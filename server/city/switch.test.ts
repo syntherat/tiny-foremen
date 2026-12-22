@@ -9,6 +9,7 @@ import { noWork, withLevels } from '../../shared/work.ts';
 import { buildTown } from '../town/layout.ts';
 import { buildModernTown } from '../town/planned.ts';
 import { savedFile, saveTown } from '../town/saved.ts';
+import { setBays } from './bays.ts';
 import { CityKeeper } from './keeper.ts';
 import { loadCity } from './persistence/cities.ts';
 import { openStore, storeFile } from './persistence/store.ts';
@@ -121,6 +122,25 @@ test('supporting buildings come only once turned on, for new projects too, and c
   for (const s of before.sites) assert.ok(read().city.sites.some(x => x.id === s.id));
   await run([worked(80), FILES]);
   assert.equal(count(), 0, 'off again');
+});
+
+test('kerb bays: none in a city that was there before until turned on, some in a new one from the start, and they can be taken away', async (t) => {
+  const { dir, project, town } = setUp(t), townOf = () => town;
+  assert.throws(() => setBays(dir, true, townOf), /no new cities/);
+  switchWorlds(dir);
+  const read = (folder = project) => { const db = openStore(storeFile(dir)), { id } = worldOf(db, folder)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
+  const later = buildModernTown('/fixtures/Later', ['a.ts', 'src/b.ts']), keeper = new CityKeeper(dir);
+  keeper.follow(withLevels(town, { folders: { src: 45 }, total: 45, trips: 0 }), FILES);
+  keeper.follow(later, ['a.ts', 'src/b.ts']);
+  await keeper.close();
+  const before = read().city;
+  assert.equal(before.bays, undefined, 'work alone does not bring them to an older city');
+  assert.ok(Array.isArray(read(later.project).city.bays));
+  assert.equal(setBays(dir, true, townOf).worlds.length, 2, 'the new one has them already');
+  assert.ok(Array.isArray(read().city.bays) && read().kinds.includes('kerb-bays-on'));
+  assert.deepEqual(setBays(dir, true, townOf).worlds, [], 'on twice changes nothing');
+  setBays(dir, false, townOf);
+  assert.deepEqual(read().city, before, 'off again: just as it was');
 });
 
 test('the page gets a city as it looks now, and is told when it changes; looking saves nothing', async (t) => {

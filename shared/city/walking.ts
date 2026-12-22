@@ -19,6 +19,7 @@ export type Pier = { spot: Point; berth: Point; path: Point[]; cell: number }; /
 
 const STEP: Record<Dir, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: { x: 0, y: 1 }, W: { x: -1, y: 0 } };
 const PAVED = 1.3, GRAVEL = 0.95, BRIDGE = 0.85; // tiles from a street's middle to where people walk
+const BAY = 1.62; //       and past the cars in a bay, on the paving behind it
 const ROUND = 3.9; //      and from a big roundabout's
 const RIDE = 40; //        a ferry counts as this many cells of walking
 const TIGHT = 0.12; //     tiles between the points of a line
@@ -28,12 +29,14 @@ export class Walking {
   private readonly view: CityView;
   private readonly ways: Map<number, number[]>;
   private readonly aside = new Map<number, number>(); // street cell -> how far from its middle people walk
+  private readonly bays: Map<number, Point>; //         cells with a bay, and the way to its side
   private readonly rounds = new Set<number>(); //       middles of big roundabouts
   private readonly rides = new Map<number, { to: number; ferry: number; from: 0 | 1 }[]>();
 
   constructor(view: CityView, scenery: Scenery) {
     this.view = view;
     this.ways = scenery.ways;
+    this.bays = new Map(view.bays?.map(b => [b.cell, STEP[b.side]]));
     for (const i of this.ways.keys()) this.aside.set(i, BRIDGE);
     for (const s of scenery.streets) {
       const i = s.cy * view.cols + s.cx;
@@ -145,6 +148,8 @@ export class Walking {
       const into = i ? way(i - 1) : way(0), on = i < n - 1 ? way(i) : into, m = mid[i]!, off = this.aside.get(cells[i]!) ?? PAVED;
       if (this.rounds.has(cells[i]!) && i && i < n - 1) { out.push(...this.round(m, into, on, side)); continue; }
       const turned = into.x !== on.x || into.y !== on.y;
+      const bay = this.bays.get(cells[i]!);
+      if (bay && bay.x === -side * into.y && bay.y === side * into.x) { for (const k of [-1.4, 1.4]) out.push({ x: m.x + bay.x * BAY + into.x * k, y: m.y + bay.y * BAY + into.y * k }); continue; }
       out.push({ x: m.x - side * (into.y + (turned ? on.y : 0)) * off, y: m.y + side * (into.x + (turned ? on.x : 0)) * off });
     }
     // Straight across at each end, never back and forth: drop the first or last corner once it's been passed.

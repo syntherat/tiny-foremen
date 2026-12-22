@@ -78,7 +78,7 @@ export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' |
     road: plan.road, rail: plan.rail, open: plan.open, zone: plan.zone, district: plan.district, isle: plan.isle,
     zones: plan.districts.map(d => d.zone), levels: plan.districts.map(d => districts.get(d.id) ?? 0),
     ...railway,
-    outside: plan.outside, bridges: city.bridges, streets: city.streets,
+    outside: plan.outside, bridges: city.bridges, streets: city.streets, ...(city.bays?.length ? { bays: city.bays } : {}),
     ferries: city.ferries.map(({ from, to, approach, water, exit }) => ({ from, to, approach, water, exit })),
     crossings: [...city.crossings.map(({ cells, verdict }) => ({ cells, verdict })), ...bridges],
     sites: city.sites.filter(s => !s.reserved).map(s => ({ s, ...lookOf(s) })).map(({ design, name, s: { id, use, kind, rect, front, door } }) => ({

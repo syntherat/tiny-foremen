@@ -5,6 +5,7 @@ import type { CityPlan } from '../../shared/city/cityPlan.ts';
 import { pack } from '../../shared/city/view.ts';
 import type { TownMap } from '../../shared/town.ts';
 import { follow } from './grow.ts';
+import { withBays } from './bays.ts';
 import type { Update } from './keeper.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
 import { openStore, type Store } from './persistence/store.ts';
@@ -33,7 +34,8 @@ function saved(db: Store, project: string): World | undefined {
   return found && { id: found.id, people: peopleOn(db, found.id), plan: loadPlan<CityPlan>(db, found.id)!, city: loadCity(db, found.id)! };
 }
 
-function settle(db: Store, town: TownMap, plan: CityPlan, city: City, people: boolean): World {
+function settle(db: Store, town: TownMap, plan: CityPlan, first: City, people: boolean): World {
+  const city = withBays(plan, { ...first, bays: [] }, town);
   const id = settleWorld(db, town, plan, city);
   if (people) turnOn(db, id);
   return { id, plan, city, people };
@@ -42,7 +44,9 @@ function settle(db: Store, town: TownMap, plan: CityPlan, city: City, people: bo
 function step(db: Store, world: World, { town, files }: Update): World {
   const grown = follow(world.plan, world.city, town, files);
   const { city: next, built } = world.people ? support(world.plan, grown.city) : { city: grown.city, built: [] };
-  const city = withNames(world.plan, next, town.levels?.town ?? 0);
+  const named = withNames(world.plan, next, town.levels?.town ?? 0), levels = (c: City) => c.districts.map(d => d.id + ':' + d.level).join();
+  // New bays come with what work built or raised, never by themselves.
+  const city = named.bays && (grown.changes.length || built.length || levels(named) !== levels(world.city)) ? withBays(world.plan, named, town) : named;
   updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built)]);
   open.set(town.project, { ...world, city });
   return { ...world, city };

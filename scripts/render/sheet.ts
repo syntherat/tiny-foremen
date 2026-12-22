@@ -4,6 +4,7 @@
 
 import { EXPRESSIONS, MOVES as NEW_MOVES } from './people.ts';
 import type { Job, Kit, Piece } from './scene.ts';
+import { BAY_PICTURES } from '../../shared/city/bays.ts';
 import { AVENUE_PICTURES } from '../../shared/modernRoads.ts';
 import { allModernPictures } from '../../shared/modernLooks.ts';
 
@@ -136,6 +137,12 @@ export const SECTIONS: Section[] = [
         at('made', 'avenue', 2, 0), at('made', 'avenue', -2, 0),
       ]),
     ],
+  },
+  {
+    key: 'bays',
+    title: 'Kerb parking and loading bays (step 8.8)',
+    note: 'Made for us (scripts/render/bayModels.ts): a bay cut into the pavement at three street levels, the cells beside a row of them, and what stands there.',
+    items: BAY_PICTURES.filter(id => id.startsWith('made-')).flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
   },
   {
     key: 'gravel',

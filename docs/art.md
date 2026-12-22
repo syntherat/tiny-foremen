@@ -175,6 +175,8 @@ the credit to `README.md` and this doc.
 
 ## Compact comparison sheets
 
+Run `npm run render -- --only bays` to draw the kerb parking and loading bays ([bays.md](bays.md)).
+
 Run `node scripts/render-compact.ts` with Chrome and the development dependencies. Open `assets/rendered/compact/index.html` for the [two sheets](capacity.md#compact-buildings). The script reads `shared/city/compact.ts`, loads `compactModels.ts` in a separate render page and checks all nine model bounds against their plots. The masonry helper in `styles.ts` defaults to including a street entry. Pass false for the last argument when stacking a windowed upper section. Existing models keep their original entrances.
 
 ## Live quarter turn (prototype)

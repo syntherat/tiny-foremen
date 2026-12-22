@@ -12,6 +12,8 @@
 //   tiny-foremen city undo   set the new cities aside again; the towns are as they were
 //   tiny-foremen city people   let the new cities build homes, shops and schools as work earns them
 //   tiny-foremen city people undo   take those buildings away again
+//   tiny-foremen city bays     give the new cities parking and loading bays at the kerb
+//   tiny-foremen city bays undo     take those away again
 //   tiny-foremen city railway   lay every new city's railway again, round its buildings: backed up,
 //                        checked, all or nothing (asks first). Takes a few minutes
 //   tiny-foremen city railway undo   put the cities back as they were before that
@@ -26,9 +28,10 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
-import { DIR, forgetTown } from '../server/town/saved.ts';
+import { DIR, forgetTown, loadTown } from '../server/town/saved.ts';
 import { backupSaves, backupStore, restoreSaves } from '../server/city/persistence/backup.ts';
 import { backupDir, openStore, storeFile } from '../server/city/persistence/store.ts';
+import { setBays } from '../server/city/bays.ts';
 import { setPeople } from '../server/city/people.ts';
 import { switchRailway, undoRailway } from '../server/city/railway/switch.ts';
 import { switchWorlds, undoSwitch } from '../server/city/switch.ts';
@@ -52,12 +55,14 @@ if (first === 'hooks') {
   await city(rest[0] === 'undo');
 } else if (first === 'city' && rest[0] === 'people' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await people(rest[1] !== 'undo');
+} else if (first === 'city' && rest[0] === 'bays' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
+  await bays(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'railway' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await railway(rest[1] === 'undo');
 } else if (first === 'restore' && rest.length === 1) {
   await restore(path.resolve(rest[0]!));
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
-  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city [undo]   or   tiny-foremen city people [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
+  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city [undo]   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
 } else {
   await start(path.resolve(first ?? process.cwd()));
 }
@@ -142,6 +147,14 @@ async function people(on: boolean): Promise<void> {
   console.log(`City database backed up to ${backup}`);
   for (const w of worlds) console.log(`  ${w.name}: ${w.count} supporting buildings ${on ? 'built' : 'taken away'}`);
   console.log(on ? 'On. To go back: tiny-foremen city people undo' : 'Off.');
+}
+
+async function bays(on: boolean): Promise<void> {
+  if (!await stoppedAndSure(on ? 'Give every new city parking and loading bays at the kerb?' : 'Take the kerb bays out of every new city?')) return;
+  const { backup, worlds } = setBays(DIR, on, project => loadTown(project));
+  console.log(`City database backed up to ${backup}`);
+  for (const w of worlds) console.log(`  ${w.name}: ${w.parking} parking and ${w.loading} loading bays ${on ? 'made' : 'taken away'}`);
+  console.log(on ? 'On. To go back: tiny-foremen city bays undo' : 'Off.');
 }
 
 async function railway(undo: boolean): Promise<void> {

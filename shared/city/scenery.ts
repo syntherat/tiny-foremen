@@ -5,6 +5,7 @@ import { grownTo, pavedOf, planHarbour, type Harbour } from '../harbour.ts';
 import type { Character, Dir, MasterPlan } from '../masterPlan.ts';
 import { crossingsOf, deckTiles, type Crossing } from '../modernBridges.ts';
 import { DOCK_LOOKS, lookOfStructure, YARD_LOOKS, type ModernLook } from '../modernLooks.ts';
+import { BAY_PICTURES, layBays } from './bays.ts';
 import { ROAD_PIECES, STREET_PICTURES, streetsOf, type Street } from '../modernRoads.ts';
 import { noise } from '../noise.ts';
 import type { Terrain } from '../terrain.ts';
@@ -269,7 +270,8 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   for (const s of streets) if (over.has(cell(s.cx, s.cy))) s.props = []; // no lamps left on the ground under one
   // A flyover that also crosses a river needs no bridge under it.
   const bridges = spans.filter(b => !deckTiles(b).some(p => over.has(cell(Math.floor(p.x / CELL), Math.floor(p.y / CELL)))));
-  const railCells = [...built].filter(i => crossed.has(i) && !over.has(i));
+  const railCells = [...built].filter(i => crossed.has(i) && !over.has(i)), onRail = new Set(railCells);
+  layBays(v.bays ?? [], streets, v.cols, i => over.has(i) || onRail.has(i));
 
   // Each ferry's two landings: a pier straight out from the shore, a boat at the home one.
   const landings: Scenery['landings'] = [];
@@ -380,7 +382,7 @@ export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLoo
 export const kindOf = (id: string) => id.slice(0, id.indexOf('-'));
 
 export function pieceIds(view: CityView, scenery: Scenery): string[] {
-  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES]);
+  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES]);
   const add = (look?: ModernLook) => { if (look) for (const p of [look.main, ...look.extras]) ids.add(p.id); };
   for (const s of view.sites) add(carriedLook(s));
   if (scenery.harbour) for (const look of Object.values(DOCK_LOOKS)) add(look);
