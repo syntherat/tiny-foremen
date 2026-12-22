@@ -44,6 +44,12 @@ npm start
 | `tiny-foremen /path/to/project` | start for another project |
 | `tiny-foremen hooks` | only check and add the Claude Code hooks |
 | `tiny-foremen fresh [path]` | forget a project's saved town and lay it out again (stop the server first) |
+| `tiny-foremen backup` | copy every saved town into `~/.claude/tiny-foremen/backups/`, checked, without changing them (safe while running) |
+| `tiny-foremen city` | move every saved town to the new city plan, with a checked backup first (stop the server; asks first). The page then shows the new cities, with a button to the old towns |
+| `tiny-foremen city undo` | set the new cities aside again |
+| `tiny-foremen city railway` | lay every new city's railway again, round its buildings, with a checked backup first (stop the server; asks first; takes a few minutes); add `undo` to go back |
+| `tiny-foremen city people` | let the new cities build homes, shops and schools as work earns them (stop the server; asks first); add `undo` to take them away |
+| `tiny-foremen restore <backup folder>` | put a backup of the saved towns back (stop the server; asks first) |
 
 Running from the source, use `npm start --` in place of `tiny-foremen`, from the cloned folder.
 

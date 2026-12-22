@@ -5,6 +5,25 @@ first, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 | Doc | Covers | Update it when you change |
 |---|---|---|
+| [city-architecture.md](city-architecture.md) | approved city architecture, extensions and performance targets | simulation and storage decisions |
+| [access-review.md](access-review.md) | workplace and parking comparisons, ferry access and suite rules | `scripts/render-access.ts`, `scripts/migration/`, `shared/city/compact.ts`, placement |
+| [crossing-review.md](crossing-review.md) | where roads meet the railway, the approved rules and what they changed | `scripts/render-crossings.ts`, `shared/city/railCrossings.ts`, `shared/city/drawnTrack.ts`, `scripts/migration/crossingStudy.ts` |
+| [capacity.md](capacity.md) | synthetic plot diagnostics and unapproved alternatives | `scripts/inspect-capacity.ts`, `scripts/migration/capacity*.ts` |
+| [migration-review.md](migration-review.md) | generated save rehearsals, district progress, what a town carries over and comparison sheets | `scripts/migration/`, `scripts/render-migration.ts` |
+| [rebuild.md](rebuild.md) | the new city plan for saved towns (8.6E): the rebuild, older saves, growth, the switch and its undo, the rehearsals | `server/city/rebuild/`, `server/city/persistence/cities.ts`, `server/city/{grow,keeper,worker,switch}.ts`, `scripts/rehearse-rebuild.ts`, `scripts/rehearse-switch.ts`, `scripts/migration/rehearsalPage.ts` |
+| [test-city.md](test-city.md) | generated 8.6C test city, inspection and work history | `scripts/testCity.ts`, `scripts/render-test-city.ts`, `scripts/render/testCity.html`, `shared/city/` |
+| [showcase.md](showcase.md) | demonstration gallery, controls, verification and status | `scripts/showcase/`, `shared/city/` |
+| [city-planning.md](city-planning.md) | the city planner (step 8.6B): rings, zones, spacing rules, reserved sites, open land, roads, rail, plots, plan sheet and 8.6C comparison sheets | `shared/city/designs.ts`, `scripts/render-proposed.ts`, `scripts/render/cityBuildings.ts`, `shared/city/cityPlan.ts`, `shared/city/planGrid.ts`, `scripts/render-city-plans.ts` |
+| [railway-layout.md](railway-layout.md) | laying a city's railway round its buildings: tracks without needless rings, stations, crossings, flyovers, land for later (test cities only) | `server/city/railway/`, `scripts/render/relaidCity.ts` |
+| [population.md](population.md) | people, jobs, demand and supporting buildings (8.7): capacities, rules, test cities | `shared/city/{capacity,population}.ts`, `server/city/{support,people}.ts`, `scripts/render-population.ts`, `scripts/rehearse-people.ts` |
+| [city-view.md](city-view.md) | the new city on screen and in the app: land, streets, railway, stations and their roads, turning, day and night, names and details | `client/city/`, `shared/city/{view,scenery,laidTrack,stations,forecourt,turned}.ts`, `scripts/render-city-{art,view}.ts` |
+| [interface.md](interface.md) | the new cities' interface: name plate, tools, names, job sheet, alerts, map, plan drawer, keys | `client/city/ui/`, `client/city/{labels,card}.ts`, `client/city/city.css` |
+| [growing-up.md](growing-up.md) | how a new city goes from village to modern city with the work done: old and modern buildings, paving, stations, lines and sea bridges (test cities only) | `shared/city/starters.ts`, `shared/city/railAge.ts`, `shared/city/seaBridges.ts`, `scripts/render/starterModels.ts`, `server/city/view.ts` |
+| [city-store.md](city-store.md) | the city database: world identity, saved plans, history, migrations, backups and restores (step 8.6A) | `server/city/persistence/`, the `backup` command |
+| [city-details.md](city-details.md) | every approved table and list from the city design discussion: traffic, scale, visibility, planning, simulation features | any approved city detail |
+| [city-plan.md](city-plan.md) | modern city progress, approved decisions, roadmap and simulation scope | development plans and milestones |
+| [catalogue-review.md](catalogue-review.md) | approved families, zones, architectural styles and level thresholds | catalogue properties |
+| [buildings.md](buildings.md) | scale study and 138 approved building designs with footprints | approved artwork and catalogue |
 | [installation.md](installation.md) | setting up, commands, hooks, updating, troubleshooting | the commands, settings or hooks in `cli/` and `hooks/` |
 | [architecture.md](architecture.md) | the data flow, the server, the formats, every file's job | anything in `server/`, `shared/`, `cli/`, the hooks, the page setup |
 | [town.md](town.md) | how files become a town: modern towns on a plan, layout, roads, building kinds, work and levels, yards, decor, growth | `server/town/`, `shared/kinds.ts`, `shared/work.ts`, `shared/modernLooks.ts`, `shared/modernRoads.ts`, `client/modernBuildings.ts`, `client/modernRoads.ts`, `shared/decor.ts`, `shared/daylight.ts`, `shared/weather.ts`, `shared/ruins.ts`, `client/buildings.ts`, `client/weather.ts`, `client/ruins.ts`, `client/farm.ts`, `client/depot.ts` |
@@ -12,6 +31,6 @@ first, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 | [workers.md](workers.md) | how events become workers and what they do; hats, effects | `server/adapters/`, `shared/commands.ts`, `shared/targets.ts`, `shared/diff.ts`, `shared/stuck.ts`, `shared/plan.ts`, `shared/harbour.ts`, `shared/harbourDesign.ts`, `shared/seaLanes.ts`, `client/worker.ts`, `client/ships.ts`, `client/rovers.ts`, `client/ferries.ts`, `client/vessel.ts`, `shared/journey.ts`, `client/harbour.ts`, `client/farm.ts` (the plan field), `client/hats.ts`, `client/storm.ts`, `client/trucks.ts`, `shared/outside.ts`, `client/bell.ts`, effects in `client/townScene.ts` |
 | [map.md](map.md) | the map of all projects, which ones have a world, travelling between them | `server/registry.ts`, `server/unexplored.ts`, `shared/chart.ts`, `client/atlas.ts`, `client/islandPicture.ts`, `client/clouds.ts`, `client/travel.ts`, `client/projects.ts` |
 | [replay.md](replay.md) | replaying saved sessions: transcripts, the player, rebuilding, the timeline | `server/replay/`, `client/replay.ts` |
-| [art.md](art.md) | the art packs, how pieces are placed, credits, rendering the modern kits | `client/art.ts`, `client/public/art/`, `scripts/copy-art.ts`, `scripts/copy-rendered.ts`, `scripts/render-models.ts`, `scripts/render/` (`shrink.py` too) |
+| [art.md](art.md) | the art packs, how pieces are placed, credits, rendering the modern kits | `client/art.ts`, `client/public/art/`, `scripts/copy-art.ts`, `scripts/copy-rendered.ts`, `scripts/render-models.ts`, `scripts/render-scale.ts`, `scripts/render/` (`shrink.py` too) |
 
 When a pull request changes how something works, it updates the matching doc too.

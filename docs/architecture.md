@@ -1,5 +1,7 @@
 # Architecture
 
+For the future simulation, see [approved city architecture](city-architecture.md) and [isolated demonstration](showcase.md). This page describes the current runtime.
+
 ## Data flow
 
 ```
@@ -51,6 +53,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 |---|---|
 | `POST /hooks/claude` | a Claude Code hook payload |
 | `GET /api/map` | the town (`TownMap`), or the replay's town while one plays |
+| `GET /api/city` | the project's new city: `{folder, version, view}`; 202 while its first plan is being made, 404 without one. `?look=1`: as last saved, without opening the project |
 | `GET /api/events` | the SSE stream (see below) |
 | `GET /api/projects` | every started project: `{folder, name, workers, asking}` |
 | `POST /api/projects` | `{folder, state}`: `started` (the default), `fog` or `hidden`. Refused from other sites' pages |
@@ -68,6 +71,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 |---|---|
 | (default) | a `WorldEvent` |
 | `event: map` | a new `TownMap` (files came or went, or a replay's town) |
+| `event: city` | the version of the project's new city, when it looks different and on connect: the page fetches it |
 | `event: snapshot` | on connect: who's in the town now, as their recent events |
 | `event: replay` | replay progress (`ReplayStatus`), or `null` |
 | `event: jump` | a replay jumped: the town and the replayed team at that point |
@@ -107,6 +111,10 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `server/town/isles.ts` | new islands for a town that has used up its land, and where their bridges go (see `world.md`) |
 | `server/town/harbours.ts` | a harbour design for towns saved before there were any |
 | `server/town/saved.ts` | keep each town on disk, so a restart never moves it (see `town.md`, "Saved towns") |
+| `server/city/rebuild/` | works out a saved town's city on the new plan (see `rebuild.md`) |
+| `server/city/{grow,keeper,worker,switch}.ts` | keep a saved city in step with its town, off the main thread; the switch and its undo. Idle until the switch |
+| `server/city/support.ts` | supporting buildings for the city's people (see `population.md`); `people.ts` turns them on and off, off by default |
+| `server/city/persistence/` | the city database (SQLite): world identity, saved plans, history, migrations, backups; not used by the server until the switch (see `city-store.md`) |
 | `server/town/watch.ts` | notice file changes (`fs.watch`, waits for quiet) |
 | `server/replay/*` | see `replay.md` |
 | `shared/chart.ts` | the map's format, its sort orders, a town without its files |
@@ -179,6 +187,8 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
   the project is started (`POST /api/projects`) and its town opened. Without a terminal it only prints what's missing.
 - `tiny-foremen fresh [path]`: forget a project's saved town, so the next start lays it out
   afresh (refuses while the server runs, which would save it again).
+- `tiny-foremen backup`: copy the saved towns and project list (and `city.db`, if any) into
+  `~/.claude/tiny-foremen/backups/`, checked against a manifest (see `city-store.md`).
 - `tiny-foremen hooks`: only the hooks step. `PORT` changes the port (and the hook URL),
   `NO_OPEN=1` skips the browser. `npm install -g tiny-foremen` puts the command on the PATH.
 - `npm test` (node's test runner), `npm run check` (TypeScript), `npm run demo`.

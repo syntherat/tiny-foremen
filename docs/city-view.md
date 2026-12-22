@@ -1,0 +1,204 @@
+# The new city on screen
+
+How the new city plans are drawn: land, sea, streets, railway, bridges, stations and every building,
+from four sides. The app shows it for every project that has a new city (see "In the app").
+It only draws what is saved: no address or level changes.
+
+```bash
+node scripts/render-city-art.ts     # the pictures, into assets/rendered/city/art (git-ignored); names redraw only those
+node scripts/render-city-view.ts    # three test cities in one page: assets/rendered/city/still-city.html
+```
+
+Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, alerts and maps are in
+[interface.md](interface.md). "Watch agents" plays a made-up session.
+
+## In the app
+
+| Part | Where | What it does |
+|---|---|---|
+| Which view | `client/main.ts`, `client/city/view.ts` | the new city if the project has one and you didn't choose the old town |
+| The city | `client/city/app.ts` | the scene, the interface, live events, and a new view when the city grows |
+| The view | `GET /api/city`, `server/city/{keeper,worker}.ts` | how the saved city looks now; `event: city` says when that changes |
+| The art | `client/public/art/{city,models}` | put there by `node scripts/city-app-art.ts`, about 66 MB; a page fetches only what its city uses |
+
+- Another city, or the old town, loads the page again behind the clouds, so nothing of the last one stays in memory.
+- A brand new project's first plan takes 20 to 50 s, in a thread of its own. Until then the old town shows, with a button that says so.
+- Replays play in the old town only. The city leaves their agents out.
+- Without new cities (`city.db`), everything is as before.
+
+## From a saved city to a picture
+
+| Step | Where | What it does |
+|---|---|---|
+| 1 | `server/city/view.ts` | the saved plan and city as one `CityView` (`shared/city/view.ts`), packed small for the page |
+| 2 | `shared/city/scenery.ts` | what stands where: streets, bridges, flyovers, harbour, railway, stations, fields, trees |
+| 3 | `client/city/worker.ts` | paints the land in squares, in the background |
+| 4 | `client/city/side.ts` | one side of the city: squares, and pictures from `structures.ts` |
+| 5 | `client/city/scene.ts` | the camera, the four sides and the turn |
+
+`shared/city/turned.ts` turns positions first, so every side uses the same code. Three more sides are
+prepared after the first. The last picture of a turn stays until the land under it is there, so a
+turn right after opening a big city takes longer, but never shows bare sea. A turn is a live 3D quarter turn of 0.2 s (`client/city/turn.ts`), standing
+on a coarse picture of the whole land with the sharp squares on top; then the new side's pictures take over.
+
+Each painter has one square at a time and takes what is on screen first, sharp before coarse.
+
+## The railway (`shared/city/laidTrack.ts`)
+
+The lines come from the saved plan. Where two meet, the later one runs on until it is exactly on the
+earlier one's track, and the last stretch is a junction on shared sleepers: nothing is drawn twice and
+nothing ends loose. At a switch the earlier line's sleepers run on and the later one's stop at its gravel. Lines nearly touching and running the same way are drawn in, so junctions stay short.
+Two tracks side by side are about two thirds of a street wide; from far away they are drawn finer.
+
+### Hills beside the track (`shared/city/cuttings.ts`)
+
+A hill is cut back where the railway or a flyover passes: flat under and beside it, then rising no steeper
+than 11 pixels a tile, so it never lies on the track or hides it, from any side. Only the drawing changes;
+the city is planned on the land as it is.
+
+### Level crossings (`shared/city/levelCrossings.ts`)
+
+Where a street goes over the railway it does so on a flyover (`shared/city/flyover.ts` is its shape,
+`client/city/flyover.ts` draws it). It matches its road, and changes when the road is upgraded:
+
+| Streets at its two ends | Drawn as |
+|---|---|
+| Both paved | A concrete flyover, as wide as the street, with lane marks |
+| Both dirt | A country bridge, as wide as the dirt road: earth banks with stone ends, a timber deck, railings and posts |
+| One of each | The country bridge, with the asphalt running out in a worn edge at its paved end |
+
+Either way it has up to three cells of smooth climb each side, curves where the way
+turns, and piers only on ground clear of every track. It's drawn in pieces a cell long, each at the
+depth of the ground under it, so buildings behind stay behind. No tree or lamp stands under one, and
+people on it are as high as the road.
+
+The track is painted on top of the street, on its own gravel, with a deck level with the rails:
+
+| Street | Crossing |
+|---|---|
+| Paved | concrete panels, and a white stop line on each side where there is room |
+| Dirt | timber boards, no markings |
+| Only runs beside the track | plain track, no way over |
+
+Barriers and flashing lights come with the trains.
+
+### Signals (`shared/city/signals.ts`, `scripts/render/signalModels.ts`)
+
+A post with three lamps stands beside the track for each way trains run, on their right and facing them:
+
+| Where | Light |
+|---|---|
+| 4 tiles before a station | red |
+| 5 tiles before a junction, on every track that leads to it | red |
+| Every 34 tiles or so along open track without one for 48 | green |
+
+It stands on open ground only: never on a street, building, platform, water, another track, or under a
+flyover. Where there is no room it stands up to 12 tiles further back, or is left out. At night the lit
+lamp glows in its own colour, seen only from the side it faces. The lights don't change until trains run.
+Signals are worked out when the city is drawn, not saved.
+
+## Stations (`shared/city/stations.ts`, `scripts/render/stationModels.ts`)
+
+This is the finished station. A young city has a wooden halt, then a brick one (docs/growing-up.md).
+
+A world has one of eight looks, by its seed: four shapes of shed and hall (vault, wave, fold, wing) in two
+colourings. How many tracks and platforms it has comes from its plan. Central has a great shed over all its
+tracks, a long hall and a footbridge.
+
+## Streets round the stations, and dead ends (`shared/city/forecourt.ts`)
+
+Central's building goes in the middle of its platforms wherever any kind of street can reach it there.
+
+The street comes first and the hall turns to face it. All of it is on land with no address, reserved
+site, hill or track, and follows the plan's own streets where it can. In order of choice:
+
+| Form | What it is |
+|---|---|
+| Through street | straight past the doors, joined to other streets at both ends |
+| Loop (Central) | an avenue up to a ring of street round a garden, for taxis and buses |
+| Avenue | a straight street up to the middle of a short one in front of the doors |
+| Turning circle | a short straight street, where nothing better fits |
+| Platforms only | no street close enough yet |
+
+- Central has a square between its hall and the street: trees, benches, taxis, a bus stop. Its street may cross a pond on a low bridge. An avenue leads straight away from it where there is room.
+- A car park goes on one of the streets close by, never at the end of a stub.
+- Where the plan has two streets side by side, they are drawn as one avenue: two carriageways, joined at both ends and where a side street meets them.
+- A new street never runs right beside another, which would make one double-wide street.
+- Streets in use that stop short run on along the plan's streets (up to 16 cells), or straight over free land (up to 8), to the next street, so blocks close. The rest stay as closes and farm lanes.
+
+| | Halls | Street goes on | Turning circle | Dead ends before, after |
+|---|---|---|---|---|
+| Island city | 16 | 14 | 2 | 45, 38 |
+| Crowded city | 9 | 8 | 1 | 39, 32 |
+| Small town | 5 | 5 | 0 | 5, 8 |
+
+These streets are worked out when drawn; they are not saved in the plan.
+
+Its roads grow with it. They are as good as the best district within five cells: dirt at first, then
+paved, then lit. That covers the way from the doors to the nearest good street. Central's are as
+good as the city's own level, with every street around it. The street of a modern building is always
+paved ([growing-up.md](growing-up.md)).
+
+## Day and night (`client/city/night.ts`)
+
+The light follows the real clock, as in today's town (`shared/daylight.ts`). Every picture is darkened by
+itself, not the screen as a whole, so lights stay bright and still pass behind the buildings in front.
+
+- **Windows** come from each picture's list (`manifest.json`, see [art.md](art.md)). About six in ten are lit. Large glass, such as a station's front, glows softly.
+- **What counts as a window** in the models made here is decided by the material: upright panes, light or dark, and clear glass at any angle. By colour alone, teal roofs would light up.
+- **Street lamps** have a glow at the head and a pool on the road. Dirt roads have none.
+- The live turn uses the same light, windows and lamps.
+
+## Names and details (`client/city/labels.ts`, `card.ts`)
+
+How they look: [interface.md](interface.md).
+
+Names are HTML above the picture: one size, always sharp. Where two would touch, the more important one
+shows: the town hall, stations (in blue), then folders by level and work. More appear as you zoom in.
+
+Clicking gives the building whose picture is under the pointer, or a yard by its land. The card shows only
+what is saved: folder, level, work done, files, the folders sharing the building, and how many people it
+has room for ([population.md](population.md)). A click that slips more than 6 pixels is a drag.
+
+## Seeing past buildings (`Structures.seeThrough`)
+
+| When | What fades to 22% |
+|---|---|
+| A building is picked | the ones whose picture really covers it or its land |
+| V is on | every building standing more than 60 pixels above its land |
+
+Whole buildings fade. A cut through them may come later.
+
+## Speed (Chrome, on an Apple laptop)
+
+| | Small town | Island city | Crowded city |
+|---|---|---|---|
+| City on screen | 0.9 s | 1.2 to 1.7 s | 1.3 s |
+| Fully sharp | 2.2 s | 2.8 to 3.2 s | 3.8 s |
+| Moving and zooming | 60 fps | 60 fps | 60 fps |
+| A turn | 0.2 to 0.3 s | 0.2 to 0.3 s | 0.2 to 0.3 s |
+
+Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still happen while new squares arrive.
+
+## Agents and growing
+
+| Part | Where | What it does |
+|---|---|---|
+| Ways | `shared/city/walking.ts` | routes on pavements, footpaths, bridges and ferries, to every door |
+| Agents | `client/city/agents.ts`, `agent.ts` | each event sends its agent to the right place: a file's building, a yard, the harbour or depot. They come and go by Central |
+| Ferries | `client/city/boats.ts` | carry agents between islands, about 6 s |
+| What to build | `client/city/growth.ts` | compares the last city with the new one; never decides what is earned |
+| Crews | `client/city/scaffold.ts`, `structures.ts`, `side.ts` | scaffold and builders: about 18 s for a new building, 11 s for a level |
+
+- Longer trips are run, so the longest takes about 5 s on foot.
+- Buildings hiding an agent fade; one with an agent at work glows at its door.
+- `scene.tell(event)` is an event, `scene.setView(view)` the city after it grew. The new picture is made a
+  little per frame and swapped in whole.
+- Growing costs one or two frames of 70 to 100 ms; the rest stays at 60 fps.
+
+## Not here yet
+
+The app itself: live updates come from a made-up session so far. Ships and trucks for installs. At night, yards, the depot and harbour buildings have no lit windows yet. Trains, barriers and
+signals that change come in a later step. In the live turn itself, harbours, road bridges and hills are simple stand-ins; the railway's sea bridges are whole (docs/growing-up.md).
+The saved track curves run under the corners of up to 24 plots in a big test city (the double track is wider
+than the gap where two plots meet at a corner): to be settled before trains run.

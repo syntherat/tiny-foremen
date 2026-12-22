@@ -60,6 +60,7 @@ uninstalling and troubleshooting.
 | ask for your permission | a hand goes up and a bell chimes ✋ |
 | the turn ends | the lead rests 💤 |
 | new files and folders | buildings that go up stage by stage, on plots along planned streets |
+| a project you've worked on for long | opens as a grown town: its size, git history and the days you worked on it are measured by themselves |
 | lots of edits in a folder | its building goes up a level ★, and the crew builds the upgrade: a house becomes a shop or an office block, a farm gets silos and solar panels |
 
 ![The lead in its crown by the server building, with lines to its two helpers](docs/images/workers.jpg)
@@ -70,7 +71,7 @@ There's more to find:
 - **Replays**: play back a saved session, with pause, step, speed and a timeline.
 - **Day, night and weather**: the light follows your clock, and failing tests bring rain.
 - **Towns that last**: what's built never moves, also after a restart.
-- **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets start as gravel and are paved as their district grows, then get stop signs, zebra crossings, street lights that cast warm pools of light at night, and traffic lights. At level 4, main roads get two lanes each way where there is room to merge. Busy crossings can earn a roundabout or a flyover. These upgrades stay in place as the town grows. The workers are characters of their own, with faces and moves for each task; the yards are a sports pitch and modern farms, and towns earn water towers, playgrounds, wind turbines, stadiums and TV towers. Towns saved by an older version are laid out afresh once. The agents build the harbour once they've done enough work, and it grows from a jetty, with modern ships. When the home island runs short of land, the agents build a bridge to the next island, and it grows grander with the town's work: two lanes, then four, then a landmark span. Traffic is still to come.
+- **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets start as gravel and are paved as their district grows, then get stop signs, zebra crossings, street lights that cast warm pools of light at night, and traffic lights. At level 4, main roads get two lanes each way where there is room to merge. Busy crossings can earn a roundabout or a flyover. These upgrades stay in place as the town grows. The workers are characters of their own, with faces and moves for each task; the yards are a sports pitch and modern farms, and towns earn water towers, playgrounds, wind turbines, stadiums and TV towers. Towns saved by an older version are laid out afresh once. The agents build the harbour once they've done enough work, and it grows from a jetty, with modern ships. When the home island runs short of land, the agents build a bridge to the next island, and it grows grander with the town's work: two lanes, then four, then a landmark span. Traffic is still to come. `tiny-foremen backup` copies your saved towns somewhere safe at any time.
 
 ## Controls
 
@@ -83,6 +84,15 @@ There's more to find:
 | `M` | the map of all projects |
 | `L` | the last town you were in |
 | hover | file and folder names |
+
+In a project with a new city (`tiny-foremen city`, see [installation](docs/installation.md)) the keys are:
+
+| Key | Does | Key | Does |
+|---|---|---|---|
+| `Q`, `E` | turn the city | `M`, `/` | its map, find a folder |
+| `F`, `V` | whole city, see the streets | `C` | all your cities |
+| `N`, `W` | light, follow an agent | `G` | go to who needs you |
+| `T` | the old town, where replays play | `Esc` | close |
 
 ## Privacy
 
@@ -98,6 +108,14 @@ the code needs no build step: Node runs the TypeScript directly.
 
 | Read | For |
 |---|---|
+| [Approved parking designs](docs/art.md#parking-comparison-sheets) | compare small lots, integrated bays, multi-storey garages and large retail sites |
+| [Workplace access and parking](docs/access-review.md) | compare compact sites, suites, ferry routes and parking linked to destinations in generated worlds |
+| [Compact buildings](docs/capacity.md#compact-buildings) | compare nine approved offices, workshops and mixed-use buildings from two angles |
+| [Plot capacity study](docs/capacity.md) | compare road access, zoning and separate addresses on three generated worlds |
+| [Migration comparison](docs/migration-review.md) | compare three synthetic towns with expanded plans, folder levels and outstanding differences |
+| [Cedar Bay test city](docs/test-city.md) | inspect a fictional project, compare original and upgraded buildings and explore its generated map |
+| [Harbour City preview](docs/showcase.md) | screenshots and controls for the separate demonstration city |
+| [Building catalogue](docs/buildings.md) | preview 138 approved designs across 40 kinds and the [modern city plan](docs/city-plan.md) |
 | [docs/architecture.md](docs/architecture.md) | the data flow and every file's job |
 | [docs/README.md](docs/README.md) | all the docs: the town, the land, workers, the map, replays, art |
 

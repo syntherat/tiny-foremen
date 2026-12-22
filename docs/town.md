@@ -236,6 +236,27 @@ town (`map.work`), and puts the levels on the map for the page.
 | the whole project | every edit | `map.levels.town`: the bridges and the next island, later |
 | the whole project and outside trips | every edit, and each web research or install as `TRIP_WORK` edits | `map.levels.harbour`, later |
 
+### Work done before (`server/town/past.ts`)
+
+A project that was already big opens as a grown city. When its town is opened for the first time, the
+work done before is counted once and `map.past` says from where. Each folder gets the larger of:
+
+| From | Counts | For |
+|---|---|---|
+| history | one edit for each file changed in each commit (the newest 5,000, no merges) | a project in git; also repositories in its folders, or one that starts above it |
+| size | one edit per file, and one more for every 2,500 bytes, up to 8 a file; pictures, lock files and other generated files count as one | no git, no commits yet, or one big import |
+
+On top of that the whole project, not any one folder, gets 10 edits for each day it was worked on after the
+first. That is its development age. A day counts if it has a commit, or if a file was last changed on it,
+whichever gives more days. Time that merely went by counts for nothing.
+
+What was measured is saved with the town as `map.measured`: files, folders, kilobytes, commits and days.
+It happens by itself when a project is first opened, so there is nothing to set.
+
+Only folders that are still there count. If git is missing, broken or takes over 10 seconds, size alone
+decides. Nothing leaves the computer. A town saved before this gets it the next time it's opened: the larger of
+its counted edits and its past stands, so no edit counts twice. After that only new work counts.
+
 A level is 0 to 4 (`MAX_LEVEL`), and starts at these amounts of work (tune them in `shared/work.ts`):
 
 | Level | 1 | 2 | 3 | 4 |

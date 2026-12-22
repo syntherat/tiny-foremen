@@ -62,6 +62,36 @@ It writes `assets/rendered/parts/<id>.png`, each picture's size and ground origi
 `parts.json`, and the parts sheet (`sheet.html`, `sheet.png`) from the sections in
 `scripts/render/sheet.ts`.
 
+### Building scale study
+
+[Harbour City](showcase.md) uses the original 81 designs in four directions. The source rows live in `shared/city/designs.ts`. The shared catalogue exposes IDs and footprints. The render gallery adds pieces and vehicle placement. The showcase writes to a separate directory.
+
+[View the approved scale study and all 138 designs](buildings.md). The PNGs in `docs/images/buildings/` preserve the approved versions. Regenerating the local previews leaves this archive untouched. All four batches are approved for the [city plan](city-plan.md). Integration is pending.
+
+Run `node scripts/render-scale.ts` to draw `assets/rendered/scale.html` and `scale.png`.
+The two rows share the town projection and scale. Only the street detail is magnified.
+The proposed worker is 80% of the current display size. The vehicle and road stay unchanged.
+The 40 and 80 floor towers show 18 and 30 storeys. Dimensions label the plots in road cells.
+The preview loads `scripts/render/scale.ts` into a separate render page, reusing the shape
+helpers from `made.ts`. It leaves the town artwork, saved layouts and parts manifest untouched.
+
+The same command writes a self-contained `styles.html` with 138 designs in 46 rows
+and a PNG for each of the sixteen sheets. Each row compares three styles at a common zoom.
+For comparisons across rows, use the scale sheet.
+
+| Sheets in `assets/rendered/` | Contents |
+|---|---|
+| `styles-neighbourhood.png`, `styles-downtown.png`, `styles-skyline.png`, `styles-venues.png` | Homes, shops, offices, towers, studios and sports venues |
+| `styles-commerce.png`, `styles-civic.png`, `styles-services.png` | Hotels, malls, restaurants, hospitals, schools, universities, police and fire stations |
+| `styles-industry.png`, `styles-culture.png`, `styles-parking.png` | Industrial buildings, museums, theatres, convention centres, garages, lots and landmarks |
+| `styles-research.png`, `styles-works.png`, `styles-farm.png`, `styles-village.png` | Research, records, workshops, civic buildings, farms and village streets |
+
+`scripts/render/styleSheet.ts` assembles the gallery. The first four sheets use kit houses
+and models from `scale.ts` and `styles.ts`. For sheets 05 to 10, `districtSheet.ts` re-exports shared dimensions and supplies parked Car Kit vehicles for scale.
+`districts.ts` builds the preview geometry. Parking and emergency vehicles are static examples. `cityBuildings.ts` adds the 36 approved designs on sheets 11 to 14 and checks their model keys and bounds.
+
+### Kit additions
+
 What no kit has is made in the same style:
 
 | File | Makes |
@@ -119,6 +149,10 @@ Turn 0 faces +y (down-left on screen), 1 +x, 2 -y, 3 -x.
 | `base`: the ground it stands on, `[x0, y0, x1, y1]` in tiles from its ground origin | the model's corners lower than 0.8 road units (so not a wind turbine's blades) | `origins.json` |
 | its windows, each as the corners of its outline in the picture's pixels | the model is drawn again in its plain texture colours with no light; the kits paint all their glass in the same light blues, so pixels of that colour that touch make a window (`scripts/render/windows.ts`). Skins use the kit's own colours for this, as some have walls as blue as the glass | `windows.json` (kits with windows only) |
 
+For the new cities' pictures (`panes` on a render job) the models made here are judged by material instead:
+upright panes, light or navy, and clear glass. An outline less than half filled, such as the rim of a solar
+panel, is dropped.
+
 ### Characters
 
 `node scripts/render-cast.ts` draws the Mini Characters as sheets of frames into
@@ -138,3 +172,37 @@ top of its head in the frame it shows, for hats and the storm cloud. The old Dun
 Download the pack, add the pieces to the lists in `scripts/copy-art.ts` and
 `client/art.ts`, run the script (its top comment lists the flags), and add
 the credit to `README.md` and this doc.
+
+## Compact comparison sheets
+
+Run `node scripts/render-compact.ts` with Chrome and the development dependencies. Open `assets/rendered/compact/index.html` for the [two sheets](capacity.md#compact-buildings). The script reads `shared/city/compact.ts`, loads `compactModels.ts` in a separate render page and checks all nine model bounds against their plots. The masonry helper in `styles.ts` defaults to including a street entry. Pass false for the last argument when stacking a windowed upper section. Existing models keep their original entrances.
+
+## Live quarter turn (prototype)
+
+`scripts/render/build.ts` holds model placing and lighting, shared by the render page (`page.ts`) and the Harbour City live turn (`scripts/showcase/turn.ts`), so pictures and live frames come from the same models and lights. Its `files.url` lets the packaged preview serve embedded model files. `scripts/showcase/models.ts` lists the pieces behind each preview picture. After the move all 17 gallery sheets and every approved building image rendered byte-identical.
+
+## Parking comparison sheets
+
+Run `node scripts/render-parking.ts` with Chrome, development dependencies and the car kit. Open `assets/rendered/parking-study/index.html`. Sheet 16 and the comparison renderer share `shared/city/parkingDesigns.ts` and `scripts/render/parkingModels.ts`. Each sheet shows three choices at a common zoom from the street and rear. Each model is checked against its site boundary. Cars illustrate scale. Stall counts, vehicle manoeuvres and garage circulation are outside this visual study.
+
+| Sheet | Left | Centre | Right |
+|---|---|---|---|
+| [Small lots](images/parking-study/lots.png) | Pocket pair 1 × 1 | Garden lane 1 × 2 | Solar court 2 × 2 |
+| [Integrated parking](images/parking-study/integrated.png) | Office side bay 2 × 1 | Workshop rear court 2 × 2 | Parking below studios 2 × 2 |
+| [Multi-storey garages](images/parking-study/decks.png) | Brick ramp 4 × 3, three decks | Garden garage 5 × 4, five decks | Solar terminal 6 × 4, seven decks |
+| [Large retail sites](images/parking-study/retail.png) | Supermarket 8 × 9 | Shopping centre 10 × 11 | Retail park 12 × 13 |
+
+Retail parking alone occupies 8 × 6, 10 × 8 and 12 × 10 cells. Three additional cells of depth show the storefront and entrance. A central pedestrian path crosses the parking aisles. All twelve designs and footprints are approved. See the [generated parking comparison](access-review.md).
+
+## Pictures of the new cities
+
+`node scripts/render-city-art.ts [name ...]` draws every building the new cities use, from four sides, as
+WebP in `assets/rendered/city/art/` (git-ignored), listed in `scripts/render/cityModels.ts`. The stations are
+our own models (`scripts/render/stationModels.ts`): eight looks, each with platforms, halls, footbridges and
+great sheds two to eight cells across. How the city uses them: [city-view.md](city-view.md).
+
+Two panes that meet at a corner are two windows, by the way they face, and a pane's narrow side is part of
+it. A building's paving lies flat: anything below the ground would cover the kerb of the street in front.
+
+`node scripts/city-app-art.ts` then puts them in `client/public/art/city/`, and the 3D models they are made
+from in `client/public/art/models/` (for the live quarter turn). Run it after drawing pictures again.
