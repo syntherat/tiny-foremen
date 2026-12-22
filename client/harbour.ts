@@ -63,7 +63,7 @@ export function drawHarbours(scene: Phaser.Scene, map: TownMap, terrain: Terrain
   return harboursOf(map).map((h, port) => drawHarbour(scene, h, terrain, flatDepth, !!map.world.modern, port === 0 ? before : undefined, port === 0 ? map : undefined));
 }
 
-function drawHarbour(
+export function drawHarbour(
   scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDepth: number, modern: boolean, before?: Set<string>, map?: TownMap,
 ): HarbourView {
   const stone = shade(STONE[terrain.biome], h.design.tone);

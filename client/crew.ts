@@ -15,7 +15,8 @@ import { BUILDER, CAST_MOVES, type MoveName } from '../shared/cast.ts';
 import { puff } from './construction.ts';
 import type { Point } from '../shared/town.ts';
 
-export type CrewJob = { x: number; y: number; task: 'chop' | 'fill' | 'lay' | 'build' };
+// `spots`: where each of them stands, for something bigger than a tile (x, y: then its middle).
+export type CrewJob = { x: number; y: number; task: 'chop' | 'fill' | 'lay' | 'build'; spots?: Point[] };
 
 const SIZE = 0.68; //        next to a worker's 1 (and a subagent's 0.8)
 const SPEED = 6; //          tiles per second, at least...
@@ -82,7 +83,7 @@ export class Crew {
       this.leaving -= dt;
       if (this.leaving <= 0) return this.destroy();
       for (const b of this.builders) b.root.setAlpha(Math.min(1, this.leaving / (LEAVE_SECONDS * 0.6)));
-    } else if (job?.x !== this.job?.x || job?.y !== this.job?.y || job?.task !== this.job?.task) {
+    } else if (job?.x !== this.job?.x || job?.y !== this.job?.y || job?.task !== this.job?.task || job?.spots?.[0]?.x !== this.job?.spots?.[0]?.x || job?.spots?.[0]?.y !== this.job?.spots?.[0]?.y) {
       this.start(job);
     }
     for (const b of this.builders) this.walk(b, dt);
@@ -120,7 +121,8 @@ export class Crew {
     const at = middle(job);
     const back = towards(at, this.cameFrom);
     this.builders.forEach((b, i) => {
-      if (job.task === 'chop' || job.task === 'build') {
+      if (job.spots) this.send(b, job.spots[i % job.spots.length]!);
+      else if (job.task === 'chop' || job.task === 'build') {
         this.send(b, { x: job.x + 0.5 + AROUND[i]!.x - 0.05, y: job.y + 0.5 + AROUND[i]!.y - 0.05 });
       } else {
         const [behind, aside] = BEHIND[i]!;

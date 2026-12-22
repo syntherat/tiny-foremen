@@ -1,0 +1,220 @@
+/* The new cities' interface (docs/interface.md): a site office's tags, job sheets and blueprints,
+   with a toy's round corners, buttons that press down and coloured storeys. */
+.city-ui { --ink: #1f1d18; --quiet: #5c584c; --yellow: #ffd23c; --edge: #c79300; --paper: #fbf8ef; --rule: #ddd6c0; --station: #1c5b97; --blue: #123a63; --pale: #c4dcf2; --focus: #2f78c4; --shade: 0 3px 0 rgb(31 29 24 / .4);
+  color: var(--ink); font: 500 15px/1.4 "Avenir Next Condensed", "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; }
+.city-ui *, .city-ui *::before, .city-ui *::after { box-sizing: border-box; }
+.city-ui :where(h1, h2, h3, p, dl, dd, ul) { margin: 0; padding: 0; }
+.city-ui ul { list-style: none; }
+.city-ui em { font-style: normal; }
+.city-ui button { font: inherit; color: inherit; cursor: pointer; }
+.city-ui [hidden] { display: none !important; }
+.city-ui svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.city-ui :is(button, .search input):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- buttons and storeys ---------- */
+.city-ui .city-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 13px; border: 0; border-radius: 9px; background: var(--yellow); box-shadow: 0 4px 0 var(--edge); color: var(--ink); font-weight: 600; white-space: nowrap; }
+.city-ui .city-button.only { width: 40px; padding: 0; }
+.city-ui .city-button:hover { background: #ffde6b; }
+.city-ui .city-button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+.city-ui .city-button[aria-pressed=true] { background: #fff; box-shadow: 0 1px 0 #b8b29d; transform: translateY(3px); }
+.city-ui kbd { font: inherit; font-size: 12px; line-height: 16px; padding: 0 5px; border: 1.5px solid currentColor; border-radius: 4px; opacity: .65; }
+.city-ui .storeys { display: flex; flex-direction: column-reverse; padding: 0 5px; border-bottom: 3px solid var(--ink); }
+.city-ui .storeys i { width: 50px; height: 17px; border: 2px dashed transparent; border-radius: 3px; }
+.city-ui .storeys .next { border-color: #a69f87; }
+.city-ui .storeys .on:nth-child(1) { background: #2d6e8e; }
+.city-ui .storeys .on:nth-child(2) { background: #4a9d5b; }
+.city-ui .storeys .on:nth-child(3) { background: #ffb62e; }
+.city-ui .storeys .on:nth-child(4) { background: #d4373b; }
+
+/* ---------- names: tags on stakes (labels.ts) ---------- */
+.city-labels, .city-agents { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.city-labels > div { position: absolute; left: 0; top: 0; visibility: hidden; display: flex; align-items: center; gap: 6px; max-width: 260px; padding: 0 8px; border-radius: 5px; background: var(--yellow); color: var(--ink); font-weight: 600; font-size: 14px; line-height: 20px; white-space: nowrap; }
+.city-labels > div::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 12px; margin-left: -1px; background: var(--ink); }
+.city-labels em { opacity: .7; }
+.city-labels .hall { background: var(--ink); color: var(--yellow); font-size: 16px; line-height: 27px; padding: 0 11px; border-radius: 7px; }
+.city-labels .yard { background: var(--paper); }
+.city-labels .station { background: var(--station); color: #fff; font-size: 15px; line-height: 24px; }
+.city-labels .station i { display: flex; gap: 3px; }
+.city-labels .station i b { width: 9px; height: 9px; border-radius: 5px; box-shadow: 0 0 0 1.5px #fff; }
+.city-labels .works { padding-left: 24px; }
+.city-labels .works::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 16px; border-radius: 5px 0 0 5px; background: repeating-linear-gradient(135deg, var(--ink) 0 5px, var(--yellow) 5px 10px); }
+.city-labels .picked { background: #fff; color: var(--ink); box-shadow: 0 0 0 3px var(--focus); }
+
+/* ---------- agents: a round counter with a letter, the name, what it's doing (agents.ts) ---------- */
+.city-agents > div { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 26px; padding-right: 10px; border-radius: 13px; background: #fff; box-shadow: 0 2px 0 rgb(31 29 24 / .45); font-size: 14px; line-height: 26px; white-space: nowrap; will-change: transform; }
+.city-agents i { width: 26px; height: 26px; margin-right: 7px; border-radius: 13px; border: 2px solid #fff; line-height: 22px; text-align: center; font-style: normal; font-weight: 700; }
+.city-agents b { font-weight: 700; }
+.city-agents p { max-width: 230px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
+.city-agents .hand { background: var(--yellow); box-shadow: 0 0 0 3px var(--ink); }
+.city-agents .failed { background: #bd2a2a; color: #fff; }
+.city-agents .faint p { color: var(--quiet); }
+
+/* ---------- the name plate and the tools ---------- */
+.city-top { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; pointer-events: none; }
+.city-top > * { pointer-events: auto; }
+.city-plate { display: flex; align-items: center; gap: 12px; max-width: 100%; min-height: 54px; padding: 6px 14px; border: 0; border-radius: 11px; background: var(--ink); box-shadow: var(--shade); text-align: left; }
+.city-ui .city-plate { color: #fff; }
+.city-plate:hover { background: #38352c; }
+.city-plate > span:nth-child(2) { min-width: 0; }
+.city-plate b, .city-plate small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.city-plate b { max-width: 260px; font-size: 20px; line-height: 24px; font-weight: 600; }
+.city-plate small { min-height: 18px; font-size: 14px; line-height: 18px; color: #d5d0c0; }
+.city-ui .crest .storeys { padding: 0; gap: 2px; border: 0; }
+.city-ui .crest .storeys i { width: 24px; height: 7px; border: 0; border-radius: 2px; }
+.city-ui .crest .storeys i:not(.on) { background: #5b5749; }
+.city-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 6px 9px; border-radius: 13px; background: var(--ink); box-shadow: var(--shade); }
+
+/* ---------- alerts, hazard striped ---------- */
+.city-alerts { position: absolute; left: 16px; bottom: 16px; width: min(384px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 9px; pointer-events: none; }
+.city-alerts article { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 12px; padding: 12px 12px 13px 28px; border-radius: 11px; background: #fff; box-shadow: var(--shade); overflow: hidden; pointer-events: auto; }
+.city-alerts article::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: #4b8b3b; }
+.city-alerts .asks::before { background: repeating-linear-gradient(135deg, var(--ink) 0 9px, var(--yellow) 9px 18px); }
+.city-alerts .failed::before { background: repeating-linear-gradient(135deg, #bd2a2a 0 9px, #fff 9px 18px); }
+.city-alerts .lamp { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px; background: #4b8b3b; color: #fff; }
+.city-alerts .failed .lamp { background: #bd2a2a; }
+.city-alerts h3 { font-size: 18px; line-height: 22px; font-weight: 600; }
+.city-alerts p { overflow-wrap: anywhere; }
+.city-alerts :is(p, time) { color: var(--quiet); }
+.city-alerts time { align-self: start; font-size: 13px; }
+.city-alerts .asks .city-button { grid-column: 2 / 4; justify-self: start; margin: 8px 0 3px; height: 34px; }
+.city-ui .city-alerts .city-button.only { position: absolute; right: 6px; bottom: 6px; width: 30px; height: 30px; background: none; box-shadow: none; }
+.city-ui .city-alerts .city-button.only:hover { background: #ece7d8; }
+.city-alerts article:not(.asks) > div { padding-right: 4px; }
+.city-alerts .more { align-self: flex-start; padding: 2px 10px; border-radius: 8px; background: var(--ink); color: #fff; }
+
+/* ---------- a building's job sheet (card.ts) ---------- */
+.city-card { position: absolute; right: 16px; top: 26px; width: 300px; max-height: calc(100% - 246px); display: flex; flex-direction: column; padding: 30px 18px 18px; border-radius: 12px; background: var(--paper); box-shadow: var(--shade); overflow: visible; }
+.city-card::before { content: ""; position: absolute; left: 50%; top: -9px; width: 104px; height: 26px; margin-left: -52px; border-radius: 8px; background: #8b9198; box-shadow: inset 0 -7px 0 #6d737a; }
+.city-card header { padding-right: 30px; }
+.city-card header p { color: var(--quiet); overflow-wrap: anywhere; }
+.city-card h2 { font-size: 25px; line-height: 29px; font-weight: 600; overflow-wrap: anywhere; }
+.city-ui .city-card > .only { position: absolute; right: 10px; top: 22px; width: 32px; height: 32px; background: none; box-shadow: none; }
+.city-ui .city-card > .only:hover { background: #ece7d8; }
+.city-card .grow { display: flex; align-items: flex-end; gap: 16px; margin: 14px 0 16px; }
+.city-card .grow > div:last-child { flex: 1; min-width: 0; }
+.city-card .grow b { font-size: 17px; font-weight: 600; }
+.city-card .grow p { color: var(--quiet); }
+.city-card .meter { height: 9px; margin-top: 6px; border-radius: 5px; background: #ddd6c0; overflow: hidden; }
+.city-card .meter i { display: block; height: 100%; border-radius: 5px; background: #ef6c1a; }
+.city-card dl { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.city-card dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-top: 1.5px solid var(--rule); }
+.city-card dt { color: var(--quiet); }
+.city-card dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.city-card .chip { display: inline-block; width: 20px; height: 9px; margin-right: 8px; border-radius: 3px; vertical-align: 1px; }
+.city-card h3 { padding-top: 8px; border-top: 1.5px solid var(--rule); font-size: 15px; font-weight: 600; }
+.city-card ul { flex: 0 1 auto; min-height: 44px; max-height: 160px; overflow: auto; overflow-wrap: anywhere; color: var(--quiet); }
+.city-card > .city-button:not(.only) { flex: none; margin-top: 14px; }
+
+/* ---------- the small map ---------- */
+.city-mini { position: absolute; right: 16px; bottom: 16px; width: 272px; height: 172px; border: 4px solid var(--ink); border-radius: 13px; background: var(--blue); box-shadow: var(--shade); overflow: hidden; }
+.city-mini canvas { position: absolute; left: 0; top: 0; width: 264px; height: 164px; }
+.city-mini canvas + canvas { cursor: crosshair; touch-action: none; }
+.city-ui .city-mini .city-button { height: 32px; }
+.city-ui .city-mini .only { width: 32px; }
+.city-mini > .city-button { position: absolute; left: 7px; bottom: 10px; }
+.city-mini .zoom { position: absolute; right: 7px; bottom: 10px; display: flex; gap: 5px; }
+
+/* ---------- the sheets over the city: the map (mapSheet.ts) and the drawer (drawer.ts) ---------- */
+.city-sheet { position: fixed; inset: 0; z-index: 5; color: #fff; }
+.city-sheet.blueprint { background: var(--blue); overflow: hidden; }
+.blueprint > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.blueprint header { position: absolute; left: 32px; top: 22px; max-width: calc(50vw - 230px); pointer-events: none; }
+.city-sheet h1 { font-size: 36px; line-height: 40px; font-weight: 600; }
+.blueprint header p { font-size: 17px; color: var(--pale); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.city-sheet > .city-button { position: absolute; right: 24px; top: 24px; }
+.city-ui .finder { position: absolute; left: 50%; top: 24px; width: 380px; margin-left: -190px; z-index: 2; }
+.city-ui .search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border: 2px solid #fff; border-radius: 11px; background: var(--blue); }
+.city-ui .search:focus-within { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.city-ui .search input { flex: 1; min-width: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; outline: 0 !important; -webkit-appearance: none; }
+.city-ui .search input::placeholder { color: var(--pale); opacity: 1; }
+.city-ui .search input::-webkit-search-cancel-button { display: none; }
+.found { margin-top: 8px !important; padding: 6px !important; border-radius: 11px; background: var(--paper); color: var(--ink); box-shadow: var(--shade); }
+.found li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+.found li.none { cursor: default; color: var(--quiet); }
+.found b { flex: none; max-width: 55%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found span { flex: 1; min-width: 0; color: var(--quiet); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+.found li[aria-selected=true] { background: var(--yellow); }
+.found li[aria-selected=true] span { color: var(--ink); }
+.blueprint .names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.blueprint .names > span { position: absolute; display: grid; place-items: center; font-weight: 600; white-space: nowrap; text-shadow: 0 0 3px var(--blue), 0 0 3px var(--blue), 0 0 3px var(--blue); }
+.blueprint .names > .main { border-radius: 6px; background: var(--yellow); color: var(--ink); text-shadow: none; }
+.blueprint .names > .faint { color: var(--pale); }
+.blueprint .names > .folder { color: var(--yellow); }
+.blueprint .who { position: absolute; left: -13px; top: -13px; display: flex; align-items: center; height: 26px; padding: 0 9px 0 0; border: 0; border-radius: 13px; background: #fff; color: var(--ink); box-shadow: 0 2px 0 rgb(0 0 0 / .45); pointer-events: auto; font-size: 14px; }
+.blueprint .who i { width: 26px; height: 26px; margin-right: 6px; border: 2px solid #fff; border-radius: 13px; line-height: 22px; font-style: normal; font-weight: 700; text-align: center; }
+.blueprint .who.hand { background: var(--yellow); box-shadow: 0 0 0 3px var(--ink); z-index: 1; }
+.blueprint .tip { position: absolute; left: 0; top: 0; max-width: 340px; padding: 2px 9px; border-radius: 6px; background: var(--paper); color: var(--ink); font-weight: 600; pointer-events: none; overflow-wrap: anywhere; }
+.blueprint footer { position: absolute; left: 24px; right: 24px; bottom: 22px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; padding: 10px 14px; border: 2px solid #fff; border-radius: 11px; background: var(--blue); }
+.blueprint .lines { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.blueprint .lines li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.blueprint .lines i { width: 24px; height: 10px; border-radius: 3px; outline: 1.5px solid #fff; }
+.blueprint .lines em { color: var(--pale); }
+.blueprint .chips { display: flex; gap: 6px; }
+.city-ui .chip-button { height: 32px; padding: 0 11px; border: 1.5px solid #fff; border-radius: 8px; background: none; }
+.city-ui .chip-button:hover { background: #1d4d80; }
+.city-ui .chip-button[aria-pressed=true] { background: #fff; color: var(--ink); font-weight: 600; }
+.city-sheet.drawer { padding: 24px 40px 40px; background: #6e4b30; overflow: auto; }
+.drawer header { padding-right: 130px; margin-bottom: 22px; }
+.drawer header p { font-size: 17px; color: #f0dfcc; }
+.drawer .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 26px 30px; max-width: 1360px; margin: 0 auto; }
+.city-ui .plan { position: relative; display: block; min-width: 0; max-width: 680px; padding: 0; border: 8px solid #f4f1e6; border-radius: 12px; background: var(--blue); color: #fff; text-align: left; box-shadow: 0 6px 0 rgb(30 15 5 / .45); overflow: hidden; }
+.city-ui .plan canvas { display: block; width: 100%; aspect-ratio: 640 / 330; }
+.city-ui .plan:hover { border-color: #fff; transform: translateY(-3px); box-shadow: 0 9px 0 rgb(30 15 5 / .45); }
+.city-ui .plan:active { transform: translateY(3px); box-shadow: 0 3px 0 rgb(30 15 5 / .45); }
+.city-ui .plan.here { border-color: var(--yellow); }
+.plan .block { position: absolute; right: 0; bottom: 0; max-width: 100%; border: solid #fff; border-width: 2px 0 0 2px; border-radius: 9px 0 0; background: var(--blue); }
+.plan b { display: block; padding: 5px 14px; border-bottom: 1.5px solid #6f9cc6; font-size: 21px; line-height: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan .facts { display: flex; min-height: 30px; }
+.plan small { padding: 4px 14px; font-size: 15px; line-height: 22px; white-space: nowrap; }
+.plan small + small { border-left: 1.5px solid #6f9cc6; }
+.plan .needs { background: var(--yellow); color: var(--ink); font-weight: 600; }
+
+/* Projects not started yet: folders in the drawer. */
+.drawer h2 { max-width: 1360px; margin: 34px auto 0; font-size: 26px; line-height: 32px; font-weight: 600; }
+.drawer h2 + p { max-width: 1360px; margin: 0 auto 14px; font-size: 16px; color: #f0dfcc; }
+.drawer .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; max-width: 1360px; margin: 0 auto; }
+.city-ui .folder { min-width: 0; padding: 10px 14px 12px; border: 0; border-radius: 4px 11px 11px; background: #e9cf96; color: var(--ink); text-align: left; box-shadow: 0 4px 0 rgb(30 15 5 / .45); }
+.city-ui .folder:hover { background: #f5deab; }
+.city-ui .folder:active { transform: translateY(3px); box-shadow: 0 1px 0 rgb(30 15 5 / .45); }
+.folder b, .folder small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder b { font-size: 18px; font-weight: 600; }
+.folder small { color: #5a4526; }
+.city-ui .city-plate .needs { color: var(--yellow); font-weight: 600; }
+
+/* ---------- what lies over what ---------- */
+.city-labels { z-index: 1; }
+.city-agents { z-index: 2; }
+.city-ui :is(.city-top, .city-alerts, .city-mini, .city-card) { z-index: 3; }
+
+/* ---------- smaller windows ---------- */
+@media (max-width: 1500px) { .city-tools kbd { display: none; } }
+@media (max-width: 1380px) { .city-card { top: 96px; max-height: calc(100% - 316px); } }
+@media (max-width: 1000px) { .city-ui .city-tools .city-button { width: 40px; padding: 0; } .city-tools .city-button > span { display: none; } }
+@media (max-width: 900px) {
+  .blueprint header { left: 16px; top: 12px; max-width: calc(100vw - 180px); }
+  .blueprint header h1 { font-size: 26px; line-height: 30px; }
+  .city-sheet > .city-button { right: 14px; top: 14px; }
+  .city-ui .finder { left: 16px; right: 16px; top: 72px; width: auto; margin: 0; }
+  .blueprint footer { left: 12px; right: 12px; bottom: 12px; }
+  .city-sheet.drawer { padding: 16px 16px 30px; }
+  .blueprint .who { padding: 0; }
+  .blueprint .who:not(.hand) b { display: none; }
+  .blueprint .who:not(.hand) i { margin: 0; }
+  .blueprint .who.hand { padding-right: 9px; }
+}
+@media (max-width: 720px) {
+  .city-top { left: 10px; right: 10px; top: 10px; gap: 8px; }
+  .city-mini { right: 10px; bottom: 10px; width: 184px; height: 52px; }
+  .city-mini kbd { display: none; }
+  .city-mini canvas { display: none; }
+  .city-alerts { left: 10px; bottom: 74px; width: calc(100vw - 20px); }
+  .city-alerts article:nth-of-type(n+2) { display: none; }
+  .city-card { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; max-height: 46%; }
+  .city-ui .city-card { z-index: 4; }
+}
+@media (max-height: 620px) and (min-width: 721px) { .city-card { right: 304px; max-height: calc(100% - 112px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .city-ui :is(.city-button, .plan, .city-plate) { transition: transform .1s, box-shadow .1s, background-color .1s, border-color .1s; }
+  .city-alerts article { animation: city-alert .22s ease-out; }
+  @keyframes city-alert { from { transform: translateY(14px); opacity: 0; } }
+}

@@ -1,0 +1,154 @@
+// The map over the whole window: find a folder, a station or an agent, and click to go there.
+import type { CityScene } from '../scene.ts';
+import { CityMap, DISTRICTS, middle, Names, type Layers } from './map.ts';
+import { button, count, el, icon, inkOn, type Icon } from './parts.ts';
+import { search, type Found } from './search.ts';
+
+const MARGIN = { left: 40, right: 40, top: 104, bottom: 104 }, SMALL = { left: 14, right: 14, top: 124, bottom: 150 };
+const KIND: Record<Found['kind'], Icon> = { agent: 'follow', station: 'rail', folder: 'folder' };
+const layers: Layers & { agents: boolean } = { railway: true, folders: true, agents: true, districts: false }; // as the user left them, until the page goes
+
+export class MapSheet {
+  readonly root = el('section', 'city-sheet blueprint');
+  private readonly canvas = el('canvas');
+  private readonly names = el('div', 'names');
+  private readonly people = el('div', 'names');
+  private readonly tip = el('div', 'tip');
+  private readonly legend = el('ul', 'lines');
+  private readonly field = el('input');
+  private readonly found = el('ul', 'found');
+  private readonly scene: CityScene;
+  private readonly leave: () => void;
+  private map!: CityMap;
+  private hits: Found[] = [];
+  private chosen = 0;
+
+  constructor(scene: CityScene, leave: () => void) {
+    this.scene = scene; this.leave = leave;
+    this.root.setAttribute('aria-label', 'Map');
+    this.field.type = 'search'; this.field.placeholder = 'Find a folder, station or agent';
+    this.field.setAttribute('aria-label', this.field.placeholder);
+    this.field.setAttribute('role', 'combobox'); this.field.setAttribute('aria-expanded', 'false'); this.field.setAttribute('aria-controls', 'city-found');
+    this.found.id = 'city-found'; this.found.setAttribute('role', 'listbox'); this.found.hidden = true;
+    this.tip.hidden = true;
+    const chips = el('div', 'chips', ...(['railway', 'folders', 'agents', 'districts'] as const).map(k => {
+      const b = el('button', 'chip-button', k[0]!.toUpperCase() + k.slice(1));
+      b.type = 'button'; b.setAttribute('aria-pressed', String(layers[k]));
+      b.onclick = () => { layers[k] = !layers[k]; b.setAttribute('aria-pressed', String(layers[k])); this.draw(); };
+      return b;
+    }));
+    this.root.append(this.canvas, this.names, this.people, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name)),
+      el('div', 'finder', el('label', 'search', icon('find'), this.field, el('kbd', '', '/')), this.found), button('close', 'Back to the city', 'M', leave, false), el('footer', '', this.legend, chips));
+    this.field.oninput = () => this.look();
+    this.field.onkeydown = e => this.key(e);
+    this.canvas.onpointermove = e => this.point(e);
+    this.canvas.onpointerleave = () => { this.tip.hidden = true; };
+    this.canvas.onclick = e => this.go(e);
+  }
+
+  focus(): void { this.field.focus(); }
+
+  draw(): void {
+    const { clientWidth: w, clientHeight: h } = this.root, view = this.scene.city, small = w < 900;
+    this.map = new CityMap(view, this.scene.facing);
+    this.map.paint(this.canvas, w, h, small ? SMALL : MARGIN, layers, small ? 3 : 4.4);
+    const open = (view.routes ?? []).filter(r => r.stops);
+    this.legend.replaceChildren(...layers.districts
+      ? [...new Set(view.zones)].sort((a, b) => Object.keys(DISTRICTS).indexOf(a) - Object.keys(DISTRICTS).indexOf(b)).map(z => { const i = el('i'); i.style.background = DISTRICTS[z][1]; return el('li', '', i, DISTRICTS[z][0]); })
+      : open.map(r => { const i = el('i'), li = el('li', '', i, r.name, el('em', '', String(r.stops))); i.style.background = r.colour; li.title = count(r.stops, 'stop'); return li; }));
+    const tracks = layers.railway ? view.lines.flatMap(l => l.curve.filter((_, k) => k % 6 === 0).map(p => this.map.at({ x: p.x * 3, y: p.y * 3 }))) : [], names = new Names(tracks, w), out: HTMLElement[] = [];
+    const size = document.createElement('canvas').getContext('2d')!, family = getComputedStyle(this.root).fontFamily;
+    const say = (text: string, p: { x: number; y: number }, look: string, px: number, off: number, must: boolean) => {
+      size.font = `600 ${px}px ${family}`;
+      const wide = Math.ceil(size.measureText(text).width) + 12, high = Math.round(px * 1.5), at = names.put(p, wide, high, off, must);
+      if (!at) return;
+      const tag = el('span', look, text);
+      tag.style.cssText = `left:${at.x}px;top:${at.y}px;width:${wide}px;height:${high}px;font-size:${px}px`;
+      out.push(tag);
+    };
+    if (layers.railway) {
+      const spots = view.stations.map(s => ({ s, p: this.map.at(middle(s.rect)) }));
+      for (const { p } of spots) names.block(p.x - 5, p.y - 5, 10, 10);
+      // Named ones before those with a number.
+      for (const { s, p } of spots.sort((a, b) => Number(/\d$/.test(a.s.name)) - Number(/\d$/.test(b.s.name)))) if (!small || !/\d$/.test(s.name)) {
+        const main = s.name === 'Central';
+        say(s.name, p, main ? 'main' : /\d$/.test(s.name) ? 'faint' : '', main ? 18 : /\d$/.test(s.name) ? 12 : 15, main ? 12 : 8, !/\d$/.test(s.name));
+      }
+    }
+    // The folders worked on the most, as far as there is room.
+    if (layers.folders) for (const s of view.sites.filter(s => s.folders).sort((a, b) => b.folders![0]!.edits - a.folders![0]!.edits).slice(0, small ? 6 : 24)) {
+      const f = s.folders![0]!;
+      say(f.path.split('/').pop() || view.name, this.map.at(middle(s.rect)), 'folder', 12, 5, false);
+    }
+    this.names.replaceChildren(...out);
+    this.tick();
+  }
+
+  // Everybody where they are now.
+  tick(): void {
+    const all = layers.agents ? this.scene.people() : [];
+    while (this.people.childElementCount > all.length) this.people.lastElementChild!.remove();
+    all.forEach((a, i) => {
+      const p = this.map.at(a.at), tag = this.people.children[i] as HTMLElement ?? this.people.appendChild(el('button', 'who', el('i'), el('b')));
+      tag.className = 'who ' + a.tone;
+      tag.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+      const dot = tag.firstElementChild as HTMLElement;
+      dot.style.background = a.colour; dot.style.color = inkOn(a.colour);
+      if (tag.dataset.key !== a.key) { tag.dataset.key = a.key; dot.textContent = a.name[0]!; tag.lastElementChild!.textContent = a.name; }
+      tag.title = a.text ? `${a.name}: ${a.text}` : a.name;
+      tag.onclick = () => { this.leave(); this.scene.goTo({ agent: a.key }); };
+    });
+  }
+
+  private point(e: PointerEvent): void {
+    const s = this.map.site(this.map.tile(e.offsetX, e.offsetY)), stop = this.stop(e.offsetX, e.offsetY), text = stop ? stop.name : s ? s.folders?.[0] ? s.folders[0].path || this.scene.city.name : s.name : '';
+    this.tip.hidden = !text;
+    this.canvas.style.cursor = text ? 'pointer' : '';
+    if (!text) return;
+    this.tip.textContent = text;
+    this.tip.style.transform = `translate(${Math.min(e.offsetX + 14, this.root.clientWidth - this.tip.offsetWidth - 8)}px, ${e.offsetY + 16}px)`;
+  }
+  private stop(x: number, y: number) {
+    if (!layers.railway) return undefined;
+    return this.scene.city.stations.map((s, n) => { const p = this.map.at(middle(s.rect)); return { n, name: s.name, far: Math.hypot(p.x - x, p.y - y) }; }).filter(s => s.far < 10).sort((a, b) => a.far - b.far)[0];
+  }
+  private go(e: MouseEvent): void {
+    const tile = this.map.tile(e.offsetX, e.offsetY), stop = this.stop(e.offsetX, e.offsetY), site = this.map.site(tile);
+    const cell = Math.floor(tile.y / 3) * this.scene.city.cols + Math.floor(tile.x / 3);
+    if (!stop && !site && !(this.scene.city.isle[cell]! >= 0)) return; // the sea
+    this.leave();
+    this.scene.goTo(stop ? { station: stop.n } : site ? { site: site.id } : { at: tile });
+  }
+
+  // ---------- finding ----------
+
+  private look(): void {
+    this.hits = search(this.scene.city, this.scene.people(), this.field.value);
+    this.chosen = 0;
+    this.found.hidden = !this.field.value.trim();
+    this.field.setAttribute('aria-expanded', String(!this.found.hidden));
+    this.found.replaceChildren(...this.hits.length ? this.hits.map((f, i) => {
+      const li = el('li', '', icon(KIND[f.kind]), el('b', '', f.text), el('span', '', f.detail));
+      li.id = 'city-found-' + i; li.setAttribute('role', 'option');
+      li.onpointerdown = e => { e.preventDefault(); this.take(f); };
+      li.onpointermove = () => { if (this.chosen !== i) { this.chosen = i; this.mark(); } };
+      return li;
+    }) : [el('li', 'none', 'Nothing by that name. Try part of a folder.')]);
+    this.mark();
+  }
+  private mark(): void {
+    [...this.found.children].forEach((li, i) => li.setAttribute('aria-selected', String(!!this.hits.length && i === this.chosen)));
+    if (this.hits.length) this.field.setAttribute('aria-activedescendant', 'city-found-' + this.chosen); else this.field.removeAttribute('aria-activedescendant');
+  }
+  private key(e: KeyboardEvent): void {
+    e.stopPropagation(); // the letters are for the search, not the city
+    if (e.key === 'Escape') { if (this.field.value) { this.field.value = ''; this.look(); } else this.leave(); return; }
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0, n = this.hits.length;
+    if (step && n) { e.preventDefault(); this.chosen = (this.chosen + step + n) % n; this.mark(); }
+    if (e.key === 'Enter' && this.hits[this.chosen]) this.take(this.hits[this.chosen]!);
+  }
+  private take(f: Found): void {
+    this.leave();
+    this.scene.goTo(f.agent ? { agent: f.agent } : f.site ? { site: f.site } : { station: f.station! });
+  }
+}

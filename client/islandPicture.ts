@@ -6,7 +6,7 @@ import { noise } from '../shared/noise.ts';
 import { COAST_WOBBLE, biomeOf, seedOf, terrainOf, type Terrain } from '../shared/terrain.ts';
 import { yardsOf, type Rect, type TownMap } from '../shared/town.ts';
 import { roofColorOf } from './buildings.ts';
-import { paintGround, type GroundPicture } from './ground.ts';
+import { paintGround, type GroundPicture } from './groundPainter.ts';
 import { iso, shade } from './iso.ts';
 import { drawWay, TOWN_COLORS } from './minimap.ts';
 import { PALETTES } from './palette.ts';

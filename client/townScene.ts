@@ -57,13 +57,14 @@ import { api, showProjects } from './projects.ts';
 import type { Bell } from './bell.ts';
 import { StuckWatch } from '../shared/stuck.ts';
 import { WEATHER_ICON, weatherOf, weatherTint, WEATHER_MEMORY, type Weather } from '../shared/weather.ts';
+import { ACTIVITY, askLabel, DIFF_COLORS, HELPER_COLORS, HELPER_TYPE_COLORS, labelFor, LEAD_COLORS } from './agentLooks.ts';
 import { WeatherView } from './weather.ts';
 import { ruinsBetween } from '../shared/ruins.ts';
 import { Ruins } from './ruins.ts';
 import type { DiffStat } from '../shared/diff.ts';
 import type { ReplayJump, ReplayStatus } from '../shared/replay.ts';
 import type { WorldEvent } from '../shared/events.ts';
-import { progressOf, type Todo } from '../shared/plan.ts';
+import type { Todo } from '../shared/plan.ts';
 import { cellOf, cellMiddle, planOf } from '../shared/masterPlan.ts';
 import { deckOf, doorstepOf, lotOf, structureStep, yardGate, yardsOf, type Building, type Desk, type Point, type ProjectInfo, type Rect, type TownMap, type YardKind } from '../shared/town.ts';
 
@@ -96,7 +97,6 @@ const WORK_PUFFS: Partial<Record<Activity, { color: number; size: number }>> = {
 };
 const WINDOW_LIGHT = 0xffd27a;
 const RESULT_COLORS = { pass: 0x4cd964, fail: 0xff3b30 };
-const DIFF_COLORS = { added: '#7dff8a', removed: '#ff8a80' };
 
 const SKIP_EVERY_MS = 100;
 const SKIP_MARGIN = 120; // pixels past the screen's edge still drawn: tall things, and quick pans
@@ -105,22 +105,6 @@ const BACK_WALL = /_[NW]$/; // wall pieces facing away from you
 const FIT_MARGIN = 6; // tiles of wild land round the town when it's fitted to the screen
 
 const MAX_ZOOM = 6;
-
-const ACTIVITY: Partial<Record<WorldEvent['kind'], Activity>> = {
-  read: 'reading',
-  edit: 'editing',
-  test: 'testing',
-  build: 'tending',
-  install: 'docking',
-  research: 'docking',
-  plan: 'planting',
-  run: 'running',
-};
-const LEAD_COLORS = [0xe0533d, 0x3a86ff, 0xf4a261, 0x8ac926]; // one per session
-// Helpers: a colour per type, so you can tell an Explore from a Plan at a glance;
-// any other type gets one of the spare colours.
-const HELPER_TYPE_COLORS: Record<string, number> = { Explore: 0x2a9d8f, Plan: 0x7b4fd6, 'general-purpose': 0xffbe0b };
-const HELPER_COLORS = [0xff70a6, 0x6a994e, 0x48cae4, 0xb5838d];
 
 export class TownScene extends Phaser.Scene {
   private map: TownMap;
@@ -1954,34 +1938,6 @@ function outline(g: Phaser.GameObjects.Graphics, corners: { x: number; y: number
   g.beginPath().moveTo(corners[0]!.x, corners[0]!.y);
   for (const c of corners.slice(1)) g.lineTo(c.x, c.y);
   g.closePath().strokePath();
-}
-
-// What the worker's bubble says.
-function labelFor(event: WorldEvent): string {
-  if (event.kind === 'plan') {
-    const todos = event.todos ?? [];
-    const now = todos.find((t) => t.status === 'in_progress');
-    const { done, total } = progressOf(todos);
-    const text = now ? now.text : `plan: ${done} of ${total} done`;
-    return text.length > 40 ? `${text.slice(0, 39)}…` : text;
-  }
-  if (['test', 'build', 'install', 'run', 'research'].includes(event.kind)) {
-    const command = (event.command ?? 'command').replace(/\s+/g, ' '); // one line, even for a heredoc
-    return command.length > 40 ? `${command.slice(0, 39)}…` : command;
-  }
-  if (!event.file) return '(outside project)';
-  return event.file.split('/').pop()!;
-}
-
-// What a raised hand's bubble says: the tool, and what it acts on.
-function askLabel(event: WorldEvent): string {
-  const tool = event.tool ?? 'a tool';
-  if (event.command) {
-    const command = event.command.replace(/\s+/g, ' ');
-    return `${tool} ${command.length > 30 ? command.slice(0, 29) + '…' : command}`;
-  }
-  if (event.file) return `${tool} ${event.file.split('/').pop()}`;
-  return tool;
 }
 
 // How each yard looks and what it's for.

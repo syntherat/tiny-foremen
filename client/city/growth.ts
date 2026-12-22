@@ -1,0 +1,101 @@
+// What the city has just earned, going up for you to watch. The server has already saved it: this
+// only works out what is new since the last picture and how far along each piece is, so another
+// tab, a reload or an idle page never builds anything.
+import { isHouse, pieceKey, type StationPiece } from '../../shared/city/stations.ts';
+import type { Scenery } from '../../shared/city/scenery.ts';
+import { sameCrossing, seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
+import type { CityView, ViewSite } from '../../shared/city/view.ts';
+import { crossingKey } from '../../shared/modernBridges.ts';
+
+export type Work = {
+  id: string; // a site's; or 'streets', 'harbour', 'bridge:' + its key, a sea bridge's 'sea:' key
+  kind: 'new' | 'upgrade';
+  start: number; seconds: number; // on the scene's clock, in ms
+  was?: ViewSite; //  an upgrade: how it looked
+  cells?: number[]; // streets: the cells, in the order they're laid
+  station?: { was?: StationPiece | undefined }; // a station's house or part of its great roof, and what was there
+  span?: { now: SeaBridge; was?: SeaBridge | undefined }; // a railway bridge over the sea, and the one it takes the place of
+  old?: Scenery; //   streets and harbour: as they were
+};
+
+const NEW = 18, UPGRADE = 11, HARBOUR = 18; // seconds
+const GAP = 1500, AT_ONCE = 8, MOST = 40, MOST_CELLS = 150;
+const HOUSES = 20; // stations with a crew at a time: when a line opens the rest just stand
+const ORDER = ['folder', 'annex', 'structure', 'yard', 'depot', 'parking', 'support']; // what agents earned first
+
+export class Growth {
+  readonly works = new Map<string, Work>();
+
+  // A new view of the city: what of it is to be built?
+  add(before: CityView, after: CityView, old: Scenery, now: Scenery, time: number): void {
+    const had = new Map(before.sites.map(s => [s.id, s])), list: Work[] = [], here = new Set(after.sites.map(s => s.id));
+    for (const id of this.works.keys()) if (had.has(id) && !here.has(id)) this.works.delete(id);
+    for (const s of after.sites) {
+      const was = had.get(s.id);
+      if (this.works.has(s.id)) continue;
+      if (!was) list.push({ id: s.id, kind: 'new', start: 0, seconds: NEW });
+      else if (was.design !== s.design || was.level < s.level || JSON.stringify(was.rect) !== JSON.stringify(s.rect)) list.push({ id: s.id, kind: 'upgrade', start: 0, seconds: UPGRADE, was });
+    }
+    const uses = new Map(after.sites.map(s => [s.id, ORDER.indexOf(s.use)])), earned = (w: Work) => uses.get(w.id)! + (w.kind === 'upgrade' ? -0.5 : 0);
+    list.sort((a, b) => earned(a) - earned(b));
+
+    // Stations: a crew for each house that changes, and for the great roof.
+    const stood = new Map(old.stations.map(p => [pieceKey(p), p])), houses = now.stations.filter(p => isHouse(p.id) || /-(shed\d|wing$)/.test(p.id)).map(p => ({ p, id: pieceKey(p), was: stood.get(pieceKey(p)) }));
+    for (const id of this.works.keys()) if (this.works.get(id)!.station && !now.stations.some(p => pieceKey(p) === id)) this.works.delete(id);
+    for (const { id, was } of houses.filter(h => h.was?.id !== h.p.id && !this.works.has(h.id)).slice(0, HOUSES)) this.works.set(id, { id, kind: was ? 'upgrade' : 'new', start: time + 1500, seconds: was ? UPGRADE : NEW, station: { was } });
+
+    const cells = newCells(before.cols, old, now);
+    if (cells.length && cells.length <= MOST_CELLS && !this.works.has('streets')) this.works.set('streets', { id: 'streets', kind: 'upgrade', start: time, seconds: Math.min(14, 2 + cells.length * 0.35), cells, old });
+    if (after.harbour && after.harbour.level !== before.harbour?.level) this.works.set('harbour', { id: 'harbour', kind: old.harbour ? 'upgrade' : 'new', start: time, seconds: HARBOUR, old });
+    const crossed = new Set(old.bridges.map(crossingKey));
+    for (const b of now.bridges) if (b.link && !crossed.has(crossingKey(b))) this.works.set('bridge:' + crossingKey(b), { id: 'bridge:' + crossingKey(b), kind: 'new', start: time, seconds: HARBOUR });
+
+    // The railway's sea bridges: a new kind, or wider for a second track. A line's first is there with its track.
+    const spans = now.seaBridges.map(b => ({ id: seaBridgeKey(b), now: b, was: old.seaBridges.find(o => sameCrossing(o, b)) }));
+    for (const id of this.works.keys()) if (id.startsWith('sea:') && !spans.some(s => s.id === id)) this.works.delete(id);
+    for (const { id, ...span } of spans) if (span.was && looks(span.was) !== looks(span.now) && !this.works.has(id)) this.works.set(id, { id, kind: 'upgrade', start: time + 1500, seconds: HARBOUR, span });
+
+    // A few at a time, one after another; far more than that is a new city, not growth: it just stands.
+    const free = [...this.works.values()].filter(w => had.has(w.id) || here.has(w.id)).map(w => w.start + w.seconds * 1000).sort((a, b) => a - b);
+    let last = time + (this.works.has('streets') ? 1500 : 0);
+    for (const w of list.slice(0, MOST)) {
+      const slot = free.length < AT_ONCE ? last : Math.max(last, free.splice(0, 1)[0]!);
+      w.start = slot;
+      last = slot + GAP;
+      free.push(w.start + w.seconds * 1000);
+      free.sort((a, b) => a - b);
+      this.works.set(w.id, w);
+    }
+  }
+
+  // 0 before its turn, 1 once it stands.
+  progress(w: Work, time: number): number { return Math.max(0, Math.min(1, (time - w.start) / 1000 / w.seconds)); }
+
+  // Those that are finished, once each.
+  finished(time: number): Work[] {
+    const done = [...this.works.values()].filter(w => this.progress(w, time) >= 1);
+    for (const w of done) this.works.delete(w.id);
+    return done;
+  }
+}
+
+const looks = (b: SeaBridge) => JSON.stringify([b.kind, b.form, b.tracks.map(t => t.double)]);
+
+// Street cells that are new or look different, each next to one before it where it can be.
+function newCells(cols: number, old: Scenery, now: Scenery): number[] {
+  const look = (s: Scenery) => new Map(s.streets.map(q => [q.cy * cols + q.cx, q.piece.id + q.piece.turn + (q.upgrade?.kind ?? '')]));
+  const a = look(old), left = new Set([...look(now)].filter(([i, l]) => a.get(i) !== l).map(([i]) => i)), out: number[] = [];
+  while (left.size) {
+    const edge = [...left].find(i => [i - 1, i + 1, i - cols, i + cols].some(q => a.has(q) && !left.has(q))) ?? [...left][0]!;
+    const line = [edge];
+    left.delete(edge);
+    for (const i of line) { out.push(i); for (const q of [i - 1, i + 1, i - cols, i + cols]) if (left.delete(q)) line.push(q); }
+  }
+  return out;
+}
+
+// Does this change what the city looks like? Edits and files alone don't.
+export function looksOf(v: CityView): string {
+  const { sites, streets, levels, bridges, ferries, harbour, townLevel } = v;
+  return JSON.stringify([sites.map(({ id, design, rect, front, level }) => [id, design, rect, front, level]), streets, levels, bridges, ferries.length, harbour, townLevel]);
+}

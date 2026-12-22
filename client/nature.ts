@@ -325,13 +325,19 @@ export function placeNature(
 export function placeWild(
   scene: Phaser.Scene, wild: { x: number; y: number; kind: WildKind; variant: number }, biome: Biome, depth: number, lift = 0,
 ): Phaser.GameObjects.Image {
-  const pool = poolOf(wild.kind, biome);
-  const index = wild.variant % pool.length;
-  const image = placeNature(scene, wildFrame(wild.kind, index), wild.x, wild.y, depth, lift);
-  const size = 0.9 + 0.2 * noise(wild.x, wild.y, 71);
-  const mirrored = MIRRORED.includes(wild.kind) && noise(wild.x, wild.y, 72) < 0.5;
+  const { frame, scale, tall } = wildLook(wild, biome);
+  const image = placeNature(scene, frame, wild.x, wild.y, depth, lift);
   // Mirroring with setFlipX keeps the origin where it is on the picture, not on
   // the plant, so a lopsided one would step sideways: turn the scale over instead.
-  const scale = (pool[index]!.tall / image.frame.height) * size;
-  return image.setScale(mirrored ? -scale : scale, scale);
+  return image.setScale((scale * tall) / image.frame.height, Math.abs(scale * tall) / image.frame.height);
 }
+
+// Its picture, how tall it stands, and its own size (below 0: mirrored).
+export function wildLook(wild: { x: number; y: number; kind: WildKind; variant: number }, biome: Biome): { frame: string; scale: number; tall: number } {
+  const pool = poolOf(wild.kind, biome), index = wild.variant % pool.length;
+  const size = 0.9 + 0.2 * noise(wild.x, wild.y, 71);
+  const mirrored = MIRRORED.includes(wild.kind) && noise(wild.x, wild.y, 72) < 0.5;
+  return { frame: wildFrame(wild.kind, index), scale: mirrored ? -size : size, tall: pool[index]!.tall };
+}
+
+export const NATURE_ATLAS = ATLAS;

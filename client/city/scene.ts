@@ -1,0 +1,647 @@
+// A new city on screen (docs/city-view.md). Drag to move, wheel to zoom, Q and E to turn, F to
+// see it all, click a building for what it is, V to see the streets behind tall ones, W (or a click)
+// to follow an agent. tell() is an event of the agents'; setView() is the city after it grew. Each side is drawn from its own pictures (side.ts); while the view turns, the same
+// city is drawn live from its 3D models (turn.ts), then the next side's pictures take over.
+import * as Phaser from 'phaser';
+import { CELL } from '../../shared/city/planGrid.ts';
+import { cuttings } from '../../shared/city/cuttings.ts';
+import { pieceIds, sceneryOf } from '../../shared/city/scenery.ts';
+import { isHouse, pieceKey } from '../../shared/city/stations.ts';
+import type { CityView } from '../../shared/city/view.ts';
+import type { Rect } from '../../shared/town.ts';
+import { Terrain } from '../../shared/terrain.ts';
+import { iso, tileAt } from '../iso.ts';
+import { lightAt, mixColor, type Light, type LightMode } from '../../shared/daylight.ts';
+import { Card, detailsOf, type Details } from './card.ts';
+import { Labels, type Label } from './labels.ts';
+import { through, Windows } from './night.ts';
+import { NATURE_ATLAS, prepareNature, wildLook } from '../nature.ts';
+import { PALETTES } from '../palette.ts';
+import { loadPieces } from './art.ts';
+import { Flats } from './flats.ts';
+import { Pictures, type Art } from './pictures.ts';
+import { COARSEST, Side, standingOf, tilesOf, type World } from './side.ts';
+import { Structures } from './structures.ts';
+import { Agents, colourOf } from './agents.ts';
+import { nameOf } from './ui/alertBook.ts';
+import type { Agent } from './agent.ts';
+import { Growth, looksOf, type Work } from './growth.ts';
+import { Crew } from '../crew.ts';
+import { puff } from '../construction.ts';
+import { makePeopleAnimations } from '../people.ts';
+import type { WorldEvent } from '../../shared/events.ts';
+import { DIFF_COLORS } from '../agentLooks.ts';
+import type { Floor, LiveTurn } from './turn.ts';
+import { Turn } from '../../shared/city/turned.ts';
+import { SQUARE, STEP, type Answer, type Ask, type Plants, type Wild } from './worker.ts';
+
+const MAX_ZOOM = 2.5;
+const SLIP = 6; // pixels a click may slip before it's a drag
+const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
+
+type SquareAsk = Extract<Ask, { kind: 'square' }>;
+export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
+
+export class CityScene extends Phaser.Scene {
+  readonly times: Record<string, number> = {}; // for the checks: when each part was done, and how long squares took
+  readonly painted: [string, number][] = [];
+  private readonly options: Options;
+  private readonly raw: Terrain; //     as the city was planned on
+  private readonly terrain: Terrain; // as it's drawn: cut back along the railway
+  private scenery;
+  private view: CityView; // as it is now
+  private readonly wilds: Promise<Wild[]>;
+  private tellWilds!: (wilds: Wild[]) => void;
+  private pictures!: Pictures;
+  private world!: World;
+  private readonly sides: (Side | undefined)[] = [];
+  private readonly making = new Map<number, Promise<Side>>();
+  private turn = 0;
+  private turning = false;
+  private live?: LiveTurn;
+  private minZoom = 0.05;
+  private ready = false;
+
+  constructor(options: Options) {
+    super('city');
+    this.options = options;
+    const { view, painters } = options;
+    this.raw = new Terrain(view.world, view.width, view.height);
+    this.terrain = cuttings(this.raw, view);
+    this.view = view;
+    this.scenery = sceneryOf(view, this.raw);
+    this.wilds = new Promise(done => { this.tellWilds = done; });
+    painters.forEach((painter, i) => {
+      painter.onmessage = ({ data }: MessageEvent<Answer>) => {
+        if (data.kind === 'square') { this.idle.add(i); this.hear(data); this.hand(); }
+        else if (!i) this.hear(data); // each knows the whole land; one answer is enough
+      };
+    });
+    this.brief({ kind: 'start', view, epoch: 0 }); // it can plan the land while the art loads
+  }
+
+  private brief(ask: Ask): void { for (const p of this.options.painters) p.postMessage(ask); }
+
+  // Squares to paint. Each painter has one at a time, so what you're looking at never waits long:
+  // this side first, sharp before coarse (but coarse first while turning, which waits for it); then
+  // the other sides, and the ground for turning.
+  private readonly waiting: SquareAsk[] = [];
+  private readonly idle = new Set<number>();
+  private paint(ask: SquareAsk): void { this.waiting.push(ask); this.hand(); }
+  private hand(): void {
+    const urgency = (a: SquareAsk) => (a.key.startsWith('floor') ? 20 : this.turning && a.scale === COARSEST ? -1 : a.turn === this.turn ? 0 : 10) + a.scale / 100;
+    for (const i of this.idle) {
+      const best = this.waiting.reduce<SquareAsk | undefined>((a, b) => a && urgency(a) <= urgency(b) ? a : b, undefined);
+      if (!best) return;
+      this.waiting.splice(this.waiting.indexOf(best), 1);
+      this.idle.delete(i);
+      this.options.painters[i]!.postMessage(best satisfies Ask);
+    }
+  }
+
+  // The bare ground of the whole land, for the live turn, which stands the trees and hills on it itself.
+  private readonly floor: Floor[] = [];
+  private floorLeft = -1;
+  private layFloor(): void {
+    const scale = 8, side = STEP * scale, { width, height } = this.view, asks: SquareAsk[] = [];
+    for (let cy = 0; cy * side < iso(width, height).y; cy++) for (let cx = Math.floor(iso(0, height).x / side); cx * side < iso(width, 0).x; cx++) {
+      asks.push({ kind: 'square', key: `floor:${cx}:${cy}`, turn: 0, scale, cx, cy, far: false });
+    }
+    this.floorLeft = asks.length;
+    asks.forEach(a => this.paint(a));
+  }
+
+  private hear(a: Answer): void {
+    if (a.kind === 'ready') { if (a.epoch) this.surveyed?.(a); else this.tellWilds(a.wilds); }
+    else if (a.kind === 'hills') { for (const side of this.unhilled(a.turn)) side.setHills(a.hills); }
+    else {
+      this.painted.push([a.key, Math.round(a.ms)]);
+      const [name, cx, cy] = a.key.split(':');
+      if (name === 'floor') {
+        const canvas = document.createElement('canvas'), size = SQUARE * 8;
+        canvas.width = canvas.height = SQUARE;
+        canvas.getContext('2d')!.putImageData(a.pixels, 0, 0);
+        this.floor.push({ canvas, x: Number(cx) * STEP * 8, y: Number(cy) * STEP * 8, size });
+        if (--this.floorLeft === 0) this.live?.lay(this.floor);
+      } else this.sideOf(a.key)?.addSquare(a.key, a.pixels);
+    }
+  }
+
+  private sideOf(key: string): Side | undefined { return [...this.sides, this.coming].find(s => s && key.startsWith(`${s.epoch}/${s.by.turn}:`)); }
+
+  preload(): void { loadPieces(this, pieceIds(this.view, this.scenery), this.options.pieces); }
+
+  async create(): Promise<void> {
+    this.mark('art');
+    const { view } = this, { painters } = this.options;
+    this.cameras.main.setBackgroundColor(PALETTES[this.terrain.biome].sea);
+    this.pictures = new Pictures(this, this.options.art);
+    this.windows = new Windows(this, this.pictures);
+    this.labels = new Labels(this.options.page);
+    this.options.page.classList.add('city-ui');
+    this.card = new Card(this.options.page, {
+      close: () => this.pick(undefined), routes: () => this.view.routes ?? [], follow: key => this.follow(this.agents.all.get(key)),
+      here: site => { const a = [...this.agents.all.values()].find(a => a.site === site && !a.isLeaving); return a && { key: a.look.key, name: this.calls(a) }; },
+    });
+    prepareNature(this, this.terrain.biome);
+    makePeopleAnimations(this);
+    const plants = this.plantsOf(await this.wilds);
+    this.mark('land');
+    this.world = { view, terrain: this.terrain, scenery: this.scenery, flats: new Flats(this.scenery, this.terrain), ...plants };
+    createImageBitmap(this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement).then(image => {
+      this.atlas = image;
+      this.brief({ kind: 'plants', plants: { ...plants.plants, image } });
+      painters.forEach((_, i) => this.idle.add(i));
+      return this.sideFor(0);
+    }).then(side => {
+      side.show(true);
+      this.agents = new Agents(this, this.options.page, view, this.scenery);
+      this.name(side);
+      this.setUpCamera();
+      this.fit();
+      this.ready = true;
+      this.mark('drawn');
+      const settle = () => {
+        if (!side.settled()) return;
+        this.events.off('postupdate', settle);
+        this.mark('ready');
+        this.options.onReady?.();
+        void this.prepare();
+      };
+      this.events.on('postupdate', settle);
+    }).catch((e: unknown) => { throw e; });
+  }
+
+  private mark(name: string): void { this.times[name] = Math.round(performance.now()); }
+
+  // Everything wild as numbers: small to send to the painter, quick to draw from.
+  private plantsOf(wilds: Wild[]): { plants: Plants; names: string[] } {
+    const { biome } = this.terrain, atlas = this.textures.get(NATURE_ATLAS), index = new Map<string, number>(), names: string[] = [], frames: number[] = [], small: number[] = [];
+    const list = new Float32Array(wilds.length * 6);
+    wilds.forEach((w, i) => {
+      const look = wildLook(w, biome), f = atlas.get(look.frame);
+      let n = index.get(look.frame);
+      if (n === undefined) {
+        index.set(look.frame, n = names.length);
+        names.push(look.frame);
+        frames.push(f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.pivotX * f.cutWidth, f.pivotY * f.cutHeight);
+        small.push(SMALL.has(w.kind) ? 1 : 0);
+      }
+      list.set([w.x, w.y, w.up, n, look.scale * look.tall / f.cutHeight, Math.abs(look.scale) * look.tall / f.cutHeight], i * 6);
+    });
+    return { plants: { image: undefined as unknown as ImageBitmap, wilds: list, frames: Float32Array.from(frames), small: Uint8Array.from(small) }, names };
+  }
+
+  // The city from this side, made once and then kept, hidden.
+  private sideFor(turn: number): Promise<Side> {
+    const { epoch } = this;
+    let making = this.making.get(turn);
+    if (!making) {
+      this.making.set(turn, making = this.pictures.load(this.designsOf(this.world, turn)).then(() => {
+        if (epoch !== this.epoch) return this.sideFor(turn); // the city grew meanwhile
+        return this.sideAt(turn, this.epoch > 0 || turn !== this.turn).then(side => {
+          if (epoch === this.epoch) return this.sides[turn] = side;
+          side.destroy();
+          return this.sideFor(turn);
+        });
+      }));
+    }
+    return making;
+  }
+
+  private designsOf(world: World, turn: number): string[] {
+    const { view, scenery } = world;
+    return [...Structures.designs(standingOf(world), new Turn(turn, view.width, view.height)), ...scenery.landings.map(l => `${l.id}-${(l.turn + turn) % 4}`)]
+      .filter((id, i, all) => this.pictures.has(id) && all.indexOf(id) === i);
+  }
+
+  // One side of the city. `calm`: a little of it each frame, so nothing stutters.
+  private async sideAt(turn: number, calm: boolean): Promise<Side> {
+    const side = new Side(this, this.world, this.pictures, turn, square => this.paint({ kind: 'square', ...square }), this.growth, this.epoch);
+    side.show(false);
+    side.setLight(this.light);
+    const old = this.leaving[turn];
+    if (old && this.hilled.has(old)) { old.handHills(side); this.hilled.add(side); } else if (!calm || !this.sides[turn]) this.options.painters[0]!.postMessage({ kind: 'hills', turn } satisfies Ask);
+    old?.destroy();
+    this.leaving[turn] = undefined;
+    while (!side.draw(calm ? 5 : Infinity)) await new Promise(done => requestAnimationFrame(done));
+    return side;
+  }
+
+  // While nothing else is going on: the sides next to this one, and the 3D models.
+  private async prepare(): Promise<void> {
+    this.live ??= await this.options.live?.();
+    await this.live?.prepare(this.world, this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement);
+    this.layFloor();
+    for (const by of [1, 3, 2]) await this.sideFor((this.turn + by) % 4);
+    this.mark('prepared');
+  }
+
+  override update(time: number, delta: number): void {
+    if (!this.ready) return;
+    this.pictures.tick();
+    this.windows.tick();
+    const side = this.sides[this.turn]!;
+    this.shine(time);
+    side.setLight(this.light);
+    const dt = Math.min(0.1, delta / 1000);
+    this.agents.update(dt, time, side, this.cameras.main);
+    this.build(side, dt, time);
+    this.track(dt);
+    this.card.tick();
+    const using = side.update(this.cameras.main, time, this.windows);
+    if (this.coming) { this.coming.setLight(this.light); for (const id of this.coming.update(this.cameras.main, time, this.windows)) using.add(id); }
+    if (!this.turning) this.labels.update(this.cameras.main, this.picked?.ids[0]);
+    this.pictures.tidy(using, gone => { for (const s of [...this.sides, this.coming]) s?.structures.forget(gone); });
+  }
+
+  settled(): boolean { return this.ready && !this.turning && this.sides[this.turn]!.settled() && !this.windows.busy && this.lit; }
+  get facing(): number { return this.turn; }
+
+  // ---------- day and night ----------
+
+  private windows!: Windows;
+  private mode: LightMode = 'auto';
+  private light: Light = { phase: 'day', tint: 0xffffff, glow: 0 };
+  private lit = false; // the light is as it should be
+  private shone = 0;
+  setMode(mode: LightMode): void { this.mode = mode; this.lit = false; }
+
+  // The light follows the clock; a change of mode takes about half a second.
+  private shine(time: number): void {
+    if (this.lit && time - this.shone < 5000) return;
+    const to = lightAt(new Date(), this.mode), { tint, glow } = this.light, first = !this.shone;
+    const k = first || Math.abs(to.glow - glow) < 0.02 ? 1 : 0.16;
+    this.lit = k === 1;
+    this.shone = time;
+    this.light = { phase: to.phase, tint: mixColor(tint, to.tint, k), glow: glow + (to.glow - glow) * k };
+    this.agents?.light(mixColor(this.light.tint, 0xffffff, 0.3)); // a little brighter than the city, to find them at night
+    this.cameras.main.setBackgroundColor(through(PALETTES[this.terrain.biome].sea, this.light.tint));
+  }
+
+  // ---------- the agents ----------
+
+  private agents!: Agents;
+  private followed?: Agent | undefined;
+  private readonly diffs = new Map<string, [number, number]>();
+
+  // Something an agent did. `instant`: it was already so when the page opened.
+  tell(event: WorldEvent, instant = false): void {
+    const key = `${event.sessionId}:${event.agentId}`, had = this.agents.all.get(key);
+    if (event.kind === 'done' && had && !instant) {
+      const [added, removed] = this.diffs.get(key) ?? [0, 0], up = had.root.y - had.head - 44;
+      if (event.ok !== false && added) this.pop(`+${added}`, had.root.x - (removed ? 12 : 0), up, DIFF_COLORS.added);
+      if (event.ok !== false && removed) this.pop(`-${removed}`, had.root.x + (added ? 12 : 0), up, DIFF_COLORS.removed);
+    }
+    if (event.kind === 'edit') this.diffs.set(key, [event.added ?? 0, event.removed ?? 0]); else this.diffs.delete(key);
+    this.agents.tell(event, instant);
+    this.options.onTell?.(event);
+  }
+  restore(events: WorldEvent[]): void { this.agents.restore(events); this.options.onRestore?.(events); }
+
+  // A word that floats up and is gone.
+  private pop(text: string, x: number, y: number, color: string): void {
+    const k = 1 / this.cameras.main.zoom, t = this.add.text(x, y, text, { fontFamily: 'system-ui, sans-serif', fontSize: '14px', fontStyle: 'bold', color, stroke: '#1d1d1d', strokeThickness: 3 }).setOrigin(0.5, 1).setResolution(2).setScale(k).setDepth(1e6).setData('light', 1);
+    this.tweens.add({ targets: t, y: y - 26 * k, alpha: 0, delay: 900, duration: 1100, onComplete: () => t.destroy() });
+  }
+
+  // Keep the camera on one agent: the one clicked, or with W the lead, then the next one.
+  follow(agent: Agent | undefined): void {
+    this.followed = agent;
+    if (agent && this.cameras.main.zoom < 1) this.glide = 1.3;
+  }
+  followNext(): void {
+    const all = [...this.agents.all.values()].filter(a => !a.isLeaving);
+    this.follow(all[all.indexOf(this.followed!) + 1] ?? (this.followed ? undefined : all[0]));
+  }
+  private glide?: number | undefined; // the zoom it's going to
+  private track(dt: number): void {
+    const a = this.followed, cam = this.cameras.main;
+    if (!a || this.turning) return;
+    if (a.gone) { this.follow(undefined); return; }
+    const k = 1 - Math.exp(-5 * dt), zoom = this.glide ? cam.zoom + (this.glide - cam.zoom) * k : cam.zoom;
+    if (this.glide && Math.abs(this.glide - zoom) < 0.01) this.glide = undefined;
+    cam.setZoom(zoom);
+    cam.scrollX += (a.root.x - cam.width / 2 - cam.scrollX) * k;
+    cam.scrollY += (a.root.y - 20 - cam.height / 2 - cam.scrollY) * k;
+  }
+
+  // ---------- the city grows ----------
+
+  private readonly growth = new Growth();
+  private readonly crews = new Map<string, { crew: Crew; side: Side }>();
+  private readonly done: { crew: Crew; side: Side }[] = [];
+  private epoch = 0; // counts the pictures made of it
+  private atlas!: ImageBitmap;
+  private coming?: Side | undefined; // the next picture of this side, not shown yet
+  private later?: CityView | undefined;
+  private growing = false;
+  private surveyed?: (a: Answer & { kind: 'ready' }) => void;
+  private readonly hilled = new WeakSet<Side>(); // has its hills
+  private readonly leaving: (Side | undefined)[] = []; // sides of the last picture, not shown any more
+  private unhilled(turn: number): Side[] { return [...this.sides, this.coming].filter((s): s is Side => !!s && s.by.turn === turn && !this.hilled.has(s) && !!this.hilled.add(s)); }
+
+  // The city as the server has it now. New picture first, then crews build what's new in it.
+  async setView(view: CityView): Promise<void> {
+    this.later = view;
+    if (this.growing || !this.ready) return;
+    this.growing = true;
+    try { while (this.later) { const next = this.later; this.later = undefined; await this.grow(next); } }
+    finally { this.growing = false; }
+    void this.prepare();
+  }
+
+  private async grow(view: CityView): Promise<void> {
+    const before = this.view;
+    if (looksOf(before) === looksOf(view)) { this.view = this.world.view = view; this.name(this.sides[this.turn]!); this.refresh(); return; }
+    // The painters plan the new land off this thread, and paint it from now on.
+    const epoch = this.epoch + 1, surveyed = new Promise<Answer & { kind: 'ready' }>(done => { this.surveyed = done; });
+    this.waiting.splice(0);
+    this.brief({ kind: 'start', view, epoch });
+    const { wilds, scenery } = await surveyed, plants = this.plantsOf(wilds), old = this.scenery;
+    this.brief({ kind: 'plants', plants: { ...plants.plants, image: this.atlas } });
+    const world: World = { view, terrain: this.terrain, scenery, flats: new Flats(scenery, this.terrain), ...plants };
+    for (let turn = 0; turn < 4; turn++) await this.pictures.load(this.designsOf(world, turn));
+    while (this.turning) await new Promise(r => setTimeout(r, 30));
+    this.view = view; this.scenery = scenery; this.world = world; this.epoch = epoch;
+    this.growth.add(before, view, old, scenery, this.time.now + 500);
+    const gone = this.sides.splice(0), shown = gone[this.turn]!;
+    this.making.clear();
+    this.sides[this.turn] = shown; // until the new one is ready
+    gone.forEach((s, turn) => { if (s && s !== shown) this.leaving[turn] = s; }); // kept for their hills until the next picture of that side
+    let side = await this.sideAt(this.turn, true);
+    this.coming = side;
+    const start = performance.now();
+    while (!side.settled() && performance.now() - start < 4000) await new Promise(r => setTimeout(r, 30));
+    while (this.turning) await new Promise(r => setTimeout(r, 30));
+    this.coming = undefined;
+    this.agents.setCity(view, scenery);
+    if (side.by.turn === this.turn) {
+      this.sides[this.turn] = side;
+      this.making.set(this.turn, Promise.resolve(side));
+      side.setLight(this.light);
+      side.show(true);
+      this.agents.update(0, this.time.now, side, this.cameras.main); // everybody onto the new side before the old one goes
+      if (this.hilled.has(shown)) { shown.handHills(side); this.hilled.add(side); }
+      shown.destroy();
+    } else { // turned meanwhile, to a side that's new already
+      side.destroy();
+      this.leaving[shown.by.turn] = shown;
+      this.sides[shown.by.turn] = undefined;
+      side = this.sides[this.turn]!;
+    }
+    this.name(side);
+    this.refresh();
+    void this.live?.renew(world);
+  }
+
+  // The card and the outline of what's picked, as it is now.
+  private refresh(): void { if (this.picked) this.pick(this.picked.ids[0]); else this.sides[this.turn]!.look(undefined, this.streets); }
+
+  private build(side: Side, dt: number, time: number): void {
+    if (side.epoch !== this.epoch) return; // the new picture isn't up yet
+    for (const w of this.growth.works.values()) {
+      const p = this.growth.progress(w, time);
+      side.build(w, p, time);
+      let c = this.crews.get(w.id);
+      if (c && c.side !== side) { c.crew.destroy(); this.crews.delete(w.id); c = undefined; } // seen from another side now
+      if (p <= 0) continue;
+      const job = side.job(w, p);
+      if (!c && job) {
+        const spot = job.spots?.[0];
+        this.crews.set(w.id, c = { side, crew: new Crew(this, spot ? { x: Math.floor(spot.x), y: Math.floor(spot.y) } : job, 3) });
+      }
+      c?.crew.update(dt, job);
+    }
+    for (const w of this.growth.finished(time)) {
+      for (const s of this.sides) if (s?.epoch === this.epoch) s.build(w, 1, time);
+      const c = this.crews.get(w.id), box = side.structures.boxOf(w.id), site = this.view.sites.find(s => s.id === w.id);
+      if (c) { c.crew.leave(); this.done.push(c); this.crews.delete(w.id); }
+      if (box) for (let i = 0; i < 5; i++) puff(this, box.left + (box.right - box.left) * (i + 0.5) / 5, box.bottom - 8, 1e6, 0xe8dfc8, 10, 700, 1.4);
+      if (box && site) this.pop(site.level && site.use === 'folder' ? `⭐ Level ${site.level}` : '✅ Built', (box.left + box.right) / 2, box.top - 14, '#ffd36a');
+      this.name(side);
+    }
+    for (const c of this.done.splice(0)) {
+      if (c.side !== side) { c.crew.destroy(); continue; }
+      c.crew.update(dt, null);
+      if (!c.crew.gone) this.done.push(c);
+    }
+  }
+  works(): Work[] { return [...this.growth.works.values()]; }
+
+  // ---------- names, and what a building is ----------
+
+  private labels!: Labels;
+  private card!: Card;
+  private picked?: { ids: string[]; rect: Rect; details: Details };
+  private streets = false;
+
+  private stationOf(i: number): number {
+    const p = this.scenery.stations[i]!, away = (r: Rect) => Math.hypot(Math.max(r.x * CELL - p.x, 0, p.x - (r.x + r.w) * CELL), Math.max(r.y * CELL - p.y, 0, p.y - (r.y + r.h) * CELL));
+    return this.view.stations.reduce((best, s, n, all) => away(s.rect) < away(all[best]!.rect) ? n : best, 0);
+  }
+
+  private name(side: Side): void {
+    const { view } = this, list: Label[] = [];
+    const put = (id: string, text: string, rank: number, from: number, rect: Rect, look: Partial<Label>, box = side.structures.boxOf(id)) => {
+      const r = side.by.rect(tilesOf(rect)), at = iso(r.x + r.w / 2, r.y + r.h / 2);
+      list.push({ id, text, rank, from, ...look, x: box ? (box.left + box.right) / 2 : at.x, y: (box ? box.top : at.y - 20) - 4 });
+    };
+    for (const s of view.sites) {
+      const [own, ...others] = s.folders ?? [];
+      const works = this.growth.works.has(s.id);
+      if (own) put(s.id, own.path.split('/').pop() || view.name, own.path ? own.level * 1e4 + Math.min(9999, own.edits) : 1e6, own.path ? own.level > 2 ? 0.2 : 0.35 : 0, s.rect, { ...(own.path ? {} : { look: 'hall' as const }), more: others.length, works });
+      else if (s.use === 'yard' || s.use === 'depot') put(s.id, s.name, 5e4, 0.5, s.rect, { look: 'yard' });
+    }
+    view.stations.forEach((s, n) => {
+      const main = this.scenery.stations.findIndex((p, i) => isHouse(p.id) && this.stationOf(i) === n);
+      put(main < 0 ? 'station-none-' + n : pieceKey(this.scenery.stations[main]!), s.name, 5e5, s.name === 'Central' ? 0 : 0.12, s.rect, { station: (s.routes ?? []).flatMap(r => view.routes?.[r]?.stops ? [view.routes[r].colour] : []) }, main < 0 ? undefined : side.structures.boxOf(pieceKey(this.scenery.stations[main]!)));
+    });
+    this.labels.set(list);
+  }
+
+  // Pick what's at this place on the screen, or nothing.
+  pickAt(x: number, y: number): void {
+    const p = this.cameras.main.getWorldPoint(x, y), agent = this.agents.hit(p.x, p.y);
+    if (agent) { this.follow(agent); return; }
+    this.pick(this.sides[this.turn]!.at(p.x, p.y));
+  }
+
+  pick(id: string | undefined): void {
+    const { view } = this, site = view.sites.find(s => s.id === id);
+    this.picked = undefined;
+    if (site) this.picked = { ids: [site.id], rect: tilesOf(site.rect), details: detailsOf(site, view.name) };
+    else if (id?.startsWith('station-')) {
+      const { stations } = this.scenery, i = stations.findIndex(p => pieceKey(p) === id);
+      if (i < 0) return this.pick(undefined);
+      const n = this.stationOf(i), s = view.stations[n]!, ids = this.scenery.stations.map((_, i) => i).filter(i => this.stationOf(i) === n);
+      ids.sort((a, b) => Number(isHouse(stations[b]!.id)) - Number(isHouse(stations[a]!.id)));
+      this.picked = { ids: ids.map(i => pieceKey(stations[i]!)), rect: tilesOf(s.rect), details: { title: s.name, kind: 'Railway station', lines: [], routes: (s.routes ?? []).filter(r => view.routes?.[r]?.stops) } };
+    }
+    this.card.show(this.picked?.details);
+    this.sides[this.turn]!.look(this.picked, this.streets);
+  }
+
+  seeStreets(on = !this.streets): void {
+    this.streets = on;
+    this.sides[this.turn]!.look(this.picked, on);
+  }
+
+  // ---------- turning ----------
+
+  async rotate(way: 1 | -1): Promise<void> {
+    if (this.turning || !this.ready) return;
+    this.turning = true;
+    this.labels.show(false);
+    this.agents.show(false);
+    try {
+      const next = (this.turn + way + 4) % 4, cam = this.cameras.main, from = this.sides[this.turn]!;
+      const centre = from.by.back(tileAt(cam.midPoint.x, cam.midPoint.y)), side = await this.sideFor(next);
+      const live = this.live?.ready ? this.live : undefined;
+      // Without the live turn (it loads last) this side stays until the next one's land is there.
+      for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
+      let arrive = () => {};
+      const arrived = new Promise<void>(done => { arrive = done; });
+      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), by: from.by, width: cam.width, height: cam.height, light: this.light, cards: this.agents.cards(), hidden: this.unbuilt() }, arrived);
+      // Underneath, the next side gets ready.
+      this.turn = next;
+      from.show(false);
+      side.setLight(this.light);
+      side.look(this.picked, this.streets);
+      side.show(true);
+      this.name(side);
+      const p = side.by.point(centre), at = iso(p.x, p.y);
+      cam.centerOn(at.x, at.y);
+      const start = performance.now(), check = () => {
+        // The last picture of the turn stays until the land is there, at least coarse. Turned soon after
+        // opening a big city, that takes a moment longer.
+        const waited = performance.now() - start;
+        if (!side.settled() && !(waited > 300 && side.covered()) && waited < 8000) return;
+        this.events.off('postupdate', check);
+        requestAnimationFrame(() => arrive());
+      };
+      this.events.once('postupdate', () => this.events.on('postupdate', check));
+      await playing;
+    } finally { this.turning = false; this.labels.show(true); this.agents.show(true); }
+  }
+
+  // New buildings not finished yet: the live turn leaves them out.
+  private unbuilt(): Set<string> {
+    return new Set([...this.growth.works.values()].filter(w => w.kind === 'new').flatMap(w => this.view.sites.filter(s => s.id === w.id)).map(({ rect: r }) => (r.x + r.w / 2).toFixed(2) + ',' + (r.y + r.h / 2).toFixed(2)));
+  }
+
+  // ---------- camera ----------
+
+  private setUpCamera(): void {
+    const cam = this.cameras.main;
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.turning) return;
+      if (!p.isDown) { this.point(p); return; }
+      if (p.getDistance() < SLIP) return; // a click, so far
+      this.input.setDefaultCursor('grabbing');
+      if (this.followed) this.follow(undefined);
+      cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom;
+      cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom;
+      this.keepIn();
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      this.input.setDefaultCursor('grab');
+      if (!this.turning && p.getDistance() < SLIP) this.pickAt(p.x, p.y);
+    });
+    this.input.setDefaultCursor('grab');
+    this.input.keyboard?.on('keydown-ESC', () => { this.pick(undefined); if (this.followed) this.follow(undefined); });
+    this.input.keyboard?.on('keydown-W', () => this.followNext());
+    this.input.keyboard?.on('keydown-V', () => { if (!this.turning) this.seeStreets(); });
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
+      if (!this.turning) this.zoomAt(p.x, p.y, cam.zoom * Math.exp(-dy * 0.0015));
+    });
+    this.input.keyboard?.on('keydown-Q', () => void this.rotate(-1));
+    this.input.keyboard?.on('keydown-E', () => void this.rotate(1));
+    this.input.keyboard?.on('keydown-F', () => { if (!this.turning) this.fit(); });
+  }
+
+  // A hand over what can be clicked, looked up a few times a second.
+  private pointed = 0;
+  private point(p: Phaser.Input.Pointer): void {
+    if (this.time.now - this.pointed < 60) return;
+    this.pointed = this.time.now;
+    const at = this.cameras.main.getWorldPoint(p.x, p.y);
+    this.input.setDefaultCursor(this.agents.hit(at.x, at.y) || this.sides[this.turn]!.at(at.x, at.y) ? 'pointer' : 'grab');
+  }
+
+  private keepIn(): void { // the middle of the view stays over the land
+    const cam = this.cameras.main, side = this.sides[this.turn]!, { width, height } = side.by.size, x = cam.scrollX + cam.width / 2, y = cam.scrollY + cam.height / 2, t = tileAt(x, y);
+    const p = iso(Phaser.Math.Clamp(t.x, 0, width), Phaser.Math.Clamp(t.y, 0, height));
+    cam.scrollX += p.x - x; cam.scrollY += p.y - y;
+  }
+
+  zoomAt(sx: number, sy: number, wish: number): void {
+    this.glide = undefined;
+    const cam = this.cameras.main, zoom = Phaser.Math.Clamp(wish, this.minZoom, MAX_ZOOM), by = 1 / cam.zoom - 1 / zoom;
+    cam.scrollX += (sx - cam.width / 2) * by;
+    cam.scrollY += (sy - cam.height / 2) * by;
+    cam.setZoom(zoom);
+    this.keepIn();
+  }
+
+  // Look at a place: tiles as the plan has them.
+  look(x: number, y: number, zoom: number): void {
+    const p = this.sides[this.turn]!.by.point({ x, y }), at = iso(p.x, p.y);
+    this.cameras.main.setZoom(Phaser.Math.Clamp(zoom, this.minZoom, MAX_ZOOM)).centerOn(at.x, at.y);
+  }
+
+  // ---------- for the interface (ui/desk.ts) ----------
+
+  get city(): CityView { return this.view; }
+  get isReady(): boolean { return this.ready; }
+  get isTurning(): boolean { return this.turning; }
+  get seesStreets(): boolean { return this.streets; }
+  get followedName(): string | undefined { return this.followed && this.calls(this.followed); }
+  private calls(a: Agent): string { return nameOf(a.look.name === 'lead' ? 'main' : a.look.name); }
+
+  // Everybody here: where, in tiles, and what they say.
+  people(): { key: string; name: string; colour: string; at: { x: number; y: number }; tone: Agent['tone']; text: string }[] {
+    return [...this.agents.all.values()].filter(a => !a.isLeaving).map(a => ({ key: a.look.key, name: this.calls(a), colour: colourOf(a), at: a.pos, tone: a.tone, text: a.bubble.replace(/^✋ /, '') }));
+  }
+  // What's on screen, in the pixels of this side's picture.
+  window(): { left: number; right: number; top: number; bottom: number } {
+    const { midPoint: m, width, height, zoom } = this.cameras.main, w = width / zoom / 2, h = height / zoom / 2;
+    return { left: m.x - w, right: m.x + w, top: m.y - h, bottom: m.y + h };
+  }
+  zoomBy(k: number): void { const cam = this.cameras.main; if (this.ready && !this.turning) this.zoomAt(cam.width / 2, cam.height / 2, cam.zoom * k); }
+  // While a sheet lies over the city, keys and clicks are not for it.
+  listen(on: boolean): void { this.input.enabled = on; if (this.input.keyboard) { this.input.keyboard.enabled = on; this.input.keyboard.resetKeys(); } }
+
+  // Go to somebody, a building, a station or a place in tiles. `keep`: at the zoom it has.
+  goTo(to: { agent?: string; site?: string; station?: number; at?: { x: number; y: number } }, keep = false): void {
+    if (!this.ready || this.turning) return;
+    if (to.agent) { const a = this.agents.all.get(to.agent); if (a) this.follow(a); return; }
+    if (this.followed) this.follow(undefined);
+    this.glide = undefined;
+    const { view } = this, site = view.sites.find(s => s.id === to.site), stop = to.station === undefined ? undefined : view.stations[to.station], rect = site?.rect ?? stop?.rect;
+    const at = rect ? { x: (rect.x + rect.w / 2) * CELL, y: (rect.y + rect.h / 2) * CELL } : to.at;
+    if (!at) return;
+    this.look(at.x, at.y, keep ? this.cameras.main.zoom : Math.max(this.cameras.main.zoom, 0.8));
+    this.keepIn();
+    if (site) this.pick(site.id);
+    if (stop) { const i = this.scenery.stations.findIndex((p, i) => isHouse(p.id) && this.stationOf(i) === to.station); if (i >= 0) this.pick(pieceKey(this.scenery.stations[i]!)); }
+  }
+
+  // All of the city's islands.
+  fit(): void {
+    if (this.followed) this.follow(undefined);
+    const { by } = this.sides[this.turn]!, cam = this.cameras.main, whole = by.size;
+    const box = (rects: { x: number; y: number; w: number; h: number }[]) => {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const r of rects) {
+        x0 = Math.min(x0, iso(r.x, r.y + r.h).x); x1 = Math.max(x1, iso(r.x + r.w, r.y).x);
+        y0 = Math.min(y0, iso(r.x, r.y).y); y1 = Math.max(y1, iso(r.x + r.w, r.y + r.h).y);
+      }
+      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(cam.width / (x1 - x0), cam.height / (y1 - y0)) };
+    };
+    this.minZoom = box([{ x: 0, y: 0, w: whole.width, h: whole.height }]).zoom * 0.9;
+    const { cols, isle } = this.view, land = [...isle.keys()].filter(i => isle[i]! >= 0).map(i => by.rect({ x: i % cols * CELL, y: Math.floor(i / cols) * CELL, w: CELL, h: CELL }));
+    const all = box(land.length ? land : [{ x: 0, y: 0, w: whole.width, h: whole.height }]);
+    cam.setZoom(Phaser.Math.Clamp(all.zoom * 0.96, this.minZoom, 1)).centerOn(all.x, all.y);
+  }
+}

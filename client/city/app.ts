@@ -1,0 +1,124 @@
+// A project's new city in the app: its picture (scene.ts), what the user holds on to (ui/desk.ts),
+// and what the server says is going on. Loaded only when a city is shown.
+import * as Phaser from 'phaser';
+import type { Bell } from '../bell.ts';
+import { askLabel } from '../agentLooks.ts';
+import type { Clouds } from '../clouds.ts';
+import { originOf } from '../modernBuildings.ts';
+import { api, fetchChart, setProject, setState } from '../projects.ts';
+import type { WorldEvent } from '../../shared/events.ts';
+import { projectLabel, type ProjectInfo } from '../../shared/town.ts';
+import type { Picture } from './pictures.ts';
+import { CityScene } from './scene.ts';
+import { Desk } from './ui/desk.ts';
+import { button } from './ui/parts.ts';
+import { fetchCity, show, type City } from './view.ts';
+import './city.css';
+
+const PAINTERS = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1)); // they paint the land
+
+// Resolves when the city is on screen.
+export async function openCity(city: City, bell: Bell, clouds: Clouds): Promise<void> {
+  setProject(city.folder, false); // the server may have picked it
+  document.getElementById('hud')!.hidden = true;
+  const page = document.body.appendChild(document.createElement('div')), parent = document.getElementById('game')!;
+  const manifest = await (await fetch('/art/city/manifest.json')).json() as Record<string, Picture>;
+  const painters = Array.from({ length: PAINTERS }, () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+
+  // What happens before the city is there waits for it.
+  let ready = false, first: WorldEvent[] = [], early: WorldEvent[] = [], version = city.version, desk: Desk | undefined;
+  await new Promise<void>((resolve, reject) => {
+    for (const p of painters) p.onerror = e => reject(new Error(e.message || 'the painter stopped'));
+    const scene: CityScene = new CityScene({
+      view: city.view, painters, page, art: { manifest, url: id => `/art/city/${id}.webp` },
+      // The 3D models weigh more than the rest together: fetched once the city is there.
+      live: async () => {
+        const [{ LiveTurn }, { files }] = await Promise.all([import('./turn.ts'), import('../../scripts/render/build.ts')]);
+        files.url = path => path.replace(/^\/assets\//, '/art/models/');
+        return new LiveTurn(parent, key => originOf(scene, key).base);
+      },
+      onTell: e => desk?.tell(e), onRestore: list => desk?.restore(list),
+      onReady: () => {
+        ready = true;
+        scene.restore(first);
+        for (const e of early) scene.tell(e);
+        early = [];
+        waiting();
+        resolve();
+      },
+    });
+    new Phaser.Game({
+      type: Phaser.AUTO, parent: 'game', backgroundColor: '#2f6f94',
+      scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
+      render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' }, scene,
+    });
+
+    const waiting = () => bell.setWaiting(scene.people().filter(a => a.tone === 'hand').length); // the tab's title blinks
+    const travel = (folder: string, name: string) => { void clouds.close('Travelling to', name).then(() => { location.search = '?project=' + encodeURIComponent(folder); }); };
+    const ring = button('bell', '', '', () => ringer.click()), ringer = bell.button(), old = button('old', 'Old town', 'T', () => show('town'));
+    const named = () => { const text = ringer.textContent!.replace(/^\P{L}+/u, ''), words = text[0]!.toUpperCase() + text.slice(1); ring.querySelector('span')!.textContent = words; ring.title = `${words}: ${ringer.title}`; };
+    new MutationObserver(named).observe(ringer, { childList: true, characterData: true, subtree: true });
+    named();
+    old.title = 'The town as it was, where replays play (T)';
+    addEventListener('keydown', e => { if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement)) show('town'); });
+    desk = new Desk(scene, page, {
+      name: city.view.name, tools: [ring, old],
+      plans: async () => {
+        const { islands, fog } = await fetchChart();
+        return {
+          plans: islands.sort((a, b) => Number(b.folder === city.folder) - Number(a.folder === city.folder) || b.used - a.used).map(p => ({
+            name: projectLabel(p, islands), here: p.folder === city.folder, working: p.workers, needsYou: p.asking > 0,
+            view: async () => { if (p.folder === city.folder) return scene.city; const c = await fetchCity(p.folder, true); return typeof c === 'object' ? c.view : undefined; },
+            open: () => travel(p.folder, p.name),
+          })),
+          more: fog.filter(f => !f.hidden).sort((a, b) => b.used - a.used).map(f => ({ name: f.name, detail: f.folder, open: async () => { await setState(f.folder, 'started'); travel(f.folder, f.name); } })),
+        };
+      },
+    });
+
+    // The new view, once at a time: the crews build what's new in it.
+    let fetching = false;
+    const renew = async () => {
+      if (fetching) return;
+      fetching = true;
+      try {
+        for (let seen = 0; seen !== version;) {
+          seen = version;
+          const c = await fetchCity(city.folder);
+          if (typeof c === 'object') { version = seen = c.version; void scene.setView(c.view); }
+        }
+      } catch { /* the server stopped: it says its version again when it's back */ } finally { fetching = false; }
+    };
+
+    // Replays play in the old town: here they'd build what's already standing.
+    const live = (e: WorldEvent) => !e.sessionId.startsWith('replay-');
+    const source = new EventSource(api('/api/events')); // reconnects by itself
+    source.onopen = () => desk?.online(true);
+    source.onerror = () => desk?.online(false);
+    source.onmessage = message => {
+      const e = JSON.parse(message.data) as WorldEvent;
+      if (!live(e)) return;
+      if (!ready) { early.push(e); return; }
+      const asked = scene.people().some(a => a.key === `${e.sessionId}:${e.agentId}` && a.tone === 'hand');
+      scene.tell(e);
+      if (e.kind === 'ask' && !asked) bell.ring(askLabel(e));
+      waiting();
+    };
+    source.addEventListener('snapshot', message => {
+      const events = (JSON.parse(message.data) as WorldEvent[]).filter(live);
+      if (ready) { scene.restore(events); waiting(); } else { first = events; early = []; }
+    });
+    source.addEventListener('city', message => {
+      const now = Number(message.data);
+      if (!now || now === version) return;
+      version = now;
+      if (ready) void renew(); else void readyThen(renew);
+    });
+    source.addEventListener('projects', message => {
+      const all = JSON.parse(message.data) as ProjectInfo[], here = all.find(p => p.folder === city.folder);
+      desk?.others(here ? projectLabel(here, all) : city.view.name, all.filter(p => p !== here && p.asking > 0).map(p => projectLabel(p, all)));
+    });
+    const readyThen = async (go: () => Promise<void>) => { while (!ready) await new Promise(r => setTimeout(r, 200)); await go(); };
+    if (import.meta.env.DEV) Object.assign(window, { city: scene, desk }); // for the checks
+  });
+}

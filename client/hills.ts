@@ -48,19 +48,35 @@ type Strip = {
 
 let made = 0; // gives every set of textures its own name
 
-export function drawHills(scene: Phaser.Scene, terrain: Terrain): Phaser.GameObjects.GameObject[] {
+// The hills painted, with no Phaser needed: a background worker can do it (client/city/worker.ts).
+export type HillPicture = { depth: number; left: number; top: number; w: number; h: number; sheet: number; sheetX: number; sheetY: number };
+export type Shadow = { pixels: ImageData; left: number; top: number };
+export type HillPictures = { sheets: ImageData[]; strips: HillPicture[]; shadow: Shadow };
+
+export function paintHills(terrain: Terrain): HillPictures | undefined {
   const surface = new Surface(terrain);
   const strips = stripsOf(terrain).map((tiles) => cut(surface, terrain, tiles));
-  if (strips.length === 0) return [];
+  if (strips.length === 0) return undefined;
+  const sheets = paintSheets(strips);
+  return { sheets, strips: strips.map(({ cells: _, ...s }) => s), shadow: paintShadow(surface, terrain) };
+}
 
+export function drawHills(scene: Phaser.Scene, terrain: Terrain): Phaser.GameObjects.GameObject[] {
+  return showHills(scene, paintHills(terrain));
+}
+
+export function showHills(scene: Phaser.Scene, pictures: HillPictures | undefined): Phaser.GameObjects.GameObject[] {
+  if (!pictures) return [];
+  const { sheets, strips, shadow } = pictures;
   const name = `hills-${made++}`;
-  const keys = paintSheets(scene, name, strips);
+  const keys = sheets.map((pixels, i) => addTexture(scene, `${name}-${i}`, pixels));
   const objects = strips.map((s, i) => {
     const key = keys[s.sheet]!;
     scene.textures.get(key).add(`${i}`, 0, s.sheetX, s.sheetY, s.w, s.h);
     return scene.add.image(s.left / SHARP, s.top / SHARP, key, `${i}`).setOrigin(0).setScale(1 / SHARP).setDepth(s.depth);
   });
-  objects.push(paintShadow(scene, `${name}-shadow`, surface, terrain));
+  addTexture(scene, `${name}-shadow`, shadow.pixels);
+  objects.push(scene.add.image(shadow.left, shadow.top, `${name}-shadow`).setOrigin(0).setScale(SHADOW_SCALE).setDepth(SHADOW_DEPTH));
   keys.push(`${name}-shadow`);
 
   // The textures go when the last image that shows them goes.
@@ -167,7 +183,7 @@ class Surface {
       const base = this.terrain.heightAt(u / FINE, v / FINE);
       // Crags: none at the foot, so the edge still meets the ground. Measured
       // from the island's centre, like the land, so they stay when it grows.
-      const x = u / FINE - world.cx, y = v / FINE - world.cy;
+      const { x, y } = this.terrain.home(u / FINE, v / FINE);
       const crag = (blur(x / 1.7, y / 1.7, world.seed + 31) - 0.5) * 11 + (blur(x / 0.6, y / 0.6, world.seed + 32) - 0.5) * 4;
       this.heights[i] = Math.max(0, base + crag * Math.min(1, base / 40));
     }
@@ -189,7 +205,7 @@ class Surface {
 
     // Grass at the foot, rock above and on steep parts, the peak's colour on top.
     // Wide noise makes the borders between them wander; fine noise roughens them.
-    const x = u / FINE - world.cx, y = v / FINE - world.cy;
+    const { x, y } = this.terrain.home(u / FINE, v / FINE);
     const wide = blur(x / 2.6, y / 2.6, world.seed + 33) - 0.5, fine = blur(x / 0.5, y / 0.5, world.seed + 34) - 0.5;
     const up = z / MAX_HEIGHT + wide * 0.22 + fine * 0.12;
     const rocky = ramp(up + steep * 0.75, 0.36, 0.62);
@@ -216,8 +232,8 @@ class Surface {
 // ---------- painting ----------
 
 // Packs the strips on as few sheets as it takes (tallest first, row by row),
-// paints them, and returns the sheets' texture names.
-function paintSheets(scene: Phaser.Scene, name: string, strips: Strip[]): string[] {
+// paints them, and returns the sheets.
+function paintSheets(strips: Strip[]): ImageData[] {
   let sheet = 0, x = GAP, y = GAP, rowHeight = 0;
   const bottoms: number[] = []; // how much of each sheet is used
   for (const s of [...strips].sort((a, b) => b.h - a.h)) {
@@ -232,7 +248,7 @@ function paintSheets(scene: Phaser.Scene, name: string, strips: Strip[]): string
     // Sides that are powers of two: only then does WebGL 1 shrink it smoothly, zoomed far out.
     const pixels = new ImageData(SHEET, 2 ** Math.ceil(Math.log2(bottom)));
     for (const s of strips) if (s.sheet === i) paintStrip(pixels, s);
-    return addTexture(scene, `${name}-${i}`, pixels);
+    return pixels;
   });
 }
 
@@ -271,7 +287,7 @@ function paintTriangle(pixels: ImageData, a: Vertex, b: Vertex, c: Vertex): void
 }
 
 // The shade hills throw on the ground beside them, away from the light.
-function paintShadow(scene: Phaser.Scene, key: string, surface: Surface, terrain: Terrain): Phaser.GameObjects.Image {
+function paintShadow(surface: Surface, terrain: Terrain): Shadow {
   // Only tiles a shadow can reach are worth looking at.
   const near = new Set<number>();
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
@@ -292,8 +308,7 @@ function paintShadow(scene: Phaser.Scene, key: string, surface: Surface, terrain
       pixels.data[(py * pixels.width + px) * 4 + 3] = 255 * SHADOW_DARK * surface.shadowAt(t.x, t.y, terrain.heightAt(t.x, t.y));
     }
   }
-  addTexture(scene, key, pixels);
-  return scene.add.image(left, top, key).setOrigin(0).setScale(SHADOW_SCALE).setDepth(SHADOW_DEPTH);
+  return { pixels, left, top };
 }
 
 function addTexture(scene: Phaser.Scene, key: string, pixels: ImageData): string {

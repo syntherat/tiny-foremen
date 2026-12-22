@@ -55,19 +55,19 @@ const STORM_ABOVE_HEAD = 14; // px from the top of its head up to the storm clou
 const MOOD_SECONDS = 1.6; // how long it cheers or slumps at a result
 
 export type Activity = 'reading' | 'editing' | 'testing' | 'running' | 'docking' | 'planting' | 'tending';
-type Goal = Activity | 'resting';
+export type Goal = Activity | 'resting';
 type State = 'walking' | Goal | 'leaving';
 
-const ICON: Record<Activity, string> = {
+export const ICON: Record<Activity, string> = {
   reading: '📖', editing: '🔨', testing: '🧪', running: '⌨️', docking: '⚓', planting: '🌱', tending: '🐑',
 };
 // The move for each thing it does there.
-const MOVE: Record<Goal, MoveName> = {
+export const MOVE: Record<Goal, MoveName> = {
   reading: 'read', testing: 'read', editing: 'hammer', running: 'type', docking: 'stand', planting: 'tend', tending: 'tend', resting: 'stand',
 };
 
 const BUBBLE = { normal: '#ffffffee', hand: '#ffe066', failed: '#ffc2bdee' };
-const SHOWS_RESULT = new Set<Goal>(['testing', 'tending', 'docking']); // ✅ when these pass, not just ❌ when they fail
+export const SHOWS_RESULT = new Set<Goal>(['testing', 'tending', 'docking']); // ✅ when these pass, not just ❌ when they fail
 
 export class Worker {
   private tile: Point; // the tile it stands on (it changes half way between two)

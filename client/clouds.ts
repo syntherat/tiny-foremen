@@ -60,6 +60,8 @@ export class Clouds {
     this.box.hidden = true;
   }
 
+  gone(): void { this.box.remove(); }
+
   private async move(closing: boolean, ms: number): Promise<void> {
     const direction = closing ? 'normal' : 'reverse';
     const still = prefersStill();
