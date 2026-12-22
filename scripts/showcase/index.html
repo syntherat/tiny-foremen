@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Foremen | Harbour City</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#65babc;color:#193d38;font:14px system-ui;overflow:hidden}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+nav,aside,footer{position:absolute;z-index:1;background:#fffef6f5;border:1px solid #eff6e5;box-shadow:0 3px 14px #152e3826;border-radius:14px;padding:10px;display:flex;align-items:center;gap:6px}
+nav{left:20px;top:20px;flex-wrap:wrap;max-width:calc(100% - 40px)}
+aside{left:20px;bottom:20px;padding:14px 18px;display:block;pointer-events:none}
+strong{font-size:19px}small{display:block;text-transform:uppercase;letter-spacing:1.6px;font-size:10px;font-weight:750;color:#54746d;margin-bottom:3px}
+header{padding:0 16px 0 7px}
+footer{bottom:20px;right:20px}
+button,select{font:600 13px system-ui;background:#e5eee4;color:inherit;border:none;border-radius:8px;padding:10px;cursor:pointer}
+button:hover,button:focus-visible,select:hover{background:#cfdfd4}
+#mode{background:#20574e;color:white}#info{margin-top:4px}
+@media(max-width:820px){aside{bottom:85px}nav,aside,footer{left:8px;right:auto}nav{top:8px}header{display:none}}
+</style>
+<nav><header><small>Tiny Foremen / 08.5</small><strong>Harbour City</strong></header>
+<select id="place" aria-label="Visit a district"></select>
+<button id="walk">Walk · W</button><button id="mode">City · V</button><button id="time">Night · N</button>
+<select id="design" aria-label="Inspect a design"><option value="">81 designs</option></select></nav>
+<aside><small id="tag">Exhibition city</small><strong id="name">Loading streets…</strong><div id="info">Drag to explore · Scroll to zoom · Select a building</div></aside>
+<footer><button id="left">↶ Q</button><button id="right">↷ E</button><button id="out">−</button><button id="in">+</button><button id="reset">Overview</button></footer>
+<script type="module" src="./viewer.ts"></script>
+</html>

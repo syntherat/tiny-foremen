@@ -43,6 +43,7 @@ export type Job = {
   pieces: Piece[];
   turn?: number; // the whole picture: quarter turns (N, E, S, W views), or eighths with `eighth`
   eighth?: number; // eighth turns, for the 8 directions a person walks in
+  panes?: boolean; // windows of the made models by their material: upright panes, light or dark, and clear glass (the new cities)
 };
 
 import type { Expression, Move } from './people.ts';

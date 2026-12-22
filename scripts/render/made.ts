@@ -597,3 +597,6 @@ export const MADE: Record<string, () => THREE.Group> = {
   'botanic-garden': botanicGarden,
   'container-crane': containerCrane,
 };
+
+// Shared geometry for the separate scale study.
+export { box, cylinder, group, prism, floodlight };

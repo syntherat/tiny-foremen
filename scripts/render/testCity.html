@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Tiny Foremen | Cedar Bay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7ef;color:#183e38;font:16px system-ui;display:grid;grid-template-columns:1fr 352px;height:100vh}
+main{position:relative;min-width:0;overflow:hidden}canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+aside{padding:28px 25px;overflow:auto;box-shadow:-4px 0 18px #133d2e22;z-index:1}
+small,label{font:600 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:#60716a}
+h1{margin:6px 0;font-size:35px;letter-spacing:-1.4px}h2{margin:12px 0 8px;font-size:24px;letter-spacing:-.7px}
+p{color:#49665c;line-height:1.5;margin:5px 0;font-size:14px}section,details{border-top:1px solid #c6d2c4;padding-top:18px;margin-top:20px}
+select,button{font:600 15px system-ui;border:1px solid #becabf;color:#163932;background:white;border-radius:7px;padding:9px 12px;cursor:pointer}
+select{width:100%;margin:10px 0 4px}button:hover{background:#d9ebdf}nav,footer{position:absolute;left:20px;background:#f8f7efed;padding:7px;box-shadow:0 3px 14px #173b3422;border-radius:10px}
+nav{top:20px}footer{bottom:18px;font-size:13px;padding:10px 14px}
+ol{list-style:none;padding:0;margin:12px 0}li{display:flex;gap:12px;padding:8px 0;align-items:baseline}
+b{background:#dce9da;padding:4px 8px;border-radius:5px;font:600 14px ui-monospace;color:#245446}li p{font-size:13px;margin-top:3px}
+a{color:#186f65}summary{cursor:pointer}.warning{color:#a44921}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:55vh 45vh}aside{padding:16px}footer{display:none}}
+</style>
+<main><canvas></canvas><nav><button id="home">Centre</button> <button id="all">Whole map</button> <button id="minus">−</button> <button id="plus">+</button></nav>
+<footer>Drag to pan · Scroll to zoom · Select a building to inspect it</footer></main>
+<aside><small>Tiny Foremen &nbsp; / &nbsp; 8.6C</small><h1>Cedar Bay</h1><p id="stats"></p>
+<section><label for="pick">Inspect a site</label><select id="pick"></select><div id="info"></div><button id="compare" style="margin-top:12px">Show original</button></section>
+<section><small>Development history</small><ol></ol><p>Floors and wings are recorded here. The map shows approved models at their original scale.</p></section>
+<details><summary></summary><p id="pending"></p></details>
+</aside>
+<script type="module">
+const {sites,sprites,land,roads,lines,cols,rows,missing,seed} = /*CITY*/{};
+const $ = s => document.querySelector(s);
+const canvas = $('canvas'), ctx = canvas.getContext('2d'), menu = $('select');
+$('#stats').textContent = 'Fictional project · Seed '+seed+' · '+sites.length+' sites';
+$('summary').textContent = missing.length+' requests waiting for space';
+$('#pending').textContent = missing.join(', ');
+for (const s of sites) menu.add(new Option(s.id,s.id));
+await Promise.all(Object.values(sprites).map(async s => {
+  s.img=new Image(); s.img.src=s.png; await s.img.decode();
+}));
+
+// Draw the fixed ground once, then project it into the same 2:1 view as the models.
+const ground=document.createElement('canvas'), g=ground.getContext('2d'), unit=24;
+ground.width=cols*unit;ground.height=rows*unit;g.scale(unit,unit);
+const colours=['#86c4cf','#65965d','#8eb975','#dbd6bf','#bdd292'];
+for(let i=0;i<land.length;i++){
+  const x=i%cols,y=Math.floor(i/cols);
+  g.fillStyle=colours[land[i]];g.fillRect(x,y,1,1);
+  if((land[i]===1 || land[i]===2) && !roads[i]){
+    g.fillStyle=land[i]===1?'#497d50':'#68a259';
+    g.beginPath();g.arc(x+.5,y+.55,.23+i%5*.035,0,7);g.fill();
+    g.fillStyle='#ffffff32';g.beginPath();g.arc(x+.45,y+.46,.19,0,7);g.fill();
+  }
+}
+g.lineCap='round';g.lineJoin='round';
+for(const pass of [0,1,2]){
+  for(let i=0;i<roads.length;i++){
+    if(!roads[i])continue;
+    const x=i%cols+.5,y=Math.floor(i/cols)+.5;
+    g.strokeStyle=pass===0?'#e7e3cc':pass===2?'#f4d486':roads[i]===1?'#b58f66':'#687277';
+    g.lineWidth=pass===0?.99:pass===2?.045:roads[i]===3?.79:.62;
+    if(pass===2 && roads[i]!==3)continue;
+    if(pass===1 && roads[i]===1 && (roads[i+1]===3 || roads[i-1]===3 || roads[i+cols]===3 || roads[i-cols]===3))g.strokeStyle='#687277';
+    for(const step of [1,cols]){
+      if((step===1 && x>cols-1) || !roads[i+step] || (pass===2 && roads[i+step]!==3))continue;
+      g.beginPath();g.moveTo(x,y);g.lineTo(x+Number(step===1),y+Number(step===cols));g.stroke();
+      if(pass===1 && step===1 && roads[i+cols] && roads[i+cols+1]){g.fillStyle=g.strokeStyle;g.fillRect(x,y,1,1)}
+    }
+  }
+}
+for(const line of lines){
+  g.beginPath();for(const p of line)g.lineTo(p.x+.5,p.y+.5);
+  for(const [width,colour] of [[.47,'#d9cdb3'],[.23,'#544b42'],[.1,'#d9cdb3']]){
+    g.lineWidth=width;g.strokeStyle=colour;g.stroke();
+  }
+}
+let zoom=1,cx=0,cy=0,selected,drag,original=false;
+const trees=[];
+for(let i=0;i<land.length;i++){
+  if(!roads[i] && (land[i]===1 || land[i]===2) && i%3!==0)
+    trees.push({key:'tree',rect:{x:i%cols,y:Math.floor(i/cols),w:1,h:1}});
+}
+const ordered=sites.concat(trees).sort((a,b)=>depth(a)-depth(b));
+function depth(s){const r=s.rect;return r.x+r.y+(r.w+r.h)/2}
+function centre(s){const r=s.rect;return [r.x+r.w/2,r.y+r.h/2]}
+function draw(){
+  const w=canvas.width,h=canvas.height;
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=colours[0];ctx.fillRect(0,0,w,h);
+  ctx.translate(w/2,h/2);ctx.scale(zoom,zoom);ctx.translate((cy-cx)*48,-(cx+cy)*24);
+  ctx.save();ctx.transform(48,24,-48,24,0,0);ctx.drawImage(ground,0,0,cols,rows);
+  for(const site of sites){
+    const s=site.id===selected.id?selected:site;
+    const r=s.rect;
+    ctx.fillStyle=s===selected?'#fbcb65':'#e9e4d4';ctx.fillRect(r.x,r.y,r.w,r.h);
+    if(s===selected){ctx.strokeStyle='#bb4b20';ctx.lineWidth=.12/zoom;ctx.strokeRect(r.x,r.y,r.w,r.h)}
+  }
+  ctx.restore();
+  for(const site of ordered){
+    const s=site.id===selected.id?selected:site;
+    const [x,y]=centre(s),a=sprites[s.key];
+    if(Math.abs((x-y-cx+cy)*48)>w/(2*zoom)+a.width/2 || Math.abs((x+y-cx-cy)*24)>h/(2*zoom)+a.height/2)continue;
+    ctx.drawImage(a.img,(x-y)*48-a.originX/2,(x+y)*24-a.originY/2,a.width/2,a.height/2);
+  }
+  const r=selected.rect;
+  ctx.save();ctx.transform(48,24,-48,24,0,0);
+  ctx.strokeStyle='#c05725';ctx.lineWidth=.09/zoom;
+  ctx.beginPath();ctx.moveTo(r.x,r.y+r.h);ctx.lineTo(r.x+r.w,r.y+r.h);ctx.lineTo(r.x+r.w,r.y);ctx.stroke();
+  ctx.restore();
+  const [x,y]=centre(selected),a=sprites[selected.key];
+  ctx.translate((x-y)*48,(x+y)*24-a.originY/2);ctx.scale(1/zoom,1/zoom);
+  ctx.font='600 14px system-ui';ctx.textAlign='center';
+  const label=selected.id+(original?' · original':''),tw=ctx.measureText(label).width+26;
+  ctx.fillStyle='#163f36';ctx.beginPath();ctx.roundRect(-tw/2,-37,tw,30,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(0,0);ctx.lineTo(7,-8);ctx.fill();
+  ctx.fillStyle='white';ctx.fillText(label,0,-17);
+}
+function select(site,showOriginal=false){
+  original=showOriginal;
+  const s=showOriginal?{...site,...site.original}:site;
+  selected=s;menu.value=s.id;
+  const d=s.design,level=showOriginal?s.history[0].level:s.history.at(-1).level;
+  $('#compare').hidden=!site.original;
+  $('#compare').textContent=showOriginal?'Show current':'Show original';
+  $('#compare').onclick=()=>select(site,!original);
+  const via=s.fallback?'Alternative address for '+s.folder.path:s.owner!==s.id?'Extension of '+s.owner:s.folder?'Project folder · '+s.folder.files+' files':'Supporting building';
+  $('#info').innerHTML='<h2>'+d.name+'</h2><p>'+via+'</p><p>'+d.kind+' · Level '+level+'</p><p>'+s.zone.replace('urbanResidential','urban residential')+' · '+d.primary+' · '+d.width+' × '+d.depth+' cells</p>'+
+    (s.extra.length?'<p class="warning">Local extension · '+s.extra.length+' extra cells</p>':'')+
+    (s.shared.length?'<p>Shared with '+s.shared.join(', ')+'</p>':'');
+  $('ol').replaceChildren();
+  for(const m of s.history){
+    const li=document.createElement('li');
+    li.innerHTML='<b>L'+m.level+'</b><div>'+m.change+'<p>'+m.name+(s.folder?' · '+m.edits+' edits':'')+'</p></div>';
+    if(showOriginal && m.level>level)li.style.opacity='.55';
+    if(m.site!==s.id){
+      const link=document.createElement('a');link.href='#';link.textContent=m.site;
+      link.onclick=e=>{e.preventDefault();select(sites.find(v=>v.id===m.site))};li.lastChild.append(link);
+    }
+    $('ol').append(li);
+  }
+  [cx,cy]=centre(site);cx-=1;cy-=1;zoom=Math.min(1.1,canvas.width/1050);draw();
+}
+menu.onchange=()=>select(sites.find(s=>s.id===menu.value));
+$('#home').onclick=()=>select(sites[0]);
+$('#all').onclick=()=>{cx=cols/2;cy=rows/2;zoom=Math.min(canvas.width/48,canvas.height/24)/(cols+rows);draw()};
+function scale(f){zoom=Math.min(2.3,Math.max(.035,zoom*f));draw()}
+$('#plus').onclick=()=>scale(1.35);$('#minus').onclick=()=>scale(1/1.35);
+canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.0015))};
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{
+  if(!drag)return;
+  const dx=(e.clientX-drag[0])/96/zoom,dy=(e.clientY-drag[1])/48/zoom;
+  cx=drag[2]-dx-dy;cy=drag[3]+dx-dy;draw();
+};
+canvas.onpointerup=e=>{
+  if(drag && Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){
+    const dx=(e.offsetX-canvas.width/2)/96/zoom,dy=(e.offsetY-canvas.height/2)/48/zoom;
+    const x=cx+dx+dy,y=cy-dx+dy;
+    const match=sites.find(({rect:r})=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+    const roof=ordered.slice().reverse().find(s=>{
+      if(s.key==='tree')return false;
+      const [u,v]=centre(s),a=sprites[s.key],px=Math.floor((x-y-u+v)*96+a.originX),py=Math.floor((x+y-u-v)*48+a.originY);
+      if(px<0||py<0||px>=a.width||py>=a.height)return false;
+      const pixel=document.createElement('canvas').getContext('2d');
+      pixel.drawImage(a.img,px,py,1,1,0,0,1,1);
+      return pixel.getImageData(0,0,1,1).data[3]>100;
+    });
+    if(roof||match)select(roof||match);
+  }
+  drag=null;
+};
+canvas.onpointercancel=()=>drag=null;
+window.onresize=()=>{canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight;draw()};
+selected=sites[0];window.onresize();select(selected);document.body.dataset.ready='yes';
+</script></html>

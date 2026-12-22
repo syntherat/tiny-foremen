@@ -3,11 +3,8 @@
 // scripts/render-models.ts opens it in a headless browser and calls window.renderJob().
 
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { MADE } from './made.ts';
-import { MOVE_BASE, pose, setFace } from './people.ts';
-import { findWindows } from './windows.ts';
+import { findWindows, isPane } from './windows.ts';
+import { light, load, place, urlOf } from './build.ts';
 import type { CastInfo } from '../../shared/cast.ts';
 import { KITS, SHARP, TILES_PER_UNIT, TILE_W, type Job, type Piece, type Rendered } from './scene.ts';
 
@@ -27,88 +24,6 @@ document.body.appendChild(renderer.domElement);
 // Tile x (three's X) runs down to the right, tile y (three's Z) down to the left.
 const UP = Math.PI / 6, ROUND = Math.PI / 4;
 const VIEW = new THREE.Vector3(Math.cos(UP) * Math.sin(ROUND), Math.sin(UP), Math.cos(UP) * Math.cos(ROUND));
-
-const loader = new GLTFLoader();
-const loaded = new Map<string, Promise<GLTF>>();
-const textures = new Map<string, Promise<THREE.Texture>>();
-
-function urlOf(piece: Piece): string {
-  return `/assets/${KITS[piece.kit].folder}/Models/GLB%20format/${piece.model}.glb`;
-}
-
-function load(url: string): Promise<GLTF> {
-  let got = loaded.get(url);
-  if (!got) loaded.set(url, (got = loader.loadAsync(url)));
-  return got;
-}
-
-function skinOf(piece: Piece): Promise<THREE.Texture> {
-  const url = `/assets/${KITS[piece.kit].folder}/Models/Textures/${piece.skin}.png`;
-  let got = textures.get(url);
-  if (!got) {
-    got = new THREE.TextureLoader().loadAsync(url).then((t) => {
-      t.flipY = false; // as glTF has it
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.magFilter = THREE.NearestFilter;
-      return t;
-    });
-    textures.set(url, got);
-  }
-  return got;
-}
-
-async function place(piece: Piece, scene: THREE.Scene): Promise<void> {
-  if (piece.kit === 'made') {
-    const make = MADE[piece.model];
-    if (!make) throw new Error(`nothing made called ${piece.model}`);
-    const made = make();
-    made.scale.setScalar(piece.size ?? 1);
-    made.position.set(piece.x ?? 0, piece.y ?? 0, piece.z ?? 0);
-    made.rotation.y = ((piece.turn ?? 0) * Math.PI) / 2;
-    scene.add(made);
-    return;
-  }
-  const gltf = await load(urlOf(piece));
-  const model = SkeletonUtils.clone(gltf.scene);
-  const scale = KITS[piece.kit].scale * (piece.size ?? 1);
-  model.scale.setScalar(scale);
-  model.position.set(piece.x ?? 0, piece.y ?? 0, piece.z ?? 0);
-  model.rotation.y = ((piece.turn ?? 0) * Math.PI) / 2;
-  if (piece.skin) {
-    const map = await skinOf(piece);
-    model.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const reskin = (m: THREE.Material) => {
-        const c = (m as THREE.MeshStandardMaterial).clone();
-        c.userData.kitMap = c.map; // its own colours, for finding the windows
-        c.map = map;
-        return c;
-      };
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(reskin) : reskin(mesh.material);
-    });
-  }
-  const base = piece.move ? MOVE_BASE[piece.move] : piece.anim ? { anim: piece.anim, t: piece.t ?? 0 } : undefined;
-  if (base) {
-    const clip = gltf.animations.find((a) => a.name === base.anim);
-    if (!clip) throw new Error(`${piece.model} has no animation ${base.anim}`);
-    const mixer = new THREE.AnimationMixer(model);
-    mixer.clipAction(clip).play();
-    mixer.setTime((base.t ?? piece.t ?? 0) * clip.duration * 0.9999); // at its very end it would start again
-  }
-  if (piece.move) {
-    for (const prop of pose(model, piece.move, piece.t ?? 0)) model.getObjectByName(prop.userData.joint as string)?.add(prop);
-  }
-  if (piece.face) setFace(model, piece.face);
-  scene.add(model);
-}
-
-function light(scene: THREE.Scene): void {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
-  sun.position.set(-3, 8, 5); // from the upper left, as the town's art is lit
-  scene.add(sun);
-}
 
 async function renderJob(job: Job): Promise<Rendered> {
   const scene = new THREE.Scene();
@@ -165,18 +80,28 @@ async function renderJob(job: Job): Promise<Rendered> {
     originX: Math.round((origin.x - camera.left) * PX),
     originY: Math.round((camera.top - origin.y) * PX),
     base: [tiles(ground.min.x), tiles(ground.min.z), tiles(ground.max.x), tiles(ground.max.z)],
-    windows: windowsIn(scene, camera),
+    windows: windowsIn(scene, camera, job.panes),
   };
 }
 
 // The windows (windows.ts), from the same view drawn in plain texture colours. In the kit's
 // own colours, whatever the skin: some skins have walls or roofs as blue as the glass.
-function windowsIn(scene: THREE.Scene, camera: THREE.Camera): number[][] {
+const upright = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  vertexShader: 'varying vec3 n; void main() { n = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying vec3 n; void main() { gl_FragColor = abs(normalize(n).y) < 0.5 ? vec4(abs(n.x) > abs(n.z) ? 0.0 : 0.3, 0.6, 0.9, 1.0) : vec4(0.0, 0.0, 0.0, 1.0); }',
+});
+const paneOr = (m: THREE.MeshStandardMaterial): THREE.Material => {
+  if (m.transparent && m.opacity < 0.9) return new THREE.MeshBasicMaterial({ color: 0x4d99e6, side: m.side });
+  return isPane(m.color.getHex()) ? upright : new THREE.MeshBasicMaterial({ color: 0, side: m.side });
+};
+function windowsIn(scene: THREE.Scene, camera: THREE.Camera, panes = false): number[][] {
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const plain = (m: THREE.Material) => {
       const { map, color } = m as THREE.MeshStandardMaterial;
+      if (panes && !map && !m.userData.kitMap && color) return paneOr(m as THREE.MeshStandardMaterial);
       return new THREE.MeshBasicMaterial({ map: (m.userData.kitMap as THREE.Texture | undefined) ?? map, color, side: m.side });
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(plain) : plain(mesh.material);
@@ -188,7 +113,7 @@ function windowsIn(scene: THREE.Scene, camera: THREE.Camera): number[][] {
   flat.height = height;
   const pen = flat.getContext('2d', { willReadFrequently: true })!;
   pen.drawImage(renderer.domElement, 0, 0);
-  return findWindows(pen.getImageData(0, 0, width, height));
+  return findWindows(pen.getImageData(0, 0, width, height), panes ? 0.5 : 0);
 }
 
 // A sheet of frames of one character (scripts/render-cast.ts): each in a cell of the same size,

@@ -7,7 +7,18 @@
 // corners of its outline, in the picture's pixels: [x0, y0, x1, y1, ...].
 
 const SMALLEST = 14; //  pixels: smaller bits are slivers between bars
+const EDGE = 4; //       times smaller than the pane it touches: that pane's own edge
 const ROUGHNESS = 2.5; // square pixels: a corner that adds less than this to the outline is dropped
+
+// Of the models made here, by their colour (scale.ts): navy panes in brick walls count, teal roofs don't.
+const DARK_PANE = 0x23364b, TEAL = 0x267879;
+export const isPane = (hex: number): boolean => hex === DARK_PANE || (hex !== TEAL && isGlass(hex >> 16, (hex >> 8) & 255, hex & 255));
+
+export function areaOf(c: number[]): number {
+  let sum = 0;
+  for (let i = 0; i < c.length; i += 2) { const j = (i + 2) % c.length; sum += c[i]! * c[j + 1]! - c[j]! * c[i + 1]!; }
+  return Math.abs(sum) / 2;
+}
 
 export type Pixels = { data: Uint8ClampedArray | Uint8Array; width: number; height: number }; // RGBA
 
@@ -16,27 +27,32 @@ export function isGlass(r: number, g: number, b: number): boolean {
   return b - r > 40 && g - r > 15 && b > g;
 }
 
-export function findWindows({ data, width, height }: Pixels): number[][] {
+// The red of a pane says which way it faces (page.ts): two that meet at a corner are two windows, or
+// one outline would cover the ledges between them.
+const facing = (red: number) => red > 40 ? 2 : 1;
+
+// `filled`: how much of its outline a window must fill: a thin frame round a panel fills little.
+export function findWindows({ data, width, height }: Pixels, filled = 0): number[][] {
   const glass = new Uint8Array(width * height);
   for (let i = 0; i < glass.length; i++) {
     const p = i * 4;
-    if (data[p + 3]! > 200 && isGlass(data[p]!, data[p + 1]!, data[p + 2]!)) glass[i] = 1;
+    if (data[p + 3]! > 200 && isGlass(data[p]!, data[p + 1]!, data[p + 2]!)) glass[i] = facing(data[p]!);
+  }
+  const blobs: number[][] = [], whose = new Int32Array(glass.length).fill(-1), beside = (i: number) => [i % width > 0 ? i - 1 : -1, i % width < width - 1 ? i + 1 : -1, i - width, i + width].filter(j => j >= 0 && j < glass.length);
+  for (let start = 0; start < glass.length; start++) {
+    if (!glass[start] || whose[start]! >= 0) continue;
+    const blob = [start], n = blobs.push(blob) - 1;
+    whose[start] = n;
+    for (let head = 0; head < blob.length; head++) for (const j of beside(blob[head]!)) if (glass[j] === glass[start] && whose[j]! < 0) { whose[j] = n; blob.push(j); }
   }
   const windows: number[][] = [];
-  for (let start = 0; start < glass.length; start++) {
-    if (!glass[start]) continue;
-    glass[start] = 0;
-    const blob = [start];
-    for (let head = 0; head < blob.length; head++) {
-      const i = blob[head]!, x = i % width;
-      for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) {
-        if (j < 0 || j >= glass.length || !glass[j]) continue;
-        glass[j] = 0;
-        blob.push(j);
-      }
-    }
-    if (blob.length >= SMALLEST) windows.push(outlineOf(blob.map((i) => [i % width, Math.floor(i / width)])));
-  }
+  blobs.forEach((blob, n) => {
+    if (blob.length < SMALLEST) return;
+    // The narrow side of a pane that stands out from its wall is no window of its own.
+    if (blob.some(i => beside(i).some(j => whose[j]! >= 0 && whose[j] !== n && blobs[whose[j]!]!.length > blob.length * EDGE))) return;
+    const outline = outlineOf(blob.map((i) => [i % width, Math.floor(i / width)]));
+    if (blob.length >= filled * areaOf(outline)) windows.push(outline);
+  });
   return windows;
 }
 

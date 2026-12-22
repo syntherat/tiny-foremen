@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findWindows, isGlass } from './windows.ts';
+import { findWindows, isGlass, isPane } from './windows.ts';
 
 const GLASS = [0x66, 0x94, 0xd8], WALL = [0xff, 0xff, 0xff];
 
@@ -25,4 +25,28 @@ test('each window is found, as its four corners', () => {
 
 test('slivers are left out', () => {
   assert.equal(findWindows(picture(10, 10, (x, y) => x === 4 && y > 6)).length, 0);
+});
+
+test('of the made models, dark panes are windows and teal roofs are not', () => {
+  assert.ok(isPane(0x23364b) && isPane(0x6295b8) && isPane(0x365772));
+  assert.ok(!isPane(0x267879) && !isPane(0x364657) && !isPane(0xf3eedf));
+});
+
+test('a thin frame is no window when windows must fill their outline', () => {
+  const frame = picture(40, 40, (x, y) => x > 1 && y > 1 && x < 38 && y < 38 && (x < 4 || y < 4));
+  assert.equal(findWindows(frame).length, 1);
+  assert.equal(findWindows(frame, 0.5).length, 0);
+  assert.equal(findWindows(picture(40, 40, (x, y) => x > 5 && x < 20 && y > 5 && y < 30), 0.5).length, 1);
+});
+
+test('two panes that meet at a corner are two windows, each with its own outline', () => {
+  const p = picture(40, 30, (x, y) => x >= 5 && x < 35 && y >= 5 && y < 20);
+  for (let i = 0; i < p.width * p.height; i++) if (i % p.width < 20 && p.data[i * 4] === GLASS[0]) p.data[i * 4] = 0;
+  assert.equal(findWindows(p, 0.5).length, 2);
+});
+
+test('the narrow side of a pane is part of it, not a window', () => {
+  const p = picture(40, 30, (x, y) => x >= 5 && x < 25 && y >= 5 && y < 20);
+  for (let i = 0; i < p.width * p.height; i++) if (i % p.width >= 23 && p.data[i * 4] === GLASS[0]) p.data[i * 4] = 0;
+  assert.equal(findWindows(p, 0.5).length, 1);
 });
