@@ -65,6 +65,7 @@ const WETNESS: Record<Wetness, { share: number; lakes: number; river: number }> 
 export const MAX_HEIGHT = 72; // pixels, the tallest peak
 const MODERN_FLATTER = 0.7; // a modern world's hills, less of them (a lower `hills` raises the bar for a hill)
 const OPEN_CENTRE = 9; // tiles round the centre kept flat and dry, for the first buildings
+const DRY = -0.5; // how wet a filled pond is: well clear of any shore
 const RIVER = 0.04; // how wide rivers run
 export const COAST_WOBBLE = 1.27; // the furthest headland, in island radiuses (see coastAt)
 
@@ -74,8 +75,8 @@ export class Terrain {
   readonly wetness: Wetness;
   readonly width: number; // tiles
   readonly height: number;
-  private wet: Float32Array; // per corner, (width + 1) * (height + 1)
-  private up: Float32Array;
+  protected wet: Float32Array; // per corner, (width + 1) * (height + 1)
+  protected up: Float32Array;
 
   constructor(world: World, width: number, height: number) {
     this.world = world;
@@ -125,6 +126,31 @@ export class Terrain {
   // Is this water the sea round the islands (not a lake or river)?
   isSea(x: number, y: number): boolean {
     return this.isWater(x, y) && !islesOf(this.world).some((isle) => isOnIsle(isle, x + 0.5, y + 0.5));
+  }
+
+  // The same land with its hills cut down to `most` pixels at each corner (Infinity: as it is).
+  // Ground that was under a hill stays dry.
+  lowered(most: Float32Array): Terrain {
+    const out = Object.create(Object.getPrototypeOf(this)) as Terrain;
+    Object.assign(out, this, { up: this.up.map((h, i) => Math.min(h, most[i]!)), wet: this.wet.map((w, i) => this.up[i]! > 0 && most[i]! < Infinity ? Math.min(w, -0.001) : w) });
+    return out;
+  }
+
+  // The same land with these tiles of water (y * width + x) filled in.
+  drained(tiles: Set<number>): Terrain {
+    const out = Object.create(Object.getPrototypeOf(this)) as Terrain, wet = this.wet.slice(), cols = this.width + 1;
+    for (const i of tiles) for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) {
+      const x = i % this.width + dx, y = Math.floor(i / this.width) + dy;
+      if (x >= 0 && y >= 0 && x <= this.width && y <= this.height) wet[y * cols + x] = Math.min(wet[y * cols + x]!, DRY);
+    }
+    Object.assign(out, this, { wet });
+    return out;
+  }
+
+  // Where a point is, measured from the island's centre: what the noise on the land goes by, so it
+  // looks the same from every side (shared/city/turned.ts).
+  home(x: number, y: number): { x: number; y: number } {
+    return { x: x - this.world.cx, y: y - this.world.cy };
   }
 
   // How wooded the land is here, 0 (open) to 1 (deep forest).

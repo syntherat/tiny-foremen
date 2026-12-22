@@ -76,7 +76,7 @@ export function scanProject(project: string): ScanResult {
 }
 
 // The paths in the project's .tinyforemenignore, or none.
-function readIgnoreList(project: string): string[] {
+export function readIgnoreList(project: string): string[] {
   let text: string;
   try {
     text = fs.readFileSync(path.join(project, IGNORE_FILE), 'utf8');

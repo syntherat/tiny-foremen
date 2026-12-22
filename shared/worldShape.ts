@@ -39,9 +39,11 @@ export type ModernWorld = { world: World; width: number; height: number; shape: 
 
 // The world for a seed: the home island first, then the others round it, each kept a
 // channel of open sea away from all the rest. Then everything is moved so the map starts at 0.
-export function modernWorld(seed: number): ModernWorld {
+// grow: islands this many times wider (1 for today's towns; the city plan uses CITY_GROW,
+// shared/city/cityPlan.ts, for the approved 1.5 to 2 times larger worlds).
+export function modernWorld(seed: number, grow = 1): ModernWorld {
   const shape = shapeOf(seed);
-  const radii = SHAPES[shape].radii;
+  const radii = SHAPES[shape].radii.map((r) => Math.round(r * grow));
   const isles: Isle[] = [{ seed, cx: 0, cy: 0, radius: radii[0]! }];
   radii.slice(1).forEach((radius, i) => {
     const isleSeed = seed + 7919 * (i + 1);

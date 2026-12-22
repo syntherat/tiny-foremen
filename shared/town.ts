@@ -55,6 +55,7 @@ export function structureStep(s: { rect: Rect; front?: Dir }): Point {
 }
 
 // The fenced yards: open ground with a gate, where a kind of task is done.
+export type Measures = { files: number; folders: number; kilobytes: number; commits: number; days: number }; // days: worked on, not gone by
 export type YardKind = 'testing' | 'farmland' | 'pasture';
 export type Yard = { kind: YardKind; rect: Rect };
 
@@ -212,6 +213,8 @@ export type TownMap = {
   truncated: boolean; // true if the project had more files than we draw
   // The work done on the project so far, and the levels it gives (shared/work.ts). None: no work yet.
   work?: Work;
+  measured?: Measures; //    how big the project was then, and how long it had been worked on
+  past?: 'history' | 'size'; // the work from before the town was opened is in it, from there (server/town/past.ts)
   levels?: Levels;
 };
 

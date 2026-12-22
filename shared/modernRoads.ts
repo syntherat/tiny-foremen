@@ -114,8 +114,8 @@ export const STREET_TOP: Record<Character, number> = { farmland: 1, village: 2, 
 const TILES = 3; // a cell is 3 by 3 tiles (CELL in masterPlan.ts)
 
 // Every street cell of the town with its surface, piece and props. `wet`: open water at a tile (a bridge's
-// cells). `levels`: the districts' levels to draw at (the page holds a district's back until its crew comes).
-export function streetsOf(map: TownMap, plan: MasterPlan, wet: (x: number, y: number) => boolean, levels = map.levels?.districts ?? {}): Map<string, Street> {
+// cells). `least`: streets better than their district's, by cell. `levels`: the districts' levels to draw at (the page holds a district's back until its crew comes).
+export function streetsOf(map: TownMap, plan: MasterPlan, wet: (x: number, y: number) => boolean, levels = map.levels?.districts ?? {}, least?: ReadonlyMap<string, number>): Map<string, Street> {
   const outside = new Set(plan.outside.map((c) => `${c.x},${c.y}`));
   const streets = new Map<string, Street>();
   const levelAt = (cx: number, cy: number): number => {
@@ -134,6 +134,7 @@ export function streetsOf(map: TownMap, plan: MasterPlan, wet: (x: number, y: nu
     let level = levelAt(cx, cy);
     // The outside road and the bridges are built paved: the trucks come in on them.
     if (outside.has(key) || isWet) level = Math.max(1, level);
+    level = Math.max(level, least?.get(key) ?? 0);
     streets.set(key, { cx, cy, links, level, surface: level >= 1 ? 'asphalt' : 'gravel', wet: isWet, piece: { id: '', turn: 0 }, props: [] });
   }
   joinUp(streets);
