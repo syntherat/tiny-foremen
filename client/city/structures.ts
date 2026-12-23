@@ -274,6 +274,15 @@ export class Structures {
     const at = iso(p.x, p.y), x = at.x, y = at.y - up;
     return this.shown.some(({ box, rect: r, picture, sharp }) => x >= box.left && x < box.right && y >= box.top && y < box.bottom && r.x + r.w > p.x && r.y + r.h > p.y && this.pictures.solid(picture, (x - box.left) * sharp, (y - box.top) * sharp));
   }
+  // Where a spot of its model is, a chimney's top say, in road cells from the middle of its plot: across, up, and to its
+  // front. In pixels, and in tiles of this side. Not while it goes up.
+  topOf(id: string, [x, up, z]: readonly [number, number, number]): { x: number; y: number; tile: { x: number; y: number }; up: number; size: number; alpha: number; depth: number } | undefined {
+    const s = this.shown.find(s => s.id === id);
+    if (!s || s.share < 1) return undefined;
+    for (let n = Number(s.picture.slice(s.picture.lastIndexOf('-') + 1)); n > 0; n--) [x, z] = [z, -x]; // as scripts/render/page.ts turns the model
+    const size = SHARP / s.sharp, by = iso(x * CELL * size, z * CELL * size), tile = tileAt(s.at.x + by.x, s.at.y + by.y), high = up * CELL * TILE_W * Math.sqrt(3 / 8) * size;
+    return { x: s.at.x + by.x, y: s.at.y + by.y - high, tile, up: high, size, alpha: s.alpha * s.there, depth: s.far.depth };
+  }
   boxOf(id: string): View | undefined { return this.shown.find(s => s.id === id)?.box; }
 
   // See through what hides these buildings or this land. `streets`: and through every tall one, to

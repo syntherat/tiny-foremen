@@ -59,7 +59,8 @@ switched off; Districts colours the land by its use. Names never overlap each ot
 no room are left out.
 
 **Services** (its power tab also says what wind and sun give just now) shows power, water, recycling, fire, police and health by district instead
-([utilities.md](utilities.md#on-the-map)).
+([utilities.md](utilities.md#on-the-map)). **Air** and **Land value** colour the ground by how clean the air is and what a spot is worth; a click says why
+([land.md](land.md)).
 
 Lines have their name, colour and number of stops from the saved plan (`routes` in `shared/city/view.ts`).
 

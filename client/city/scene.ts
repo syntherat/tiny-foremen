@@ -20,6 +20,7 @@ import { Card, detailsOf, type Details } from './card.ts';
 import { Labels, type Label } from './labels.ts';
 import { through, Windows } from './night.ts';
 import { SkyView } from './sky.ts';
+import { Smoke } from './smoke.ts';
 import { Snow } from './snow.ts';
 import { lying, lyingNow, naturalSky, Results, sayingOfSky, withResults, type Sky } from '../../shared/city/sky.ts';
 import { NATURE_ATLAS, prepareNature, wildLook } from '../nature.ts';
@@ -211,6 +212,7 @@ export class CityScene extends Phaser.Scene {
       this.bars.start(); // down already where a train is
       this.arms = new CrossingArt(this, this.bars, UP);
       this.arms.unbuilt = cell => !!this.growth.works.get('streets')?.cells?.includes(cell);
+      this.smoke = new Smoke(this, view);
       this.lamps = new TrafficLights(this, this.scenery.junctions, view.cols, UP);
       this.name(side);
       this.setUpCamera();
@@ -312,6 +314,7 @@ export class CityScene extends Phaser.Scene {
     if (!this.turning) this.bars?.update(dt); // after the trains have called them
     this.arms?.update(this.turning ? 0 : dt, side, this.cameras.main, this.light);
     this.build(side, dt, time);
+    this.smoke?.update(dt, side, this.cameras.main, this.light, this.above.wind, side.busy, this.now().getTime() / 1000, id => this.growth.works.has(id));
     this.track(dt);
     this.card.tick();
     const using = side.update(this.cameras.main, time, this.windows, this.snow);
@@ -387,6 +390,7 @@ export class CityScene extends Phaser.Scene {
   private agents!: Agents;
   private lamps?: TrafficLights;
   private folk?: Townspeople; // the people who live here (docs/townspeople.md)
+  private smoke?: Smoke; // over the chimneys (docs/land.md)
   private bars?: Barriers; // the level crossings
   private arms?: CrossingArt;
   private rails?: Rails; // the trains, and the signals (docs/trains.md)
@@ -506,6 +510,7 @@ export class CityScene extends Phaser.Scene {
     this.rails?.setCity(view, scenery);
     if (this.cars) this.folk?.strollers.carry(new Riders(this.cars.traffic, this.rails?.trains), scenery); // last: their buses and trains are there again
     this.lamps?.set(scenery.junctions, view.cols);
+    this.smoke?.setCity(view);
     if (side.by.turn === this.turn) {
       this.sides[this.turn] = side;
       this.making.set(this.turn, Promise.resolve(side));
@@ -639,7 +644,7 @@ export class CityScene extends Phaser.Scene {
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
       let arrive = () => {};
       const arrived = new Promise<void>(done => { arrive = done; });
-      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, light: this.light, snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []], bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
+      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, light: this.light, puffs: this.smoke?.puffs(this.above.wind, this.light, from) ?? [], snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []], bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
       // Underneath, the next side gets ready.
       this.turn = next;
       from.show(false);

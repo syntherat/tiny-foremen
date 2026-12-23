@@ -1,6 +1,7 @@
 // The map over the whole window: find a folder, a station or an agent, and click to go there.
 import type { CityScene } from '../scene.ts';
 import { CityMap, DISTRICTS, middle, Names, type Layers } from './map.ts';
+import { LandView, type LandTab } from './land.ts';
 import { button, count, el, icon, inkOn, type Icon } from './parts.ts';
 import { search, type Found } from './search.ts';
 import { ServicesView } from './services.ts';
@@ -8,7 +9,12 @@ import { ServicesView } from './services.ts';
 const MARGIN = { left: 40, right: 40, top: 104, bottom: 104 }, SMALL = { left: 14, right: 14, top: 124, bottom: 150 };
 const CARD = 384, KEY = 24; // room for a district's card, and for the key over the foot
 const KIND: Record<Found['kind'], Icon> = { agent: 'follow', station: 'rail', folder: 'folder' };
-const layers: Layers & { agents: boolean } = { railway: true, folders: true, agents: true, districts: false }; let serving = false; // as the user left them, until the page goes
+const layers: Layers & { agents: boolean } = { railway: true, folders: true, agents: true, districts: false }; // as the user left them, until the page goes
+// These have the map to themselves: another layer ends them.
+const ALONE = { services: 'Services', air: 'Air', value: 'Land value' } as const;
+type Alone = keyof typeof ALONE;
+let alone: Alone | undefined;
+const landTab = (): LandTab | undefined => alone === 'air' || alone === 'value' ? alone : undefined;
 
 export class MapSheet {
   readonly root = el('section', 'city-sheet blueprint');
@@ -21,6 +27,7 @@ export class MapSheet {
   private readonly found = el('ul', 'found');
   private readonly chips = el('div', 'chips');
   private readonly services = new ServicesView(() => this.draw());
+  private readonly land = new LandView();
   private readonly scene: CityScene;
   private readonly leave: () => void;
   private map!: CityMap;
@@ -35,18 +42,17 @@ export class MapSheet {
     this.field.setAttribute('role', 'combobox'); this.field.setAttribute('aria-expanded', 'false'); this.field.setAttribute('aria-controls', 'city-found');
     this.found.id = 'city-found'; this.found.setAttribute('role', 'listbox'); this.found.hidden = true;
     this.tip.hidden = true;
-    // Services has the map to itself: another layer ends it.
-    this.chips.append(...(['railway', 'folders', 'agents', 'districts', 'services'] as const).map(k => {
-      const b = el('button', 'chip-button', k[0]!.toUpperCase() + k.slice(1));
+    this.chips.append(...(['railway', 'folders', 'agents', 'districts', 'services', 'air', 'value'] as const).map(k => {
+      const b = el('button', 'chip-button', k in ALONE ? ALONE[k as Alone] : k[0]!.toUpperCase() + k.slice(1));
       b.type = 'button'; b.dataset.layer = k;
       b.onclick = () => {
-        if (k === 'services') serving = !serving; else { layers[k] = serving || !layers[k]; serving = false; }
+        if (k === 'services' || k === 'air' || k === 'value') alone = alone === k ? undefined : k; else { layers[k] = !!alone || !layers[k]; alone = undefined; }
         this.tip.hidden = true; this.draw();
       };
       return b;
     }));
-    this.root.append(this.canvas, this.names, this.people, this.services.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name), this.services.total, this.services.now),
-      el('div', 'finder', el('label', 'search', icon('find'), this.field, el('kbd', '', '/')), this.found), button('close', 'Back to the city', 'M', leave, false), el('footer', '', this.services.key, this.legend, this.services.tabs, this.chips), this.services.card);
+    this.root.append(this.canvas, this.names, this.people, this.services.pins, this.land.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name), this.services.total, this.services.now, this.land.total),
+      el('div', 'finder', el('label', 'search', icon('find'), this.field, el('kbd', '', '/')), this.found), button('close', 'Back to the city', 'M', leave, false), el('footer', '', this.services.key, this.land.key, this.legend, this.services.tabs, this.chips), this.services.card, this.land.card);
     this.field.oninput = () => this.look();
     this.field.onkeydown = e => this.key(e);
     this.canvas.onpointermove = e => this.point(e);
@@ -59,18 +65,19 @@ export class MapSheet {
   draw(): void {
     const { clientWidth: w, clientHeight: h } = this.root, view = this.scene.city, small = w < 900;
     this.map = new CityMap(view, this.scene.facing);
-    for (const b of this.chips.children) { const k = (b as HTMLElement).dataset.layer as keyof typeof layers | 'services'; b.setAttribute('aria-pressed', String(k === 'services' ? serving : !serving && layers[k])); }
-    this.root.querySelector('h1')!.textContent = serving ? 'Services' : 'Site plan';
-    this.services.show(serving);
-    this.legend.hidden = serving;
-    if (serving) {
+    for (const b of this.chips.children) { const k = (b as HTMLElement).dataset.layer as keyof typeof layers | Alone; b.setAttribute('aria-pressed', String(k in ALONE ? alone === k : !alone && layers[k as keyof typeof layers])); }
+    this.root.querySelector('h1')!.textContent = alone ? ALONE[alone] : 'Site plan';
+    this.services.show(alone === 'services'); this.land.show(landTab());
+    this.legend.hidden = !!alone;
+    if (alone) {
+      const shows = this.own;
       const room = small ? SMALL : MARGIN;
       this.root.style.setProperty('--foot', `${this.foot.offsetHeight}px`);
-      this.services.look(view);
-      this.services.fill();
-      const card = small && !this.services.card.hidden ? this.services.card.offsetHeight + 8 : 0;
-      this.map.paint(this.canvas, w, h, { ...room, top: room.top + (small ? 26 : 0), right: small ? room.right : CARD, bottom: Math.max(room.bottom, this.foot.offsetHeight + 34) + KEY + card }, this.services.layers(), 3);
-      this.services.draw(this.canvas, this.map);
+      shows.look(view);
+      shows.fill();
+      const card = small && !shows.card.hidden ? shows.card.offsetHeight + 8 : 0;
+      this.map.paint(this.canvas, w, h, { ...room, top: room.top + (small ? 26 : 0), right: small ? room.right : CARD, bottom: Math.max(room.bottom, this.foot.offsetHeight + 34) + KEY + card }, shows.layers(), 3);
+      shows.draw(this.canvas, this.map);
       this.names.replaceChildren();
       this.tick();
       return;
@@ -110,8 +117,8 @@ export class MapSheet {
 
   // Everybody where they are now.
   tick(): void {
-    if (serving) this.services.told(this.scene.airNow, this.scene.city);
-    const all = layers.agents && !serving ? this.scene.people() : [];
+    if (alone === 'services') this.services.told(this.scene.airNow, this.scene.city);
+    const all = layers.agents && !alone ? this.scene.people() : [];
     while (this.people.childElementCount > all.length) this.people.lastElementChild!.remove();
     all.forEach((a, i) => {
       const p = this.map.at(a.at), tag = this.people.children[i] as HTMLElement ?? this.people.appendChild(el('button', 'who', el('i'), el('b')));
@@ -128,19 +135,20 @@ export class MapSheet {
   private point(e: PointerEvent): void {
     const s = this.map.site(this.map.tile(e.offsetX, e.offsetY)), stop = this.stop(e.offsetX, e.offsetY), text = stop ? stop.name : s ? s.folders?.[0] ? s.folders[0].path || this.scene.city.name : s.name : '';
     this.tip.hidden = !text;
-    this.canvas.style.cursor = text || (serving && this.services.over(this.cell(e))) ? 'pointer' : '';
+    this.canvas.style.cursor = text || (alone && this.own.over(this.cell(e))) ? 'pointer' : '';
     if (!text) return;
     this.tip.textContent = text;
     this.tip.style.transform = `translate(${Math.min(e.offsetX + 14, this.root.clientWidth - this.tip.offsetWidth - 8)}px, ${e.offsetY + 16}px)`;
   }
+  private get own(): ServicesView | LandView { return alone === 'services' ? this.services : this.land; }
   private get foot(): HTMLElement { return this.root.querySelector('footer')!; }
   private stop(x: number, y: number) {
-    if (!layers.railway || serving) return undefined;
+    if (!layers.railway || alone) return undefined;
     return this.scene.city.stations.map((s, n) => { const p = this.map.at(middle(s.rect)); return { n, name: s.name, far: Math.hypot(p.x - x, p.y - y) }; }).filter(s => s.far < 10).sort((a, b) => a.far - b.far)[0];
   }
   private cell(e: MouseEvent): number { const t = this.map.tile(e.offsetX, e.offsetY); return Math.floor(t.y / 3) * this.scene.city.cols + Math.floor(t.x / 3); }
   private go(e: MouseEvent): void {
-    if (serving) { this.services.pick(this.cell(e)); this.draw(); return; }
+    if (alone) { this.own.pick(this.cell(e)); this.draw(); return; }
     const tile = this.map.tile(e.offsetX, e.offsetY), stop = this.stop(e.offsetX, e.offsetY), site = this.map.site(tile);
     const cell = Math.floor(tile.y / 3) * this.scene.city.cols + Math.floor(tile.x / 3);
     if (!stop && !site && !(this.scene.city.isle[cell]! >= 0)) return; // the sea

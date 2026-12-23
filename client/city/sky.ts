@@ -46,6 +46,8 @@ export class SkyView {
     this.flash = scene.add.rectangle(0, 0, 8, 8, 0xdfe8ff).setOrigin(0).setDepth(TOP + 0.6).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
   }
 
+  get wind(): number { return this.now?.wind ?? 0; }
+
   // Towards this weather; the first time at once.
   turn(to: Sky, dt: number): void {
     const now = this.now ??= { ...to }, k = Math.min(1, dt / TURNS);

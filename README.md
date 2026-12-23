@@ -97,7 +97,7 @@ for the day's income and costs ([more](docs/money.md)). The keys are:
 
 | Key | Does | Key | Does |
 |---|---|---|---|
-| `Q`, `E` | turn the city | `M`, `/` | its map (with a Services view), find a folder |
+| `Q`, `E` | turn the city | `M`, `/` | its map (with views of its services, air and land value), find a folder |
 | `F`, `V` | whole city, see the streets | `C` | all your cities |
 | `N`, `W` | light, follow an agent | `G` | go to who needs you |
 | `T` | the old town, where replays play | `B` | the city's savings |

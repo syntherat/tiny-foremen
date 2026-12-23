@@ -27,7 +27,8 @@ import { isPane } from '../../scripts/render/windows.ts';
 import { cityModels } from '../../scripts/render/cityModels.ts';
 import type { Kit, Piece } from '../../scripts/render/scene.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
-import { SIGNAL_GLOW, through } from './night.ts';
+import { SIGNAL_GLOW, SOFT, through } from './night.ts';
+import type { Puffed } from './smoke.ts';
 import { PALETTES } from '../palette.ts';
 import type { Light } from '../../shared/daylight.ts';
 import { tilesOf, isCarried, standingOf, type Decks, type World } from './side.ts';
@@ -52,7 +53,7 @@ function fitOf(from: number, to: number, long: number): [number, number, number,
   const xx = sum(s, 0, 0), xy = sum(s, 0, 1), yy = sum(s, 1, 1), d = xx * yy - xy * xy, row = (i: number): [number, number] => { const a = sum(t, i, 0), b = sum(t, i, 1); return [(a * yy - b * xy) / d, (b * xx - a * xy) / d]; };
   return [...row(0), ...row(1)];
 }
-type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
+type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; puffs: Puffed[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
 // People, boats, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
 // of so many headings all round (0 is +y, a quarter is +x); it shows the one for how it is seen now. lit: windows that shine.
 export type Shot = { frame: Phaser.Textures.Frame; originX: number; originY: number };
@@ -355,6 +356,26 @@ export class LiveTurn {
     return sprite;
   }
 
+  // Smoke: soft dots that keep their place over the chimney on the screen, whichever way it turns.
+  private dot?: THREE.CanvasTexture;
+  private smoke(puffs: Puffed[]): THREE.Group {
+    const all = new THREE.Group();
+    if (!this.dot) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), c = canvas.getContext('2d')!, g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      for (const [at, alpha] of SOFT) g.addColorStop(at, `rgba(255,255,255,${alpha})`);
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+      this.dot = new THREE.CanvasTexture(canvas);
+    }
+    for (const p of puffs) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, color: p.colour, opacity: p.alpha, depthWrite: false }));
+      s.center.set(0.5 - p.dx / p.size, 0.5 + p.dy / p.size);
+      s.scale.set(p.size / PX, p.size / PX, 1);
+      s.position.set(p.at.x / CELL, p.up / UP_PX, p.at.y / CELL);
+      all.add(s);
+    }
+    return all;
+  }
+
   // The railway on the streets, over the roads' models.
   private decks({ decks: { canvas, cuts }, by }: Run): THREE.Mesh | undefined {
     if (!canvas || !cuts.length) return undefined;
@@ -443,8 +464,8 @@ export class LiveTurn {
     (this.scene.background as THREE.Color).setHex(through(this.sea.getHex(), tint));
     const land = this.land(r), decks = this.decks(r);
     if (decks) land.add(decks); // it goes when the land goes
-    const arms = this.arms(r.bars, tint);
-    this.city.add(land, arms, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
+    const arms = this.arms(r.bars, tint), smoke = this.smoke(r.puffs);
+    this.city.add(land, arms, smoke, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
     // Only what can come into view in this turn.
     const reach = Math.hypot(r.width, r.height * 2) / (PX * r.zoom) / 2 + 6, cx = r.centre.x / CELL, cz = r.centre.y / CELL;
     // Each signal stands there in both its lights: the other one is left out.
@@ -486,7 +507,8 @@ export class LiveTurn {
     this.took = performance.now() - began;
     await arrived;
     this.canvas.style.display = 'none';
-    this.city.remove(land, arms, ...this.cards);
+    this.city.remove(land, arms, smoke, ...this.cards);
+    for (const s of smoke.children) (s as THREE.Sprite).material.dispose();
     arms.traverse(o => { const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; if (mesh.isMesh) { mesh.geometry.dispose(); mesh.material.dispose(); } });
     this.heading.length = 0;
     // The sheets stay on the graphics card for the next turn, but for those nothing here used.
