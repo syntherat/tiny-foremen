@@ -10,38 +10,14 @@ import * as Phaser from 'phaser';
 import { depthOf, iso } from './iso.ts';
 import { originOf, place } from './modernBuildings.ts';
 import type { StructureView } from './structures.ts';
-import { DOCK_LOOKS, lookOfStructure, TILES_PER_UNIT, UNIT_UP, YARD_LOOKS, type ModernLook } from '../shared/modernLooks.ts';
+import { DOCK_LOOKS, TILES_PER_UNIT, UNIT_UP, type ModernLook } from '../shared/modernLooks.ts';
 import type { Spot } from '../shared/plotLayout.ts';
 import type { DockKind } from '../shared/harbourDesign.ts';
 import { layOutPlot } from '../shared/plotLayout.ts';
 import type { Dir } from '../shared/masterPlan.ts';
-import type { ModernStructureKind, Point, Rect, Structure, StructureKind, YardKind } from '../shared/town.ts';
+import type { Point, Rect } from '../shared/town.ts';
 
-const MODERN = new Set<StructureKind>(['waterTower', 'windTurbine', 'busStop', 'playground', 'modernFountain', 'monument', 'radioMast', 'tankFarm', 'stadium', 'tvTower', 'botanicGarden']);
 const FENCE = { post: 0x6d7380, rail: 0x9aa1ad, high: 6 }; // pixels high
-
-export function isModernStructure(s: Structure): boolean {
-  return MODERN.has(s.kind);
-}
-
-export function drawModernStructure(scene: Phaser.Scene, s: Structure): StructureView {
-  const images = drawLook(scene, lookOfStructure(s.kind as ModernStructureKind), s.rect, s.front ?? 'S');
-  return {
-    structure: s,
-    objects: images,
-    live: [],
-    update: () => {},
-    setBusy: () => {},
-    // Each picture rises from the ground in turn, the main one first.
-    build(progress: number): boolean {
-      images.forEach((image, i) => {
-        const start = 0.1 + (0.5 * i) / Math.max(1, images.length);
-        reveal(image, Math.min(1, Math.max(0, (progress - start) / 0.4)));
-      });
-      return progress >= 1;
-    },
-  };
-}
 
 // A modern harbour's frontage block: a warehouse, a container crane and its stacks, a transit shed,
 // a timber shed or tanks, facing the quay (`front`). Built up like a structure; its cranes don't move.
@@ -132,11 +108,6 @@ class CraneLoad {
       g.lineStyle(0.6, 0x000000, 0.25).strokeRect(c.x - w, c.y - h, w * 2, h);
     }
   }
-}
-
-// A yard's pictures (its gate faces S, as every yard's).
-export function drawYardPictures(scene: Phaser.Scene, kind: YardKind, rect: Rect): Phaser.GameObjects.Image[] {
-  return drawLook(scene, YARD_LOOKS[kind], rect, 'S');
 }
 
 // Back to front, each at the depth of its middle, but never behind what it stands in front of.

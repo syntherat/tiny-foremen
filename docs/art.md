@@ -4,30 +4,16 @@
 
 | Art | By | Licence | Used for |
 |---|---|---|---|
-| Isometric Miniature Dungeon, Library, Farm | Kenney | CC0 | walls, floors, items, fences, crops, the character |
 | Nature Kit 2.1 | Kenney | CC0 | trees, pines, palms, cacti, rocks, flowers, statues, camp things |
-| Free isometric plants-pack | rubberduck | CC0 | bushes, grass tufts, pines |
-| Isometric Trees | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | CC-BY 4.0 | trees (the credit must be shown) |
 
 Only the pieces used are copied into `client/public/art/` (each pack's licence
 next to them) by `scripts/copy-art.ts`. The full packs aren't in the
 repo; if you download them, `assets/` is a good place: git and the town both ignore it.
 
-Drawn in code (no art): roofs and what stands on them, hats, animals, the
-scarecrow, scaffolding, effects, the minimap.
+Drawn in code (no art): effects, scaffolding, the maps.
 
 The nature kit is neon as it comes: `client/nature.ts` repaints it per biome into one
-texture when the page opens. The plants-pack and Chibizilla's trees are no longer drawn
-(the files and their credits are still here).
-
-## Placing pieces (`client/art.ts`)
-
-- Kenney pieces are 256 by 512 canvases with the floor diamond centred at
-  (128, 428); drawn at 32/256 scale on a tile. A storey is 22 pixels.
-- Facings N, E, S, W match the tile sides of the same names; only S and E walls face the viewer.
-- People of the old towns (agents and the crew) are the cast's sheets, played by `client/people.ts`: see "Characters" below.
-- Window openings in the front wall pieces were measured from the images
-  (`WINDOW_OPENING` in `client/buildings.ts`) for the lit windows.
+texture when the page opens.
 
 ## The modern kits
 
@@ -39,9 +25,9 @@ The town is moving to a modern look. Its new art comes from Kenney's 3D kits, al
 | City Kit (Suburban) | `kenney_city-kit-suburban` | houses, driveways, fences, gardens |
 | City Kit (Commercial) | `kenney_city-kit-commercial` | shops, offices, towers |
 | City Kit (Industrial) | `kenney_city-kit-industrial` | factories, warehouses, chimneys, tanks, containers, turbines |
-| Car Kit | `kenney_car-kit` | cars, vans, trucks and tractors of the older towns; the new cities have [our own](traffic.md) |
+| Car Kit | `kenney_car-kit` | cars, vans and tractors that stand at depots and farms; the ones that drive are [our own](traffic.md) |
 | Watercraft Kit | `kenney_watercraft-kit` | ships and boats, buoys, cargo |
-| Mini Characters | `kenney_mini-characters` | the workers: 21 characters on one 7-joint skeleton, 32 animations |
+| Mini Characters | `kenney_mini-characters` | the comparison pages and the demonstration city: 21 characters on one 7-joint skeleton, 32 animations |
 
 Download them from kenney.nl and unzip each into `assets/` under the folder name above.
 
@@ -120,18 +106,18 @@ ground origin). They're drawn at half size (`SHARP`). So far:
 
 | Folder | Pictures | Used by |
 |---|---|---|
-| `kenney/cars` | `cars-van`, `cars-delivery`, `cars-delivery-flat` (Car Kit) | the outside road's trucks and the depot's parked van (`client/trucks.ts`, `client/depot.ts`) |
+| `kenney/cars` | `cars-van`, `cars-delivery`, `cars-delivery-flat` (Car Kit) | the depot's parked van (`client/depot.ts`) |
 | `kenney/cars` | `cars-tractor` | a farm's extras at level 2 |
 | `kenney/suburban`, `kenney/commercial`, `kenney/industrial`, `kenney/made` | every building and extra a modern town uses (`allModernPictures()` in `shared/modernLooks.ts`) | `client/modernBuildings.ts` |
-| `kenney/roads` | straight, bend, T junction, crossroads, rounded end; the junctions with stop lines (`-line`) and zebra crossings (`-path`); the stop sign, square and curved street lights, the traffic light (`STREET_PICTURES` in `shared/modernRoads.ts`) | `client/modernRoads.ts` |
-| `kenney/made` | gravel streets in the same five shapes and the gravel-asphalt join (`made-gravel-*`) | `client/modernRoads.ts` |
+| `kenney/roads` | straight, bend, T junction, crossroads, rounded end; the junctions with stop lines (`-line`) and zebra crossings (`-path`); the stop sign, square and curved street lights, the traffic light (`STREET_PICTURES` in `shared/modernRoads.ts`) | `client/city/side.ts` |
+| `kenney/made` | gravel streets in the same five shapes and the gravel-asphalt join (`made-gravel-*`) | `client/city/side.ts` |
+| `kenney/ships` | 9 of the Watercraft Kit's boats and ships (`MODERN_SHIPS` in `shared/modernLooks.ts`), each at 8 turns: the 4 usual and `-h0` to `-h3`, an eighth past each (rendered with `eighth: 1`) | the harbour's ships (`client/harbour.ts`) |
 
 How the street pieces stand (read from the pictures; on screen N is the diamond's upper-right edge, E lower-right,
 S lower-left, W upper-left): a street light's arm leans N at turn 0, W at 1, S at 2, E at 3 (`LIGHT_TURN`); a stop
 sign shows its red face at turns 1 and 2 (it's drawn at 1). The gravel pieces open to the same sides as the kit's
 (+x E, -x W, +z S, -z N), and the join has its asphalt E at turn 0. The parts sheet's section "Gravel streets"
 (`node scripts/render-models.ts --only gravel`) shows them alone and put together.
-| `kenney/ships` | 9 of the Watercraft Kit's boats and ships (`MODERN_SHIPS` in `shared/modernLooks.ts`), each at 8 turns: the 4 usual and `-h0` to `-h3`, an eighth past each (rendered with `eighth: 1`) | a modern harbour's ships and ships at sea (`client/ships.ts`, `client/vessel.ts`) |
 
 They're rendered by the sheet's `buildings` section (`node scripts/render-models.ts --only buildings`), which
 takes the list from `shared/modernLooks.ts`, so adding a picture there is enough. With python3 and Pillow,
@@ -161,11 +147,8 @@ panel, is dropped.
 head in every frame (for hats). Two moves were added to `scripts/render/people.ts`: `carry` (a crate) and
 `hammer` (both checked: the crate and hammer fit inside their cells).
 
-`client/people.ts` loads the sheets and `cast.json` and makes an animation of every move, each way round
-(`<character>:<move>:<direction>`, or `<character>:<move>` for the moves that only face you). A `Person` is one
-sprite with its feet at (0, 0), drawn at 0.44 of the sheet (an agent about 25 pixels tall), and `head()` gives the
-top of its head in the frame it shows, for hats and the storm cloud. The old Dungeon-pack figure (`kenney/male`,
-`client/heads.ts`) is gone.
+Only scripts use these sheets now (the comparison pages and the [demonstration city](showcase.md)). The agents and
+builders on the page are our own twelve characters ([characters.md](characters.md)).
 
 ## Adding art
 
@@ -209,7 +192,7 @@ Run `node scripts/render-parking.ts` with Chrome, development dependencies and t
 
 Retail parking alone occupies 8 × 6, 10 × 8 and 12 × 10 cells. Three additional cells of depth show the storefront and entrance. A central pedestrian path crosses the parking aisles. All twelve designs and footprints are approved. See the [generated parking comparison](access-review.md).
 
-## Pictures of the new cities
+## Pictures of the cities
 
 `node scripts/render-city-art.ts [name ...]` draws every building the new cities use, from four sides, as
 WebP in `assets/rendered/city/art/` (git-ignored), listed in `scripts/render/cityModels.ts`. The stations are

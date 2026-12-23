@@ -1,5 +1,5 @@
 // The people of a modern town (see docs/workers.md, "Characters"): Kenney's Mini Characters, as one
-// sheet of frames each (scripts/render-cast.ts draws them, client/people.ts plays them).
+// sheet of frames each (scripts/render-cast.ts draws them; only scripts show them now).
 //
 // Adding a character: a model on the same 7-joint skeleton in assets/kenney_mini-characters, its
 // name in CAST, then `node scripts/render-cast.ts`. Every move and face comes with it.

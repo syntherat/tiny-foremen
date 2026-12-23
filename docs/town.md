@@ -1,5 +1,9 @@
 # The town
 
+> **The old town is no longer drawn** (removed 2026-12-23). A town is what the server keeps for each project: its
+> files, folders and work, and the first plan its city grows from ([rebuild.md](rebuild.md)). For what is on
+> screen see [city-view.md](city-view.md). Where a look is described below, it is how it was meant, for the record.
+
 ## Modern towns (`server/town/planned.ts`)
 
 Every town is now built on its world's master plan (see [world.md](world.md), "Modern worlds").
@@ -69,7 +73,7 @@ change to how either looks needs `TOWN_VERSION` raised, or old towns would stand
 lakes. A test in `saved.test.ts` fails when they change, as a reminder. A folder that is
 moved or renamed has a new path, so it gets a new island and a new town.
 
-## Building kinds (`shared/kinds.ts`, drawn by `client/buildings.ts`)
+## Building kinds (`shared/kinds.ts`)
 
 | Kind | When | Looks like |
 |---|---|---|
@@ -84,30 +88,7 @@ moved or renamed has a new path, so it gets a new island and a new town.
 | shed | scripts, bin, tools | wood, lean-to roof |
 | lab | tests, specs, e2e | pale stone, flat roof, observatory dome, aerial |
 
-What each kind keeps (its topper, and for most its roof shape) says what it is. The rest
-varies (`client/looks.ts`), so a big town isn't 200 copies of one house:
-
-- By quarter: the island is split into quarters about 32 tiles across (the nearest of
-  points scattered one per 32-tile square). Each quarter has its own two roof colours, wall
-  material and tint, and one or two favourite roof shapes, so neighbourhoods differ but
-  belong together. Not by top-level folder: the layout puts each one in a ring round the
-  last, so folders make rings, not neighbourhoods.
-- By land: colours and habits that suit it. Meadow reds, browns, moss and slate; autumn
-  rust and ochre; boreal dark slate and pine, steep roofs; desert terracotta and sand,
-  adobe walls, many flat roofs, low pitch; tropics thatch colours, steep hipped roofs;
-  blossom pastels.
-- By the folder's name: which of the quarter's colours (and a touch of weathering), and
-  for workshops which roof: gable, hipped, steep, saltbox (ridge to the back), cross gable
-  (a second gable facing you), or flat. Extras: dormers (only on roofs steep enough, along
-  the front slope), a tower at the back corner (about 1 in 8 workshops and markets), an
-  awning over the door, and where the chimney stands.
-
-Workshops (code folders whose name says nothing) vary most; the other kinds vary in colour
-and extras only. Storeys: 1, 2 from 12 files, 3 from 30 (hall and keep at least 2).
-Inside, one item per file by kind: code a workbench, docs a bookcase, data a
-crate, media a display case, other a barrel.
-
-## Modern buildings (`shared/modernLooks.ts`, drawn by `client/modernBuildings.ts`)
+## Modern buildings (`shared/modernLooks.ts`)
 
 A modern town's buildings are pictures rendered from Kenney's City Kit (and farm buildings made in its
 style), picked by three things:
@@ -140,12 +121,12 @@ Tests check every character, use, level and front: nothing touches, everything f
 **Lit windows.** Each picture's windows are in `windows.json` (see [art.md](art.md), "Windows and footprints").
 At night about half of an idle building's are lit (`LIT_LATE`, the same ones every time), and all of a
 busy one's. The lights are drawn over the night shade, so a window with another building, an extra or a
-tree painted in front of it is left dark (`paintedOver()` in `client/townScene.ts`). None while it's being built.
+tree painted in front of it is left dark. None while it's being built.
 
 **Smoke.** The chimneys that smoke are listed in `CHIMNEYS` (`shared/modernLooks.ts`), in the models' own
 units, and turn with the picture (`chimneysOf`). A building with several puffs from one at a time.
 
-## Modern structures (`shared/modernLooks.ts`, drawn by `client/modernStructures.ts`)
+## Modern structures (`shared/modernLooks.ts`)
 
 What a modern town puts up besides buildings and yards, picked by its plot's district, in turn:
 
@@ -160,10 +141,10 @@ What a modern town puts up besides buildings and yards, picked by its plot's dis
 Each is a look (`lookOfStructure()`): a main picture and a few extras (trees, a parked bus, smaller
 turbines or tanks), laid out on the plot as a building's are (`shared/plotLayout.ts`). The water
 tower, turbines and tanks are City Kit pictures; the rest are made in `scripts/render/made.ts`. The crew
-builds them: each picture rises from the ground in turn. Old towns' structures are drawn as before
-(`client/structures.ts`).
+builds them: each picture rises from the ground in turn. They are drawn by
+`client/structures.ts`.
 
-## Modern streets (`shared/modernRoads.ts`, drawn by `client/modernRoads.ts`)
+## Modern streets (`shared/modernRoads.ts`)
 
 Each road cell (3 by 3 tiles) the town has built gets a City Kit road piece, picked by which sides
 its street goes out of: a rounded dead end, straight on, a bend, a T junction or a crossroads
@@ -188,20 +169,12 @@ The outside road and the bridges are paved from the start. Where gravel meets as
 into gravel, else on the asphalt cell if that runs straight on into asphalt; where neither can, the gravel
 cell is paved too, so there's never a hard cut (the user's rule). Main roads get curved lamps, streets square ones.
 
-On the page (`client/townScene.ts`), a district that goes up a level keeps its old streets until its crew
-comes (`streetLevels`, a site `streets:<district>`); then the cells whose look changed (`streetsChanged()`
-in `client/modernRoads.ts`) are re-laid by the groundwork, from the first, signs and lights with them.
-
-After dark, square and curved lamps cast a warm halo at the bulb and a soft pool towards the middle
-of the road. Each glow follows its post's position and visibility during construction. The glows stay
-live when the distant view is cached, so the clock and N key still control them.
-
 ### Permanent level 4 streets
 
 The server checks the plan on opening, growth and level changes (`withAvenues` in
 `server/town/avenues.ts`). It adds decisions by cell to `map.streetUpgrades`. A busier
 crossing later can earn its own upgrade without moving an earlier one. Version 2 saves
-without this field keep their layout. Replays use the saved pieces when their district reaches 4.
+without this field keep their layout.
 
 - A straight run needs at least three eligible main-road cells in one district. The first
   and last taper to two lanes total. Short blocks, future side streets, bends, water and
@@ -267,46 +240,15 @@ A level is 0 to 4 (`MAX_LEVEL`), and starts at these amounts of work (tune them 
 
 Work only goes up, so levels do too. A folder whose building goes and comes back keeps its
 work. The work is saved 2 seconds after the last edit (not on every one), and when the
-project closes. A level that goes up sends the map to the pages again.
+project closes.
 
-On the page, a building's name has a star a level (`docs ★★`), and the tooltip says its
-level. What each level looks like: see "Modern buildings" above.
-
-## Building it (`client/construction.ts`)
-
-First the land is made ready, over about 12 seconds (`client/groundwork.ts`): a crew of
-small builders, the cast's `worker` in its own hard hat (`client/crew.ts`, not agents: no name tags; they hammer at trees and buildings, and bend down with a shovel to fill and lay) lays the
-way there, felling the trees in front of it and laying bridges plank by plank, clears
-the lot, and fills in any water on it. Props and flower beds come when the building is done.
-
-Workers can't walk on a bridge plank or a filled tile before it's laid: the scene keeps a
-second walking grid with those tiles closed (`Groundwork.unlaid()`, `closeTiles()` in
-`shared/grid.ts`). A worker goes round them if there's another way; if not, it walks up to
-the last finished tile and waits there, standing, until the next one is down.
-
-Then it goes up in stages over about 18 seconds (faster in a fast
-replay): rope and pegs, the floor, walls storey by storey inside scaffolding,
-the roof, then its items. Several new buildings queue one after another.
-A new file in a standing building drops in with a bounce.
-
-A building that goes up a level is upgraded the same way, on the building as it stands
-(`Construction` with `upgrade`): the crew comes, scaffolding goes up round it, the roof
-comes off, the top storey is re-laid piece by piece in puffs of dust, and the roof settles
-back on. Its name shows `⬆️` and how far along it is. Upgrades queue with the new buildings.
-A modern building's old look stands while the scaffolding goes up, then the new look fades in over
-it and rises from its lower 40%; what stands round it hops into place last.
-
-A building that goes up several levels is built through each of them, one after another with a short
-breather, so every look is seen (`Upgrade` and `climbsBetween()` in `client/townScene.ts`). Work done
-while it's going up adds to the levels left. It shows its old level until the crew starts.
-Not when a replay starts or ends, or on a jump: those towns show the levels of another time.
 
 ## Yards
 
 | Yard | For | Looks like |
 |---|---|---|
 | testing ground | test runs | planks, low fence; flashes green or red with the result |
-| farmland | to-do lists | a crop row per item: seedlings, young corn, ripe golden corn, withered; a scarecrow (`client/farm.ts`, see [workers.md](workers.md), "The plan field") |
+| farmland | to-do lists | a crop row per item: seedlings, young corn, ripe golden corn, withered; a scarecrow (see [workers.md](workers.md)) |
 | pasture | builds | meadow, tall fence, wandering sheep, cows, chickens |
 
 In a modern town (`client/modernStructures.ts`, `YARD_LOOKS` in `shared/modernLooks.ts`) the testing ground is a
@@ -326,81 +268,7 @@ walking grid agree: way tiles, bridges, filled land, the wild things left standi
 (`shared/wilds.ts`, minus lots, ways, and trees beside a road), small plants on the
 open parts of lots, props against walls and in yard corners (block walking).
 
-## The minimap (`client/minimap.ts`)
+## Weather and light
 
-Bottom right: the town (ground, roads, yards, roofs in their colours), a dot
-per worker in its team colour, and a box for what the camera shows. Click or
-drag on it to look there (this turns follow mode off; W turns it back on).
-
-## Seeing through
-
-A building goes see-through only while its drawn walls or roof would cover a
-worker, or while it's under the mouse.
-
-- What it covers: `boxOutline()` (`client/iso.ts`), a six-sided outline of the
-  building on screen (its raised top diamond joined to the base's near corners),
-  up to the roof's top. Tighter than a bounding rectangle, which also took in
-  the empty corners beside the building. Hovering uses the same outline.
-- A worker is covered when its feet, middle or head (`WORKER_HEAD`) is inside the
-  outline and it stands inside or behind the building. A covered worker in front
-  is drawn over the roof instead.
-- It fades to `FADED_ALPHA` (0.4, so the roof's shape stays readable) quickly,
-  stays faded `FADE_HOLD_MS` after it last hid someone, then comes back slowly
-  (`FADE_IN_SPEED`), so a worker walking past doesn't make it flicker.
-  (`fadeBuildings()` in `client/townScene.ts`.)
-
-## Weather (`shared/weather.ts`, drawn by `client/weather.ts`)
-
-The sky follows the last 6 test runs and builds this page saw (a page opened
-fresh starts sunny):
-
-| Results | Weather |
-|---|---|
-| none, or all passed | ☀️ sunny |
-| the last passed, an earlier one failed | ⛅ cloudy |
-| the last failed | 🌧️ rain |
-| the last two or more failed | ⛈️ storm (lightning every 4 to 9 s) |
-
-- `weatherTint()` multiplies the daylight tint, so clouds darken day and night alike.
-- Rain is a pool of streaks over the camera's view, the same size on screen at
-  any zoom, fading in and out over a second. It's drawn just above the night shade.
-- The panel shows the weather next to the worker count.
-
-## Ruins (`shared/ruins.ts`, drawn by `client/ruins.ts`)
-
-A deleted file leaves a pile of rubble on its desk's spot; a deleted folder,
-rubble across its building's lot. Ruins last 90 s, then fade. Hover one for
-"ruins of ...".
-
-- Worked out by `ruinsBetween(before, after)` when a new map arrives.
-  `ruinCovered()` says when the land is reused: a new desk on the tile, or a
-  building of another folder over it. (A deleted file's rubble sits inside its
-  own building, which still stands, so that alone doesn't clear it.)
-- More than 40 spots at once (`MAX_RUINS`) is a branch switch, not a deletion: no ruins.
-- Not when a replay starts or ends (its town leaves out files it will build;
-  `isReplayTown()` in `client/townScene.ts` spots it by `planned`), and a
-  replay jump clears them.
-
-## Day and night
-
-The light follows the real local time (`shared/daylight.ts`, `lightAt()`):
-
-| Time | Phase | Tint | Idle windows |
-|---|---|---|---|
-| 20:30 to 5:00 | night | dark blue | glow |
-| 5:00 to 8:00 | dawn | blue to warm to none | fade out |
-| 8:00 to 17:30 | day | none | dark |
-| 17:30 to 20:30 | dusk | none to warm to blue | fade in |
-
-- Between the times in `KEYS` the colour and the glow change smoothly.
-  The scene checks the clock once a minute.
-- The tint is one rectangle over the camera's view, with a MULTIPLY blend
-  (white changes nothing). It sits above the town and workers, below puffs,
-  labels, bubbles and the panel (`SHADE_DEPTH` in `client/townScene.ts`). The
-  minimap is not tinted.
-- Window lights: a busy building's are full and flicker; at night an idle
-  building's shine at `NIGHT_WINDOWS` times the glow. While it's dark they're
-  drawn above the tint, so they glow instead of being darkened.
-- N cycles auto, day, night. The choice is kept in the browser's
-  `localStorage` (`tiny-foremen-light`), so it stays across reloads and
-  trips. The panel's hint shows the mode (and the phase, on auto).
+`shared/weather.ts` turns the last 6 test runs and builds into a weather, which takes over the city's sky
+([weather.md](weather.md)). `shared/daylight.ts` gives the light by the clock.

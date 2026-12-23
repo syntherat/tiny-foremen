@@ -2,13 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGrid, isWalkable } from '../../shared/grid.ts';
 import { harboursOf } from '../../shared/harbour.ts';
-import { planJourney, type Journey } from '../../shared/journey.ts';
 import { ferryLinks, sailed, SeaChart } from '../../shared/seaLanes.ts';
 import { terrainOf, wetnessOf } from '../../shared/terrain.ts';
 import { deckOf, lotOf, type TownMap } from '../../shared/town.ts';
 import { buildTown } from './layout.ts';
 import { growTown } from './grow.ts';
-import { assertSoundTown, deskFiles } from './townChecks.ts';
+import { assertSoundTown, deskFiles, reachedFrom } from './townChecks.ts';
 
 // Small towns, grown ten folders at a time until they have this many islands besides the first.
 function spread(project: string, isles: number): { steps: TownMap[]; files: string[] } {
@@ -74,14 +73,9 @@ test('a worker can get from the gate to every building, over the bridges and by 
   for (const { steps } of towns) {
     const town = steps.at(-1)!, grid = buildGrid(town);
     const links = ferryLinks(town, new SeaChart(town));
-    const stops = links.map((link, ferry) => ({ ferry, ends: link!.ends.map((e) => e.spots) as [{ x: number; y: number }[], { x: number; y: number }[]] }));
-    for (const b of town.buildings) {
-      const goal = { x: b.door.x, y: b.door.y + 1 };
-      let journey: Journey | null = planJourney(grid, grid, stops, town.gate, [goal]);
-      assert.ok(journey, `${b.folder} can be reached`);
-      for (; journey.by; journey = journey.by.then, crossings++) assert.ok(isWalkable(grid, journey.by.land.x, journey.by.land.y));
-      assert.deepEqual(journey.path.at(-1), goal);
-    }
+    const reached = reachedFrom(grid, town.gate, links.map((link) => [link!.ends[0]!.spots, link!.ends[1]!.spots]));
+    for (const b of town.buildings) assert.ok(reached.has({ x: b.door.x, y: b.door.y + 1 }), `${b.folder} can be reached`);
+    crossings += reached.crossed;
     for (const bridge of town.bridges ?? []) {
       const deck = deckOf(bridge);
       for (let y = deck.y; y < deck.y + deck.h; y++) for (let x = deck.x; x < deck.x + deck.w; x++) assert.ok(isWalkable(grid, x, y));

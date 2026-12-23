@@ -59,7 +59,7 @@ async function alone(file: string, running?: () => Promise<boolean>): Promise<vo
 
 export async function switchRailway(dir: string, { rounds, now = Date.now(), told, running }: Options = {}): Promise<RailwayMoved> {
   const file = storeFile(dir), draft = file + '.railway-draft', before = file + BEFORE + stamp(now);
-  if (!fs.existsSync(file)) throw Error('there are no new cities yet: run the switch to the city plan first');
+  if (!fs.existsSync(file)) throw Error('there are no cities yet: start a project first');
   await alone(file, running);
   const first = reading(file, worldsIn), was = hash(file), todo = first.filter(w => !w.plan.laid);
   if (!todo.length) throw Error('every city has its new railway already');
@@ -152,7 +152,7 @@ export type RailwayUndone = { aside: string; worlds: string[]; later: string[] }
 
 export async function undoRailway(dir: string, { now = Date.now(), running }: Pick<Options, 'now' | 'running'> = {}): Promise<RailwayUndone> {
   const file = storeFile(dir), name = path.basename(file) + BEFORE;
-  if (!fs.existsSync(file)) throw Error('there are no new cities');
+  if (!fs.existsSync(file)) throw Error('there are no cities yet');
   await alone(file, running);
   const present = reading(file, db => worldsIn(db).map(w => ({ ...w, people: peopleOn(db, w.id) }))), laid = new Set(present.filter(w => w.plan.laid).map(w => w.id));
   // The newest copy of these very cities from before one of them had its railway.

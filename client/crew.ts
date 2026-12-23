@@ -1,4 +1,4 @@
-// The builders: two or three little people in hard hats (the cast's `worker`) who cut down
+// The builders: two or three little people in hard hats who cut down
 // trees, fill in water, lay roads and put up buildings. They are part of the
 // scenery, not Claude's agents, so they're smaller than the workers and have no
 // name tag, bubble or team ring.
@@ -10,17 +10,15 @@
 import * as Phaser from 'phaser';
 import { depthOf, iso } from './iso.ts';
 import { TOWARDS_YOU } from './art.ts';
-import { Person } from './people.ts';
-import { BUILDER, CAST_MOVES, type MoveName } from '../shared/cast.ts';
+import { CAST_MOVES, type MoveName } from '../shared/cast.ts';
 import { puff } from './construction.ts';
 import type { Point } from '../shared/town.ts';
 
 // `spots`: where each of them stands, for something bigger than a tile (x, y: then its middle).
 export type CrewJob = { x: number; y: number; task: 'chop' | 'fill' | 'lay' | 'build'; spots?: Point[] };
 
-// Who plays them: three of the old cast in a hard hat, or in the new cities a crew with their own tools (client/city/townspeople.ts).
+// Who plays them (client/city/townspeople.ts).
 export type Player = { sprite: Phaser.GameObjects.Sprite; show(move: MoveName, dir: number, start?: number): void; step: number; lands?: number; tools?: boolean }; // step: the frame it shows; lands: the one where the blow does; tools: in its hands
-const SIZE = 0.68; //        next to a worker's 1 (and a subagent's 0.8)
 const SPEED = 6; //          tiles per second, at least...
 const TRIP_SECONDS = 0.4; // ...but no run takes much longer than this, so they keep up
 const LEAVE_TILES = 4;
@@ -61,7 +59,7 @@ export class Crew {
   private scene: Phaser.Scene;
 
   // `size`: how many builders, 1 to 3.
-  constructor(scene: Phaser.Scene, start: Point, size = 3, play: (i: number) => Player = () => new Person(scene, BUILDER), scale = SIZE) {
+  constructor(scene: Phaser.Scene, start: Point, size: number, play: (i: number) => Player, scale: number) {
     this.scene = scene;
     this.cameFrom = { x: start.x + 0.5, y: start.y + 0.5 };
     this.builders = AROUND.slice(0, size).map((spot, i) => {

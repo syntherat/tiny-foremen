@@ -1,5 +1,9 @@
 # The world
 
+> **The old town is no longer drawn** (removed 2026-12-23). A town is what the server keeps for each project: its
+> files, folders and work, and the first plan its city grows from ([rebuild.md](rebuild.md)). For what is on
+> screen see [city-view.md](city-view.md). Where a look is described below, it is how it was meant, for the record.
+
 Every project gets its own natural island (`shared/terrain.ts`), and the town is
 built into it.
 
@@ -28,13 +32,11 @@ built into it.
 | `shared/route.ts` | finds the way for a new road or path over the land |
 | `server/town/settle.ts` | picks sites for buildings, yards and structures; lays roads and paths |
 | `client/palette.ts` | colours per biome |
-| `client/ground.ts` | the painted ground and water |
 | `client/hills.ts` | hills as lit slopes |
 | `client/nature.ts` | loads, recolours and places the nature kit's pieces |
 | `client/structures.ts` | statues, windmills, lighthouses... |
-| `client/groundwork.ts` | before a building goes up: felling, filling, laying the way |
-| `client/crew.ts` | the builders who do it |
-| `client/ways.ts` | roads, paths and bridges as smooth, worn, curving tracks |
+| `client/groundPainter.ts` | the painted ground and water |
+| `client/crew.ts` | the builders |
 
 ## Ways
 
@@ -73,20 +75,6 @@ join up among themselves and end at its port. See [workers.md](workers.md), "Fer
 
 If there's no place for an island, it fills in sea as before. A brand-new town never
 needs one: its first island is made big enough. Towns saved before this simply have one island.
-
-## Big bridges (`client/bigBridges.ts`)
-
-Most new islands are joined by a stone bridge (`map.bridges`): straight along x or y, three
-tiles wide, 6 to 32 tiles of water. Arches on piers, parapets, towers at both ends, lamps that
-glow at night. A road runs over its middle; nothing else may cross or join it. The crew lays
-it tile by tile like any way.
-
-About 6 in 10 of those at least 16 tiles long, with open sea on both sides, open for ships
-(`opens`, `openingOf()` in `shared/town.ts`), like Tower Bridge: between two pairs of taller
-towers on piers in the sea, two 3-tile leaves tip up. They're painted by the same code
-as the bridge that's down, so it looks the same all the way. `Gates` runs it: a ship asks, the road closes, whoever is on it gets
-off, it opens in 3.5 s, the ship sails through without stopping, it closes. Workers wait at the edge
-(`mayStep()` in `townScene.ts`). It stays down at least 40 s between ships. Zoomed far out it still moves.
 
 ## The pier and the harbour
 
@@ -134,38 +122,7 @@ the land, of a kind the town has fewest of. Each has its own path. Sizes
 | docks, 4 by 4 | not put up by the town: the harbour's frontage blocks are drawn as docks (warehouse, container yard or transit shed, by where they stand). See [workers.md](workers.md), "The harbour" |
 
 Sails turn, water falls, bees buzz, flags wave, the smithy's forge and chimney smoke; at
-night lighthouses, runes, candles, lanterns and the colossus's torch glow. A replay leaves
-out the structures and landmarks the town hadn't earned yet.
-
-## Speed
-
-Land, hills and nature art are painted once into textures. `skipUnseen()` in
-`client/townScene.ts` leaves out what's off screen, small plants and floors when zoomed far
-out, and the inside of closed buildings.
-
-Zoomed out far (past the scale of the far view's picture, at most 0.45), the town is drawn
-from one baked picture instead (`client/farView.ts`): walls, roofs, ways, trees, props and
-hills, at up to 4096 pixels a side, never blurrier than the screen. Its tens of thousands of
-images are hidden. What moves or glows stays live on top: workers, labels, window lights,
-puffs, the night shade, the weather, structures' sails, water, flags, flames and lamps
-(`StructureView.live`), and any building site, with its new way and filled tiles. A finished
-site, or a changed map, makes the picture again (about 50 ms, once).
-
-Measured for 220 buildings (75,000 objects), work per frame:
-
-| View | Before | Now |
-|---|---|---|
-| Close up | about 10 ms | about 10 ms |
-| Whole island | about 22 ms | about 7 ms |
-| Whole island, a building going up | | about 8 ms (99% under 11 ms) |
-
-This project (11 buildings): about 2 ms.
-
-## Limits
-
-- The far view's picture is still: a roof made see-through by a worker inside shows as it was
-  when the picture was made, until the next change.
-- Things right behind a tall hill are partly hidden by it.
+night lighthouses, runes, candles, lanterns and the colossus's torch glow.
 
 ## Modern worlds
 
@@ -225,8 +182,7 @@ their front, bridge sites, the outside road, the harbour's site and the start.
 
 ### Modern bridges (`shared/modernBridges.ts`, `client/modernBridges.ts`)
 
-Where a modern town's roads cross water in a straight line, a modern bridge carries them (a bend
-over water keeps the plank bridge of `client/ways.ts`). `crossingsOf(map, terrain)` finds them;
+Where a modern town's roads cross water in a straight line, a modern bridge carries them. `crossingsOf(map, terrain)` finds them;
 nothing is stored. The kind, length of the main span, towers and paint come from where the
 crossing is, so every world has its own.
 
@@ -249,11 +205,10 @@ the land. What it looks like follows the town's level (`map.levels.town`, the pr
 | 2 | 1 | four lanes (`wide`, 2.6 tiles), street lights: a `boxGirder`, or a `truss` on some from 8 tiles |
 | 3, 4 | 2 | its landmark: a main span (stayed, suspension, arch, truss or box girder, by length) with viaducts either side, as the outside road's |
 
-The design at each tier comes from the crossing's place, so it's the same every time. On the page
-(`client/townScene.ts`): a new link gets a site of its own (`bridge:` and `crossingKey()`), and the crew lays it
+The design at each tier comes from the crossing's place, so it's the same every time. In the old view, a new link got a site of its own (`bridge:` and `crossingKey()`), and the crew lays it
 with the groundwork as any way. When the tier goes up, every link gets an upgrade site: it keeps its old look
 (`bridgeLevel`) until its crew starts, then the new bridge goes up over the open deck from one end to the other
-(`build()` and `crewAt()` of the view), the crew working at its front. Not on a replay's start or end, or a jump.
+(`build()` and `crewAt()` of the view), the crew working at its front.
 
 Not yet: lifting or swinging links for ships, and a harbour and ferry for an island no bridge can reach (`ferried`).
 

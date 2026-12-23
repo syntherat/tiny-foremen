@@ -275,7 +275,7 @@ export const GARDENS: ModernLook[] = [
 ];
 
 // The yards, modern: the testing ground a sports pitch with floodlights; the farmland keeps its crop rows
-// (a row per to-do item, client/farm.ts) with a tractor parked by them; the pasture a livestock shed at the
+// (a row per to-do item) with a tractor parked by them; the pasture a livestock shed at the
 // back, hay and the animals in front. Their gates face S.
 export const YARD_LOOKS: Record<YardKind, ModernLook> = {
   testing: { main: { id: m('sports-field'), u: 0.5, v: 0.5 }, extras: [], room: { across: 0.98, deep: 0.98 } },
@@ -294,7 +294,7 @@ export const DOCK_LOOKS: Record<DockKind, ModernLook> = {
   tanks: { main: { id: 'industrial-detail-tank-large', u: 0.35, v: 0.6 }, extras: [{ id: 'industrial-detail-tank', u: 0.85, v: 0.7 }, { id: 'industrial-detail-tank', u: 0.85, v: 0.2 }], room: { across: 0.6, deep: 0.7 } },
 };
 
-// A modern town's ships (client/ships.ts): the Watercraft Kit's, by the size of the job, as old towns' steamers are.
+// A modern town's ships : the Watercraft Kit's, by the size of the job, as old towns' steamers are.
 export const MODERN_SHIPS: Record<'small' | 'medium' | 'large', string[]> = {
   small: ['ships-boat-speed-a', 'ships-boat-tow-a', 'ships-boat-fishing-small'], //  speedboat, workboat, fishing boat
   medium: ['ships-boat-tug-a', 'ships-boat-tug-b', 'ships-boat-tow-b'], //            tugs, a tow boat

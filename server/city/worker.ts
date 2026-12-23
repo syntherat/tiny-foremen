@@ -7,10 +7,11 @@ import type { TownMap } from '../../shared/town.ts';
 import { follow } from './grow.ts';
 import { withBays } from './bays.ts';
 import { hydrantsFor, withHydrants } from './hydrants.ts';
-import { keepingBays } from './industry.ts';
+import { chooseByLand } from './byLand.ts';
+import { give, keepingBays } from './industry.ts';
 import type { Update } from './keeper.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
-import { openStore, type Store } from './persistence/store.ts';
+import { inTransaction, openStore, type Store } from './persistence/store.ts';
 import { allWorlds, loadPlan, worldOf } from './persistence/worlds.ts';
 import type { Job } from './railway/layer.ts';
 import type { Relaid } from './railway/relay.ts';
@@ -37,16 +38,30 @@ function saved(db: Store, project: string): World | undefined {
   return found && { id: found.id, people: peopleOn(db, found.id), plan: loadPlan<CityPlan>(db, found.id)!, city: loadCity(db, found.id)! };
 }
 
-function settle(db: Store, town: TownMap, plan: CityPlan, first: City, people: boolean): World {
-  const city = withSavings(plan, withBays(plan, { ...first, bays: [] }, town), town);
-  const id = settleWorld(db, town, plan, city);
-  if (people) turnOn(db, id);
-  return { id, plan, city, people };
+// What a new city starts with: what the user has turned on for the others. The first one gets everything.
+type Joins = { people: boolean; goods: boolean; utilities: boolean; byLand: boolean };
+function joinsOf(db: Store): Joins {
+  const others = allWorlds(db), cities = others.map(w => loadCity(db, w.id)), any = (has: (c: City) => unknown) => !others.length || cities.some(c => c && has(c));
+  return { people: !others.length || others.some(w => peopleOn(db, w.id)), goods: any(c => c.goods), utilities: any(c => c.utilities), byLand: any(c => c.byLand) };
+}
+
+function settle(db: Store, town: TownMap, plan: CityPlan, first: City, { people, goods, utilities, byLand }: Joins): World {
+  return inTransaction(db, () => {
+    let city = withSavings(plan, withBays(plan, { ...first, bays: [] }, town), town);
+    const id = settleWorld(db, town, plan, city);
+    if (people) {
+      turnOn(db, id);
+      if (goods) ({ city } = give('goods', db, id, town.name, plan, city, town));
+      if (utilities) ({ city } = give('utilities', db, id, town.name, plan, city, town));
+      if (byLand) city = chooseByLand(db, id, city);
+    }
+    return { id, plan, city, people };
+  });
 }
 
 function step(db: Store, world: World, { town, files }: Update): World {
   const grown = follow(world.plan, world.city, town, files);
-  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, avoid => support(world.plan, grown.city, undefined, undefined, avoid)) : { city: grown.city, built: [] };
+  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, (avoid, fronts) => support(world.plan, grown.city, undefined, undefined, avoid, fronts)) : { city: grown.city, built: [] };
   const named = withNames(world.plan, next, town.levels?.town ?? 0), levels = (c: City) => c.districts.map(d => d.id + ':' + d.level).join();
   // New bays come with what work built or raised, never by themselves.
   const laid = named.bays && (grown.changes.length || built.length || levels(named) !== levels(world.city)) ? withBays(world.plan, named, town) : named;
@@ -58,12 +73,12 @@ function step(db: Store, world: World, { town, files }: Update): World {
   return { ...world, city };
 }
 
-// A project started since the switch: its world is planned now, like the user's other worlds, and kept.
+// A project with no city yet: its world is planned now, like the user's other worlds, and kept.
 // Undefined: its railway is being laid in a thread of its own, which takes most of a minute.
 function begin(db: Store, update: Update): undefined {
-  const { town } = update, others = allWorlds(db), people = others.some(w => peopleOn(db, w.id)), { plan, city } = rebuild(town);
+  const { town } = update, joins = joinsOf(db), { plan, city } = rebuild(town);
   planning.set(town.project, update);
-  const here = import.meta.url, job: Job = { plan, city: people ? support(plan, city).city : city, town, fresh: true };
+  const here = import.meta.url, job: Job = { plan, city: joins.people ? support(plan, city).city : city, town, fresh: true };
   const layer = new Worker(new URL('./railway/layer' + here.slice(here.lastIndexOf('.')), here), { workerData: job });
   const end = (go: () => Omit<Answer, 'project' | 'ended'>) => {
     const answer = attempt(town.project, go);
@@ -72,7 +87,7 @@ function begin(db: Store, update: Update): undefined {
   };
   layer.once('message', (r: Relaid) => end(() => {
     const latest = planning.get(town.project)!; // it may have grown meanwhile
-    return { view: look(latest.town, step(db, settle(db, town, r.plan, r.city, people), latest)) };
+    return { view: look(latest.town, step(db, settle(db, town, r.plan, r.city, joins), latest)) };
   }));
   layer.once('error', err => end(() => { throw err; }));
   return undefined;

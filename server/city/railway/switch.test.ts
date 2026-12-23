@@ -125,6 +125,6 @@ test('a city whose town save cannot be read is named and left alone', async () =
 
 test('before the first switch there is nothing to lay', async () => {
   const dir = fs.mkdtempSync(path.join(base, 'empty-'));
-  await assert.rejects(switchRailway(dir), /no new cities/);
-  await assert.rejects(undoRailway(dir), /no new cities/);
+  await assert.rejects(switchRailway(dir), /no cities yet/);
+  await assert.rejects(undoRailway(dir), /no cities yet/);
 });

@@ -1,5 +1,5 @@
-// A project's new city in the app: its picture (scene.ts), what the user holds on to (ui/desk.ts),
-// and what the server says is going on. Loaded only when a city is shown.
+// A project's city in the app: its picture (scene.ts), what the user holds on to (ui/desk.ts),
+// and what the server says is going on. 
 import * as Phaser from 'phaser';
 import type { Bell } from '../bell.ts';
 import { askLabel } from '../agentLooks.ts';
@@ -14,7 +14,7 @@ import type { Picture } from './pictures.ts';
 import { CityScene } from './scene.ts';
 import { Desk } from './ui/desk.ts';
 import { button } from './ui/parts.ts';
-import { fetchCity, show, type City } from './view.ts';
+import { fetchCity, type City } from './view.ts';
 import './city.css';
 
 const PAINTERS = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1)); // they paint the land
@@ -31,7 +31,6 @@ function clockOf(search: string): () => Date {
 // Resolves when the city is on screen.
 export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promise<void> {
   setProject(city.folder, false); // the server may have picked it
-  document.getElementById('hud')!.hidden = true;
   const page = document.body.appendChild(document.createElement('div')), parent = document.getElementById('game')!;
   const manifest = await (await fetch('/art/city/manifest.json')).json() as Record<string, Picture>;
   const painters = Array.from({ length: PAINTERS }, () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
@@ -76,14 +75,12 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
 
     const waiting = () => bell.setWaiting(scene.people().filter(a => a.tone === 'hand').length); // the tab's title blinks
     const travel = (folder: string, name: string) => { void sheet.close('Plan of', name).then(() => { location.search = '?project=' + encodeURIComponent(folder); }); };
-    const ring = button('bell', '', '', () => ringer.click()), ringer = bell.button(), old = button('old', 'Old town', 'T', () => show('town'));
+    const ring = button('bell', '', '', () => ringer.click()), ringer = bell.button();
     const named = () => { const text = ringer.textContent!.replace(/^\P{L}+/u, ''), words = text[0]!.toUpperCase() + text.slice(1); ring.querySelector('span')!.textContent = words; ring.title = `${words}: ${ringer.title}`; };
     new MutationObserver(named).observe(ringer, { childList: true, characterData: true, subtree: true });
     named();
-    old.title = 'The town as it was, where replays play (T)';
-    addEventListener('keydown', e => { if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement)) show('town'); });
     desk = new Desk(scene, page, {
-      name: city.view.name, tools: [ring, old],
+      name: city.view.name, tools: [ring],
       plans: async () => {
         const { islands, fog } = await fetchChart();
         return {
@@ -111,14 +108,11 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
       } catch { /* the server stopped: it says its version again when it's back */ } finally { fetching = false; }
     };
 
-    // Replays play in the old town: here they'd build what's already standing.
-    const live = (e: WorldEvent) => !e.sessionId.startsWith('replay-');
     const source = new EventSource(api('/api/events')); // reconnects by itself
     source.onopen = () => desk?.online(true);
     source.onerror = () => desk?.online(false);
     source.onmessage = message => {
       const e = JSON.parse(message.data) as WorldEvent;
-      if (!live(e)) return;
       if (!ready) { early.push(e); return; }
       const asked = scene.people().some(a => a.key === `${e.sessionId}:${e.agentId}` && a.tone === 'hand');
       scene.tell(e);
@@ -126,7 +120,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
       waiting();
     };
     source.addEventListener('snapshot', message => {
-      const events = (JSON.parse(message.data) as WorldEvent[]).filter(live);
+      const events = JSON.parse(message.data) as WorldEvent[];
       if (ready) { scene.restore(events); waiting(); } else { first = events; early = []; }
     });
     source.addEventListener('city', message => {

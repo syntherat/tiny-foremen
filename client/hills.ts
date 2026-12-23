@@ -61,10 +61,6 @@ export function paintHills(terrain: Terrain): HillPictures | undefined {
   return { sheets, strips: strips.map(({ cells: _, ...s }) => s), shadow: paintShadow(surface, terrain) };
 }
 
-export function drawHills(scene: Phaser.Scene, terrain: Terrain): Phaser.GameObjects.GameObject[] {
-  return showHills(scene, paintHills(terrain));
-}
-
 export function showHills(scene: Phaser.Scene, pictures: HillPictures | undefined): Phaser.GameObjects.GameObject[] {
   if (!pictures) return [];
   const { sheets, strips, shadow } = pictures;

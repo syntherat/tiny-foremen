@@ -6,7 +6,7 @@
 
 Watch Claude Code agents work, live, as little workers in a town built from your codebase.
 
-![A town on an island: each folder is a building, with workers reading and editing files](docs/images/town.jpg)
+![A city built from a project: folders are buildings with their names on them, and three agents read and edit files](docs/images/town.jpg)
 
 Every project gets its own island. Folders are buildings, files are desks inside them, and
 each agent is a worker who walks to the file it's reading or editing. It runs on your own
@@ -14,8 +14,7 @@ computer, in a browser tab.
 
 > [!NOTE]
 > **This is a very early version.** We're still exploring ideas and designs, so expect things to change.
-> Some of it doesn't fit together yet: the towns are going modern step by step, so modern houses and
-> streets stand next to older-looking yards and landmarks, for example. We know, and we'll keep working on it.
+> Some of it doesn't fit together yet. We know, and we'll keep working on it.
 >
 > Spotted something that looks off or out of place?
 > [Open an issue](https://github.com/syntherat/tiny-foremen/issues/new/choose) to tell us, or fix it
@@ -63,29 +62,18 @@ uninstalling and troubleshooting.
 | a project you've worked on for long | opens as a grown town: its size, git history and the days you worked on it are measured by themselves |
 | lots of edits in a folder | its building goes up a level ★, and the crew builds the upgrade: a house becomes a shop or an office block, a farm gets silos and solar panels |
 
-![The lead in its crown by the server building, with lines to its two helpers](docs/images/workers.jpg)
+![The lead builds at the door of one folder's building while a helper reads at the next, with townspeople walking by](docs/images/workers.jpg)
 
 There's more to find:
 
-- **A map of all your projects**, each an island on one sea. Click one to travel there.
-- **Replays**: play back a saved session, with pause, step, speed and a timeline.
-- **Day, night and weather**: the light follows your clock, and failing tests bring rain. The new cities have weather of their own too, by climate and season: clouds, fog, showers, and snow that turns roofs, trees and land white while snowploughs clear the streets. Umbrellas go up in the rain, cars slow down in a storm, and parks fill in the heat.
+- **All your projects**, each a city of its own. Press `C` and pick one to travel there.
+- **Day, night and weather**: the light follows your clock, and failing tests bring rain. The cities have weather of their own too, by climate and season: clouds, fog, showers, and snow that turns roofs, trees and land white while snowploughs clear the streets. Umbrellas go up in the rain, cars slow down in a storm, and parks fill in the heat.
 - **Towns that last**: what's built never moves, also after a restart.
 - **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets start as gravel and are paved as their district grows, then get stop signs, zebra crossings, street lights that cast warm pools of light at night, and traffic lights. At level 4, main roads get two lanes each way where there is room to merge. Busy crossings can earn a roundabout or a flyover. These upgrades stay in place as the town grows. The workers are characters of their own, with faces and moves for each task; the yards are a sports pitch and modern farms, and towns earn water towers, playgrounds, wind turbines, stadiums and TV towers. Towns saved by an older version are laid out afresh once. The agents build the harbour once they've done enough work, and it grows from a jetty, with modern ships. When the home island runs short of land, the agents build a bridge to the next island, and it grows grander with the town's work: two lanes, then four, then a landmark span. Cars and trucks drive the streets by your clock, with rush hours, quiet nights and weekends: they stop at signs and lights, and park. Workers with a long way to go drive there, and everybody pulls over for them. `tiny-foremen backup` copies your saved towns somewhere safe at any time.
 
 ## Controls
 
-| Key or mouse | Does |
-|---|---|
-| drag, scroll | move, zoom |
-| `F` | fit the town on screen |
-| `W` | follow the worker |
-| `N` | light: auto, day, night |
-| `M` | the map of all projects |
-| `L` | the last town you were in |
-| hover | file and folder names |
-
-In a project with a new city (`tiny-foremen city`, see [installation](docs/installation.md)) townspeople walk the streets by
+Drag to move, scroll to zoom. Townspeople walk the streets by
 the time of day: busy mornings, quiet nights ([more](docs/townspeople.md)). Trains run round the railway and stop at every
 station, from steam engines in a young city to modern ones. Where they cross a street the lights flash, the barriers
 come down and everybody waits ([more](docs/trains.md)). Now and then a car breaks down, somebody
@@ -100,14 +88,13 @@ for the day's income and costs ([more](docs/money.md)). The keys are:
 | `Q`, `E` | turn the city | `M`, `/` | its map (with views of its services, air and land value), find a folder |
 | `F`, `V` | whole city, see the streets | `C` | all your cities |
 | `N`, `W` | light, follow an agent | `G` | go to who needs you |
-| `T` | the old town, where replays play | `B` | the city's savings |
-| `Esc` | close | | |
+| `B` | the city's savings | `Esc` | close |
 
 ## Privacy
 
 The server listens on `127.0.0.1` only and sends nothing about your code to another machine. It
-reads hook events, your projects' file names, and Claude Code's saved sessions (for replays and
-the map). More in [SECURITY.md](SECURITY.md).
+reads hook events, your projects' file names, and Claude Code's saved sessions (to find your projects
+and the work done before). More in [SECURITY.md](SECURITY.md).
 
 ## How it works
 
@@ -126,7 +113,7 @@ the code needs no build step: Node runs the TypeScript directly.
 | [Harbour City preview](docs/showcase.md) | screenshots and controls for the separate demonstration city |
 | [Building catalogue](docs/buildings.md) | preview 138 approved designs across 40 kinds and the [modern city plan](docs/city-plan.md) |
 | [docs/architecture.md](docs/architecture.md) | the data flow and every file's job |
-| [docs/README.md](docs/README.md) | all the docs: the town, the land, workers, the map, replays, art |
+| [docs/README.md](docs/README.md) | all the docs: the city, the land, agents, art |
 
 ## Contributing
 
@@ -140,14 +127,11 @@ The code is [MIT](LICENSE). The art keeps its own licences:
 
 | Art | By | Licence |
 |---|---|---|
-| [Isometric Miniature Dungeon](https://kenney.nl/assets/isometric-miniature-dungeon), [Library](https://kenney.nl/assets/isometric-miniature-library), [Farm](https://kenney.nl/assets/isometric-miniature-farm) | [Kenney](https://kenney.nl) | CC0 |
 | [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
 | [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [Watercraft Kit](https://kenney.nl/assets/watercraft-kit) (a modern harbour's ships; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
-| [Mini Characters](https://kenney.nl/assets/mini-characters) (the workers and building crews of the old towns; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
-| [Free isometric plants-pack](https://opengameart.org/content/free-isometric-plants-pack) | rubberduck | CC0 |
-| [Isometric Trees](https://opengameart.org/content/isometric-trees) | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Mini Characters](https://kenney.nl/assets/mini-characters) (the demonstration city's people; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
 
 Inspired by [pixel-agents](https://github.com/pablodelucca/pixel-agents).
 

@@ -2,7 +2,7 @@
 // view makes the next side and takes this one away (client/city/scene.ts).
 import * as Phaser from 'phaser';
 import { CELL } from '../../shared/city/planGrid.ts';
-import { carriedLook, type Scenery } from '../../shared/city/scenery.ts';
+import { carriedLook, GARDEN, type Scenery } from '../../shared/city/scenery.ts';
 import { Turn, TurnedTerrain, TURN_OF } from '../../shared/city/turned.ts';
 import { HYDRANT_PICTURES } from '../../shared/city/hydrants.ts';
 import { LAMP_UP, signalPiece } from '../../shared/city/signals.ts';
@@ -64,7 +64,7 @@ type Square = { image: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image
 
 const LIGHTS = ['red', 'green'] as const;
 export const tilesOf = (r: Rect): Rect => ({ x: r.x * CELL, y: r.y * CELL, w: r.w * CELL, h: r.h * CELL });
-export const isCarried = (s: ViewSite) => s.use === 'yard' || s.use === 'structure' || s.use === 'depot';
+export const isCarried = (s: ViewSite) => s.use === 'yard' || s.use === 'structure' || s.use === 'depot' || s.kind === GARDEN;
 // A car park is dirt or paved like the road in front. Its ground lies flat, and what stands on it comes with it.
 const asRoad = (s: Standing, look: ReturnType<typeof surfaceOf>): Standing => ({ ...s, design: look(s.design, s.rect, s.turn) });
 const withParts = (s: Standing): Standing[] => s.design in PARTS ? [{ ...s, flat: true }, ...partsOf(s.design, s.rect, s.turn).map((p, n) => ({ id: `${s.id}#${n}`, turn: s.turn, ...p }))] : [s];

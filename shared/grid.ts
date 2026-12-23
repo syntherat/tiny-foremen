@@ -88,7 +88,7 @@ export function isWalkable(grid: Grid, x: number, y: number): boolean {
 }
 
 // The same grid with these tiles blocked too (a bridge or filled land still
-// being laid: see client/groundwork.ts). A copy: `grid` is left as it is.
+// being laid). A copy: `grid` is left as it is.
 export function closeTiles(grid: Grid, tiles: Point[]): Grid {
   const blocked = grid.blocked.slice();
   for (const t of tiles) if (t.x >= 0 && t.y >= 0 && t.x < grid.width && t.y < grid.height) blocked[t.y * grid.width + t.x] = 1;

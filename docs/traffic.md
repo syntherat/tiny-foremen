@@ -52,7 +52,7 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 
 In the kerb bays and most car parks they are real cars that can drive off (see Parking). Garages, taxi ranks, bus stands, farm fields, the depot, and the yards of factories
 and warehouses have the same vehicles as part of their pictures. The designs still name the Car Kit's cars;
-`ourCars()` in `carModels.ts` puts ours in their places. The older towns keep the Car Kit's.
+`ourCars()` in `carModels.ts` puts ours in their places.
 
 ## In bad weather
 

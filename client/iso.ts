@@ -51,30 +51,3 @@ export function drawFlat(g: Graphics, x0: number, y0: number, x1: number, y1: nu
   g.fillPoints([iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)], true);
 }
 
-type Point = { x: number; y: number };
-
-// What a box standing on tiles `r`, `height` pixels tall, covers on screen:
-// a six-sided outline (its top diamond raised, joined to the base's near
-// corners). Tighter than a bounding rectangle, which also takes in the empty
-// corners left and right of the box.
-export function boxOutline(r: { x: number; y: number; w: number; h: number }, height: number): Point[] {
-  const up = (p: Point): Point => ({ x: p.x, y: p.y - height });
-  const top = iso(r.x, r.y), right = iso(r.x + r.w, r.y), bottom = iso(r.x + r.w, r.y + r.h), left = iso(r.x, r.y + r.h);
-  return [up(top), up(right), right, bottom, left, up(left)];
-}
-
-// Is the point inside the (convex or not) polygon? Counts edge crossings.
-export function insidePolygon(p: Point, polygon: Point[]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const a = polygon[i]!, b = polygon[j]!;
-    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
-  }
-  return inside;
-}
-
-// Work puffs stay a readable size on screen as you zoom out: grown by
-// 1 / zoom, but never smaller than drawn (zoomed in) nor huge (far out).
-export function puffScale(zoom: number): number {
-  return Math.min(3, Math.max(1, 1 / zoom));
-}

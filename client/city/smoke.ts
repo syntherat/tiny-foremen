@@ -24,6 +24,7 @@ export class Smoke {
   private readonly worked = new Map<string, number>(); // when an agent last worked there
   private readonly spare: Phaser.GameObjects.Image[] = [];
   private clock = 0;
+  private side?: Side;
 
   constructor(scene: Phaser.Scene, view: CityView) { this.scene = scene; this.setCity(view); }
 
@@ -39,8 +40,16 @@ export class Smoke {
     for (const c of old.values()) this.clear(c);
   }
 
+  // Onto the side in view: a side takes what is on it when it goes, and a hidden one shows nothing.
+  onto(side: Side): void {
+    if (side === this.side) return;
+    this.side = side;
+    side.take([...this.spare, ...this.chimneys.flatMap(c => c.puffs.flatMap(p => p.image ? [p.image] : []))]);
+  }
+
   // busy: where agents work now. clock: seconds of the day, so that it is the same for everybody looking.
   update(dt: number, side: Side, cam: Phaser.Cameras.Scene2D.Camera, light: Light, wind: number, busy: ReadonlyMap<string, unknown>, clock: number, closed: (id: string) => boolean): void {
+    this.onto(side);
     this.clock += dt;
     for (const id of busy.keys()) this.worked.set(id, this.clock);
     const { worldView: v, zoom } = cam, pace = FEW.matches ? 0.3 : 1;
@@ -56,7 +65,8 @@ export class Smoke {
       const colour = through(c.stack.steam ? WHITE : GREY, light.tint);
       c.puffs = c.puffs.filter(p => {
         p.age += dt * pace;
-        const image = p.image ??= (this.spare.pop() ?? this.scene.add.image(0, 0, softDot(this.scene))).setVisible(true).setData('light', 1);
+        if (!p.image && !this.spare.length) { const made = this.scene.add.image(0, 0, softDot(this.scene)); side.take([made]); this.spare.push(made); }
+        const image = p.image ??= this.spare.pop()!.setVisible(true).setData('light', 1);
         if (p.age >= LIFE) { this.spare.push(image.setVisible(false)); return false; }
         const { x, y, size, alpha } = shapeOf(p, c.stack.big * at.size, wind);
         image.setPosition(at.x + x, at.y + y).setDisplaySize(size, size).setAlpha(alpha * at.alpha).setTint(colour).setDepth(at.depth + 0.35);

@@ -19,11 +19,12 @@ export const gap = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.x - b.x - b.w,
 const nearest = (r: Rect, to: Standing[]) => to.reduce((n, s) => Math.min(n, gap(r, s.rect)), Infinity);
 const near = (n: number) => Number.isFinite(n) ? Math.round(n) : 0;
 
-// land: plots on farmland nobody has taken.
-export function optionsFor(need: Supply, standing: Standing[], land: () => Rect[]): Option[] {
+// land: plots on farmland nobody has taken. smoke: how many people theirs would reach, where that counts (choices.ts).
+export function optionsFor(need: Supply, standing: Standing[], land: () => Rect[], smoke?: (c: Choice) => number): Option[] {
   const of = (kinds: Set<string>) => standing.filter(s => kinds.has(s.kind));
   const homes = of(HOMES), away = (c: Choice) => nearest(c.rect, homes) > RULES.industryFromHomes;
   const alike = (c: Choice) => standing.filter(s => s.design === c.design.id).length; // so they don't all look the same
+  const bother = (c: Choice) => smoke ? [smoke(c)] : [];
   const houses = of(new Set(['Farmhouse']));
   if (need === 'farms') {
     // How much of a farm there is room for beside this house: plots that don't overlap, three at most.
@@ -44,8 +45,8 @@ export function optionsFor(need: Supply, standing: Standing[], land: () => Rect[
       { key: 'Farmhouse', kind: 'Farmhouse', rank: c => nearest(c.rect, houses) >= APART ? [-roomFor(c.rect), nearest(c.rect, homes) > 2 ? 0 : 1] : undefined },
     ];
   }
-  if (need === 'foodPlants') return [{ key: 'Food plant', kind: 'Food plant', rank: c => away(c) ? [alike(c), near(nearest(c.rect, houses))] : undefined }];
-  if (need === 'factories') return [{ key: 'Factory', kind: 'Factory', rank: () => [] }];
+  if (need === 'foodPlants') return [{ key: 'Food plant', kind: 'Food plant', rank: c => away(c) ? [...bother(c), alike(c), near(nearest(c.rect, houses))] : undefined }];
+  if (need === 'factories') return [{ key: 'Factory', kind: 'Factory', rank: bother }];
   const works = of(WORKS);
-  return [{ key: 'Warehouse', kind: 'Warehouse', rank: c => c.lot.zone !== 'farmland' ? [0, 0] : away(c) ? [1, near(nearest(c.rect, works))] : undefined }];
+  return [{ key: 'Warehouse', kind: 'Warehouse', rank: c => c.lot.zone !== 'farmland' ? [0, ...bother(c), 0] : away(c) ? [1, ...bother(c), near(nearest(c.rect, works))] : undefined }];
 }

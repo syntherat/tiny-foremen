@@ -1,21 +1,15 @@
 // Which project this page shows, and asking the server about projects.
 //
-// The page shows one town, named in the URL (?project=<folder>), so a reload
-// stays there and the back button goes to the town before. Without it the
-// server picks the first (the one it was started for). You go to another one
-// over the sea chart (client/atlas.ts, client/travel.ts).
+// The page shows one city, named in the URL (?project=<folder>), so a reload stays there and the
+// back button goes to the one before. Without it the server picks the first (the one it was
+// started for). You go to another one with the plan drawer (client/city/ui/drawer.ts).
 
 import type { Chart, ProjectState } from '../shared/chart.ts';
-import { projectLabel, type ProjectInfo, type TownMap } from '../shared/town.ts';
 
 let current = projectInUrl();
 
 export function projectInUrl(): string {
   return new URLSearchParams(location.search).get('project') ?? '';
-}
-
-export function currentProject(): string {
-  return current;
 }
 
 // An /api/ path for a project: this page's, or another.
@@ -35,8 +29,6 @@ export function setProject(folder: string, push: boolean): void {
 
 // ---------- asking the server ----------
 
-export const fetchTown = (folder: string) => getJson<TownMap>(api('/api/map', folder));
-export const fetchIsland = (folder: string) => getJson<TownMap>(api('/api/island', folder));
 export const fetchChart = () => getJson<Chart>('/api/chart');
 
 export async function setState(folder: string, state: ProjectState): Promise<void> {
@@ -55,23 +47,4 @@ async function getJson<T>(url: string): Promise<T> {
 async function reason(res: Response): Promise<string> {
   const body = (await res.json().catch(() => null)) as { error?: string } | null;
   return body?.error ?? `the server said ${res.status}`;
-}
-
-// ---------- the panel ----------
-
-// The server's list of started projects, whenever it changes: the town's name, and
-// whether anyone in another town needs you.
-export function showProjects(projects: ProjectInfo[]): void {
-  const name = document.getElementById('project'), map = document.getElementById('map-button');
-  const here = projects.find((p) => p.folder === current);
-  if (name && here) {
-    name.textContent = projectLabel(here, projects);
-    name.title = current;
-  }
-  if (!map) return;
-  const asking = projects.filter((p) => p !== here && p.asking > 0);
-  map.textContent = `🗺️ Map${asking.length ? ' ✋' : ''}`;
-  map.title = asking.length
-    ? `Waiting for you: ${asking.map((p) => projectLabel(p, projects)).join(', ')}`
-    : 'All your projects (M)';
 }

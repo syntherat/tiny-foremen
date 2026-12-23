@@ -11,7 +11,7 @@ const UNROLL_MS = 700, ROLL_UP_MS = 650, DRAW_MS = 450; // the first two at full
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
 const STEPS = { land: 'Surveying the land', streets: 'Laying the streets', railway: 'Raising the buildings' } satisfies Record<Part, string>;
 
-export function prefersStill(): boolean {
+function prefersStill(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
@@ -48,6 +48,18 @@ export class Blueprint {
     await this.move(true, atOnce ? 0 : UNROLL_MS * pace);
   }
 
+  say(text: string): void { this.step.textContent = text; }
+
+  // It can't go on: why, and what to do about it.
+  stop(why: string, other?: { text: string; go: () => void }): void {
+    this.say(why);
+    for (const { text, go } of [{ text: 'Try again', go: () => location.reload() }, ...(other ? [other] : [])]) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.textContent = text; button.onclick = go;
+      this.step.after(button);
+    }
+  }
+
   // The next part of the city's plan, on the paper. Known only once the city is fetched.
   draw(view: CityView, part: Part): void {
     this.step.textContent = STEPS[part];
@@ -68,8 +80,6 @@ export class Blueprint {
     this.box.hidden = true;
     this.map.replaceChildren();
   }
-
-  gone(): void { this.box.remove(); }
 
   private async move(closing: boolean, duration: number): Promise<void> {
     const options: KeyframeAnimationOptions = { duration, easing: EASE, fill: 'both', direction: closing ? 'normal' : 'reverse' };

@@ -10,6 +10,7 @@ the page from what stands there. Nothing is saved, and neither bad air nor low v
 | `shared/city/chimneys.ts` | which chimneys smoke, and when |
 | `client/city/smoke.ts` | the puffs |
 | `shared/city/land.test.ts` | the rules below, on test cities |
+| `server/city/choices.ts` | where new homes, gardens and works go by it (`choices.test.ts`) |
 
 ## On the map
 
@@ -40,3 +41,46 @@ what hurts. Yellow pins on the air view mark what smokes most.
 - Only what is in view is drawn, from zoom 0.28 on. It costs about 0.3 ms a frame beside a power station.
 - It stays during a quarter turn (`smoke` in `client/city/turn.ts`). A building going up has none.
 - The tops are measured in the models. A new design with a chimney needs a line in `STACKS`.
+
+## Where new buildings go
+
+`server/city/choices.ts`, asked by `support.ts`. **Off until it is turned on for a city** (`city.byLand`, see "Turning it on").
+It says where the city's own new buildings go. What stands keeps its place, folders' buildings go where they always did, and levels are untouched.
+
+| New | Goes |
+|---|---|
+| Villas, the best flats (Garden terraces) | where land is worth most: High and better, or the city's best fifth if it has little of that (never below Middle) |
+| Houses, other flats | on other land. A house on a plot too small for a villa may stand on the best land |
+| All homes | out of the smoke first: air that is Good or Fresh |
+| Factories, food plants, warehouses | where their smoke reaches the fewest people |
+| Gardens | where the most people have none within 6 cells (60 m), at least 40 people. A plot of 2 by 2 cells, or 1 by 1 |
+
+- One garden for every 80 edits done since it was turned on (one in eight supporting buildings). It takes the place of another building, so work earns as much as before.
+- A city with no room left for buildings still gets its gardens.
+- The ground before a station (square, streets, car park) stays free of these buildings.
+- The land is looked at again after every eight buildings.
+
+### Turning it on
+
+Stop the server first. Both ask first (`--yes` skips the question) and back up the city database (`server/city/byLand.ts`).
+
+| Command | What it does |
+|---|---|
+| `tiny-foremen city land` | every city that builds for its people chooses by the land from then on. Nothing is built, moved or removed by it, and gardens come only from work done after it |
+| `tiny-foremen city land undo` | places are chosen as before. What was built stays |
+
+### What it changes
+
+Tried on copies of four cities, with the old and the new choices:
+
+| | Old | New |
+|---|---:|---:|
+| 1,000 edits more: people with a garden near | 2 to 22% | 15 to 78% |
+| 1,000 edits more: new houses, mean land value | 34 to 38 | 39 to 43 |
+| Every supporting building chosen anew: people with a garden near | 2 to 22% | 78 to 94% |
+| The same: mean value under villas | 35 | 48 to 66 |
+| The same: mean value under flats of all kinds | 36 to 45 | 50 to 59 |
+| The same: residents | | 4 to 21% fewer, as gardens and villas take their place |
+
+Known: too few works are built to show much for industry. A station's car park is worked out again when the streets round it change, so a lot
+of new building can still shift one, with the old choices as with the new.

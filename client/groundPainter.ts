@@ -1,5 +1,5 @@
 // Paints the land and water under everything: grass, forest floor, beaches, lakes and the sea.
-// client/ground.ts shows it as one big picture; client/city/worker.ts paints a new city's square by square.
+// client/city/worker.ts paints a city's square by square.
 //
 // Painting happens in two steps, to be both smooth and quick:
 //
@@ -13,10 +13,8 @@
 
 import { noise } from '../shared/noise.ts';
 import type { Terrain } from '../shared/terrain.ts';
-import { TILE_H, TILE_W, tileAt } from './iso.ts';
 import { PALETTES } from './palette.ts';
 
-const MAX_SIDE = 4096; // pixels: the biggest texture every graphics card takes
 const SUB = 4; // grid points per tile, each way
 
 // Shores, in tiles. Distance is positive in water, negative on land.
@@ -37,28 +35,6 @@ const FIELDS = 10;
 const GRAIN_SIZE = 256; // pixels, a power of two: the fine texture repeats
 
 type Rgb = [number, number, number];
-export type GroundPicture = { canvas: HTMLCanvasElement; left: number; top: number; scale: number };
-
-// Canvas pixel (px, py) covers world pixel (left + px * scale, top + py * scale).
-// `most`: the canvas is at most this many pixels on a side.
-export function paintGround(terrain: Terrain, most = MAX_SIDE): GroundPicture {
-  const { width, height } = terrain;
-  const left = -height * (TILE_W / 2), top = 0;
-  const worldW = (width + height) * (TILE_W / 2), worldH = (width + height) * (TILE_H / 2);
-  const scale = Math.max(1, worldW / most, worldH / most);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.min(most, Math.ceil(worldW / scale));
-  canvas.height = Math.min(most, Math.ceil(worldH / scale));
-
-  const ctx = canvas.getContext('2d', { willReadFrequently: most < MAX_SIDE })!; // the sea chart's small ones are worked on further
-  const image = ctx.createImageData(canvas.width, canvas.height);
-  const pixels = new Uint32Array(image.data.buffer);
-  const [r, g, b] = rgb(PALETTES[terrain.biome].sea);
-  pixels.fill(pack(r, g, b)); // the corners outside the map's diamond
-  paintPixels(pixels, canvas.width, canvas.height, left, top, scale, terrain, gridOf(terrain));
-  ctx.putImageData(image, 0, 0);
-  return { canvas, left, top, scale };
-}
 
 // ---------- step 1: the fine grid ----------
 
@@ -215,16 +191,6 @@ function seaShare(terrain: Terrain): Float32Array {
 
 // How the picture lies on the land: the tile at pixel (px, py) is start + px * right + py * down.
 export type Lie = { x: number; y: number; right: [number, number]; down: [number, number] };
-
-// The town's own way of seeing it: canvas pixel (px, py) is world pixel (left + px * scale, top + py * scale).
-function lieOf(left: number, top: number, scale: number): Lie {
-  const start = tileAt(left + 0.5 * scale, top + 0.5 * scale), step = scale / TILE_W, down = scale / TILE_H;
-  return { ...start, right: [step, -step], down: [down, down] };
-}
-
-function paintPixels(pixels: Uint32Array, w: number, h: number, left: number, top: number, scale: number, terrain: Terrain, grid: Float32Array): void {
-  paintLand(pixels, w, h, lieOf(left, top, scale), terrain, grid);
-}
 
 // How far a tile is from the shore, in tiles: positive in water, negative on land.
 export function shoreAt(terrain: Terrain, grid: Float32Array, sub: number, x: number, y: number): number {

@@ -1,7 +1,6 @@
 // The depot by the outside road (shared/town.ts, Depot; see docs/workers.md, "The outside road's trucks"): a
 // concrete yard behind a wire fence, a loading shed at the back with roller doors, a van
-// parked by the gate. The trucks for web research and installs drive out of its gate
-// (client/trucks.ts), and its workers wait outside it.
+// parked by the gate. The trucks for web research and installs drive out of its gate.
 
 import * as Phaser from 'phaser';
 import { depthOf, drawFlat, iso, shade } from './iso.ts';

@@ -1,10 +1,10 @@
-// The one switch to the new city plan (step 8.6E) and its undo. Run only by the `city` command,
-// with the server stopped, and only when the user has said so.
+// Plans the cities of many saved towns at once: for the tests and rehearsals. The app plans one when
+// its project is first opened (worker.ts), and both save it with settleWorld().
 //
 // switchWorlds() backs up the saves and compares each copy with its original, builds every world's
 // city in a draft database, reads each one back and checks it, and only then puts the database in
 // place, in one move. If anything fails there is no city.db and nothing has changed. The town saves
-// themselves are never written: today's towns stay on screen, and the undo only sets city.db aside.
+// themselves are never written.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +36,7 @@ export function settleWorld(db: Store, town: TownMap, plan: CityPlan, city: City
 // scan: how to list a project's files today, or none to use only what is in the saves.
 export function switchWorlds(dir: string, { scan = scanProject as typeof scanProject | undefined, ignore = readIgnoreList } = {}): Switched {
   const file = storeFile(dir), draft = file + '.draft';
-  if (fs.existsSync(file)) throw Error('already switched: there is a city.db');
+  if (fs.existsSync(file)) throw Error('there is a city.db already');
   const { folder: backup, manifest } = backupSaves(dir, { label: 'before-switch' });
   for (const { name } of manifest.files) assert.ok(fs.readFileSync(path.join(dir, name)).equals(fs.readFileSync(path.join(backup, name))), `${name} differs from its backup`);
   const out: Switched = { backup, worlds: [], refused: [] };
@@ -88,14 +88,4 @@ function prepareProject(json: string): { project?: string } {
 
 function clear(file: string) {
   for (const end of ['', '-wal', '-shm']) fs.rmSync(file + end, { force: true });
-}
-
-// Back to before the switch: the database is set aside, not deleted. The town saves were never touched.
-export function undoSwitch(dir: string, now = Date.now()): string {
-  const file = storeFile(dir);
-  if (!fs.existsSync(file)) throw Error('there is no city.db to undo');
-  openStore(file).close(); // takes in anything still in the -wal file
-  const aside = `${file}.undone-${new Date(now).toISOString().replace(/[:.]/g, '-')}`;
-  fs.renameSync(file, aside);
-  return aside;
 }

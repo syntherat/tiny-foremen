@@ -18,7 +18,7 @@ import { depthOf, iso, shade } from './iso.ts';
 import { drawStructure, type StructureView } from './structures.ts';
 import { drawModernDock } from './modernStructures.ts';
 import type { Dir } from '../shared/masterPlan.ts';
-import { harboursOf, harbourTile, pavedOf, type Harbour } from '../shared/harbour.ts';
+import { harbourTile, pavedOf, type Harbour } from '../shared/harbour.ts';
 import type { DockKind, HarbourSize } from '../shared/harbourDesign.ts';
 import { noise } from '../shared/noise.ts';
 import type { Biome, Terrain } from '../shared/terrain.ts';
@@ -47,7 +47,7 @@ export type HarbourView = {
   update(time: number, night: number): void;
   describe(tile: Point): string | null;
   paved: Set<string>; // its tiles ("x,y"), to tell what an upgrade adds
-  // Show it `progress` 0..1 built by the crew (a modern town's, client/townScene.ts). `before`: the tiles
+  // Show it `progress` 0..1 built by the crew (client/city/side.ts). `before`: the tiles
   // it had already (empty for a new harbour; an upgrade's old `paved`): those stand from the start. True once finished.
   build(progress: number, before?: Set<string>): boolean;
   // Where the crew works at this progress, and at what.
@@ -56,12 +56,6 @@ export type HarbourView = {
 
 const LAID_BY = 0.5; //  share of the build when the last stone is laid; then the warehouses go up
 const FITTED_AT = 0.9; // bollards, lamps and breakwater boulders go on
-
-// Every harbour of the town, in the order of harboursOf().
-// `before`: what the first harbour had before an upgrade the crew is building now (its old `paved`).
-export function drawHarbours(scene: Phaser.Scene, map: TownMap, terrain: Terrain, flatDepth: number, before?: Set<string>): HarbourView[] {
-  return harboursOf(map).map((h, port) => drawHarbour(scene, h, terrain, flatDepth, !!map.world.modern, port === 0 ? before : undefined, port === 0 ? map : undefined));
-}
 
 export function drawHarbour(
   scene: Phaser.Scene, h: Harbour, terrain: Terrain, flatDepth: number, modern: boolean, before?: Set<string>, map?: TownMap,

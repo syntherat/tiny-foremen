@@ -1,20 +1,19 @@
-# The map: travelling between projects
+# All your projects
 
-Every project is an island on one sea chart. Press `M` (or "Map" in the panel) to open it,
-and click an island to go there, in the same tab.
+Every project has a city of its own. Press `C` for the plan drawer (`client/city/ui/drawer.ts`): every
+city as its own sheet, and below them the projects not started yet. Click one to go there.
 
-## Which projects have a world
+## Which projects have a city
 
-| State | On the map | Hooks from it | How it gets there |
+| State | In the drawer | Hooks from it | How it gets there |
 |---|---|---|---|
-| started | its real island and town, small | shown in its town | `tiny-foremen [path]`, or a click on its foggy island |
-| fog | a grey shape under clouds | ignored | Claude has worked there, but it was never started (or was sent "Back into the fog") |
-| hidden | left out ("Show hidden" brings it up) | ignored | "Hide" on a foggy island |
+| started | its own sheet | shown in its city | `tiny-foremen [path]`, or a click under "Not started yet" |
+| fog | under "Not started yet" | ignored | Claude has worked there, but it was never started |
+| hidden | left out | ignored | hidden on the old map. No button for it now; `tiny-foremen [path]` starts it |
 
 - The list is kept in `~/.claude/tiny-foremen/projects.json` (`server/registry.ts`). The first
   time there is no list, every town already saved counts as started.
-- Going back into the fog keeps the saved town: started again, it's the same one.
-- Foggy islands come from Claude Code's own records, `~/.claude/projects/`
+- The ones not started come from Claude Code's own records, `~/.claude/projects/`
   (`server/unexplored.ts`). The real path is the `cwd` in a session file, since the record's
   name can't be turned back into one. Left out: folders that are gone, temporary ones, the home
   folder, and folders inside a started project. A worktree (`.claude/worktrees/...`) counts as
@@ -23,31 +22,21 @@ and click an island to go there, in the same tab.
 ## Open and closed
 
 A started project is opened (its files scanned and watched) only when a page shows it or a
-session works in it. Once a minute, projects that no page shows, with no workers and no replay,
-are closed again. The town is saved, so nothing is lost.
+session works in it. Once a minute, projects that no page shows and nobody works in are closed
+again. Everything is saved, so nothing is lost.
 
-## The chart (`client/atlas.ts`)
+## The trip (`client/blueprint.ts`, `client/main.ts`)
 
-- Page elements over the game, not Phaser: it scrolls, and the keyboard reaches every island.
-- It asks `GET /api/chart` every 4 seconds while open. The pictures come from `GET /api/island`
-  (the saved town without its files), and are drawn again only when that town was saved again.
-- `client/islandPicture.ts` draws them with the town's own ground painter, cut out of its sea.
-  A bigger town has a bigger island.
-- Workers there: the island glows. A raised hand: a red flag on it, and ✋ on the panel's Map button.
-- Sorted by recent, busy or name (kept in `localStorage`).
+1. A blueprint unrolls over the page, with the next project's name. The page loads again behind it.
+2. The city is drawn on it as it loads: the land, then the streets and buildings, then the railway,
+   lined up with the city beneath. The name block says the step.
+3. It rolls up when the city is on screen.
 
-## The trip (`client/travel.ts`, `client/blueprint.ts`)
+| When | The blueprint says |
+|---|---|
+| the city's first plan is still being made | "Planning the city, a minute or two", and asks again every 3 s |
+| there is no city (say, the project isn't started) | "No city here yet", with "Try again" and "Open another city" |
+| something failed | "The city could not be opened", with "Try again" |
 
-1. The camera rises and a blueprint unrolls over the page, with the next project's name.
-2. Behind it: a foggy project is started, the town is fetched, the old scene is taken down
-   (`TownScene.close()`) and a new one starts. The Phaser game and its pictures stay.
-3. For a new city its real plan is drawn as it loads: the land, then the streets and buildings, then the
-   railway, lined up with the city beneath. An old town shows only the grid and the name.
-4. The name block says the step: Fetching the plan, Surveying the land, Laying the streets, Raising the buildings.
-5. It rolls up once the new town has drawn its third frame, and the camera comes down.
-
-- The roll is moved by the browser, so it keeps going while the page is busy building the town.
-- Each trip to the same town is a little shorter, down to half. With reduced motion, the
-  blueprint only fades.
-- The URL keeps the town (`?project=`): reload stays, back and forward travel. `L` goes to the last town.
-- A town that can't be reached (say, its project isn't started): the chart opens and says why.
+- The roll is moved by the browser, so it keeps going while the page is busy. With reduced motion it only fades.
+- The URL keeps the project (`?project=`): reload stays.

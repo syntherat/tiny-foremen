@@ -1,4 +1,4 @@
-# The new cities' interface
+# The cities' interface
 
 A site office with a bit of toy town: names on stakes, job sheets, hazard stripes and blueprints, with
 round corners, buttons that press down and coloured storeys. The app shows it over every project that has
@@ -18,7 +18,6 @@ a new city; so do the review pages of [city-view.md](city-view.md).
 | Map | the whole city as a blueprint, search, line key, layers, services | `ui/mapSheet.ts`, `ui/map.ts`, `ui/search.ts`, `ui/services.ts` |
 | Plan drawer | every city as its own sheet; below them the projects not started yet, to start one | `ui/drawer.ts` |
 | Bell | off, chime, or chime and a notification when somebody needs your OK | `client/bell.ts` |
-| Old town | the town as it was, where replays play; its panel has a button back | `client/city/view.ts` |
 
 `Desk` sits on top of `CityScene` and only asks it to do things, so the app can use the same parts later.
 Styles are all in `client/city/city.css`. Names and commands go in as text, never as HTML.
@@ -33,7 +32,7 @@ Styles are all in `client/city/city.css`. Names and commands go in as text, neve
 | N | real time, day, night | G | go to who needs you |
 | Click a truck | follow it, with its card (Esc lets go) | B | the city's savings ([money](money.md)) |
 | W | follow the next agent | + and - | zoom |
-| Esc | close | T | the old town |
+| Esc | close | | |
 
 An open sheet keeps Tab inside it and the city deaf to keys. Closing it gives the focus back.
 

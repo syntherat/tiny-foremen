@@ -27,7 +27,7 @@ export type TurnedMoney = { backup: string; worlds: { name: string; savings: num
 // On: every world starts with what it has earned so far. Off: the savings go, and nothing else changes.
 export function setMoney(dir: string, on: boolean, townOf: (project: string) => TownMap | undefined): TurnedMoney {
   const file = storeFile(dir);
-  if (!fs.existsSync(file)) throw Error('there are no new cities yet: run the switch first');
+  if (!fs.existsSync(file)) throw Error('there are no cities yet: start a project first');
   const db = openStore(file);
   try {
     const backup = backupStore(db, backupDir(dir), { label: on ? 'before-money' : 'before-money-off' });

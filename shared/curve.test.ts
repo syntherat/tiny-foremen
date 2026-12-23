@@ -1,9 +1,7 @@
-// Only the curve: ways.ts itself needs a browser (Phaser), and passes it on.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { smoothWay, STEPS, wander } from '../shared/curve.ts';
-import { noise } from '../shared/noise.ts';
+import { smoothWay, STEPS, wander } from './curve.ts';
+import { noise } from './noise.ts';
 
 type Point = { x: number; y: number };
 

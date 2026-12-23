@@ -121,7 +121,7 @@ export function lotOf(r: Rect): Rect {
 // A road or path: the tiles its middle runs over, one step (up, down, left or
 // right) at a time, from the doorstep it serves to the tile where it joins an older
 // way (that tile included, so the two meet). It's drawn as a smooth curve
-// through them (client/ways.ts), so it should wander like a real track does.
+// through them, so it should wander like a real track does.
 export type Way = { points: Point[]; connector?: number }; // district of a flyover access route
 
 // A permanent street upgrade, indexed by road cell. Turn 0 runs east-west.

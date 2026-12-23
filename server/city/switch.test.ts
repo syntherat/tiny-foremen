@@ -14,12 +14,13 @@ import { CityKeeper } from './keeper.ts';
 import { loadCity } from './persistence/cities.ts';
 import { openStore, storeFile } from './persistence/store.ts';
 import { allWorlds, eventsOf, loadPlan, worldOf } from './persistence/worlds.ts';
+import { setByLand } from './byLand.ts';
 import { setGoods, setServices } from './industry.ts';
 import { setMoney } from './money.ts';
 import { setPeople } from './people.ts';
 import { booksOf, perEdit } from '../../shared/city/money.ts';
 import { viewOf } from './view.ts';
-import { switchWorlds, undoSwitch } from './switch.ts';
+import { switchWorlds } from './switch.ts';
 
 const FILES = ['README.md', 'src/a.ts', 'src/b.ts', 'docs/x.md', 'release/big.bin'];
 
@@ -37,7 +38,7 @@ function setUp(t: { after: (fn: () => void) => void }) {
   return { dir, project, town, saves };
 }
 
-test('the switch moves every world, brings in what changed, leaves the saves alone, and can be undone', (t) => {
+test('the switch moves every world, brings in what changed, and leaves the saves alone', (t) => {
   const { dir, project, saves } = setUp(t), before = saves();
   fs.writeFileSync(path.join(project, '.tinyforemenignore'), 'release/\n.tinyforemenignore\n');
   fs.mkdirSync(path.join(project, 'tests'));
@@ -51,11 +52,8 @@ test('the switch moves every world, brings in what changed, leaves the saves alo
   assert.deepEqual([city.work.total, city.addresses.find(a => a.folder === 'src')!.level], [12, 1]);
   assert.deepEqual(eventsOf(db, world.id).map(e => e.kind), ['world-created', 'plan-saved', 'city-saved', 'folder-added']);
   db.close();
-  assert.throws(() => switchWorlds(dir), /already switched/);
-  const aside = undoSwitch(dir);
-  assert.ok(fs.existsSync(aside) && !fs.existsSync(storeFile(dir)));
+  assert.throws(() => switchWorlds(dir), /already/);
   assert.deepEqual(saves(), before);
-  assert.equal(switchWorlds(dir).worlds.length, 2, 'and it can be done again');
 });
 
 test('a switch that fails leaves nothing behind', (t) => {
@@ -73,11 +71,8 @@ test('a broken save is left alone and named; the others move', (t) => {
   assert.deepEqual(refused, [{ file: path.join('towns', 'bad-0.json'), why: 'the file is not whole' }]);
 });
 
-test('the server\'s keeper does nothing before the switch, then follows each town, new projects too', async (t) => {
-  const { dir, project, town } = setUp(t), keeper = new CityKeeper(dir);
-  keeper.follow(town, FILES);
-  await keeper.settled();
-  assert.ok(!fs.existsSync(storeFile(dir)));
+test('the server\'s keeper follows each town, new projects too', async (t) => {
+  const { dir, project, town } = setUp(t);
   switchWorlds(dir);
   const later = new CityKeeper(dir), files = [...FILES, 'api/s.ts'];
   later.follow(withLevels(town, { folders: { src: 41 }, total: 41, trips: 0 }), FILES);
@@ -93,9 +88,23 @@ test('the server\'s keeper does nothing before the switch, then follows each tow
   db.close();
 });
 
+test('with no cities at all, the first project gets one by itself, with everything on; looking makes none', async (t) => {
+  const { dir, saves } = setUp(t), before = saves(), files = ['a.ts', 'src/b.ts'], town = withLevels(buildModernTown('/fixtures/Later', files), noWork()), keeper = new CityKeeper(dir);
+  assert.equal(await keeper.look(town.project, town), undefined);
+  keeper.follow(town, files);
+  assert.equal(await keeper.look(town.project), 'planning');
+  await keeper.close();
+  const db = openStore(storeFile(dir)), [world, ...others] = allWorlds(db), city = loadCity(db, world!.id)!, kinds = eventsOf(db, world!.id).map(e => e.kind);
+  db.close();
+  assert.equal(others.length, 0);
+  assert.ok(city.goods && city.utilities && city.byLand && city.bays && city.savings !== undefined);
+  for (const kind of ['supporting-buildings-on', 'goods-on', 'services-on', 'land-on']) assert.ok(kinds.includes(kind), kind);
+  assert.deepEqual(saves(), before, 'the saved towns are left alone');
+});
+
 test('supporting buildings come only once turned on, for new projects too, and can be taken away', async (t) => {
   const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 });
-  assert.throws(() => setPeople(dir, true), /no new cities/);
+  assert.throws(() => setPeople(dir, true), /no cities yet/);
   switchWorlds(dir);
   const run = async (...towns: [typeof town, string[]][]) => {
     const keeper = new CityKeeper(dir);
@@ -130,7 +139,7 @@ test('supporting buildings come only once turned on, for new projects too, and c
 
 test('kerb bays: none in a city that was there before until turned on, some in a new one from the start, and they can be taken away', async (t) => {
   const { dir, project, town } = setUp(t), townOf = () => town;
-  assert.throws(() => setBays(dir, true, townOf), /no new cities/);
+  assert.throws(() => setBays(dir, true, townOf), /no cities yet/);
   switchWorlds(dir);
   const read = (folder = project) => { const db = openStore(storeFile(dir)), { id } = worldOf(db, folder)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
   const later = buildModernTown('/fixtures/Later', ['a.ts', 'src/b.ts']), keeper = new CityKeeper(dir);
@@ -149,7 +158,7 @@ test('kerb bays: none in a city that was there before until turned on, some in a
 
 test('savings: a guess until turned on, then only edits add to them; a new city has them from the start', async (t) => {
   const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 }), townOf = () => worked(45);
-  assert.throws(() => setMoney(dir, true, townOf), /no new cities/);
+  assert.throws(() => setMoney(dir, true, townOf), /no cities yet/);
   switchWorlds(dir);
   const read = (folder = project) => { const db = openStore(storeFile(dir)), { id } = worldOf(db, folder)!; try { return loadCity(db, id)!; } finally { db.close(); } };
   const run = async (map: typeof town, files = FILES) => { const keeper = new CityKeeper(dir); keeper.follow(map, files); await keeper.close(); };
@@ -179,7 +188,7 @@ test('savings: a guess until turned on, then only edits add to them; a new city 
 
 test('farms and industry: none in a city from before until turned on, and off again it is just as it was', async (t) => {
   const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 }), at = worked(400), townOf = () => at;
-  assert.throws(() => setGoods(dir, true, townOf), /no new cities/);
+  assert.throws(() => setGoods(dir, true, townOf), /no cities yet/);
   switchWorlds(dir);
   const read = () => { const db = openStore(storeFile(dir)), { id } = worldOf(db, project)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
   const run = async (map: typeof town) => { const keeper = new CityKeeper(dir); keeper.follow(map, FILES); await keeper.close(); };
@@ -210,7 +219,7 @@ test('farms and industry: none in a city from before until turned on, and off ag
 
 test('works, stations and hydrants: none until turned on, nothing moves, and off again it is just as it was', async (t) => {
   const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 }), at = worked(600), townOf = () => at;
-  assert.throws(() => setServices(dir, true, townOf), /no new cities/);
+  assert.throws(() => setServices(dir, true, townOf), /no cities yet/);
   switchWorlds(dir);
   const read = () => { const db = openStore(storeFile(dir)), { id } = worldOf(db, project)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
   const run = async (map: typeof town) => { const keeper = new CityKeeper(dir); keeper.follow(map, FILES); await keeper.close(); };
@@ -241,9 +250,35 @@ test('works, stations and hydrants: none until turned on, nothing moves, and off
   assert.ok(!last.utilities && !last.hydrants);
 });
 
+test('going by the land: nothing changes when it is turned on or off, later work gets gardens, and those stay', async (t) => {
+  const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 });
+  assert.throws(() => setByLand(dir, true), /no cities yet/);
+  switchWorlds(dir);
+  const read = () => { const db = openStore(storeFile(dir)), { id } = worldOf(db, project)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
+  const run = async (n: number) => { const keeper = new CityKeeper(dir); keeper.follow(worked(n), FILES); await keeper.close(); };
+  assert.deepEqual(setByLand(dir, true).worlds, [], 'only cities that build for their people');
+  setPeople(dir, true);
+  await run(600);
+  const { city: before } = read();
+  assert.ok(setByLand(dir, true).worlds.length > 0);
+  assert.deepEqual(read().city, { ...before, byLand: { edits: 600 } });
+  assert.ok(read().kinds.includes('land-on'));
+  assert.deepEqual(setByLand(dir, true).worlds, [], 'on twice changes nothing');
+  await run(600);
+  assert.deepEqual(read().city.sites, before.sites, 'the same work builds nothing more');
+  await run(1000);
+  const { city: grown } = read(), gardens = grown.sites.filter(s => s.kind === 'Garden' && s.use === 'support').length;
+  assert.deepEqual(grown.sites.slice(0, before.sites.length).map(s => s.id), before.sites.map(s => s.id));
+  assert.ok(gardens > 0 && gardens <= 5, `${gardens} gardens`);
+  setByLand(dir, false);
+  const { byLand: _, ...off } = grown;
+  assert.deepEqual(read().city, off, 'off again: what was built stays');
+  setByLand(dir, true);
+  assert.equal(read().city.byLand!.edits, 1000 - gardens * 80, 'the gardens it has are paid for');
+});
+
 test('the page gets a city as it looks now, and is told when it changes; looking saves nothing', async (t) => {
-  const { dir, town } = setUp(t), none = new CityKeeper(dir);
-  assert.equal(await none.look(town.project, town), undefined, 'no new cities before the switch');
+  const { dir, town } = setUp(t);
   switchWorlds(dir, { scan: undefined, ignore: () => [] });
   const told: number[] = [], keeper = new CityKeeper(dir, (_, version) => told.push(version));
   t.after(() => keeper.close());

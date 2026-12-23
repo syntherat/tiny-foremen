@@ -12,7 +12,8 @@ const middle = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x 
 const SMOKE: Record<string, [number, number]> = { 'Power station': [75, 15], Factory: [60, 12], 'Industrial campus': [60, 13], 'Food plant': [38, 9], 'Recycling centre': [32, 8], Warehouse: [20, 6], Depot: [22, 6], 'Workshop or garage': [9, 4] };
 const KILN = [22, 6] as const, CLEAN = new Set(['power1']); // sun and wind don't smoke
 const GREEN: Record<string, [number, number]> = { Garden: [16, 5], 'Botanic garden': [22, 7], Playground: [9, 4], Fountain: [5, 3], Pasture: [10, 5] };
-export const smokeOf = (s: Site) => CLEAN.has(s.design) ? undefined : s.design === 'compact-kiln' ? KILN : SMOKE[s.kind];
+export const isGreen = (s: Pick<Site, 'kind'>) => /^(Garden|Botanic garden|Playground)$/.test(s.kind); // where people go to sit or play
+export const smokeOf = (s: Pick<Site, 'kind' | 'design'>) => CLEAN.has(s.design) ? undefined : s.design === 'compact-kiln' ? KILN : SMOKE[s.kind];
 
 export type Land = ReturnType<typeof landOf>;
 export function landOf(view: Seen) {

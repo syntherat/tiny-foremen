@@ -1,4 +1,4 @@
-# The rebuild: saved towns on the new city plan
+# The rebuild: saved towns on the city plan
 
 Step 8.6E, started 2026-12-22. [City store](city-store.md) · [City planning](city-planning.md) · [What a town keeps](migration-review.md)
 
@@ -64,23 +64,21 @@ It refuses to run on the real saves folder. It restores the backup into the thro
 
 What is built never moves and levels never go down. Counting twice gives the same as counting once, so a missed update is made up by the next.
 
-## The server after the switch
+## The running server
 
-The page shows the new city ([city-view.md](city-view.md)), with a button to the old town. When a town is opened, grows or saves its work, `server/city/keeper.ts` sends it to a worker thread (`worker.ts`) that updates the city in `city.db`. A failure is logged and never stops the town. A project first started after the switch gets its city then, with the new railway if the other cities have it: that is laid in a thread of its own and saved when it's done. With no `city.db`, the keeper does nothing.
+The page shows the city ([city-view.md](city-view.md)). When a project is opened, grows or saves its work, `server/city/keeper.ts` sends its town to a worker thread (`worker.ts`) that updates the city in `city.db`. A failure is logged and never stops the server.
 
-## The switch and the undo
+**A project without a city gets one then, `city.db` or not.** Its railway is laid in a thread of its own and the city is saved when that is done. The saved town is only read.
 
-Run with the server stopped. Each asks first (`--yes` skips the question).
-
-| Command | What it does |
+| The new city starts with | When |
 |---|---|
-| `tiny-foremen city` | Backs up the saves and compares each with its original, builds every city in a draft database, adds what changed since the save, reads all of it back and checks it, then puts `city.db` in place in one move. If anything fails, there is no `city.db` |
-| `tiny-foremen city undo` | Sets `city.db` aside as `city.db.undone-<time>`. The towns were never touched and keep the work done since |
-| `tiny-foremen restore <backup folder>` | Puts a backup of the town saves back, backing up what it replaces |
+| everything: people, farms and industry, services, the air and land choices | it is the first city there |
+| what any of the other cities has turned on | there are others |
+| kerb bays, savings, the laid railway | always |
 
-A save that cannot be read is named and left alone; the others still move.
+`tiny-foremen restore <backup folder>` puts a backup of the town saves back, backing up what it replaces.
 
-`node scripts/rehearse-switch.ts <backup folder> <new throwaway folder>` rehearses all of it on a copy: the real command, the real server with hook messages, a restart, the undo and the restore. It also rewrites the private comparison pages with the switched cities. It only reads the projects.
+`switchWorlds()` (`server/city/switch.ts`) plans many saved towns at once: all or nothing, with a checked backup first. Until 2026-12-23 it was the `tiny-foremen city` command, with `city undo`; both are gone, as there is no old view to go back to. The tests still use it.
 
 ## Known
 

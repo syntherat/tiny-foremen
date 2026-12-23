@@ -2,7 +2,7 @@
 
 Step 8.6A, built 2026-12-20. [Architecture](city-architecture.md) sections 2, 3, 5 and 16 · [City plan](city-plan.md)
 
-**Status: built and tested. The server uses it only after [the switch](rebuild.md). Schema 2 (the city itself) was added on 2026-12-22 for [the rebuild](rebuild.md).** Towns are still saved as JSON (`server/town/saved.ts`, see [town.md](town.md)). The `tiny-foremen backup` command works today.
+**Status: built and tested. The server keeps every city in it, and makes it on the first start ([rebuild.md](rebuild.md)). Schema 2 (the city itself) was added on 2026-12-22 for [the rebuild](rebuild.md).** Towns are still saved as JSON (`server/town/saved.ts`, see [town.md](town.md)). The `tiny-foremen backup` command works today.
 
 ## Where things live
 

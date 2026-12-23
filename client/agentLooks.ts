@@ -1,8 +1,15 @@
-// How agents look and what their bubbles say, in both views: today's town (townScene.ts) and the
-// new cities (city/agents.ts).
+// How agents look and what their bubbles say (city/agents.ts).
 import type { WorldEvent } from '../shared/events.ts';
 import { progressOf } from '../shared/plan.ts';
-import type { Activity } from './worker.ts';
+
+export type Activity = 'reading' | 'editing' | 'testing' | 'running' | 'docking' | 'planting' | 'tending';
+export type Goal = Activity | 'resting';
+
+export const ICON: Record<Activity, string> = {
+  reading: '📖', editing: '🔨', testing: '🧪', running: '⌨️', docking: '⚓', planting: '🌱', tending: '🐑',
+};
+
+export const SHOWS_RESULT = new Set<Goal>(['testing', 'tending', 'docking']); // ✅ when these pass, not just ❌ when they fail
 
 export const ACTIVITY: Partial<Record<WorldEvent['kind'], Activity>> = {
   read: 'reading',

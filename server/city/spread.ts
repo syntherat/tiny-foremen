@@ -114,6 +114,9 @@ export function suburbsOf(p: Placement): Suburb[] {
 // How many cells of a zone may still become street.
 const slackOf = (p: Placement, z: Zone) => Math.floor((p.land.get(z) ?? 0) - (p.used.get(z) ?? 0) / BUILT_SHARE[z][1]);
 
+// Where no new street may go: it would join a flyover, which only its own two ends do.
+const besideFlyovers = (plan: CityPlan) => new Set(plan.flyovers?.flatMap(f => f.way.flatMap(i => STEPS.map(([, dx, dy]) => i + dx + dy * plan.cols))));
+
 // Where a street may cross the track.
 function crossings90(p: Placement, g: Grid, road: ArrayLike<number>, track: Set<number>) {
   const { cols } = p.plan, stations = p.plan.sites.filter(s => s.kind === 'station').map(s => s.rect);
@@ -139,7 +142,8 @@ export function wayTo(p: Placement, terrain: Terrain, rect: Rect, touching = fal
 
 function wayRound(p: Placement, terrain: Terrain, rect: Rect, full: Set<Zone>, touching: boolean): Access | undefined {
   const { plan } = p, { cols, road } = plan, g = new Grid(terrain, terrain.world), track = drawnTrack(plan), planned = plotted(p), crossable = crossings90(p, g, road, track), own = new Set(cells(rect, cols));
-  const free = (i: number) => !!g.buildable[i] && !full.has(ZONES[plan.zone[i]!]!) && !road[i] && !plan.rail[i] && !track.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && (plan.open[i] === OPEN.none || plan.open[i] === OPEN.buffer) && !own.has(i);
+  const raised = besideFlyovers(plan);
+  const free = (i: number) => !!g.buildable[i] && !full.has(ZONES[plan.zone[i]!]!) && !road[i] && !raised.has(i) && !plan.rail[i] && !track.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && (plan.open[i] === OPEN.none || plan.open[i] === OPEN.buffer) && !own.has(i);
   const joins = (i: number) => !!road[i] && !p.noDoors.has(i), there = (i: number) => joins(i) && p.distance[i]! >= 0;
   type Step = { i: number; way: number; cost: number; from?: Step; front?: Dir; done?: boolean };
   const best = new Map<string, number>(), open = new Heap(), steps: Step[] = [], put = (s: Step) => open.push(s.cost, steps.push(s) - 1);
@@ -179,9 +183,10 @@ export function sideStreets(p: Placement, terrain: Terrain): number[] {
   const { cols } = p.plan, road = p.plan.road.slice(), g = new Grid(terrain, terrain.world), added: number[] = [];
   const planned = plotted(p);
   const city = (i: number) => { const z = ZONES[p.plan.zone[i]!]; return !!z && FILLED.includes(z); };
-  const free = (i: number) => !!g.buildable[i] && !road[i] && !planned.has(i) && !p.plan.rail[i] && !p.occupied.has(i) && !p.protectedCells.has(i) && p.plan.open[i] === OPEN.none && city(i);
+  const raised = besideFlyovers(p.plan);
+  const free = (i: number) => !!g.buildable[i] && !road[i] && !planned.has(i) && !p.plan.rail[i] && !raised.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && p.plan.open[i] === OPEN.none && city(i);
   // A street may also run over farmland on its way.
-  const passes = (i: number) => free(i) || (!!g.buildable[i] && !road[i] && !planned.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && p.plan.open[i] === OPEN.none && p.plan.zone[i] === ZONES.indexOf('farmland'));
+  const passes = (i: number) => free(i) || (!!g.buildable[i] && !road[i] && !raised.has(i) && !planned.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && p.plan.open[i] === OPEN.none && p.plan.zone[i] === ZONES.indexOf('farmland'));
   const fronts = (i: number) => STEPS.some(([, dx, dy]) => road[i + dx + dy * cols]);
   // Streets use up building land too: never so much that what stands would be over its zone's share.
   const slack = new Map(FILLED.map(z => [z, slackOf(p, z)]));

@@ -6,6 +6,7 @@ import { mixColor, type Light } from '../../shared/daylight.ts';
 import { noise } from '../../shared/noise.ts';
 import type { Sky } from '../../shared/city/sky.ts';
 import { softDot, through } from './night.ts';
+import type { Side } from './side.ts';
 
 const TOP = 9e5; //          over the city, under the words that float up
 const TURNS = 5; //          seconds the weather takes to turn
@@ -35,6 +36,7 @@ export class SkyView {
   private age = 0; //        seconds
   private next = 3; //       seconds till it flashes
   private flashed = Infinity;
+  private side?: Pick<Side, 'take'>;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -47,6 +49,13 @@ export class SkyView {
   }
 
   get wind(): number { return this.now?.wind ?? 0; }
+
+  // Onto the side in view: a side takes what is on it when it goes, and a hidden one shows nothing.
+  onto(side: Pick<Side, 'take'>): void {
+    if (side === this.side) return;
+    this.side = side;
+    side.take([this.shadows, ...this.mist, this.veil, this.rain, this.flash, ...this.flakes.flatMap(f => f.image ? [f.image] : [])]);
+  }
 
   // Towards this weather; the first time at once.
   turn(to: Sky, dt: number): void {
@@ -122,7 +131,8 @@ export class SkyView {
       const down = (55 + 130 * wind) * (0.5 + f.size), over = 18 + 420 * wind * wind;
       f.v += down * f.speed * dt / high; f.u += (over * f.speed + Math.sin(this.age * 1.3 + f.sway) * 16) * dt / wide; wrap(f);
       const size = (4.5 + 7 * f.size) / zoom;
-      (f.image ??= this.scene.add.image(0, 0, softDot(this.scene)).setDepth(TOP + 0.5)).setVisible(true).setPosition(view.x + f.u * view.width, view.y + f.v * view.height).setDisplaySize(size, size).setTint(mixColor(light.tint, 0xffffff, 0.45));
+      if (!f.image) { f.image = this.scene.add.image(0, 0, softDot(this.scene)).setDepth(TOP + 0.5); this.side?.take([f.image]); }
+      f.image.setVisible(true).setPosition(view.x + f.u * view.width, view.y + f.v * view.height).setDisplaySize(size, size).setTint(mixColor(light.tint, 0xffffff, 0.45));
     });
   }
 

@@ -14,8 +14,8 @@
 // up from the ground. The sea is drawn on the ground, so whatever is below 0 hangs down in
 // front of it and makes the bridge stand high over the water.
 //
-// Each tile of the line gets its own pieces, filed under that tile like the old bridges'
-// (client/bigBridges.ts), so the groundwork lays them bit by bit and depth works out:
+// Each tile of the line gets its own pieces, filed under that tile,
+// so a crew can lay them bit by bit and depth works out:
 // the deck and what's under it lie flat, behind everything that stands; the far side's
 // railings, cables and towers are behind a truck on the deck, the near side's in front.
 
@@ -23,15 +23,15 @@ import * as Phaser from 'phaser';
 import { depthOf, iso, lighten, shade } from './iso.ts';
 import { GLOW_DEPTH } from './harbour.ts';
 import { solidsKit, type Sketch } from './structures.ts';
-import type { Drawn } from './ways.ts';
-import { crossingKey, deckTiles, type Crossing, type Stretch } from '../shared/modernBridges.ts';
+import { crossingKey, type Crossing, type Stretch } from '../shared/modernBridges.ts';
 import type { Terrain } from '../shared/terrain.ts';
-import type { Point, Way } from '../shared/town.ts';
+import type { Point } from '../shared/town.ts';
 
 const LIFT = 2; //          pixels: the deck's top, over the ground
 const DEEP = { big: 26, small: 15 }; // pixels down to the water, under the near side
 const HALF = { big: 1.3, small: 0.8 }; // tiles: half the deck's width
 const THICK = { big: 5, small: 3.5 }; // pixels: the deck's edge
+type Drawn = Phaser.GameObjects.Image | Phaser.GameObjects.Graphics;
 const LAYER = { under: 0.3, deck: 0.34 }; // above the flat depth: over the ways, which end at the bridge
 const FAR = -0.35, NEAR = 0.9; //        depth past the tile's, for the far and near side
 const FINE = 6; //          slices a tile, for curves
@@ -56,20 +56,6 @@ export type ModernBridgesView = {
 };
 
 export type LinkParts = { crossing: Crossing; parts: { k: number; layer: Layer; g: Phaser.GameObjects.Graphics }[] };
-
-// The roads without the stretches the bridges carry: those are drawn here.
-export function roadsOffDecks(roads: Way[], crossings: Crossing[]): Way[] {
-  const onDeck = new Set(crossings.flatMap(deckTiles).map((p) => `${p.x},${p.y}`));
-  if (onDeck.size === 0) return roads;
-  return roads.flatMap((way) => {
-    const parts: Way[] = [{ points: [] }];
-    for (const p of way.points) {
-      if (!onDeck.has(`${p.x},${p.y}`)) parts.at(-1)!.points.push(p);
-      else if (parts.at(-1)!.points.length > 0) parts.push({ points: [] });
-    }
-    return parts.filter((part) => part.points.length > 0);
-  });
-}
 
 export function drawModernBridges(scene: Phaser.Scene, crossings: Crossing[], terrain: Terrain, map: { width: number; height: number }, flatDepth: number): ModernBridgesView {
   const lights: { glow: Phaser.GameObjects.Graphics; post: Phaser.GameObjects.Graphics }[] = [];

@@ -1,11 +1,9 @@
-// The running server's side of the saved cities (docs/rebuild.md). Until the switch there is no
-// city.db, and this does nothing at all.
+// The running server's side of the saved cities (docs/rebuild.md).
 //
-// After it, every time a town is opened, grows or has its work saved, the town and its file list go
-// to a worker thread (worker.ts), which brings the saved city in step and gives back how it looks:
-// what the page draws. A city that can't be updated never stops the town: the next update makes up
-// for it, and the page shows the city as it was saved.
-import fs from 'node:fs';
+// Every time a project is opened, grows or has its work saved, its town (server/town/) and its file
+// list go to a worker thread (worker.ts), which brings the saved city in step, or plans one if it has
+// none yet, and gives back how it looks: what the page draws. An update that fails never stops the
+// server: the next one makes up for it, and the page shows the city as it was saved.
 import { Worker } from 'node:worker_threads';
 import type { TownMap } from '../../shared/town.ts';
 import { storeFile } from './persistence/store.ts';
@@ -34,7 +32,6 @@ export class CityKeeper {
   }
 
   follow(town: TownMap, files: string[]): void {
-    if (!fs.existsSync(this.file)) return;
     this.waiting.set(town.project, { town, files });
     this.next();
   }
@@ -43,7 +40,6 @@ export class CityKeeper {
 
   // A project's city as it looks now. `town`: to look at one that isn't open; nothing is saved or made.
   async look(project: string, town?: TownMap): Promise<Shown> {
-    if (!fs.existsSync(this.file)) return undefined;
     if (town && !this.shown.has(project) && !this.waiting.has(project)) { this.waiting.set(project, { town }); this.next(); }
     while (!this.shown.has(project) && (this.busy === project || this.waiting.has(project))) await new Promise<void>(done => this.listeners.push(done));
     return this.shown.get(project) ?? (this.planning.has(project) ? 'planning' : undefined);

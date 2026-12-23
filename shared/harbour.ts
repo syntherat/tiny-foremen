@@ -15,7 +15,7 @@
 // apart is the harbour's design (shared/harbourDesign.ts): the drawing is of the first
 // one ever, CLASSIC. A breakwater may close off either end.
 // Every pier has a berth on each side with open sea. Ships sail in from out at
-// sea, tie up at a berth, and leave (client/ships.ts); workers walk along the
+// sea, tie up at a berth, and leave; workers walk along the
 // quay and out onto their ship's pier.
 //
 // Tiles are (k, j) from the landing (the main pier's first tile, on the shore):
@@ -300,7 +300,7 @@ export function along(h: Harbour, berth: Berth, size: ShipSize, k: number): Poin
 
 // Where a ship comes from and goes back to: straight out along its line, far
 // enough to be out of sight close up, near enough to come in quickly (a web
-// fetch takes a second or two). It fades in and out there (client/ships.ts).
+// fetch takes a second or two). It fades in and out there.
 export const OFFING = 18; // tiles
 
 export function offing(h: Harbour, from: Point): Point {

@@ -6,12 +6,15 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Bay } from '../../shared/city/bays.ts';
 import type { CityPlan } from '../../shared/city/cityPlan.ts';
 import type { TownMap } from '../../shared/town.ts';
+import { sceneryOf } from '../../shared/city/scenery.ts';
+import { terrainOf } from '../../shared/terrain.ts';
+import { viewOf } from './view.ts';
 import { withBays } from './bays.ts';
 import { hydrantsFor, withHydrants } from './hydrants.ts';
 import { linesOf, peopleOn } from './people.ts';
 import { backupStore } from './persistence/backup.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
-import { backupDir, inTransaction, openStore, storeFile } from './persistence/store.ts';
+import { backupDir, inTransaction, openStore, storeFile, type Store } from './persistence/store.ts';
 import { allWorlds, eventsOf, loadPlan } from './persistence/worlds.ts';
 import type { City } from './rebuild/rebuild.ts';
 import { withGoods, withUtilities, type Built } from './support.ts';
@@ -22,11 +25,13 @@ const key = (b: Bay) => `${b.cell}/${b.side}/${b.use}`;
 type Grown = { city: City; built: Built[] };
 
 // What the city builds for its people, by `build`, tried again round any bay it would take.
-export function keepingBays(plan: CityPlan, was: City, town: TownMap, build: (avoid: Set<number>) => Grown): Grown {
+export function keepingBays(plan: CityPlan, was: City, town: TownMap, build: (avoid: Set<number>, fronts?: () => Set<number>) => Grown): Grown {
+  let land: Set<number> | undefined; // before its stations: where a city goes by its land value, homes would crowd in there
+  const fronts = was.byLand && (() => { if (!land) { const view = viewOf(plan, was, town); land = sceneryOf(view, terrainOf(view)).fronts; } return land; });
   const avoid = new Set<number>(), far = (a: number, b: number) => Math.abs(a % plan.cols - b % plan.cols) + Math.abs(Math.floor(a / plan.cols) - Math.floor(b / plan.cols));
   let stay: Bay[] | undefined; // those that would be there without the new buildings
   for (let n = 1; ; n++) {
-    const { city, built } = build(avoid);
+    const { city, built } = build(avoid, fronts);
     if (!was.bays || !built.length) return { city, built };
     const now = withBays(plan, city, town), have = new Set(now.bays!.map(key)), gone = (bays: Bay[]) => bays.filter(b => !have.has(key(b)));
     if (!gone(was.bays).length || n === TRIES) return { city: now, built };
@@ -64,6 +69,14 @@ function without(what: What, plan: CityPlan, city: City, town: TownMap, { built,
   return city.bays ? withBays(plan, { ...rest, sites }, town) : { ...rest, sites };
 }
 
+// Gives one saved city the farms and industry, or the services, its people need by now.
+export function give(what: What, db: Store, id: string, name: string, plan: CityPlan, city: City, town: TownMap): { city: City; line: Turned['worlds'][number] } {
+  const as = TURNS[what], { city: now, built } = as.give(plan, city, town), given = now[what]!.given;
+  const before: Before = { built: built.map(b => b.site), land: Object.fromEntries(LAND.filter(k => !isDeepStrictEqual(city[k], now[k])).map(k => [k, city[k]])) as Before['land'], ...(city.hydrants ? { hydrants: city.hydrants } : {}) };
+  updateCity(db, id, city, now, [{ kind: as.on, data: { given, ...before } }, ...linesOf(built)]);
+  return { city: now, line: { name, count: built.length, given, hydrants: now.hydrants?.length ?? 0 } };
+}
+
 export type Turned = { backup: string; worlds: { name: string; count: number; given: number; hydrants: number }[] };
 type TownOf = (project: string) => TownMap | undefined;
 
@@ -74,7 +87,7 @@ export const setServices = (dir: string, on: boolean, townOf: TownOf): Turned =>
 
 function turn(what: What, dir: string, on: boolean, townOf: TownOf): Turned {
   const file = storeFile(dir), as = TURNS[what], label = what === 'goods' ? 'goods' : 'services';
-  if (!fs.existsSync(file)) throw Error('there are no new cities yet: run the switch first');
+  if (!fs.existsSync(file)) throw Error('there are no cities yet: start a project first');
   const db = openStore(file);
   try {
     const worlds = allWorlds(db);
@@ -85,12 +98,7 @@ function turn(what: What, dir: string, on: boolean, townOf: TownOf): Turned {
       const city = loadCity(db, id)!, town = townOf(project), plan = loadPlan<CityPlan>(db, id)!;
       if (!!city[what] === on || (on && !peopleOn(db, id))) return [];
       if (!town) throw Error(`the saved town of ${name} is missing`);
-      if (on) {
-        const { city: now, built } = as.give(plan, city, town), given = now[what]!.given;
-        const before: Before = { built: built.map(b => b.site), land: Object.fromEntries(LAND.filter(k => !isDeepStrictEqual(city[k], now[k])).map(k => [k, city[k]])) as Before['land'], ...(city.hydrants ? { hydrants: city.hydrants } : {}) };
-        updateCity(db, id, city, now, [{ kind: as.on, data: { given, ...before } }, ...linesOf(built)]);
-        return [{ name, count: built.length, given, hydrants: now.hydrants?.length ?? 0 }];
-      }
+      if (on) return [give(what, db, id, name, plan, city, town).line];
       const last = eventsOf(db, id).findLast(e => e.kind === as.on);
       if (!last) return [];
       const now = without(what, plan, city, town, last.data as unknown as Before), count = city.sites.length - now.sites.length;

@@ -319,6 +319,7 @@ export class CityScene extends Phaser.Scene {
     this.card.tick();
     const using = side.update(this.cameras.main, time, this.windows, this.snow);
     if (this.coming) { this.coming.setLight(this.light); for (const id of this.coming.update(this.cameras.main, time, this.windows, this.snow)) using.add(id); }
+    this.above.onto(side);
     this.above.update(dt, this.cameras.main, this.light);
     if (!this.turning) this.labels.update(this.cameras.main, this.picked?.ids[0]);
     this.pictures.tidy(using, gone => { for (const s of [...this.sides, this.coming]) s?.structures.forget(gone); });
@@ -521,6 +522,8 @@ export class CityScene extends Phaser.Scene {
       this.folk?.update(0, side, this.cameras.main, this.light, this.when(), true);
       this.rails?.update(0, side, this.cameras.main, this.light, this.when(), true);
       this.lamps?.update(this.cars?.traffic.clock ?? this.time.now / 1000, side, this.cameras.main, this.light);
+      this.above.onto(side);
+      this.smoke?.onto(side);
       if (this.hilled.has(shown)) { shown.handHills(side); this.hilled.add(side); }
       shown.destroy();
     } else { // turned meanwhile, to a side that's new already

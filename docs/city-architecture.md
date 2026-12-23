@@ -14,7 +14,7 @@ Keep the existing Node application, TypeScript, Phaser and server event stream. 
 
 Tabs share permanent events and city totals. Two tabs cannot multiply work, income or construction. A closed application runs no simulation and earns no catch-up. Synchronise actual file changes separately from simulation growth. Direct edits, renames and deletion need explicit tests when no agents are active. Only real qualifying agent activity earns development.
 
-Organise shared rules under `shared/city/` by buildings, districts, development, population, economy, transport, utilities, environment, construction and events. Keep scheduling, planning, persistence, migration, history and region coordination under `server/city/`. Move rendering, buildings, traffic, pedestrians, lighting, construction, camera, overlays and dashboard out of `client/townScene.ts` incrementally into `client/city/`. Keep offline model work in `scripts/render/`. Introduce each module alongside its feature.
+Organise shared rules under `shared/city/` by buildings, districts, development, population, economy, transport, utilities, environment, construction and events. Keep scheduling, planning, persistence, migration, history and region coordination under `server/city/`. Rendering, buildings, traffic, pedestrians, lighting, construction, camera, overlays and dashboard live in `client/city/`. Keep offline model work in `scripts/render/`. Introduce each module alongside its feature.
 
 ## 2. SQLite and recovery
 

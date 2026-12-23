@@ -11,7 +11,7 @@
 - [Full approved details](city-details.md) keeps every table and list from the design discussion that this page summarises: vehicles by district, traffic by level, visibility rules, folder buildings, plot classes, upgrade paths, residents and jobs, supply chains, utilities, the daily schedule, events and what is left out on purpose.
 - [Scale study and all 138 approved designs](buildings.md) includes the exact plot dimensions, in picture order. All sixteen sheets are approved. Preserve these images as a reference even when rendering new iterations.
 - [Art pipeline](art.md#building-scale-study) explains how to regenerate previews. Show new parts on a sheet before using them in towns. Verify each addition on screen in throwaway worlds, then review actual town screenshots.
-- [Architecture](architecture.md), [town growth](town.md), [islands and bridges](world.md), [workers](workers.md), [project map](map.md) and [replay](replay.md) describe the running system. The sections below describe future work unless explicitly marked as built.
+- [Architecture](architecture.md), [town growth](town.md), [islands and bridges](world.md), [workers](workers.md) and [all your projects](map.md) describe the running system. The sections below describe future work unless explicitly marked as built.
 
 ## What exists today
 

@@ -26,7 +26,7 @@
 //   pyramid      stepped, with a gold cap (in the desert)       -
 //   greatTree    an ancient tree, lanterns in its branches      the lanterns glow at night
 //
-// By the pier, 4 by 4, every town has one (the harbour, client/ships.ts):
+// By the pier, 4 by 4, every town has one (the harbour):
 //   docks        a brick warehouse, stacks of painted cargo      a steam crane that swings,
 //                containers, barrels, bollards, a lamp           hard while a ship unloads
 //
@@ -58,42 +58,6 @@ export type StructureView = {
   setBusy(on: boolean): void; // for the docks: a ship is unloading
 };
 
-export const STRUCTURE_LABEL: Record<StructureKind, string> = {
-  statue: 'statue of a builder',
-  fountain: 'fountain',
-  obelisk: 'obelisk',
-  windmill: 'windmill',
-  lighthouse: 'lighthouse',
-  pavilion: 'pavilion',
-  watchtower: 'watchtower',
-  mine: 'mine',
-  stoneCircle: 'stone circle',
-  camp: 'camp',
-  well: 'well',
-  shrine: 'wayside shrine',
-  beehives: 'beehives',
-  greenhouse: 'greenhouse',
-  smithy: 'smithy',
-  castle: 'castle',
-  colossus: 'colossus',
-  amphitheatre: 'amphitheatre',
-  pyramid: 'pyramid',
-  greatTree: 'great tree',
-  docks: 'docks: ships bring in web pages and packages',
-  // a modern town's (client/modernStructures.ts)
-  waterTower: 'water tower',
-  windTurbine: 'wind turbines',
-  busStop: 'bus stop',
-  playground: 'playground',
-  modernFountain: 'fountain',
-  monument: 'monument',
-  radioMast: 'radio mast',
-  tankFarm: 'tank farm',
-  stadium: 'stadium',
-  tvTower: 'TV tower',
-  botanicGarden: 'botanic garden',
-};
-
 type Graphics = Phaser.GameObjects.Graphics;
 type P3 = { x: number; y: number; z: number };
 type P2 = Phaser.Math.Vector2; // a point on screen
@@ -112,7 +76,7 @@ const WATER = 0x5fb6d6;
 const GOLD = 0xf2c14e;
 const LAMP = 0xffd27a;
 
-// Lights go over the night shade (SHADE_DEPTH in townScene.ts, 999,997), as
+// Lights go over the night shade (depth 999,997), as
 // lit windows do, so they glow instead of being darkened with the rest.
 const GLOW_DEPTH = 999_997.15;
 
@@ -324,7 +288,7 @@ export class Sketch implements StructureView {
   }
 
   // Draw the faces of a convex solid that point towards you, each lit by which
-  // way it points: lit from the same side as the roofs in buildings.ts, but a
+  // way it points: lit from the same side as the roofs, but a
   // little softer, as these are mostly upright sides, which that light leaves dim.
   // `edge`: how dark its outline is, next to the face (1: none).
   solid(g: Graphics, faces: Face[], edge = 0.65): void {
@@ -929,7 +893,6 @@ function tent(s: Sketch, g: Graphics, u: number, v: number, color: number): void
   s.beam(g, [u, v + deep, high], [u, v + deep + 0.02, high + 3], 1);
 }
 
-
 // ---------- small ones ----------
 
 function drawWell(s: Sketch, biome: Biome): void {
@@ -1461,7 +1424,7 @@ function drawGreatTree(s: Sketch, biome: Biome): void {
 
 // ---------- geometry ----------
 
-const LIGHT = unit({ x: -0.6, y: -0.3, z: 0.75 }); // as in buildings.ts
+const LIGHT = unit({ x: -0.6, y: -0.3, z: 0.75 }); // the roofs' light
 const Z_PER_TILE = 16; //                             also
 
 // An uneven rock: a lumpy ring, a smaller one above it, and a flattish top.

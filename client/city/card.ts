@@ -30,7 +30,7 @@ export function detailsOf(s: ViewSite, town: string, trades: [string, string][] 
   if (s.use === 'annex') lines.push(['Part of', 'the building beside it']);
   return {
     site: s.id, title: own ? nameOf(own.path, town) : s.name, kind: own && s.name !== s.kind ? `${s.name}, ${s.kind.toLowerCase()}` : s.kind,
-    lines, level: s.use === 'support' ? s.level : own?.level,
+    lines, level: s.use === 'support' ? s.people && s.level : own?.level,
     ...(own && own.level < MAX_LEVEL ? { next: nextOf(own.level, own.edits) } : {}),
     ...(others.length ? { folders: others.map(f => nameOf(f.path, town)) } : {}),
   };

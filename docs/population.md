@@ -21,6 +21,7 @@ Step 8.7, started 2026-12-22. [Approved details](city-details.md#residents-and-j
 - **Supporting buildings are at the city's level**, from the project's total edits.
 - **Homes** are flats while more than 200 workers are missing, then a mix with houses and villas, near the centre.
 - **Services** go where most people live within 12 cells and none of the same kind is near. Police and fire stations go by how long help takes, in cities with step 13 turned on ([emergency.md](emergency.md)).
+- **By the land.** Once that is turned on for a city, homes, gardens and works go by the air and the land value ([land.md](land.md)).
 - **Folders come first.** At least 5 workplace plots, or 15% of the number of folders, stay free for new ones. While any folder still shares a building, none is taken.
 - **Farms and industry** have needs of their own once they are turned on ([goods.md](goods.md)).
 - Every placing rule for folder buildings applies: zones, spacing, open land, the railway, crossings.
@@ -148,5 +149,7 @@ Each supporting building is a dated line in the world's history, with the need i
 - Shops stay short where folders still need the commercial plots.
 - Taking the supporting buildings away leaves the added streets. Turned on again, a big city builds a little differently, and up to 7% fewer.
 - A small city needs about 1,250 residents before it gets a hospital.
+
+No new street runs up against a flyover: only its two ends join the streets.
 
 A supporting building's street comes with it: the shortest way along the plan's streets to the hall, or to the ferry on an island.

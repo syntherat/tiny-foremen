@@ -68,7 +68,7 @@ Stations moved: 26, 32 and 16, by 6 to 8 cells on average and 18 at most. 30 new
 - **The copy for the undo** is `city.db.before-railway-<time>`, beside the database, so it's never pruned with the older backups.
 - **Work done in between is not lost by an undo.** The town saves have it, and a city catches up when its town is next opened. Homes and shops turned on or off since stay that way.
 - **Projects started later** need no command (see below). Run again, the command leaves cities that have their new railway alone. Each run is undone in turn.
-- **`tiny-foremen city`**, the switch to the city plan, runs this for every city it makes.
+- A project's first plan (`server/city/worker.ts`) runs this too, so no city ever starts with a track through a building.
 - A city whose town save can't be read is named and left alone.
 
 ## A new project

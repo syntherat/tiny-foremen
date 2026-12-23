@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { terrainOf } from '../../shared/terrain.ts';
-import { buildGrid, isWalkable } from '../../shared/grid.ts';
+import { buildGrid, isWalkable, type Grid } from '../../shared/grid.ts';
 import { depotStep, doorstepOf, lotOf, structureStep, yardGate, yardsOf, type Point, type Rect, type TownMap, type Way } from '../../shared/town.ts';
 
 const inside = (x: number, y: number, r: Rect) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -196,4 +196,27 @@ export function assertSoundTown(town: TownMap): void {
 
 export function deskFiles(town: TownMap): string[] {
   return town.buildings.flatMap((b) => b.desks.map((d) => d.file)).sort();
+}
+
+// Every tile somebody on foot can get to from here, over the sea where a ferry goes. `ferries`: at each of
+// a ferry's two ends, the tiles where you board and land. `crossed`: how many ferries it took to get everywhere.
+export function reachedFrom(grid: Grid, from: Point, ferries: [Point[], Point[]][]): { has(p: Point): boolean; crossed: number } {
+  const seen = new Set<number>(), queue: Point[] = [], at = (p: Point) => p.y * grid.width + p.x;
+  const go = (p: Point) => { if (isWalkable(grid, p.x, p.y) && !seen.has(at(p))) { seen.add(at(p)); queue.push(p); } };
+  const walk = () => { for (let p = queue.pop(); p; p = queue.pop()) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) go({ x: p.x + dx, y: p.y + dy }); };
+  let crossed = 0;
+  go(from);
+  walk();
+  for (let more = true; more;) {
+    more = false;
+    for (const [a, b] of ferries) for (const [board, land] of [[a, b], [b, a]] as const) {
+      if (!board[0] || !land[0] || !seen.has(at(board[0])) || seen.has(at(land[0]))) continue;
+      assert.ok(isWalkable(grid, land[0].x, land[0].y), 'a ferry lands where you can walk');
+      go(land[0]);
+      walk();
+      crossed++;
+      more = true;
+    }
+  }
+  return { has: p => seen.has(at(p)), crossed };
 }

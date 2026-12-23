@@ -1,18 +1,10 @@
-// Which look the page has: the new city, or the town as it was. You choose with a button, and it
-// stays that way. Going between the two loads the page again, so neither leaves anything behind.
+// A project's city, asked of the server.
 import { unpack, type CityView, type Packed } from '../../shared/city/view.ts';
 import { api } from '../projects.ts';
 
-const KEY = 'tiny-foremen-view';
 export type City = { folder: string; version: number; view: CityView };
 
-export const wantsCity = () => localStorage.getItem(KEY) !== 'town';
-export function show(view: 'city' | 'town'): void {
-  localStorage.setItem(KEY, view);
-  location.reload();
-}
-
-// A project's new city. 'planning': its first plan is still being made. Undefined: it has none, or isn't started.
+// 'planning': its first plan is still being made. Undefined: it has none, or isn't started.
 // `look`: another project's, without opening it.
 export async function fetchCity(folder?: string, look = false): Promise<City | 'planning' | undefined> {
   const url = api('/api/city', folder), res = await fetch(look ? url + '&look=1' : url);

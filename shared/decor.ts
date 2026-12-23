@@ -101,7 +101,7 @@ export function decorate(map: TownMap): Decor {
   const inHarbour = (x: number, y: number) => areas.some((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h);
   const besideRoad = (x: number, y: number) =>
     road.has(key(x + 1, y)) || road.has(key(x - 1, y)) || road.has(key(x, y + 1)) || road.has(key(x, y - 1));
-  // A modern town's streets are a whole road cell wide (client/modernRoads.ts): nothing wild on them.
+  // A modern town's streets are a whole road cell wide: nothing wild on them.
   const streetCells = new Set(map.world.modern ? map.roads.flatMap((way) => way.points.map((p) => `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`)) : []);
   // Paired carriageways and full roundabouts extend beyond the road centre cells.
   for (const [k, { kind, turn }] of Object.entries(map.streetUpgrades ?? {})) {

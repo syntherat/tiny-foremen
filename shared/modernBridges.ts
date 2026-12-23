@@ -60,7 +60,7 @@ export function bridgeTier(level: number): number {
   return level >= 3 ? 2 : level >= 2 ? 1 : 0;
 }
 
-// Every crossing on the town's roads. Bends over water keep the old plank bridges (ways.ts).
+// Every crossing on the town's roads. Bends over water keep the old plank bridges .
 // `level`: the town's level the links are drawn at (the page holds the old one back until the
 // crew comes to upgrade them).
 export function crossingsOf(map: TownMap, terrain: Terrain, level = map.levels?.town ?? 0): Crossing[] {

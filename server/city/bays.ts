@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { beside, SPACES, stretches, type Bay } from '../../shared/city/bays.ts';
 import type { CityPlan } from '../../shared/city/cityPlan.ts';
-import { sceneryOf } from '../../shared/city/scenery.ts';
+import { GARDEN, sceneryOf } from '../../shared/city/scenery.ts';
 import type { ViewSite } from '../../shared/city/view.ts';
 import type { Dir } from '../../shared/masterPlan.ts';
 import { terrainOf } from '../../shared/terrain.ts';
@@ -34,7 +34,7 @@ export function withBays(plan: CityPlan, city: City, town: TownMap): City {
     const row: Row = { open: {}, used: 0 };
     for (const side of sides) for (const cell of cells.slice(1, -1)) {
       const by = owner.get(beside(cell, side, cols));
-      if (!by || by.door === cell || !['folder', 'annex', 'support'].includes(by.use)) continue;
+      if (!by || by.door === cell || by.kind === GARDEN || !['folder', 'annex', 'support'].includes(by.use)) continue;
       spots.push({ cell, side, row, by: by.id });
       row.open[side] = (row.open[side] ?? 0) + 1;
     }
@@ -74,7 +74,7 @@ export type TurnedBays = { backup: string; worlds: { name: string; parking: numb
 // On: every world gets the bays its streets have earned already. Off: they go, and nothing else changes.
 export function setBays(dir: string, on: boolean, townOf: (project: string) => TownMap | undefined): TurnedBays {
   const file = storeFile(dir);
-  if (!fs.existsSync(file)) throw Error('there are no new cities yet: run the switch first');
+  if (!fs.existsSync(file)) throw Error('there are no cities yet: start a project first');
   const db = openStore(file);
   try {
     const backup = backupStore(db, backupDir(dir), { label: on ? 'before-bays' : 'before-bays-off' });

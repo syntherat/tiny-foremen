@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { harbourOf, harboursOf } from '../../shared/harbour.ts';
-import { buildGrid } from '../../shared/grid.ts';
 import { cellOf, planOf } from '../../shared/masterPlan.ts';
-import { Targets } from '../../shared/targets.ts';
 import { terrainOf } from '../../shared/terrain.ts';
 import { depotStep, doorstepOf, isLandmark, structureStep, type TownMap } from '../../shared/town.ts';
 import { characterAt, LANDMARKS_FOR, STRUCTURES_FOR } from '../../shared/modernLooks.ts';
@@ -45,20 +43,12 @@ test('the hall is on the plot nearest the start, and workers arrive on its stree
   }
 });
 
-test('there is no harbour at the start: research and installs wait at the depot\'s gate', () => {
+test('there is no harbour at the start, but a depot', () => {
   for (const project of PROJECTS) {
     const town = buildModernTown(project, FILES);
     assert.equal(town.harbour, undefined);
     assert.equal(harboursOf(town).length, 0, project);
-    const depot = town.depot!;
-    assert.ok(depot, `${project}: a depot`);
-    const step = depotStep(depot);
-    for (const kind of ['research', 'install'] as const) {
-      const spots = new Targets(town, buildGrid(town)).spotsFor({ kind } as never);
-      assert.ok(spots.length > 0, project);
-      for (const s of spots) assert.ok(Math.abs(s.x - step.x) <= 3 && Math.abs(s.y - step.y) <= 3, `${project}: ${kind} waits by the depot`);
-      assert.ok(!spots.some((s) => s.x === step.x && s.y === step.y), `${project}: not in the gateway, where the truck comes out`);
-    }
+    assert.ok(town.depot, `${project}: a depot`);
   }
 });
 
@@ -91,14 +81,6 @@ test('a modern town saved before the outside road gets one, and nothing built mo
   assert.deepEqual(after.buildings, before.buildings);
   assert.deepEqual(after.roads.slice(0, before.roads.length), before.roads);
   assert.equal(withOutside(after), after, 'only once');
-});
-
-test('a worker on a file goes to its building\'s door', () => {
-  const town = buildModernTown('/p/demo', FILES);
-  const targets = new Targets(town, buildGrid(town));
-  const docs = town.buildings.find((b) => b.folder === 'docs')!;
-  const spots = targets.spotsFor({ kind: 'read', file: 'docs/guide.md' } as never);
-  assert.deepEqual(spots[0], doorstepOf(docs));
 });
 
 test('only the home island is built on while it has room, and the islands are not joined yet', () => {

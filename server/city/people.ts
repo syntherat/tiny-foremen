@@ -37,7 +37,7 @@ export type Turned = { backup: string; worlds: { name: string; count: number }[]
 // nothing else changes; turned on again, the same work earns them again.
 export function setPeople(dir: string, on: boolean): Turned {
   const file = storeFile(dir);
-  if (!fs.existsSync(file)) throw Error('there are no new cities yet: run the switch first');
+  if (!fs.existsSync(file)) throw Error('there are no cities yet: start a project first');
   const db = openStore(file);
   try {
     const backup = backupStore(db, backupDir(dir), { label: on ? 'before-people' : 'before-people-off' });

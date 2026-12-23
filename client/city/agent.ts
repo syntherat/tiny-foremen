@@ -15,7 +15,7 @@ import { turnedTo, YOU, type Name, type Show } from '../../shared/city/people.ts
 import type { Point } from '../../shared/town.ts';
 import { facingOf } from '../../shared/walk.ts';
 import { directionOf } from '../art.ts';
-import { ICON, SHOWS_RESULT, type Activity, type Goal } from '../worker.ts';
+import { ICON, SHOWS_RESULT, type Activity, type Goal } from '../agentLooks.ts';
 import type { StuckReason } from '../../shared/stuck.ts';
 import { Foreman } from './foreman.ts';
 import { inkable, shade } from './night.ts';

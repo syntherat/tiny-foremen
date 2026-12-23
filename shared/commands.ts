@@ -29,7 +29,7 @@ const TWO_WORD_PREFIXES = ['uv run', 'poetry run', 'pipenv run', 'bundle exec', 
 // ---------- installs ----------
 //
 // A package manager fetching packages: they come from outside, so a ship brings
-// them to the harbour (client/ships.ts). The size of the job picks the ship:
+// them to the harbour. The size of the job picks the ship:
 //
 //   npm install, npm ci, pip install -r reqs.txt, uv sync   -> large (the whole lot)
 //   pnpm add zod, pip install requests flask                 -> medium (a few named)

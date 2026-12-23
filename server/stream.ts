@@ -5,10 +5,7 @@
 // and the browser's EventSource turns each one into a message, reconnecting
 // by itself if the server restarts. The kinds of message:
 //   data: {...}                    a WorldEvent (the default "message" event)
-//   event: map / data: {...}       the town changed shape: here is the new TownMap
-//   event: snapshot / data: [...]  who is in the town now (sent on connect)
-//   event: replay / data: {...}    a replay's progress, or null when none is playing
-//   event: jump / data: {...}      a replay jumped: the town and its team at that point
+//   event: snapshot / data: [...]  who is in the city now (sent on connect)
 //   event: city / data: 3          the project's new city looks different: fetch it (0: it has none yet)
 //   event: projects / data: [...]  every project's name and workers (for the switcher)
 // Each page shows one project, so it only gets that project's messages
@@ -20,12 +17,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import type { WorldEvent } from '../shared/events.ts';
-import type { ProjectInfo, TownMap } from '../shared/town.ts';
-import type { ReplayJump, ReplayStatus } from '../shared/replay.ts';
+import type { ProjectInfo } from '../shared/town.ts';
 
 const clients = new Map<http.ServerResponse, string>(); // page -> the project folder it shows
 
-// `hello`: messages for this browser only, sent first (the map and the snapshot),
+// `hello`: messages for this browser only, sent first (the snapshot),
 // so a page that opens, or reconnects after a restart, catches up.
 export function openStream(req: http.IncomingMessage, res: http.ServerResponse, project: string, hello: string[] = []): void {
   res.writeHead(200, {
@@ -48,32 +44,12 @@ export function broadcast(project: string, event: WorldEvent): void {
   sendTo(project, `data: ${JSON.stringify(event)}\n\n`);
 }
 
-export function broadcastMap(project: string, town: TownMap): void {
-  sendTo(project, mapMessage(town));
-}
-
-export function mapMessage(town: TownMap): string {
-  return `event: map\ndata: ${JSON.stringify(town)}\n\n`;
-}
-
 export function broadcastCity(project: string, version: number): void {
   sendTo(project, cityMessage(version));
 }
 
 export function cityMessage(version: number): string {
   return `event: city\ndata: ${version}\n\n`;
-}
-
-export function broadcastReplay(project: string, status: ReplayStatus): void {
-  sendTo(project, replayMessage(status));
-}
-
-export function replayMessage(status: ReplayStatus): string {
-  return `event: replay\ndata: ${JSON.stringify(status)}\n\n`;
-}
-
-export function broadcastJump(project: string, jump: ReplayJump): void {
-  sendTo(project, `event: jump\ndata: ${JSON.stringify(jump)}\n\n`);
 }
 
 export function snapshotMessage(events: WorldEvent[]): string {

@@ -16,6 +16,7 @@ import { towerOf } from '../../shared/city/towers.ts';
 import { reachOf, type Piece } from './railway/reach.ts';
 import { stationKey, stationNames } from './stationNames.ts';
 import { placesOf } from './support.ts';
+import { smallGardens } from './choices.ts';
 
 const room = (...of: Parameters<typeof capacityOf>) => {
   const { need, ...people } = capacityOf(...of);
@@ -25,7 +26,6 @@ const room = (...of: Parameters<typeof capacityOf>) => {
 // The low designs a grown city's centre outgrows. Bigger ones are tall enough as they are.
 const SMALL = new Set(catalogue.filter(d => d.width * d.depth <= 6 && d.minLevel <= 2).map(d => d.id));
 
-const ONE_IN = 14; // cells round a landmark without another like it
 const REACH = 0.55; // cells from a station's land to the middle of a track that serves it (0.5 where it runs right beside)
 
 // The railway as far as the city has built it (shared/city/railAge.ts), and what is still to come.
@@ -67,10 +67,9 @@ export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' |
   // What the city's age still leaves old (shared/city/starters.ts). Its door's district is the one behind it.
   const hall = (city.sites.find(s => s.id === city.addresses.find(a => !a.folder)?.id) ?? city.sites.find(s => s.reserved) ?? city.sites[0])?.rect;
   const age = { edits: city.work.total, across: plan.cols + plan.rows };
-  // Landmarks the older town put up: a city has real bus stops, and one fountain in a place is enough. The others are small gardens.
-  const marks = city.sites.filter(s => s.use === 'structure').sort((a, b) => Number(a.id.split('-')[1]) - Number(b.id.split('-')[1])), shown: City['sites'] = [], gardens = new Set<string>();
-  for (const s of marks) if (s.name === 'Bus stop' || shown.some(o => o.name === s.name && Math.hypot(o.rect.x - s.rect.x, o.rect.y - s.rect.y) < ONE_IN)) gardens.add(s.id); else shown.push(s);
+  const gardens = smallGardens(city.sites);
   const lookOf = (s: City['sites'][number]): { design: string; name: string; kind?: string } => {
+    if (s.kind === GARDEN) return { design: s.design, name: GARDEN };
     if (gardens.has(s.id)) return { design: s.design, name: GARDEN, kind: GARDEN };
     const { x, y, w, h } = s.rect, district = plan.district[y * plan.cols + x]!, sideways = s.front === 'E' || s.front === 'W';
     const old = hall && stillOld({ kind: s.kind, w: sideways ? h : w, d: sideways ? w : h, level: level.get(s.id) ?? 0, zone: plan.districts[district]?.zone ?? '', districtLevel: districts.get(district) ?? 0,

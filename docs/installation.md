@@ -6,7 +6,7 @@
 |---|---|
 | [Node.js](https://nodejs.org) | 24 or newer (`node --version`) |
 | git | to list a project's files (and to leave out the ignored ones) |
-| A modern browser | the town is drawn there |
+| A modern browser | the city is drawn there |
 | [Claude Code](https://claude.com/claude-code) | for real workers |
 
 Developed on macOS; the tests also run on Linux. Windows hasn't been tested.
@@ -45,14 +45,13 @@ npm start
 | `tiny-foremen hooks` | only check and add the Claude Code hooks |
 | `tiny-foremen fresh [path]` | forget a project's saved town and lay it out again (stop the server first) |
 | `tiny-foremen backup` | copy every saved town into `~/.claude/tiny-foremen/backups/`, checked, without changing them (safe while running) |
-| `tiny-foremen city` | move every saved town to the new city plan, with a checked backup first (stop the server; asks first; takes a few minutes, as every railway is laid round the buildings too). The page then shows the new cities, with a button to the old towns |
-| `tiny-foremen city undo` | set the new cities aside again |
-| `tiny-foremen city railway` | lay every new city's railway again, round its buildings, with a checked backup first (stop the server; asks first; takes a few minutes); add `undo` to go back |
-| `tiny-foremen city bays` | give the new cities kerb parking and loading bays ([bays.md](bays.md); stop the server; asks first); add `undo` to take them away |
-| `tiny-foremen city goods` | give the new cities the farms, food plants, warehouses and factories their people need ([goods.md](goods.md); stop the server; asks first); add `undo` to take them away |
-| `tiny-foremen city services` | give the new cities power, water and recycling, police and fire stations and hydrants ([utilities.md](utilities.md); stop the server; asks first); add `undo` to take them away |
+| `tiny-foremen city railway` | lay every city's railway again, round its buildings, with a checked backup first (stop the server; asks first; takes a few minutes); add `undo` to go back |
+| `tiny-foremen city bays` | give the cities kerb parking and loading bays ([bays.md](bays.md); stop the server; asks first); add `undo` to take them away |
+| `tiny-foremen city goods` | give the cities the farms, food plants, warehouses and factories their people need ([goods.md](goods.md); stop the server; asks first); add `undo` to take them away |
+| `tiny-foremen city services` | give the cities power, water and recycling, police and fire stations and hydrants ([utilities.md](utilities.md); stop the server; asks first); add `undo` to take them away |
+| `tiny-foremen city land` | let new homes, gardens and works of the cities go by the air and the land value ([land.md](land.md); stop the server; asks first); add `undo` to choose as before |
 | `tiny-foremen city money` | keep the savings of cities from before ([money.md](money.md); stop the server; asks first); add `undo` to forget them |
-| `tiny-foremen city people` | let the new cities build homes, shops and schools as work earns them (stop the server; asks first); add `undo` to take them away |
+| `tiny-foremen city people` | let the cities build homes, shops and schools as work earns them (stop the server; asks first); add `undo` to take them away |
 | `tiny-foremen restore <backup folder>` | put a backup of the saved towns back (stop the server; asks first) |
 
 Running from the source, use `npm start --` in place of `tiny-foremen`, from the cloned folder.
@@ -97,7 +96,8 @@ From the source: `git pull`, then `npm install`. Restart the server either way.
 | Problem | Try |
 |---|---|
 | `Unknown file extension ".ts"` or a syntax error on start | Node is too old: install 24 or newer |
-| The town shows but no workers come | run `tiny-foremen hooks`, then start a new Claude Code session in a project you started |
-| A project doesn't show workers | only started projects do: run `tiny-foremen` in its folder, or press `M` and click its foggy island |
+| The city shows but no workers come | run `tiny-foremen hooks`, then start a new Claude Code session in a project you started |
+| The page says "Planning the city" | a project's first plan takes from tens of seconds to over two minutes, once |
+| A project doesn't show workers | only started projects do: run `tiny-foremen` in its folder, or press `C` and pick it under "Not started yet" |
 | `EADDRINUSE` | another program uses port 4000: set `PORT`, and let it update the hooks |
 | Some files are missing | a town shows at most 5,000 files; leave out what you don't need with `.tinyforemenignore` |

@@ -8,20 +8,19 @@
 //
 //   loadNature()     the raw images
 //   prepareNature()  raw images -> one atlas texture, 'nature', a frame per look
-//   placeNature()    one piece by name; placeWild() one by kind, for the biome
+//   wildLook()       which frame a wild thing gets, for the biome
 //
 // One shared texture keeps GPU memory small and lets Phaser draw a whole forest
 // in one go. Its sides are powers of two, because only such textures get mipmaps.
 
 import * as Phaser from 'phaser';
-import { iso, lighten, TILE_W } from './iso.ts';
+import { lighten } from './iso.ts';
 import { PALETTES } from './palette.ts';
 import { noise } from '../shared/noise.ts';
 import type { Biome } from '../shared/terrain.ts';
 import type { WildKind } from '../shared/wilds.ts';
 
 const CENTRE = { x: 256, y: 316 }; // the tile's centre on the kit's canvas
-const NATURE_SCALE = TILE_W / 130;
 const ATLAS = 'nature';
 const ATLAS_WIDTH = 1024;
 const GAP = 6; // empty pixels between pieces, so shrunken copies don't bleed into each other
@@ -309,28 +308,6 @@ export function prepareNature(scene: Phaser.Scene, biome: Biome): void {
 }
 
 // ---------- placing ----------
-
-// A piece by name ('statue_head', 'canoe_SW'), standing on tile (tx, ty).
-// `lift` raises it (pixels); `scale` 1 is the kit's own size next to our tiles.
-export function placeNature(
-  scene: Phaser.Scene, name: string, tx: number, ty: number, depth: number, lift = 0, scale = 1,
-): Phaser.GameObjects.Image {
-  const p = iso(tx + 0.5, ty + 0.5);
-  return scene.add.image(p.x, p.y - lift, ATLAS, name.replace(/_SE$/, '')).setScale(NATURE_SCALE * scale).setDepth(depth);
-}
-
-// A wild thing (see shared/wilds.ts) as this biome grows it. `variant`, any
-// whole number, picks the look; the tile decides its exact size and mirroring,
-// so neighbours with the same look still differ.
-export function placeWild(
-  scene: Phaser.Scene, wild: { x: number; y: number; kind: WildKind; variant: number }, biome: Biome, depth: number, lift = 0,
-): Phaser.GameObjects.Image {
-  const { frame, scale, tall } = wildLook(wild, biome);
-  const image = placeNature(scene, frame, wild.x, wild.y, depth, lift);
-  // Mirroring with setFlipX keeps the origin where it is on the picture, not on
-  // the plant, so a lopsided one would step sideways: turn the scale over instead.
-  return image.setScale((scale * tall) / image.frame.height, Math.abs(scale * tall) / image.frame.height);
-}
 
 // Its picture, how tall it stands, and its own size (below 0: mirrored).
 export function wildLook(wild: { x: number; y: number; kind: WildKind; variant: number }, biome: Biome): { frame: string; scale: number; tall: number } {

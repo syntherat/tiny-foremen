@@ -53,6 +53,7 @@ export type City = {
   hydrants?: Hydrant[]; //              in the order they were put up (hydrants.ts); none before its first fire station
   goods?: { given: number }; //         farms and industry are on (docs/goods.md); given: how many buildings it got beyond what its work had earned
   utilities?: { given: number }; //     power, water and recycling are on (docs/utilities.md); given: as above
+  byLand?: { edits: number }; //        new homes, gardens and works go by the air and the land value (choices.ts); edits: its work when that was turned on
   savings?: number; //                 coins put by (money.ts); none until turned on for this city
   stations?: Record<string, string>; // the names given so far, by where the station is (stationNames.ts)
 };

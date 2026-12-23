@@ -1,4 +1,4 @@
-// A session's to-do list, which the farmland grows (client/farm.ts): one crop
+// A session's to-do list, which the farmland grows : one crop
 // row per item, sown when it's planned, growing while it's worked on, ripe when
 // it's done, withered if it was dropped.
 //

@@ -1,6 +1,6 @@
 # Weather
 
-The sky of the new cities. The older towns have their own, simpler one (`shared/weather.ts`, `client/weather.ts`).
+The sky of the cities. `shared/weather.ts` turns the last test runs and builds into a weather.
 
 ## What makes the weather (`shared/city/sky.ts`)
 
@@ -25,6 +25,8 @@ The sky of the new cities. The older towns have their own, simpler one (`shared/
 | Snow on roofs, streets, the ground, hills, trees, gardens and bridges | below | `client/city/{snow,snowPainter,snowStrips,treeSnow,side}.ts` |
 | Umbrellas, busy parks, careful drivers, wind and sun | "What it does", below | `shared/city/{day,strollers,renewables}.ts` |
 | Snowploughs | below | `shared/city/ploughs.ts` |
+
+The sky lies on the side of the city in view, and moves along when the view turns or the city grows (`onto()` in `client/city/sky.ts`).
 
 ## Snow that lies
 

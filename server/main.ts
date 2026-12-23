@@ -1,24 +1,19 @@
 // Tiny Foremen server.
 //
-//   Claude Code --POST /hooks/claude--> this server --> console + browsers (M0, M2)
-//   Browser     --GET  /api/map-------> a project's town (M1)
-//   Browser     --GET  /api/events----> live stream of world events for one project (M2),
-//                                       the new map when files come and go (M4),
-//                                       and the started projects with their workers
-//   Browser     --GET  /api/city-----> a project's new city, if it has one; ?look=1 without opening it
-//   Browser     --GET  /api/chart----> the sea chart: every project, started or in the fog
-//   Browser     --GET  /api/island---> one island's town, to draw it small on the chart
-//   Browser     --POST /api/projects-> start a project, or send it back into the fog
-//   Browser     --GET  /api/sessions--> a project's saved Claude sessions (M4)
-//   Browser     --POST /api/replay----> play one back through the hook path, rebuilding
-//                                       what it built (M4, see replay/rebuild.ts)
-//   Browser     --GET  /--------------> the Phaser page (page.ts)
+//   Claude Code --POST /hooks/claude--> this server --> console + browsers
+//   Browser     --GET  /api/city-----> a project's city; ?look=1 without opening it
+//   Browser     --GET  /api/events---> live stream for one project: what its agents do, when its city
+//                                      looks different, and the started projects with their workers
+//   Browser     --GET  /api/chart----> every project, started or not
+//   Browser     --POST /api/projects-> start a project, or put it back
+//   A script    --GET  /api/map------> a project's files and work (scripts/demo.ts)
+//   Browser     --GET  /-------------> the page (page.ts)
 //
-// Only projects the user started have a town (registry.ts); hooks from any other
+// Only projects the user started have a city (registry.ts); hooks from any other
 // folder are ignored. A started project is opened (its files scanned and watched)
 // when a page shows it or a session works in it, and closed when it goes quiet.
 //
-// The /api/ paths about a town take ?project=<folder>; without it they mean the
+// The /api/ paths about a project take ?project=<folder>; without it they mean the
 // first project: the one the server was started for.
 //
 // Usage:  npm start -- /path/to/project     (defaults to the current folder)
@@ -33,11 +28,10 @@ import { Registry } from './registry.ts';
 import { CityKeeper } from './city/keeper.ts';
 import { isLocalHost } from './localHost.ts';
 import { pageServer } from './page.ts';
-import { loadTown, savedAt } from './town/saved.ts';
+import { loadTown } from './town/saved.ts';
 import { workedIn } from './unexplored.ts';
-import { sketchOf, type Chart, type ProjectState } from '../shared/chart.ts';
+import type { Chart, ProjectState } from '../shared/chart.ts';
 import type { ProjectInfo, TownMap } from '../shared/town.ts';
-import type { ReplayControl } from '../shared/replay.ts';
 import type { WorldEvent } from '../shared/events.ts';
 
 const HOST = '127.0.0.1'; // local only: hook payloads include your code and commands
@@ -50,7 +44,7 @@ const CLOSE_QUIET_EVERY_MS = 60_000;
 const registry = new Registry();
 registry.set(FIRST, 'started');
 
-const cities = new CityKeeper(undefined, broadcastCity); // does nothing until the switch (docs/rebuild.md)
+const cities = new CityKeeper(undefined, broadcastCity);
 
 // The started projects that are open now, by folder.
 const open = new Map<string, Project>();
@@ -84,27 +78,11 @@ function projectList(): ProjectInfo[] {
   return registry.folders().map((folder) => open.get(folder)?.info() ?? { folder, name: path.basename(folder), workers: 0, asking: 0 });
 }
 
-// ---------- the sea chart ----------
-
-const sizes = new Map<string, { at: number; files: number; buildings: number }>(); // of saved towns, until they change
-
-function sizeOf(folder: string, at: number): { files: number; buildings: number } {
-  let size = sizes.get(folder);
-  if (size?.at !== at) {
-    const town = at ? loadTown(folder) : undefined;
-    size = { at, files: town?.fileCount ?? 0, buildings: town?.buildings.length ?? 0 };
-    sizes.set(folder, size);
-  }
-  return { files: size.files, buildings: size.buildings };
-}
+// ---------- all projects, for the plan drawer ----------
 
 function chart(): Chart {
   const worked = workedIn(), started = registry.folders();
-  const islands = projectList().map((info) => {
-    const at = savedAt(info.folder), size = sizeOf(info.folder, at);
-    const used = Math.max(registry.visitedAt(info.folder), worked.find((w) => w.folder === info.folder)?.used ?? 0);
-    return { ...info, ...size, used, sketch: size.buildings ? String(at) : '' };
-  });
+  const islands = projectList().map((info) => ({ ...info, used: Math.max(registry.visitedAt(info.folder), worked.find((w) => w.folder === info.folder)?.used ?? 0) }));
   // A folder inside a started project is part of that one: its sessions show there.
   const fog = worked.filter((w) => projectOf(started, w.folder) === null)
     .map((w) => ({ ...w, name: path.basename(w.folder), hidden: registry.isHidden(w.folder) }));
@@ -200,7 +178,7 @@ async function sendCity(res: http.ServerResponse, folder: string, town?: TownMap
 
 // The requests about one town.
 const TOWN_ROUTES = new Set([
-  'GET /api/events', 'GET /api/map', 'GET /api/city', 'GET /api/sessions', 'POST /api/replay', 'POST /api/replay/control', 'POST /api/replay/stop',
+  'GET /api/events', 'GET /api/map', 'GET /api/city',
 ]);
 
 async function townRequest(route: string, project: Project, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -210,35 +188,10 @@ async function townRequest(route: string, project: Project, req: http.IncomingMe
     return;
   }
   if (route === 'GET /api/map') {
-    sendJson(res, 200, project.shownMap());
+    sendJson(res, 200, project.map);
     return;
   }
-  if (route === 'GET /api/city') {
-    await sendCity(res, project.folder);
-    return;
-  }
-  if (route === 'GET /api/sessions') {
-    sendJson(res, 200, project.listSessions());
-    return;
-  }
-  if (route === 'POST /api/replay/stop') {
-    project.stopReplay();
-    sendJson(res, 200, { ok: true });
-    return;
-  }
-  try {
-    const body = JSON.parse(await readBody(req)) as { id?: unknown; speed?: unknown };
-    if (route === 'POST /api/replay/control') {
-      project.controlReplay(body as ReplayControl);
-      sendJson(res, 200, { ok: true });
-      return;
-    }
-    const hooks = project.startReplay(body.id, body.speed);
-    if (hooks === null) sendJson(res, 404, { error: 'no such session' });
-    else sendJson(res, 200, { ok: true, hooks });
-  } catch (err) {
-    sendJson(res, 400, { error: (err as Error).message });
-  }
+  await sendCity(res, project.folder);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -262,14 +215,6 @@ const server = http.createServer(async (req, res) => {
 
   if (route === 'GET /api/chart') {
     sendJson(res, 200, chart());
-    return;
-  }
-
-  if (route === 'GET /api/island') {
-    const folder = url.searchParams.get('project') ?? '';
-    const town = registry.has(folder) ? loadTown(folder) : undefined;
-    if (town) sendJson(res, 200, sketchOf(town));
-    else sendJson(res, 404, { error: 'no town there' });
     return;
   }
 

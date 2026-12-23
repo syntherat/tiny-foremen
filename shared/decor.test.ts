@@ -4,10 +4,8 @@ import assert from 'node:assert/strict';
 import { decorate } from './decor.ts';
 import { buildGrid, findPath, isWalkable } from './grid.ts';
 import { buildingKind, fileKind } from './kinds.ts';
-import { Targets } from './targets.ts';
 import { buildTown } from '../server/town/layout.ts';
 import { terrainOf } from './terrain.ts';
-import type { WorldEvent } from './events.ts';
 import { yardGate, yardsOf, type Rect } from './town.ts';
 
 // Many folders of different sizes, so the town has gaps of open land.
@@ -25,17 +23,6 @@ const town = buildTown('/p/demo', FILES);
 const decor = decorate(town);
 const grid = buildGrid(town, decor);
 const filled = new Set(decor.filled.map((p) => `${p.x},${p.y}`));
-const targets = new Targets(town, grid);
-const ev = (kind: WorldEvent['kind'], extra: Partial<WorldEvent> = {}): WorldEvent =>
-  ({ kind, project: '/p/demo', sessionId: 's', agentId: 'main', agentType: 'main', time: 0, ...extra });
-
-test('every desk and the testing ground can be reached from the gate, around trees and props', () => {
-  for (const b of town.buildings) for (const d of b.desks) {
-    assert.ok(findPath(grid, targets.gate(), targets.spotsFor(ev('read', { file: d.file }))), d.file);
-  }
-  assert.ok(findPath(grid, targets.gate(), targets.spotsFor(ev('test'))), 'testing ground');
-  assert.ok(findPath(grid, targets.gate(), targets.home()), 'home');
-});
 
 test('roads and paths stay clear; wild things and props keep off them and off buildings', () => {
   const inRect = (x: number, y: number) => (r: Rect) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;

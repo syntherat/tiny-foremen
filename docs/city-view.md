@@ -1,7 +1,7 @@
 # The new city on screen
 
 How the new city plans are drawn: land, sea, streets, railway, bridges, stations and every building,
-from four sides. The app shows it for every project that has a new city (see "In the app").
+from four sides. The app shows it for every project (see "In the app").
 It only draws what is saved: no address or level changes.
 
 ```bash
@@ -17,15 +17,14 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 
 | Part | Where | What it does |
 |---|---|---|
-| Which view | `client/main.ts`, `client/city/view.ts` | the new city if the project has one and you didn't choose the old town |
+| The page | `client/main.ts`, `client/city/view.ts` | asks for the project's city and shows it; while it is being planned, the blueprint waits ([map.md](map.md)) |
 | The city | `client/city/app.ts` | the scene, the interface, live events, and a new view when the city grows |
 | The view | `GET /api/city`, `server/city/{keeper,worker}.ts` | how the saved city looks now; `event: city` says when that changes |
 | The art | `client/public/art/{city,models}` | put there by `node scripts/city-app-art.ts`, about 66 MB; a page fetches only what its city uses |
 
-- Another city, or the old town, loads the page again behind the blueprint ([map.md](map.md)), so nothing of the last one stays in memory.
-- A brand new project's first plan takes 20 to 50 s, in a thread of its own. Until then the old town shows, with a button that says so.
-- Replays play in the old town only. The city leaves their agents out.
-- Without new cities (`city.db`), everything is as before.
+- Another city loads the page again behind the blueprint ([map.md](map.md)), so nothing of the last one stays in memory.
+- A project without a city gets one the first time it is opened. The plan is made in a thread of its own: tens of seconds, sometimes over two minutes. The blueprint waits meanwhile.
+- There is no other view: the old town, its button (T) and its replays were removed on 2026-12-23.
 
 ## From a saved city to a picture
 
@@ -221,6 +220,8 @@ Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still 
 - Buildings hiding an agent fade; one with an agent at work glows at its door.
 - `scene.tell(event)` is an event, `scene.setView(view)` the city after it grew. The new picture is made a
   little per frame and swapped in whole.
+- The old picture takes everything on it away. So whatever is not part of one side (agents, cars, trains, people, sky,
+  smoke) moves to the side in view first: `side.take()`.
 - Growing costs one or two frames of 70 to 100 ms; the rest stays at 60 fps.
 - **Where somebody works** (`Structures.work`): a warm light at the door, and one lit floor in anything that rises more than
   45 pixels above the far corner of its plot. The lit floor is in the same slices as the building, each just over its own,
