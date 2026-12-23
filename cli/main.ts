@@ -16,6 +16,8 @@
 //   tiny-foremen city bays undo     take those away again
 //   tiny-foremen city goods    give the new cities the farms and industry their people need
 //   tiny-foremen city goods undo    take them away again
+//   tiny-foremen city services    give the new cities power, water, recycling, police, fire stations and hydrants
+//   tiny-foremen city services undo    take them away again
 //   tiny-foremen city money    keep the new cities' savings: every edit adds to them
 //   tiny-foremen city money undo    forget them again
 //   tiny-foremen city railway   lay every new city's railway again, round its buildings: backed up,
@@ -36,7 +38,7 @@ import { DIR, forgetTown, loadTown } from '../server/town/saved.ts';
 import { backupSaves, backupStore, restoreSaves } from '../server/city/persistence/backup.ts';
 import { backupDir, openStore, storeFile } from '../server/city/persistence/store.ts';
 import { setBays } from '../server/city/bays.ts';
-import { setGoods } from '../server/city/industry.ts';
+import { setGoods, setServices } from '../server/city/industry.ts';
 import { setMoney } from '../server/city/money.ts';
 import { setPeople } from '../server/city/people.ts';
 import { switchRailway, undoRailway } from '../server/city/railway/switch.ts';
@@ -65,6 +67,8 @@ if (first === 'hooks') {
   await bays(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'goods' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await goods(rest[1] !== 'undo');
+} else if (first === 'city' && rest[0] === 'services' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
+  await services(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'money' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await money(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'railway' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
@@ -72,7 +76,7 @@ if (first === 'hooks') {
 } else if (first === 'restore' && rest.length === 1) {
   await restore(path.resolve(rest[0]!));
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
-  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city [undo]   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
+  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city [undo]   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city services [undo]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
 } else {
   await start(path.resolve(first ?? process.cwd()));
 }
@@ -180,6 +184,14 @@ async function goods(on: boolean): Promise<void> {
   console.log(`The city database is copied to ${backup}`);
   for (const w of worlds) console.log(`  ${w.name}: ${w.count} buildings ${on ? `built, ${w.given} of them given` : 'taken away'}`);
   console.log(on ? 'On. To go back: tiny-foremen city goods undo' : 'Off.');
+}
+
+async function services(on: boolean): Promise<void> {
+  if (!await stoppedAndSure(on ? 'Give every new city the works, police and fire stations and hydrants its people need?' : 'Take those works, stations and hydrants, and what was built for people since, out of every new city?')) return;
+  const { backup, worlds } = setServices(DIR, on, project => loadTown(project));
+  console.log(`The city database is copied to ${backup}`);
+  for (const w of worlds) console.log(`  ${w.name}: ${w.count} buildings ${on ? `built, ${w.given} of them given` : 'taken away'}, ${w.hydrants} hydrants ${on ? 'put up' : 'taken away'}`);
+  console.log(on ? 'On. To go back: tiny-foremen city services undo' : 'Off.');
 }
 
 async function money(on: boolean): Promise<void> {

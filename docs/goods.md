@@ -41,7 +41,7 @@ Worked out from its buildings, like its people. Starting values, to tune.
 | Command (stop the server first; it asks, and backs up the city database) | What it does |
 |---|---|
 | `tiny-foremen city goods` | gives every city that builds for its people the farms and industry they need by now; a city that has them already is left alone |
-| `tiny-foremen city goods undo` | takes them away. Nothing built since: the city is exactly as it was. Otherwise the buildings put up for people since go too and are earned again by the next work, and the new streets stay |
+| `tiny-foremen city goods undo` | takes them away. Nothing built since: the city is exactly as it was. Otherwise the buildings put up for people since go too and are earned again by the next work, and the new streets stay. With the services on ([utilities.md](utilities.md)), take those away first |
 
 A grown city whose earned buildings were waiting for land may build some on the new streets as soon as it is opened.
 

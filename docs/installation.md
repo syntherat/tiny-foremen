@@ -50,6 +50,7 @@ npm start
 | `tiny-foremen city railway` | lay every new city's railway again, round its buildings, with a checked backup first (stop the server; asks first; takes a few minutes); add `undo` to go back |
 | `tiny-foremen city bays` | give the new cities kerb parking and loading bays ([bays.md](bays.md); stop the server; asks first); add `undo` to take them away |
 | `tiny-foremen city goods` | give the new cities the farms, food plants, warehouses and factories their people need ([goods.md](goods.md); stop the server; asks first); add `undo` to take them away |
+| `tiny-foremen city services` | give the new cities power, water and recycling, police and fire stations and hydrants ([utilities.md](utilities.md); stop the server; asks first); add `undo` to take them away |
 | `tiny-foremen city money` | keep the savings of cities from before ([money.md](money.md); stop the server; asks first); add `undo` to forget them |
 | `tiny-foremen city people` | let the new cities build homes, shops and schools as work earns them (stop the server; asks first); add `undo` to take them away |
 | `tiny-foremen restore <backup folder>` | put a backup of the saved towns back (stop the server; asks first) |

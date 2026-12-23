@@ -1,6 +1,6 @@
 // What a city builds for its people together with its kerb bays (docs/goods.md): no parking or loading
 // bay loses its place to a new building's street. Where one would, that building goes elsewhere.
-// And turning a city's farms and industry on and off, which only the user's own command does.
+// And turning a city's farms and industry, or its services, on and off, which only the user's own command does.
 import fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import type { Bay } from '../../shared/city/bays.ts';
@@ -46,45 +46,56 @@ export function withServices(plan: CityPlan, was: City, town: TownMap): Grown {
   return { city: withHydrants(plan, city, town, hydrantsFor(was, city)), built };
 }
 
-const ON = 'goods-on', OFF = 'goods-off';
+// What the user's own command turns on and off for every city, and how each is noted.
+const TURNS = { goods: { on: 'goods-on', off: 'goods-off', give: withIndustry }, utilities: { on: 'services-on', off: 'services-off', give: withServices } } as const;
+type What = keyof typeof TURNS;
 const LAND = ['streets', 'crossings', 'bays', 'ferries', 'bridges'] as const; // what comes with the buildings
-type Before = { built: string[]; land: Pick<City, typeof LAND[number]> }; // its new buildings, and the land as it was
+type Before = { built: string[]; land: Pick<City, typeof LAND[number]>; hydrants?: City['hydrants'] }; // its new buildings, and the land and hydrants as they were
 
 // The city as it was before. Supporting buildings put up since go too, as they are numbered after
 // these; their work earns them again. With anything built since, the new streets stay.
-function without(plan: CityPlan, city: City, town: TownMap, { built, land }: Before): City {
-  const first = city.sites.findIndex(s => built.includes(s.id)), { goods, ...rest } = city;
+function without(what: What, plan: CityPlan, city: City, town: TownMap, { built, land, hydrants }: Before): City {
+  const first = city.sites.findIndex(s => built.includes(s.id)), rest = { ...city };
+  delete rest[what];
+  if (what === 'utilities') { delete rest.hydrants; if (hydrants) rest.hydrants = hydrants; }
   if (first < 0) return rest;
   const since = city.sites.slice(first).filter(s => !built.includes(s.id)), sites = city.sites.filter((s, i) => i < first || s.use !== 'support');
   if (!since.length) return { ...rest, ...land, sites };
   return city.bays ? withBays(plan, { ...rest, sites }, town) : { ...rest, sites };
 }
 
-export type TurnedGoods = { backup: string; worlds: { name: string; count: number; given: number }[] };
+export type Turned = { backup: string; worlds: { name: string; count: number; given: number; hydrants: number }[] };
+type TownOf = (project: string) => TownMap | undefined;
 
 // On: every world that builds for its people gets the farms and industry they need by now. Off: they go again.
-export function setGoods(dir: string, on: boolean, townOf: (project: string) => TownMap | undefined): TurnedGoods {
-  const file = storeFile(dir);
+export const setGoods = (dir: string, on: boolean, townOf: TownOf): Turned => turn('goods', dir, on, townOf);
+// The same for its works, stations and hydrants (docs/utilities.md, docs/emergency.md).
+export const setServices = (dir: string, on: boolean, townOf: TownOf): Turned => turn('utilities', dir, on, townOf);
+
+function turn(what: What, dir: string, on: boolean, townOf: TownOf): Turned {
+  const file = storeFile(dir), as = TURNS[what], label = what === 'goods' ? 'goods' : 'services';
   if (!fs.existsSync(file)) throw Error('there are no new cities yet: run the switch first');
   const db = openStore(file);
   try {
-    const backup = backupStore(db, backupDir(dir), { label: on ? 'before-goods' : 'before-goods-off' });
-    const worlds = inTransaction(db, () => allWorlds(db).flatMap(({ id, name, project }) => {
+    const worlds = allWorlds(db);
+    // Its services came after its goods and stand on that land, so they go first.
+    if (what === 'goods' && !on && worlds.some(w => loadCity(db, w.id)?.utilities)) throw Error('take the services away first: tiny-foremen city services undo');
+    const backup = backupStore(db, backupDir(dir), { label: `before-${label}${on ? '' : '-off'}` });
+    return { backup, worlds: inTransaction(db, () => worlds.flatMap(({ id, name, project }) => {
       const city = loadCity(db, id)!, town = townOf(project), plan = loadPlan<CityPlan>(db, id)!;
-      if (!!city.goods === on || (on && !peopleOn(db, id))) return [];
+      if (!!city[what] === on || (on && !peopleOn(db, id))) return [];
       if (!town) throw Error(`the saved town of ${name} is missing`);
       if (on) {
-        const { city: now, built } = withIndustry(plan, city, town), given = now.goods!.given;
-        const before: Before = { built: built.map(b => b.site), land: Object.fromEntries(LAND.filter(k => !isDeepStrictEqual(city[k], now[k])).map(k => [k, city[k]])) as Before['land'] };
-        updateCity(db, id, city, now, [{ kind: ON, data: { given, ...before } }, ...linesOf(built)]);
-        return [{ name, count: built.length, given }];
+        const { city: now, built } = as.give(plan, city, town), given = now[what]!.given;
+        const before: Before = { built: built.map(b => b.site), land: Object.fromEntries(LAND.filter(k => !isDeepStrictEqual(city[k], now[k])).map(k => [k, city[k]])) as Before['land'], ...(city.hydrants ? { hydrants: city.hydrants } : {}) };
+        updateCity(db, id, city, now, [{ kind: as.on, data: { given, ...before } }, ...linesOf(built)]);
+        return [{ name, count: built.length, given, hydrants: now.hydrants?.length ?? 0 }];
       }
-      const last = eventsOf(db, id).findLast(e => e.kind === ON);
+      const last = eventsOf(db, id).findLast(e => e.kind === as.on);
       if (!last) return [];
-      const now = without(plan, city, town, last.data as unknown as Before), count = city.sites.length - now.sites.length;
-      updateCity(db, id, city, now, [{ kind: OFF, data: { count } }]);
-      return [{ name, count, given: city.goods!.given }];
-    }));
-    return { backup, worlds };
+      const now = without(what, plan, city, town, last.data as unknown as Before), count = city.sites.length - now.sites.length;
+      updateCity(db, id, city, now, [{ kind: as.off, data: { count } }]);
+      return [{ name, count, given: city[what]!.given, hydrants: (city.hydrants?.length ?? 0) - (now.hydrants?.length ?? 0) }];
+    })) };
   } finally { db.close(); }
 }

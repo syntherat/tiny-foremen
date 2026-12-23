@@ -2,7 +2,7 @@
 
 Step 13.1, built 2026-12-23. What each district of a new city uses, and what it gets from the works that are there. [People and needs](population.md) · [Goods](goods.md) · [Approved details](city-details.md)
 
-**Status: off in every city. Tried on copies only.**
+**Status: off in a city until `tiny-foremen city services` turns it on (see "Turning it on").**
 
 | Part | File |
 |---|---|
@@ -55,6 +55,13 @@ Worked out from the buildings, never saved. One unit is what one resident uses. 
 ## Turning it on
 
 `city.utilities` is saved with the city. Without it nothing here happens. `withServices()` gives a city its first ones at once. Buildings its work has earned and not used pay for them; the rest is given and written down (`utilities.given`), so the next edits earn as before. There is no command for it yet.
+
+| Command (stop the server first; it asks, and backs up the city database) | What it does |
+|---|---|
+| `tiny-foremen city services` | gives every city that builds for its people its first works, substations, police and fire stations ([emergency.md](emergency.md)) and hydrants; a city that has them already is left alone |
+| `tiny-foremen city services undo` | takes them away. Nothing built since: the city is exactly as it was. Otherwise the buildings put up for people since go too and are earned again by the next work, and the new streets stay |
+
+`setServices()` in `server/city/industry.ts` does both, as `setGoods()` does for [goods](goods.md). The services came after the goods and stand on their land, so `city goods undo` asks for `city services undo` first.
 
 ## On the map
 
