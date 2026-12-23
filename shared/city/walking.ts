@@ -19,6 +19,7 @@ export type Pier = { spot: Point; berth: Point; path: Point[]; cell: number }; /
 
 const STEP: Record<Dir, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: { x: 0, y: 1 }, W: { x: -1, y: 0 } };
 const PAVED = 1.3, GRAVEL = 0.95, BRIDGE = 0.85; // tiles from a street's middle to where people walk
+const KERB = 0.3; //      from there to the edge of the road
 const BAY = 1.62; //       and past the cars in a bay, on the paving behind it
 const ROUND = 3.9; //      and from a big roundabout's
 const RIDE = 40; //        a ferry counts as this many cells of walking
@@ -26,6 +27,7 @@ const TIGHT = 0.12; //     tiles between the points of a line
 
 export class Walking {
   readonly piers: [Pier, Pier][];
+  readonly levels: number[] = []; // each street cell's, 0 to 4: how busy it is
   private readonly view: CityView;
   private readonly ways: Map<number, number[]>;
   private readonly aside = new Map<number, number>(); // street cell -> how far from its middle people walk
@@ -40,6 +42,7 @@ export class Walking {
     for (const i of this.ways.keys()) this.aside.set(i, BRIDGE);
     for (const s of scenery.streets) {
       const i = s.cy * view.cols + s.cx;
+      this.levels.push(s.level);
       this.aside.set(i, s.wet ? BRIDGE : s.upgrade?.kind === 'divided' ? PAVED + CELL / 2 : s.surface === 'gravel' && !s.upgrade ? GRAVEL : PAVED);
       if (s.upgrade?.kind === 'roundabout') this.rounds.add(i);
     }
@@ -69,6 +72,15 @@ export class Walking {
     let best = -1, far = Infinity;
     for (const i of this.ways.keys()) { const m = this.middle(i), d = Math.hypot(m.x - p.x, m.y - p.y); if (d < far) { far = d; best = i; } }
     return best;
+  }
+
+  // Is this on the roadway, where cars drive, and not on the pavement?
+  onRoad(p: Point): boolean {
+    const i = this.cellAt(p);
+    if (i === undefined) return false;
+    const m = this.middle(i), u = p.x - m.x, v = p.y - m.y, half = (this.aside.get(i) ?? PAVED) - KERB, { cols } = this.view, ways = this.ways.get(i)!;
+    const inX = Math.abs(u) < half, inY = Math.abs(v) < half;
+    return (inX && inY) || (inX && ways.includes(i + Math.sign(v) * cols)) || (inY && ways.includes(i + Math.sign(u)));
   }
 
   // In front of a building's door, on its own pavement. `nth`: beside others already there.

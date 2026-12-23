@@ -18,6 +18,8 @@ import type { Point } from '../shared/town.ts';
 // `spots`: where each of them stands, for something bigger than a tile (x, y: then its middle).
 export type CrewJob = { x: number; y: number; task: 'chop' | 'fill' | 'lay' | 'build'; spots?: Point[] };
 
+// Who plays them: three of the old cast in a hard hat, or in the new cities a crew with their own tools (client/city/townspeople.ts).
+export type Player = { sprite: Phaser.GameObjects.Sprite; show(move: MoveName, dir: number, start?: number): void; step: number; lands?: number; tools?: boolean }; // step: the frame it shows; lands: the one where the blow does; tools: in its hands
 const SIZE = 0.68; //        next to a worker's 1 (and a subagent's 0.8)
 const SPEED = 6; //          tiles per second, at least...
 const TRIP_SECONDS = 0.4; // ...but no run takes much longer than this, so they keep up
@@ -39,7 +41,7 @@ const BEHIND: [number, number][] = [[0.8, 0.32], [0.8, -0.32], [1.35, 0]];
 
 type Builder = {
   root: Phaser.GameObjects.Container;
-  person: Person;
+  person: Player;
   tool: Phaser.GameObjects.Graphics;
   pos: Point; //    feet, in tiles
   target: Point; // where it's going
@@ -59,15 +61,14 @@ export class Crew {
   private scene: Phaser.Scene;
 
   // `size`: how many builders, 1 to 3.
-  constructor(scene: Phaser.Scene, start: Point, size = 3) {
+  constructor(scene: Phaser.Scene, start: Point, size = 3, play: (i: number) => Player = () => new Person(scene, BUILDER), scale = SIZE) {
     this.scene = scene;
     this.cameFrom = { x: start.x + 0.5, y: start.y + 0.5 };
-    this.builders = AROUND.slice(0, size).map((spot) => {
+    this.builders = AROUND.slice(0, size).map((spot, i) => {
       const pos = { x: start.x + spot.x, y: start.y + spot.y };
-      const shadow = scene.add.graphics().fillStyle(0x000000, 0.18).fillEllipse(0, 0, 13, 6);
-      const person = new Person(scene, BUILDER);
+      const person = play(i);
       const tool = scene.add.graphics();
-      const root = scene.add.container(0, 0, [shadow, tool, person.sprite]).setScale(SIZE);
+      const root = scene.add.container(0, 0, person.tools ? [tool, person.sprite] : [scene.add.graphics().fillStyle(0x000000, 0.18).fillEllipse(0, 0, 13, 6), tool, person.sprite]).setScale(scale);
       return { root, person, tool, pos, target: { ...pos }, speed: SPEED, facing: TOWARDS_YOU, move: 'stand' as MoveName, swung: false };
     });
     this.draw();
@@ -164,7 +165,7 @@ export class Crew {
     const move = MOVE[this.job.task];
     this.show(b, move);
 
-    const low = b.person.step === LANDS[move];
+    const low = b.person.step === (b.person.lands ?? LANDS[move]);
     if (low && !b.swung) {
       const p = iso(b.pos.x + way.x * 0.4, b.pos.y + way.y * 0.4);
       puff(this.scene, p.x, p.y - 3, b.root.depth + 0.1, DUST[this.job.task], 5, 350, 0.45);
@@ -194,7 +195,7 @@ export class Crew {
   // builder as it bends. The hammer has its own.
   private drawTool(b: Builder): void {
     const g = b.tool.clear();
-    if (!this.job || b.move !== 'tend') return;
+    if (!this.job || b.move !== 'tend' || b.person.tools) return;
     const side = [1, 1, 1, 1, -1, -1, -1, -1][b.facing]!; // which side of it the job is on screen
     const bend = Math.sin((b.person.step / (CAST_MOVES.tend.frames - 1)) * Math.PI); // 0 upright, 1 right down
     const angle = -1.9 + bend * 2.1; // from over the shoulder to the ground

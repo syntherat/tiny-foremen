@@ -88,6 +88,7 @@ export class Traffic {
   private trips: Trips;
   readonly drivers: Drivers; //          the agents' own cars
   people: Point[] = []; //              agents on their way on foot
+  crossing: Point[] = []; //            townspeople on the road just now (strollers.ts)
   private stops: { path: Path; goods: number }[] = []; // where goods can go
   private looked = 0;
 
@@ -353,7 +354,7 @@ export class Traffic {
     let top = Math.min(this.limit(car, car.path), this.parkers.limit(car)), far = car.path.long - car.s, gap = Infinity, speed = 0;
     const meet = (d: number, v: number) => { if (d < gap) { gap = d; speed = v; } };
     if (car.aside > 0.5 && car.hold !== undefined && this.drivers.all.some(d => d.v > 3)) top = Math.min(top, 1.3);
-    if (this.drivers.all.length || this.people.length) this.others(car, meet);
+    if (this.drivers.all.length || this.people.length || this.crossing.length) this.others(car, meet);
     const list = this.on.get(car.path)!, front = list[list.indexOf(car) - 1];
     if (front) meet(front.s - car.s - front.tail - car.long / 2, front.v);
     if (car.path.kind === 'round') for (const q of this.lanes.gates.get(car.path.from) ?? []) if (q !== car.path) for (const o of this.on.get(q) ?? []) if (o.s > car.s && this.together(car.path, o)) meet(o.s - car.s - (o.long + car.long) / 2, o.v);
@@ -379,7 +380,7 @@ export class Traffic {
   // Agents ahead in its way, on foot or in their own cars.
   private others(car: Car, meet: (d: number, v: number) => void): void {
     const me = this.pose(car).at, close = (p: Point) => Math.abs(p.x - me.x) < 9 && Math.abs(p.y - me.y) < 9, half = car.long * AXLES, size = { long: car.long, wide: 0.69 };
-    for (const at of this.people) if (close(at)) for (let d = car.long / 2; d < 8; d += 0.25) { const p = this.along(car, d); if (Math.hypot(p.x - at.x, p.y - at.y) < FOOT) { meet(Math.max(0.05, d - car.long / 2 - 0.2), 0); break; } }
+    for (const list of [this.people, this.crossing]) for (const at of list) if (close(at)) for (let d = car.long / 2; d < 8; d += 0.25) { const p = this.along(car, d); if (Math.hypot(p.x - at.x, p.y - at.y) < FOOT) { meet(Math.max(0.05, d - car.long / 2 - 0.2), 0); break; } }
     for (const o of this.drivers.all) if (o.here && close(o.pose().at)) {
       const body = o.body;
       for (let d = 0; d < 7; d += 0.25) {
@@ -389,6 +390,19 @@ export class Traffic {
         break;
       }
     }
+  }
+
+  // Does a moving car come over one of these places within so many seconds? For somebody at the kerb.
+  comes(spots: Point[], seconds: number): boolean {
+    const near = (p: Point, far: number) => spots.some(q => Math.abs(p.x - q.x) < far && Math.abs(p.y - q.y) < far), on = (p: Point) => spots.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 0.8);
+    if (this.drivers.all.some(d => d.here && near(d.now.at, 12))) return true; // an agent's car is quick
+    for (const car of this.cars) {
+      if (off(car) || car.v < 0.15) continue;
+      const far = car.v * seconds + car.long / 2 + 0.4;
+      if (!near(this.pose(car).at, far + 1)) continue;
+      for (let d = -car.long / 2; d <= far; d += 0.5) if (on(this.along(car, d))) return true;
+    }
+    return false;
   }
 
   // Two ways round a roundabout run together till the first of them leaves it. Is this one still there?

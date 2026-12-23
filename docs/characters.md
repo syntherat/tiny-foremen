@@ -1,7 +1,7 @@
 # Characters
 
 Our own people for the cities, in place of the Mini Characters. **They play the agents in the new cities.** The old
-towns and the building crews still have the old ones (`shared/cast.ts`, [workers.md](workers.md)).
+towns and their building crews still have the old ones (`shared/cast.ts`, [workers.md](workers.md)).
 
 | File | Does |
 |---|---|
@@ -29,6 +29,31 @@ towns and the building crews still have the old ones (`shared/cast.ts`, [workers
 | Flint | lays the tracks | striped cap, moustache, blue overalls | a lantern |
 | Olive | feeds the crew | tall white hat, plaits, green apron | a pan and a spoon |
 | Ziggy | catches the bugs | green mohawk, denim vest, rucksack | a net |
+
+## Townspeople and the building crew
+
+24 people without names fill the new cities' streets ([townspeople.md](townspeople.md)), and the crew there has a look
+to match. Softer colours than the twelve and no ring or label, so the agents stand out.
+
+| File | Does |
+|---|---|
+| `scripts/render/townsfolk.ts` | who there is (`FOLK`, `CREW`), put together from hair or hats, clothes and things to carry; how they walk and stand |
+| `scripts/render-townsfolk.ts` | draws everything: the two picture sheets and the review sheet (`--review`: only that) |
+| `scripts/render/folkSheet.{html,ts}` | the picture sheets, `client/public/art/cast/{townspeople,crew}.{png,json}`: 8 ways round, shadow included |
+| `scripts/render/studio.ts` | the stage, cutting and packing, shared with the twelve's sheets |
+| `scripts/render/townsfolk.html`, `townsfolkPage.ts` | the review sheet, `assets/rendered/cast/townspeople.png` |
+
+| Kind | How many | For instance |
+|---|---|---|
+| Grown-ups | 17 | office workers, students, shoppers, a runner, a nurse |
+| Old people | 3 | two with a stick, a little bent, slower steps |
+| Children | 4 | two thirds as tall, bigger heads |
+| Crew | 3 | bright yellow vests, white or blue hard hats (yellow with orange is Rook's), a hammer, a shovel, a plank |
+
+The crew also hammers and digs. The sheets keep 64 shades of each colour (`shrink.py --fine`): 256 colours are too few
+for so many people.
+
+To add somebody, add a line to `FOLK` and one to `TOWNSPEOPLE` in `shared/city/folk.ts`, in the same place, and draw again.
 
 ## Feelings and moves
 

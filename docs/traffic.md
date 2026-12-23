@@ -122,7 +122,7 @@ Closer by it walks. Its name stays above the car, which is about its own colour.
 | Afterwards | the empty car stands a second and fades away. It doesn't take a parking space |
 | The city grows | the car carries on, or if its street changed the agent gets out |
 
-- Cars brake for agents on foot who cross the street in front of them.
+- Cars brake for agents and [townspeople](townspeople.md) on foot who cross the street in front of them.
 - It works with `?traffic=0` too. Nothing is saved.
 - Known: at rush hour, about one trip in seventeen ends on foot; one in five with three agents driving at once. With three at once on a small
   city's streets two cars can, rarely, brush at walking pace.

@@ -25,7 +25,7 @@ texture when the page opens. The plants-pack and Chibizilla's trees are no longe
 - Kenney pieces are 256 by 512 canvases with the floor diamond centred at
   (128, 428); drawn at 32/256 scale on a tile. A storey is 22 pixels.
 - Facings N, E, S, W match the tile sides of the same names; only S and E walls face the viewer.
-- People (agents and the crew) are the cast's sheets, played by `client/people.ts`: see "Characters" below.
+- People of the old towns (agents and the crew) are the cast's sheets, played by `client/people.ts`: see "Characters" below.
 - Window openings in the front wall pieces were measured from the images
   (`WINDOW_OPENING` in `client/buildings.ts`) for the lit windows.
 

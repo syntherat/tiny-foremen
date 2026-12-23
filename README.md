@@ -85,7 +85,8 @@ There's more to find:
 | `L` | the last town you were in |
 | hover | file and folder names |
 
-In a project with a new city (`tiny-foremen city`, see [installation](docs/installation.md)) the keys are:
+In a project with a new city (`tiny-foremen city`, see [installation](docs/installation.md)) townspeople walk the streets by
+the time of day: busy mornings, quiet nights ([more](docs/townspeople.md)). The keys are:
 
 | Key | Does | Key | Does |
 |---|---|---|---|
@@ -136,7 +137,7 @@ The code is [MIT](LICENSE). The art keeps its own licences:
 | [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [Watercraft Kit](https://kenney.nl/assets/watercraft-kit) (a modern harbour's ships; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
-| [Mini Characters](https://kenney.nl/assets/mini-characters) (the building crews, and the workers of the old towns; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
+| [Mini Characters](https://kenney.nl/assets/mini-characters) (the workers and building crews of the old towns; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
 | [Free isometric plants-pack](https://opengameart.org/content/free-isometric-plants-pack) | rubberduck | CC0 |
 | [Isometric Trees](https://opengameart.org/content/isometric-trees) | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 

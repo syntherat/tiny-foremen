@@ -1,6 +1,7 @@
 // A day in the city (docs/traffic.md): how busy the streets are at this hour, where people want to be, and
 // what drives. Only numbers: traffic.ts and parkers.ts do the driving.
 import type { Zone } from './cityPlan.ts';
+import type { Life } from './folk.ts';
 
 export type When = { hour: number; weekend: boolean; idle?: boolean }; // hour: 0 to 24, with parts; idle: no agent is working
 export const whenOf = (d: Date, idle = false): When => ({ hour: d.getHours() + d.getMinutes() / 60, weekend: d.getDay() % 6 === 0, idle });
@@ -19,6 +20,11 @@ const WEEKDAY: Key[] = [[0, 0.2], [4.5, 0.2], [6, 0.45], [7.5, 1], [9, 1], [10.5
 const WEEKEND: Key[] = [[0, 0.28], [2.5, 0.18], [7, 0.2], [10, 0.45], [12, 0.65], [17, 0.65], [20.5, 0.5], [24, 0.28]];
 const IDLE = 0.75; // while no agent works
 export const busyAt = (w: When): number => at(w.weekend ? WEEKEND : WEEKDAY, w.hour)[0]! * (w.idle ? IDLE : 1);
+
+// Of the people at the busiest hour, how many are out on foot now. More at midday than cars, fewer at night.
+const FEET: Key[] = [[0, 0.05], [5, 0.04], [6.5, 0.3], [8, 1], [9, 0.95], [10.5, 0.5], [12, 0.9], [13.5, 0.9], [15, 0.65], [17, 1], [18.5, 0.95], [20, 0.65], [22, 0.3], [24, 0.05]];
+const FEET_FREE: Key[] = [[0, 0.12], [3, 0.04], [7, 0.12], [10, 0.6], [13, 0.95], [17, 0.95], [20, 0.7], [22.5, 0.35], [24, 0.12]];
+export const afootAt = (w: When): number => at(w.weekend ? FEET_FREE : FEET, w.hour)[0]! * (w.idle ? IDLE : 1);
 
 // ---------- where to ----------
 
@@ -53,4 +59,19 @@ export function outNow(kind: string, { hour: h, weekend }: When): number {
   if (kind === 'taxi') return h >= 19 || h < 3 ? 3 : 1;
   if (kind === 'sports') return weekend || h >= 19 ? 2 : 1;
   return 1;
+}
+
+// ---------- who walks ----------
+
+// How likely somebody is to be about, next to the others. Children only by day, and on weekdays round school.
+export function aboutNow(life: Life, { hour: h, weekend }: When): number {
+  switch (life) {
+    case 'office': return weekend ? 0.5 : between(h, 7, 10) || between(h, 16.5, 19.5) ? 3 : between(h, 11.5, 14) ? 2 : between(h, 6, 23) ? 0.6 : 0.3;
+    case 'student': return between(h, 7, 24) || h < 2 ? 1.2 : 0.3;
+    case 'home': return between(h, 9, 22) ? 1.4 : 0.4;
+    case 'nurse': return 0.6; // shifts, day and night
+    case 'runner': return between(h, 5.5, 9) || between(h, 17, 21) ? 1 : between(h, 9, 17) ? 0.3 : 0;
+    case 'old': return between(h, 8, 19) ? 1 : 0;
+    case 'child': return between(h, 7.3, 20) ? weekend || between(h, 7.3, 9) || between(h, 14.5, 18) ? 1 : 0.15 : 0;
+  }
 }

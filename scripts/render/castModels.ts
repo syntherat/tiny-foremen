@@ -3,13 +3,13 @@
 // One unit tall, standing on y 0, facing +z; their left is +x.
 import * as THREE from 'three';
 
-type Ring = [y: number, wide: number, deep: number, z?: number]; // half its width and depth there
+export type Ring = [y: number, wide: number, deep: number, z?: number]; // half its width and depth there
 type Cut = number | ((angle: number) => number);
 type Wrap = { from: Cut; to: Cut; color: number; grow?: number; a0?: number; a1?: number; square?: number; shine?: number };
 
 const INK = 0x2b2630, WHITE = 0xf5f2ea;
 const materials = new Map<string, THREE.MeshStandardMaterial>();
-const paint = (color: number, shine = 0.85) => {
+export const paint = (color: number, shine = 0.85) => {
   const key = color + '/' + shine;
   let m = materials.get(key);
   if (!m) materials.set(key, m = new THREE.MeshStandardMaterial({ color, roughness: shine, side: THREE.DoubleSide }));
@@ -31,7 +31,7 @@ function ringAt(rings: Ring[], y: number): [number, number, number] {
 
 // Something wrapped round a body: skin, a shirt, hair, a strap. From a height to another (either may
 // differ round the body), and from one angle to another: 0 is the front, a quarter their left.
-function wrap(rings: Ring[], { from, to, color, grow = 0, a0 = -Math.PI, a1 = Math.PI, square = 0.85, shine }: Wrap): THREE.Mesh {
+export function wrap(rings: Ring[], { from, to, color, grow = 0, a0 = -Math.PI, a1 = Math.PI, square = 0.85, shine }: Wrap): THREE.Mesh {
   const U = 36, V = 14, pos: number[] = [], index: number[] = [];
   for (let v = 0; v <= V; v++) for (let u = 0; u <= U; u++) {
     const a = a0 + (a1 - a0) * u / U, y0 = at(from, a), y = y0 + (at(to, a) - y0) * v / V, [w, d, z] = ringAt(rings, y), s = Math.sin(a), c = Math.cos(a);
@@ -46,35 +46,35 @@ function wrap(rings: Ring[], { from, to, color, grow = 0, a0 = -Math.PI, a1 = Ma
   return new THREE.Mesh(g, paint(color, shine));
 }
 
-const ball = (x: number, y: number, z: number, rx: number, ry: number, rz: number, color: number, shine?: number) => {
+export const ball = (x: number, y: number, z: number, rx: number, ry: number, rz: number, color: number, shine?: number) => {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), paint(color, shine));
   m.scale.set(rx, ry, rz); m.position.set(x, y, z);
   return m;
 };
-const block = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, turn: [number, number, number] = [0, 0, 0], shine?: number) => {
+export const block = (x: number, y: number, z: number, w: number, h: number, d: number, color: number, turn: [number, number, number] = [0, 0, 0], shine?: number) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint(color, shine));
   m.position.set(x, y, z); m.rotation.set(...turn);
   return m;
 };
-const tube = (points: [number, number, number][], r: number, color: number, closed = false, shine?: number) =>
+export const tube = (points: [number, number, number][], r: number, color: number, closed = false, shine?: number) =>
   new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), closed), 40, r, 8, closed), paint(color, shine));
-const ring = (r: number, thick: number, color: number, shine?: number) => new THREE.Mesh(new THREE.TorusGeometry(r, thick, 8, 28), paint(color, shine));
-const rod = (r: number, h: number, color: number, r2 = r, shine?: number) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, 20), paint(color, shine));
-const put = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number, turn: [number, number, number] = [0, 0, 0]) => { o.position.set(x, y, z); o.rotation.set(...turn); return o; };
+export const ring = (r: number, thick: number, color: number, shine?: number) => new THREE.Mesh(new THREE.TorusGeometry(r, thick, 8, 28), paint(color, shine));
+export const rod = (r: number, h: number, color: number, r2 = r, shine?: number) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, 20), paint(color, shine));
+export const put = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number, turn: [number, number, number] = [0, 0, 0]) => { o.position.set(x, y, z); o.rotation.set(...turn); return o; };
 
 // ---------- the body ----------
 
 const HIP = 0.4, THIGH = 0.185, SHOULDER = 0.265, ARM = 0.125; // from the hip up; then a limb's upper half
-const HEAD: Ring[] = [[-0.004, 0.03, 0.03, 0.012], [0.012, 0.062, 0.066, 0.014], [0.05, 0.096, 0.098, 0.008], [0.1, 0.112, 0.112, 0], [0.15, 0.115, 0.118, -0.004], [0.2, 0.1, 0.108, -0.006], [0.235, 0.066, 0.074, -0.006], [0.252, 0.028, 0.032, -0.006], [0.256, 0, 0, -0.006]];
-const TORSO: Ring[] = [[-0.03, 0.06, 0.05], [0, 0.098, 0.07], [0.04, 0.104, 0.074], [0.11, 0.098, 0.068], [0.18, 0.113, 0.074, 0.002], [0.24, 0.12, 0.07], [0.275, 0.1, 0.056], [0.3, 0.055, 0.042], [0.318, 0.036, 0.036]];
-const UPPER: Ring[] = [[-ARM - 0.02, 0.026, 0.027], [-ARM, 0.032, 0.033], [-0.06, 0.036, 0.038], [-0.01, 0.039, 0.043], [0.014, 0.034, 0.037], [0.03, 0.018, 0.02], [0.036, 0, 0]];
-const FORE: Ring[] = [[-0.115, 0.022, 0.023], [-0.09, 0.026, 0.027], [-0.03, 0.032, 0.033], [0.01, 0.031, 0.032], [0.028, 0.016, 0.017], [0.031, 0, 0]];
+export const HEAD: Ring[] = [[-0.004, 0.03, 0.03, 0.012], [0.012, 0.062, 0.066, 0.014], [0.05, 0.096, 0.098, 0.008], [0.1, 0.112, 0.112, 0], [0.15, 0.115, 0.118, -0.004], [0.2, 0.1, 0.108, -0.006], [0.235, 0.066, 0.074, -0.006], [0.252, 0.028, 0.032, -0.006], [0.256, 0, 0, -0.006]];
+export const TORSO: Ring[] = [[-0.03, 0.06, 0.05], [0, 0.098, 0.07], [0.04, 0.104, 0.074], [0.11, 0.098, 0.068], [0.18, 0.113, 0.074, 0.002], [0.24, 0.12, 0.07], [0.275, 0.1, 0.056], [0.3, 0.055, 0.042], [0.318, 0.036, 0.036]];
+export const UPPER: Ring[] = [[-ARM - 0.02, 0.026, 0.027], [-ARM, 0.032, 0.033], [-0.06, 0.036, 0.038], [-0.01, 0.039, 0.043], [0.014, 0.034, 0.037], [0.03, 0.018, 0.02], [0.036, 0, 0]];
+export const FORE: Ring[] = [[-0.115, 0.022, 0.023], [-0.09, 0.026, 0.027], [-0.03, 0.032, 0.033], [0.01, 0.031, 0.032], [0.028, 0.016, 0.017], [0.031, 0, 0]];
 const LEG: Ring[] = [[-THIGH - 0.02, 0.037, 0.04], [-THIGH, 0.043, 0.047], [-0.08, 0.051, 0.057], [0, 0.056, 0.066], [0.03, 0.04, 0.05], [0.04, 0, 0]];
 const SHIN: Ring[] = [[-0.19, 0.03, 0.033], [-0.15, 0.033, 0.037], [-0.08, 0.041, 0.047, -0.003], [0, 0.043, 0.047], [0.025, 0.026, 0.03], [0.032, 0, 0]];
 
 export type Joints = Record<'root' | 'torso' | 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'legL' | 'legR' | 'shinL' | 'shinR', THREE.Group>;
 export type Person = { group: THREE.Group; joints: Joints };
-type Wear = {
+export type Wear = {
   skin: number; hair: number;
   top: number; sleeve?: number; bare?: boolean; //   bare: short sleeves
   legs: number; shorts?: number; //                  shorts: skin below the knee, over socks of this colour
@@ -83,7 +83,7 @@ type Wear = {
   add: (j: Joints) => void;
 };
 
-function body(w: Wear): Person {
+export function body(w: Wear): Person {
   const names = ['root', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'legL', 'legR', 'shinL', 'shinR'] as const;
   const j = Object.fromEntries(names.map(n => [n, new THREE.Group()])) as Joints, group = new THREE.Group(), broad = w.broad ?? 1;
   const join = (child: keyof Joints, parent: keyof Joints, x: number, y: number, z = 0) => { j[child].position.set(x, y, z); j[parent].add(j[child]); };
@@ -160,7 +160,7 @@ export function setMood(j: Joints, m: Mood): void {
 }
 
 // A nose and ears, and the face they wear when nothing is happening.
-function face(j: Joints, skin: number, hair: number, mouth: 'smile' | 'grin' | 'calm' = 'smile', brow = 0): void {
+export function face(j: Joints, skin: number, hair: number, mouth: 'smile' | 'grin' | 'calm' = 'smile', brow = 0): void {
   const dark = new THREE.Color(skin).multiplyScalar(0.8).getHex(), h = j.head;
   for (const s of [1, -1]) h.add(ball(s * 0.114, 0.1, -0.004, 0.015, 0.026, 0.02, skin), ball(s * 0.122, 0.1, 0, 0.009, 0.015, 0.012, dark));
   h.add(ball(0, 0.086, 0.114, 0.0125, 0.012, 0.014, skin), ball(0, 0.08, 0.113, 0.0125, 0.008, 0.012, dark));
@@ -169,11 +169,11 @@ function face(j: Joints, skin: number, hair: number, mouth: 'smile' | 'grin' | '
 }
 
 // Hair over the head: down to this height at the front, the sides and the back.
-const hairline = (front: number, side: number, back: number) => (a: number) => {
+export const hairline = (front: number, side: number, back: number) => (a: number) => {
   const t = Math.abs(a) / Math.PI, ease = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
   return front + (side - front) * ease((t - 0.2) / 0.2) + (back - side) * ease((t - 0.5) / 0.25);
 };
-const hair = (color: number, front: number, side: number, back: number, grow = 0.014) => wrap(HEAD, { from: hairline(front, side, back), to: 0.256, color, grow, square: 0.95 });
+export const hair = (color: number, front: number, side: number, back: number, grow = 0.014) => wrap(HEAD, { from: hairline(front, side, back), to: 0.256, color, grow, square: 0.95 });
 
 // ---------- who they are ----------
 
@@ -490,7 +490,7 @@ export const DESIGNS: Design[] = [
 // ---------- moves ----------
 
 // Cloth that hangs from the waist: drape() moves it out of the legs' way. over: this much outside what is under it.
-function hangs(cloth: THREE.Mesh, over = 0): THREE.Mesh {
+export function hangs(cloth: THREE.Mesh, over = 0): THREE.Mesh {
   cloth.userData.hangs = { still: (cloth.geometry.getAttribute('position').array as Float32Array).slice(), over };
   return cloth;
 }

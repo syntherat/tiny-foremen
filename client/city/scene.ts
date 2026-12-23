@@ -30,10 +30,9 @@ import { loadVehicles } from './vehicle.ts';
 import { nameOf } from './ui/alertBook.ts';
 import type { Agent } from './agent.ts';
 import { Growth, looksOf, type Work } from './growth.ts';
-import { BUILDER } from '../../shared/cast.ts';
 import { Crew } from '../crew.ts';
 import { puff } from '../construction.ts';
-import { makePeopleAnimations } from '../people.ts';
+import { CrewMember, Townspeople } from './townspeople.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { DIFF_COLORS } from '../agentLooks.ts';
 import type { Floor, LiveTurn } from './turn.ts';
@@ -45,7 +44,7 @@ const SLIP = 6; // pixels a click may slip before it's a drag
 const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
 
 type SquareAsk = Extract<Ask, { kind: 'square' }>;
-export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
+export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; people?: number; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
 
 export class CityScene extends Phaser.Scene {
   readonly times: Record<string, number> = {}; // for the checks: when each part was done, and how long squares took
@@ -152,7 +151,6 @@ export class CityScene extends Phaser.Scene {
       here: site => { const a = [...this.agents.all.values()].find(a => a.site === site && !a.isLeaving); return a && { key: a.look.key, name: this.calls(a) }; },
     });
     prepareNature(this, this.terrain.biome);
-    makePeopleAnimations(this, [BUILDER]);
     const plants = this.plantsOf(await this.wilds);
     this.mark('land');
     this.options.onPlanned?.();
@@ -167,6 +165,9 @@ export class CityScene extends Phaser.Scene {
       this.agents = new Agents(this, this.options.page, view, this.scenery);
       this.cars = new Cars(this, view, this.scenery, this.options.traffic ?? 0, this.when());
       this.agents.traffic = this.cars.traffic;
+      this.folk = new Townspeople(this, view, this.agents, this.options.people ?? 1, this.when());
+      const { traffic } = this.cars;
+      this.folk.strollers.clear = (spots, seconds) => !traffic.comes(spots, seconds);
       this.lamps = new TrafficLights(this, this.scenery.junctions, view.cols, UP);
       this.name(side);
       this.setUpCamera();
@@ -259,6 +260,8 @@ export class CityScene extends Phaser.Scene {
     const dt = Math.min(0.1, delta / 1000);
     this.cars?.update(dt, time, side, this.cameras.main, this.light, this.when(), this.turning);
     this.agents.update(dt, time, side, this.cameras.main); // after its car has moved
+    this.folk?.update(dt, side, this.cameras.main, this.light, this.when(), this.turning);
+    if (this.cars && this.folk) this.cars.traffic.crossing = this.folk.strollers.crossing();
     this.lamps?.update(this.cars?.traffic.clock ?? time / 1000, side, this.cameras.main, this.light);
     this.build(side, dt, time);
     this.track(dt);
@@ -300,6 +303,7 @@ export class CityScene extends Phaser.Scene {
 
   private agents!: Agents;
   private lamps?: TrafficLights;
+  private folk?: Townspeople; // the people who live here (docs/townspeople.md)
   private cars?: Cars; // the traffic (docs/traffic.md); only parked cars while it's off
   private followed?: Agent | undefined;
   private readonly diffs = new Map<string, [number, number]>();
@@ -395,6 +399,7 @@ export class CityScene extends Phaser.Scene {
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.coming = undefined;
     this.agents.setCity(view, scenery);
+    if (this.folk) { this.folk.setCity(view, this.agents); this.folk.strollers.closed = id => this.growth.works.has(id); }
     // Nobody parks where the crews still work.
     if (this.cars) this.cars.traffic.parkers.closed = p => this.growth.works.has(p.id.replace(/^[^@]+@([\d.]+),([\d.]+)$/, 'station-$1-$2')) || (p.kerb && !!this.growth.works.get('streets')?.cells?.includes(Number(p.id.slice(4))));
     this.cars?.setCity(view, scenery);
@@ -406,6 +411,7 @@ export class CityScene extends Phaser.Scene {
       side.show(true);
       this.agents.update(0, this.time.now, side, this.cameras.main); // everybody onto the new side before the old one goes
       this.cars?.update(0, this.time.now, side, this.cameras.main, this.light, this.when(), true);
+      this.folk?.update(0, side, this.cameras.main, this.light, this.when(), true);
       this.lamps?.update(this.cars?.traffic.clock ?? this.time.now / 1000, side, this.cameras.main, this.light);
       if (this.hilled.has(shown)) { shown.handHills(side); this.hilled.add(side); }
       shown.destroy();
@@ -434,7 +440,7 @@ export class CityScene extends Phaser.Scene {
       const job = side.job(w, p);
       if (!c && job) {
         const spot = job.spots?.[0];
-        this.crews.set(w.id, c = { side, crew: new Crew(this, spot ? { x: Math.floor(spot.x), y: Math.floor(spot.y) } : job, 3) });
+        this.crews.set(w.id, c = { side, crew: new Crew(this, spot ? { x: Math.floor(spot.x), y: Math.floor(spot.y) } : job, 3, i => new CrewMember(this, i), 0.85) });
       }
       c?.crew.update(dt, job);
     }
@@ -527,7 +533,7 @@ export class CityScene extends Phaser.Scene {
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
       let arrive = () => {};
       const arrived = new Promise<void>(done => { arrive = done; });
-      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), by: from.by, width: cam.width, height: cam.height, light: this.light, cards: [...this.agents.cards(), ...this.cars?.cards() ?? []], hidden: this.unbuilt() }, arrived);
+      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), by: from.by, width: cam.width, height: cam.height, light: this.light, cards: [...this.agents.cards(), ...this.cars?.cards() ?? [], ...this.folk?.cards() ?? []], hidden: this.unbuilt() }, arrived);
       // Underneath, the next side gets ready.
       this.turn = next;
       from.show(false);

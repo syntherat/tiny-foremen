@@ -1,0 +1,117 @@
+// The townspeople on the screen (docs/townspeople.md): a picture for each one near the camera, of all there are
+// (shared/city/strollers.ts), and the building crew. Their two sheets are fetched when first needed.
+import type * as Phaser from 'phaser';
+import type { MoveName } from '../../shared/cast.ts';
+import type { When } from '../../shared/city/day.ts';
+import { CREW_IDS, CREW_SHOWS, folkFrame, FOLK_SHOWS, type FolkSheet } from '../../shared/city/folk.ts';
+import { Strollers, type Member } from '../../shared/city/strollers.ts';
+import type { CityView } from '../../shared/city/view.ts';
+import type { Walking } from '../../shared/city/walking.ts';
+import type { Light } from '../../shared/daylight.ts';
+import type { Point } from '../../shared/town.ts';
+import { facingOf } from '../../shared/walk.ts';
+import type { Player } from '../crew.ts';
+import { iso } from '../iso.ts';
+import { ART, UNIT } from './foreman.ts';
+import type { Side } from './side.ts';
+
+const SIZE = 0.84; //    next to an agent, who should stand out
+const ROUND = 30; //     pixels round the screen where they are drawn already
+const FROM = 0.3; //     zoomed out further than this they are too small to see
+const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<string, Promise<FolkSheet>>>();
+
+type SheetName = 'townspeople' | 'crew';
+function sheetOf(scene: Phaser.Scene, name: SheetName): Promise<FolkSheet> {
+  const { textures } = scene, all = sheets.get(textures) ?? new Map<string, Promise<FolkSheet>>();
+  sheets.set(textures, all);
+  let sheet = all.get(name);
+  if (!sheet) {
+    const picture = new Image();
+    picture.src = `${ART.from}cast/${name}.png`;
+    all.set(name, sheet = Promise.all([fetch(`${ART.from}cast/${name}.json`).then(r => r.json() as Promise<FolkSheet>), picture.decode()]).then(([sheet]) => {
+      const texture = textures.addImage(name, picture)!;
+      sheet.frames.forEach(([x, y, w, h], i) => texture.add(i, 0, x, y, w, h));
+      return sheet;
+    }));
+    sheet.catch((e: Error) => { all.delete(name); console.warn(`${name} can't be shown:`, e.message); });
+  }
+  return sheet;
+}
+const put = (image: Phaser.GameObjects.Image, sheet: FolkSheet, i: number) => { const [, , w, h, left, top] = sheet.frames[i]!; image.setFrame(i, false, false).setOrigin(-left / w, -top / h); };
+
+export class Townspeople {
+  readonly strollers: Strollers;
+  private readonly shown = new Map<Member, { image: Phaser.GameObjects.Image; dir: number; at: Point; up: number }>();
+  private readonly spare: Phaser.GameObjects.Image[] = [];
+  private sheet?: FolkSheet;
+  private side?: Side;
+  private up: (p: Point, h: Point) => number;
+  private readonly scene: Phaser.Scene;
+
+  // `ground`: the streets, and how high they are.
+  constructor(scene: Phaser.Scene, view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }, share: number, when: When) {
+    this.scene = scene; this.up = ground.up;
+    this.strollers = new Strollers(view, ground.walking, when, share);
+    if (share) sheetOf(scene, 'townspeople').then(s => { this.sheet = s; }, () => { /* said already */ });
+  }
+  setCity(view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }): void { this.up = ground.up; this.strollers.setCity(view, ground.walking); }
+
+  // `held`: the view is turning, and everybody waits.
+  update(dt: number, side: Side, camera: Phaser.Cameras.Scene2D.Camera, light: Light, when: When, held: boolean): void {
+    this.strollers.when = when;
+    if (!held) this.strollers.update(dt);
+    const { sheet } = this;
+    if (!sheet) return;
+    if (side !== this.side) { this.side = side; side.take([...[...this.shown.values()].map(s => s.image), ...this.spare]); } // the spare ones too: the old side takes what it still has with it
+    const { left, right, top, bottom } = camera.worldView, seen = new Set<Member>();
+    if (camera.zoom > FROM) for (const party of this.strollers.parties) {
+      // Quickly past those far away: the first one says where they all are.
+      const first = side.by.point(this.strollers.stand(party, party.members[0]!).at), q = iso(first.x, first.y);
+      if (q.x < left - ROUND || q.x > right + ROUND || q.y < top - ROUND || q.y > bottom + ROUND * 2) continue;
+      for (const m of party.members) {
+        const s = this.strollers.stand(party, m), way = side.by.step(s.way), at = side.by.point(s.at), p = iso(at.x, at.y), up = this.up(s.at, s.way);
+        let o = this.shown.get(m);
+        if (!o) {
+          const image = this.spare.pop() ?? this.scene.add.image(0, 0, 'townspeople', 0).setScale(UNIT * SIZE / sheet.tall);
+          this.shown.set(m, o = { image: image.setVisible(true), dir: 3, at: s.at, up });
+          side.take([image]);
+        }
+        o.dir = facingOf(way.x, way.y, o.dir); o.at = s.at; o.up = up;
+        put(o.image, sheet, folkFrame(sheet, FOLK_SHOWS, m.who, s.walking ? 'walk' : 'stand', o.dir, s.step));
+        o.image.setPosition(p.x, p.y - up).setDepth(Math.floor(at.x) + Math.floor(at.y) + 0.45 + (at.x + at.y) % 1 * 0.04).setAlpha(s.seen).setTint(light.tint);
+        seen.add(m);
+      }
+    }
+    for (const [m, { image }] of this.shown) if (!seen.has(m)) { this.shown.delete(m); this.spare.push(image.setVisible(false)); }
+  }
+
+  // Those on the screen as they stand, for the live turn.
+  cards() { return [...this.shown.values()].map(({ image: { frame, scaleX, originX, originY }, at, up }) => ({ at, up, frame, scale: scaleX, originX, originY })); }
+}
+
+// One of the building crew, for client/crew.ts.
+export class CrewMember implements Player {
+  readonly sprite: Phaser.GameObjects.Sprite;
+  readonly tools = true;
+  private sheet?: FolkSheet;
+  private readonly who: string;
+  private readonly scene: Phaser.Scene;
+  private since = 0;
+  private move: MoveName = 'stand';
+  step = 0;
+
+  constructor(scene: Phaser.Scene, i: number) {
+    this.scene = scene; this.who = CREW_IDS[i % CREW_IDS.length]!;
+    this.sprite = scene.add.sprite(0, 0, '__DEFAULT').setVisible(false);
+    sheetOf(scene, 'crew').then(sheet => { if (!this.sprite.scene) return; this.sheet = sheet; this.sprite.setTexture('crew', 0).setScale(UNIT / sheet.tall).setVisible(true); }, () => { /* said already */ });
+  }
+  // The blow lands at the end of a swing, or with the shovel right down.
+  get lands(): number { return this.move === 'hammer' ? 7 : 4; }
+  show(move: MoveName, dir: number, start = 0): void {
+    if (move !== this.move) { this.move = move; this.since = this.scene.time.now - start * 1000; }
+    if (!this.sheet) return;
+    const show = move === 'hammer' ? 'hammer' : move === 'tend' ? 'dig' : move === 'walk' ? 'walk' : 'stand', t = (this.scene.time.now - this.since) / (show === 'walk' ? 420 : show === 'dig' ? 1300 : 900);
+    this.step = Math.floor(t % 1 * CREW_SHOWS[show]);
+    put(this.sprite, this.sheet, folkFrame(this.sheet, CREW_SHOWS, this.who, show, dir, t));
+  }
+}

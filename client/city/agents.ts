@@ -38,7 +38,7 @@ export class Agents {
   private readonly made = new Map<Agent, { root: HTMLElement; bubble: HTMLElement; note: HTMLElement; was: string }>();
   private view!: CityView;
   private scenery!: Scenery;
-  private walking!: Walking;
+  walking!: Walking;
   private boats!: Boats;
   private home!: Place;
   private readonly byFolder = new Map<string, ViewSite>();
@@ -185,7 +185,7 @@ export class Agents {
   // ---------- every frame ----------
 
   // Pixels above the ground at a place, for somebody heading this way.
-  private readonly up = (p: Point, h: Point): number => {
+  readonly up = (p: Point, h: Point): number => {
     const x = Math.floor(p.x / CELL), y = Math.floor(p.y / CELL), cell = y * this.view.cols + x, r = this.raised.get(cell);
     if (r) {
       if (!r.ramp) return Math.abs(r.turn % 2 ? h.y : h.x) > 0.5 ? DECK : 0;
