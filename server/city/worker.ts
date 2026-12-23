@@ -4,6 +4,7 @@ import { parentPort, Worker, workerData } from 'node:worker_threads';
 import type { CityPlan } from '../../shared/city/cityPlan.ts';
 import { pack } from '../../shared/city/view.ts';
 import type { TownMap } from '../../shared/town.ts';
+import { firstCity } from './first.ts';
 import { follow } from './grow.ts';
 import { withBays } from './bays.ts';
 import { hydrantsFor, withHydrants } from './hydrants.ts';
@@ -16,7 +17,7 @@ import { allWorlds, loadPlan, worldOf } from './persistence/worlds.ts';
 import type { Job } from './railway/layer.ts';
 import type { Relaid } from './railway/relay.ts';
 import { earned, withSavings } from './money.ts';
-import { rebuild, type City } from './rebuild/rebuild.ts';
+import type { City } from './rebuild/rebuild.ts';
 import { linesOf, peopleOn, turnOn } from './people.ts';
 import { support } from './support.ts';
 import { settleWorld } from './switch.ts';
@@ -76,9 +77,9 @@ function step(db: Store, world: World, { town, files }: Update): World {
 // A project with no city yet: its world is planned now, like the user's other worlds, and kept.
 // Undefined: its railway is being laid in a thread of its own, which takes most of a minute.
 function begin(db: Store, update: Update): undefined {
-  const { town } = update, joins = joinsOf(db), { plan, city } = rebuild(town);
+  const { town, files } = update, joins = joinsOf(db), { plan, city } = firstCity(town, files, joins.people);
   planning.set(town.project, update);
-  const here = import.meta.url, job: Job = { plan, city: joins.people ? support(plan, city).city : city, town, fresh: true };
+  const here = import.meta.url, job: Job = { plan, city, town, fresh: files };
   const layer = new Worker(new URL('./railway/layer' + here.slice(here.lastIndexOf('.')), here), { workerData: job });
   const end = (go: () => Omit<Answer, 'project' | 'ended'>) => {
     const answer = attempt(town.project, go);

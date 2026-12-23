@@ -2,7 +2,7 @@
 // works things out. Saving it is persistence/cities.ts, and nothing here reads or writes a file.
 import type { Hydrant } from '../../../shared/city/hydrants.ts';
 import type { Bay } from '../../../shared/city/bays.ts';
-import { cityPlan, CITY_GROW, planWithHall, type BridgeSite, type CityPlan, type CityPlot, type Zone } from '../../../shared/city/cityPlan.ts';
+import { cityPlan, planWithHall, type BridgeSite, type CityPlan, type CityPlot, type Zone } from '../../../shared/city/cityPlan.ts';
 import { original126 } from '../../../shared/city/catalogue.ts';
 import { start } from '../../../shared/city/development.ts';
 import { STYLES } from '../../../shared/city/designRules.ts';
@@ -14,7 +14,7 @@ import { noise } from '../../../shared/noise.ts';
 import { terrainOf } from '../../../shared/terrain.ts';
 import type { Point, Rect, RoadUpgrade, TownMap } from '../../../shared/town.ts';
 import { noWork, type Work } from '../../../shared/work.ts';
-import { modernWorld } from '../../../shared/worldShape.ts';
+import { newWorld } from '../../../shared/city/planWorld.ts';
 import { compare, type Draft, type Row } from './addresses.ts';
 import { builtBridges, carry } from './carry.ts';
 import { checkCity, checkComparison } from './check.ts';
@@ -97,7 +97,7 @@ export function mostOf(kinds: FileKind[]): FileKind {
 }
 
 export function rebuild(town: TownMap, styles = stylesOf(town.world.seed)): Rebuilt {
-  const world = modernWorld(town.world.seed, CITY_GROW), terrain = terrainOf(world), earned = builtBridges(town);
+  const world = newWorld(town.world.seed, town.world.homeGrow), terrain = terrainOf(world), earned = builtBridges(town);
   const folders = rowsOf(town), root = folders.find(r => !r.folder.path)!;
   let plan = cityPlan(world.world, terrain, earned);
   if (!start(new Placement(plan, styles, original126), { id: root.id, folder: root.folder, level: 0 })) {

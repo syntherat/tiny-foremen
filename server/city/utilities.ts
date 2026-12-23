@@ -5,7 +5,7 @@ import { HOMES, OPEN, RULES, ZONES, type SiteKind, type Zone } from '../../share
 import { clearance } from '../../shared/city/clearance.ts';
 import { bedCells, drawnTrack } from '../../shared/city/drawnTrack.ts';
 import type { Choice, Placement } from '../../shared/city/placement.ts';
-import { Grid, STEPS } from '../../shared/city/planGrid.ts';
+import { gridOf, STEPS } from '../../shared/city/planGrid.ts';
 import { cells, frontage } from '../../shared/city/siteFit.ts';
 import { walks } from '../../shared/city/selection.ts';
 import { SERVICES, SUBSTATION, utilityDesign, WORKS, type DistrictUse, type Service, type UtilityNeed } from '../../shared/city/utilities.ts';
@@ -34,7 +34,7 @@ export const isUtility = (need: string): need is UtilityNeed['need'] => isWorks(
 export function worksSite(need: Service, p: Placement, terrain: Terrain, hall: number): { lots: Placement['lots']; way: number[]; edge?: number[] } | undefined {
   const { plan } = p, { cols } = plan, plot = plan.sites.find(s => s.kind === PLOT[need])?.rect;
   if (!plot) return undefined;
-  const own = new Set(cells(plot, cols)), track = drawnTrack(plan), g = new Grid(terrain, terrain.world), land = (i: number) => ['industrial', 'farmland'].includes(ZONES[plan.zone[i]!]!);
+  const own = new Set(cells(plot, cols)), track = drawnTrack(plan), g = gridOf(terrain), land = (i: number) => ['industrial', 'farmland'].includes(ZONES[plan.zone[i]!]!);
   const free = (i: number) => !!g.buildable[i] && !plan.road[i] && !plan.rail[i] && !track.has(i) && p.isFree(i) && (own.has(i) || (plan.open[i] === OPEN.none && land(i)));
   const zoneOf = (rect: Rect): Zone => rect !== plot && cells(rect, cols).every(i => ZONES[plan.zone[i]!] === 'farmland') ? 'farmland' : 'industrial';
   const lotsOf = (rect: Rect, only?: Dir) => STEPS.filter(([f]) => !only || f === only).map(([front]) => ({ front, rect, reservedFor: WORKS[need], zone: zoneOf(rect), district: rect === plot ? -1 : plan.district[rect.y * cols + rect.x]! }));

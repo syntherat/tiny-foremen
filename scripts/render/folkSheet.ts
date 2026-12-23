@@ -1,16 +1,17 @@
 // Draws the sheets of the townspeople, the crew and the porters (scripts/render-townsfolk.ts), with their shadow on the ground.
 import * as THREE from 'three';
-import { CREW_SHOWS, FOLK_SHOWS, PORTER_SHOWS, type FolkSheet } from '../../shared/city/folk.ts';
+import { CREW_SHOWS, FAN_SHOWS, FOLK_SHOWS, PLAYER_SHOWS, PORTER_SHOWS, type FolkSheet } from '../../shared/city/folk.ts';
 import { YOU, type Frame } from '../../shared/city/people.ts';
 import { crate } from './castBasics.ts';
 import { pose } from './castMoves.ts';
 import { lights, pack, studio } from './studio.ts';
-import { atWork, CREW, dig, FOLK, linger, PORTERS, strike, stroll, townsperson } from './townsfolk.ts';
+import { atWork, CREW, dig, FANS, FAN_MOVES, FOLK, linger, PLAYERS, PORTERS, sprint, strike, stroll, townsperson } from './townsfolk.ts';
 
-const TALL = 64, GAP = 3, view = studio(TALL, 1, 1.7, 0.7); // pixels to one unit
+const GAP = 3;
 
-function drawFolk(what: 'townspeople' | 'crew' | 'porters'): { picture: string; sheet: FolkSheet; size: [number, number] } {
-  const [people, shows, wide, high] = what === 'crew' ? [CREW, CREW_SHOWS, 2048, 1024] as const : what === 'porters' ? [PORTERS, PORTER_SHOWS, 1024, 1024] as const : [FOLK, FOLK_SHOWS, 2048, 2048] as const, frames: Frame[] = [], pictures: HTMLCanvasElement[] = [], first: Record<string, number> = {};
+function drawFolk(what: 'townspeople' | 'crew' | 'porters' | 'fans' | 'players'): { picture: string; sheet: FolkSheet; size: [number, number] } {
+  const TALL = what === 'fans' || what === 'players' ? 32 : 64, view = studio(TALL, 1, 1.7, 0.7); // pixels to one unit: at a stadium they are drawn small
+  const [people, shows, wide, high] = what === 'fans' ? [FANS, FAN_SHOWS, 1024, 2048] as const : what === 'players' ? [PLAYERS, PLAYER_SHOWS, 1024, 1024] as const : what === 'crew' ? [CREW, CREW_SHOWS, 2048, 1024] as const : what === 'porters' ? [PORTERS, PORTER_SHOWS, 1024, 1024] as const : [FOLK, FOLK_SHOWS, 2048, 2048] as const, frames: Frame[] = [], pictures: HTMLCanvasElement[] = [], first: Record<string, number> = {};
   for (const f of people) {
     first[f.who] = frames.length;
     const size = (f.size ?? 1) * (f.child ? 0.72 : 1) * (f.broad ?? 1);
@@ -20,9 +21,9 @@ function drawFolk(what: 'townspeople' | 'crew' | 'porters'): { picture: string; 
       if (show === 'carry') crate(p.joints); // both arms out, a crate on them
       for (let dir = 0; dir < 8; dir++) for (let k = 0; k < n; k++) {
         const t = k / n;
-        pose(p, show === 'walk' ? stroll(f, t) : show === 'carry' ? { ...stroll(f, t), armL: [0.72, 0.1], foreL: [0.72, -0.12], armR: [0.72, 0.1], foreR: [0.72, -0.12], torso: [-0.04, 0, 0] } : show === 'hammer' ? strike(t) : show === 'dig' ? dig(t) : linger(f, 0));
+        pose(p, show === 'walk' ? stroll(f, t) : show === 'carry' ? { ...stroll(f, t), armL: [0.72, 0.1], foreL: [0.72, -0.12], armR: [0.72, 0.1], foreR: [0.72, -0.12], torso: [-0.04, 0, 0] } : show in FAN_MOVES ? FAN_MOVES[show as keyof typeof FAN_MOVES](t) : show === 'run' ? sprint(t) : show === 'hammer' ? strike(t) : show === 'dig' ? dig(t) : linger(f, 0));
         p.group.rotation.y = (YOU - dir) * Math.PI / 4;
-        const drawn = view.frame(scene, p.joints.head, pen => { pen.fillStyle = 'rgba(24,22,44,0.24)'; pen.beginPath(); pen.ellipse(0, 0, 13 * size, 6.5 * size, 0, 0, 7); pen.fill(); });
+        const drawn = view.frame(scene, p.joints.head, pen => { pen.fillStyle = 'rgba(24,22,44,0.24)'; pen.beginPath(); if (what !== 'fans') { pen.ellipse(0, 0, 13 * size * TALL / 64, 6.5 * size * TALL / 64, 0, 0, 7); pen.fill(); } });
         frames.push(drawn.frame); pictures.push(drawn.picture);
       }
       scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });

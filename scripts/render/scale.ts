@@ -1,7 +1,7 @@
 // Preview only. The scale sheet loads these factories in its own render page.
 // Distances are road cells, including height. The plot stays at ground level.
 import * as THREE from 'three';
-import { box, cylinder, group, floodlight, MADE } from './made.ts';
+import { box, cylinder, group, MADE } from './made.ts';
 
 const chalk = 0xf3eedf, sand = 0xe0c59c, slate = 0x364657, ink = 0x23364b;
 const glass = 0x6295b8, teal = 0x267879, copper = 0xca6745, lawn = 0x9ec477;
@@ -111,48 +111,10 @@ function studio() {
   return g;
 }
 
-function stadium() {
-  const g = plot(8, 6);
-  g.add(box(7.52, 0.42, 5.54, slate), box(5.6, 0.03, 3.6, 0x459555, 0, 0.42));
-  for (let i = -2; i <= 2; i++) g.add(box(0.52, 0.01, 3.6, 0x5ca64e, i * 1.04, 0.45));
-  g.add(cylinder(0.46, 0.01, chalk, 0, 0.46, 0, 40), cylinder(0.42, 0.012, 0x5ca64e, 0, 0.46, 0, 40),
-    box(0.035, 0.012, 3.22, chalk, 0, 0.474));
-  for (const s of [-1, 1]) {
-    g.add(box(5.14, 0.02, 0.035, chalk, 0, 0.46, s * 1.59), box(0.035, 0.02, 3.2, chalk, s * 2.55, 0.46),
-      box(0.035, 0.02, 1.56, chalk, s * 1.86, 0.46), box(0.15, 0.25, 0.88, chalk, s * 2.65, 0.46));
-    for (const z of [-0.77, 0.77]) g.add(box(0.7, 0.02, 0.035, chalk, s * 2.2, 0.46, z));
-    for (let i = 0; i < 7; i++) {
-      const color = [0x25668a, 0x398eb1, 0xf6f2df, 0xdb5a3c, 0xac3f37, 0x25668a, 0x398eb1][i]!;
-      const edge = 1.85 + i * 0.13, h = 0.56 + i * 0.126;
-      g.add(box(2 + 2 * edge, h, 0.14, color, 0, 0, s * edge), box(0.14, h, 2 * edge, color, s * (1 + edge), 0));
-    }
-    g.add(box(7.34, 1.4, 0.08, chalk, 0, 0, s * 2.76), box(0.08, 1.4, 5.58, chalk, s * 3.76, 0),
-      box(7.56, 0.08, 0.78, 0xc2d3d9, 0, 1.56, s * 2.48));
-    for (let i = -8; i <= 8; i++) g.add(box(0.075, 1.55, 0.17, slate, i * 0.42, 0, s * 2.79));
-    for (let i = -6; i <= 6; i++) g.add(box(0.17, 1.44, 0.075, slate, s * 3.79, 0, i * 0.42));
-    for (const z of [-2.68, 2.68]) {
-      const lamp = floodlight(0, 0, 0.65);
-      lamp.scale.setScalar(3.85);
-      lamp.position.set(s * 3.64, 0, z);
-      lamp.rotation.y = Math.atan2(-s * 3.64, -z);
-      g.add(lamp);
-    }
-  }
-  for (const side of [-1, 1]) {
-    g.add(box(1.9, 0.55, 0.12, ink, 0, 0, side * 2.88), box(2.08, 0.09, 0.28, copper, 0, 0.55, side * 2.86),
-      box(0.12, 0.55, 1.9, ink, side * 3.88, 0), box(0.28, 0.09, 2.08, copper, side * 3.86, 0));
-    for (let i = -3; i <= 3; i++) {
-      g.add(box(0.04, 0.55, 0.14, chalk, i * 0.28, 0, side * 2.88),
-        box(0.14, 0.55, 0.04, chalk, side * 3.88, 0, i * 0.28));
-    }
-  }
-  return g;
-}
-
 Object.assign(MADE, {
   cottagePlot: () => plot(1, 1, true), villaPlot: () => plot(2, 2, true),
   flats: () => block('flats'), office: () => block('office'), tower: () => block('tower'),
-  landmark: () => block('landmark'), arena, studio, scaleStadium: stadium,
+  landmark: () => block('landmark'), arena, studio,
 });
 
 export { plot, vents, chalk, sand, slate, ink, glass, teal, copper, lawn };

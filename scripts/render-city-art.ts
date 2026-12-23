@@ -3,16 +3,17 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { cityModels } from './render/cityModels.ts';
+import { BOWLS } from '../shared/city/stands.ts';
 import { open } from './render/browser.ts';
 import type { Job, Rendered } from './render/scene.ts';
 
-export type Picture = Pick<Rendered, 'width' | 'height' | 'originX' | 'originY' | 'windows'>;
+export type Picture = Pick<Rendered, 'width' | 'height' | 'originX' | 'originY' | 'windows' | 'seen'>;
 const root = fileURLToPath(new URL('../', import.meta.url)), dir = root + 'assets/rendered/city/art/';
 const QUALITY = 0.9, PAGES = 4;
 
 fs.mkdirSync(dir, { recursive: true });
 const only = process.argv.slice(2), file = dir + 'manifest.json';
-const jobs = Object.keys(cityModels).filter(n => !only.length || only.includes(n)).flatMap(name => [0, 1, 2, 3].map(turn => ({ id: name + '-' + turn, pieces: cityModels[name]!, turn, panes: true })));
+const jobs = Object.keys(cityModels).filter(n => !only.length || only.includes(n)).flatMap(name => [0, 1, 2, 3].map(turn => ({ id: name + '-' + turn, pieces: cityModels[name]!, turn, panes: true, ...(BOWLS[name] ? { stadium: name } : {}) })));
 const manifest: Record<string, Picture> = only.length ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 const session = await open(root);
 let bytes = 0;
@@ -31,7 +32,7 @@ try {
         const c = document.createElement('canvas');
         c.width = r.width; c.height = r.height;
         c.getContext('2d')!.drawImage(image, 0, 0);
-        return { webp: c.toDataURL('image/webp', quality), width: r.width, height: r.height, originX: r.originX, originY: r.originY, windows: r.windows };
+        return { webp: c.toDataURL('image/webp', quality), width: r.width, height: r.height, originX: r.originX, originY: r.originY, windows: r.windows, ...(r.seen ? { seen: r.seen } : {}) };
       }, [job, QUALITY] as const);
       const data = Buffer.from(webp.split(',')[1]!, 'base64');
       bytes += data.length;

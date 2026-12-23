@@ -50,6 +50,8 @@ npm start
 | `tiny-foremen city goods` | give the cities the farms, food plants, warehouses and factories their people need ([goods.md](goods.md); stop the server; asks first); add `undo` to take them away |
 | `tiny-foremen city services` | give the cities power, water and recycling, police and fire stations and hydrants ([utilities.md](utilities.md); stop the server; asks first); add `undo` to take them away |
 | `tiny-foremen city land` | let new homes, gardens and works of the cities go by the air and the land value ([land.md](land.md); stop the server; asks first); add `undo` to choose as before |
+| `tiny-foremen city stadium` | make the round stadiums bigger, where there is empty land for it ([events.md](events.md#the-stadiums); stop the server; asks first); add `undo` to go back |
+| `tiny-foremen city rebuild [path]` | plan one project's city again from the start: its work stays, its buildings and streets stand in other places, on the land and by the rules of today. It happens the next time the project is opened, in a minute or two (stop the server; asks first; keeps a copy). `city rebuild undo [path]` puts the old city back |
 | `tiny-foremen city money` | keep the savings of cities from before ([money.md](money.md); stop the server; asks first); add `undo` to forget them |
 | `tiny-foremen city people` | let the cities build homes, shops and schools as work earns them (stop the server; asks first); add `undo` to take them away |
 | `tiny-foremen restore <backup folder>` | put a backup of the saved towns back (stop the server; asks first) |

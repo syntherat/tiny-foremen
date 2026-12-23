@@ -1,14 +1,14 @@
 // A fictional workload, isolated from repositories, town files and persistence.
-import { modernWorld } from '../shared/worldShape.ts';
+import { newWorld } from '../shared/city/planWorld.ts';
 import { Terrain } from '../shared/terrain.ts';
-import { cityPlan, CITY_GROW } from '../shared/city/cityPlan.ts';
+import { cityPlan } from '../shared/city/cityPlan.ts';
 import { original117 } from '../shared/city/catalogue.ts';
 import { Placement, type Request } from '../shared/city/placement.ts';
 import { develop, start, type Building } from '../shared/city/development.ts';
 import type { DevelopmentLevel } from '../shared/city/designRules.ts';
 
 export function testCity(seed = 88) {
-  const mw = modernWorld(seed, CITY_GROW);
+  const mw = newWorld(seed);
   const terrain = new Terrain(mw.world, mw.width, mw.height);
   const plan = cityPlan(mw.world, terrain);
   const city = new Placement(plan, { dominant: 'traditional', complement: 'contemporary' }, original117);

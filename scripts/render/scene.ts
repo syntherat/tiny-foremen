@@ -44,6 +44,7 @@ export type Job = {
   turn?: number; // the whole picture: quarter turns (N, E, S, W views), or eighths with `eighth`
   eighth?: number; // eighth turns, for the 8 directions a person walks in
   roofs?: boolean | 'low' | 'steep'; // only where snow can lie (shared/city/roofs.ts); low: on the ground of it too, as in a garden; steep: a tree's crown
+  stadium?: string; // which of its seats and of its pitch can be seen (shared/city/stands.ts)
   panes?: boolean; // windows of the made models by their material: upright panes, light or dark, and clear glass (the new cities)
 };
 
@@ -56,4 +57,5 @@ export type Rendered = {
   base: [number, number, number, number];
   windows: number[][];
   roof?: string;
+  seen?: string; // of a stadium: each seat, then each spot of the pitch (packSeen)
 };

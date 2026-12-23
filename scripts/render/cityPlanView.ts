@@ -1,9 +1,9 @@
 // Draws a world's city plan from above (step 8.6B), for review: zones, buffers, open land,
 // reserved sites, roads, rail and plots. Loaded by scripts/render-city-plans.ts.
 
-import { cityPlan, CITY_GROW, OPEN, ROAD, ZONES, type CityPlan, type SiteKind } from '../../shared/city/cityPlan.ts';
+import { cityPlan, OPEN, ROAD, ZONES, type CityPlan, type SiteKind } from '../../shared/city/cityPlan.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
+import { newWorld } from '../../shared/city/planWorld.ts';
 import { Terrain } from '../../shared/terrain.ts';
 import { ZONE_COLOUR } from './cityPlanColours.ts';
 
@@ -17,7 +17,7 @@ const SITE_NAME: Record<SiteKind, string> = {
 
 function drawPlan(seed: number): { png: string; text: string; plan: Pick<CityPlan, 'flavour' | 'personality' | 'missing'> } {
   const t0 = performance.now();
-  const mw = modernWorld(seed, CITY_GROW);
+  const mw = newWorld(seed);
   const terrain = new Terrain(mw.world, mw.width, mw.height);
   const plan = cityPlan(mw.world, terrain);
   const ms = Math.round(performance.now() - t0);

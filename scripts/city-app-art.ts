@@ -37,6 +37,8 @@ for (const kit of ['roads', 'suburban', 'commercial', 'industrial', 'cars', 'shi
   for (const model of new Set(Object.keys(origins).map(k => k.slice(kit.length + 1).replace(/-[th]\d$/, '')))) if (fs.existsSync(`${root}assets/${KITS[kit].folder}/Models/GLB format/${model}.glb`)) add(kit, model);
 }
 
+const missing = [...wanted.values(), from + 'roofs.json'].filter(file => !fs.existsSync(file));
+if (missing.length) throw new Error(`Nothing copied, these are missing: ${missing.slice(0, 5).join(', ')}`); // the app may be showing the old ones
 for (const part of ['city', 'models']) fs.rmSync(out + part, { recursive: true, force: true }); // only ever made here
 let size = 0;
 for (const [to, file] of wanted) {

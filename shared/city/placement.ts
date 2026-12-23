@@ -1,4 +1,5 @@
 // In-memory site selection. Never mutate the saved plan or infer work from elapsed time.
+import { groundId, groundOn } from './stadiumGround.ts';
 import type { Rect } from '../town.ts';
 import { noise } from '../noise.ts';
 import { catalogue, type Design } from './catalogue.ts';
@@ -11,7 +12,7 @@ import { folderKinds, styleMatch, styleTarget, walks, type Architecture, type Fo
 
 export const SMALL_LOTS = ['parking-pocket', 'parking-lane'];
 export type Request ={ id: string; level: DevelopmentLevel } & ({ folder: Folder } | { kind: string });
-type Lot = CityPlot & { reservedFor?: string };
+type Lot = CityPlot & { reservedFor?: string; back?: number }; // back: cells from its street, with a stadium's car parks between
 export type Choice = {
   lot: Lot; design: Design; rect: Rect; door: number; extra: number[];
 };
@@ -42,6 +43,7 @@ export class Placement {
   // Road cells no new address may open onto: level crossings, road bridges and their ramps.
   noDoors = new Set<number>();
   infill = new Set<CityPlot>();
+  grounds = false; // it keeps land for a stadium with its car parks: no other place will do
   private held = new Map<number, string>();
   occupied = new Map<number, string>();
   sites = new Map<string, Choice>();
@@ -59,7 +61,10 @@ export class Placement {
     for (const s of plan.sites) {
       const spec = reserved[s.kind];
       if (!spec) continue;
-      for (const [front] of STEPS) this.lots.push({ front, rect: s.rect, reservedFor: spec[0], zone: spec[1], district: -1 });
+      const grounds = s.kind === 'stadium' ? STEPS.flatMap(([front]) => { const g = groundOn(s.rect, front); return g ? [{ front, rect: g.stadium.rect, back: g.back, reservedFor: spec[0], zone: spec[1], district: -1 }] : []; }) : [];
+      if (grounds.length) this.grounds = true;
+      this.lots.push(...grounds);
+      if (!grounds.length) for (const [front] of STEPS) this.lots.push({ front, rect: s.rect, reservedFor: spec[0], zone: spec[1], district: -1 });
     }
     const centre = plan.centres[0]!.cell;
     this.distance = walks(plan, centre.y * plan.cols + centre.x);
@@ -86,7 +91,8 @@ export class Placement {
     const out: Choice[] = [];
     for (const rect of footprints(lot, shape)) {
       if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > cols || rect.y + rect.h > rows) continue;
-      const edge = frontage(rect, lot.front);
+      if (lot.back && (rect.w !== lot.rect.w || rect.h !== lot.rect.h)) continue; // the stadium its ground is made for
+      const edge = frontage(rect, lot.front, lot.back);
       if (edge.x < 0 || edge.y < 0 || edge.x + edge.w > cols || edge.y + edge.h > rows) continue;
       const doors = cells(edge, cols).filter(i => road[i] && this.distance[i]! >= 0 && (existing || !this.noDoors.has(i)));
       if (!doors.length || (existing && !doors.includes(existing.door))) continue;
@@ -122,7 +128,8 @@ export class Placement {
         used.set(lot.zone, (used.get(lot.zone) ?? 0) + 1);
       }
     }
-    for (const [z, n] of used) if (n > land.get(z)! * BUILT_SHARE[z][1]) return false;
+    // A zone that is over its share already (a railway laid later took some of its land) stops only what would add to it.
+    for (const [z, n] of used) if (n > land.get(z)! * BUILT_SHARE[z][1] && (n > (this.used.get(z) ?? 0) || land.get(z)! < (this.land.get(z) ?? 0))) return false;
     for (const i of area) {
       if (lot.zone === 'industrial' && !old.includes(i)) {
         for (const site of this.sites.values()) {
@@ -292,6 +299,17 @@ export class Placement {
     this.sites.set(id, c);
   }
 
+  // The car parks round a stadium that has just been placed on its ground, all in one go.
+  parkingRound(id: string): string[] {
+    const { lot } = this.sites.get(id)!, { cols } = this.plan, kept = this.plan.sites.find(s => s.kind === 'stadium')?.rect, ground = lot.back && kept ? groundOn(kept, lot.front) : undefined;
+    return (ground?.parking ?? []).flatMap(({ design, rect, front }, n) => {
+      const doors = cells(frontage(rect, front), cols), door = doors.toSorted((a, b) => Math.abs(doors.indexOf(a) - doors.length / 2) - Math.abs(doors.indexOf(b) - doors.length / 2)).find(i => this.plan.road[i]);
+      if (door === undefined) return [];
+      this.restore(groundId(id, n + 1), { lot: { front, rect, zone: lot.zone, district: lot.district }, design: this.designs.find(d => d.id === design)!, rect, door, extra: [] });
+      return [groundId(id, n + 1)];
+    });
+  }
+
   // Give a building's land back, as it was in the plan.
   release(id: string) {
     const c = this.sites.get(id);
@@ -347,6 +365,7 @@ export class Placement {
       if (!options.length) continue;
       const borders = this.touching(lot);
       for (const d of options) {
+        if (d.kind === 'Stadium' && this.grounds && !lot.back) continue;
         if (parent && (d.primary !== parent.design.primary || d.kind !== parent.design.kind)) continue;
         const fit = zoneFit(d, lot.zone, borders);
         if (!fit || (lot.reservedFor && lot.reservedFor !== d.kind)) continue;

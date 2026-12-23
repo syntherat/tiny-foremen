@@ -15,8 +15,16 @@ export function fixture(name: string, folders: Record<string, [number, number]>,
     Array.from({ length: count }, (_, i) => (folder ? folder + '/' : '') + i + '.ts'));
   const edits = Object.fromEntries(Object.entries(folders).map(([folder, [, n]]) => [folder, n]));
   const total = Object.values(edits).reduce((a, b) => a + b, 0);
-  const town = buildModernTown('/fixtures/' + name, files);
+  const built = buildModernTown('/fixtures/' + name, files);
+  // Each stands for one kind of place (a full island, one with a bridge, a harbour in the way), found on the land as it
+  // was before the main island grew. `today` gives the same project a city as a new one gets it.
+  const town: TownMap = { ...built, world: { ...built.world, homeGrow: 1 } };
   return withAvenues(withHarbour(withLevels(town, { folders: edits, total, trips })));
+}
+
+export function today(town: TownMap): TownMap {
+  const { homeGrow: _, ...world } = town.world;
+  return { ...town, world };
 }
 
 export function rehearsal<T>(town: TownMap, run: (copy: TownMap, database: string) => T) {

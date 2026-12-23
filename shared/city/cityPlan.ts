@@ -23,11 +23,13 @@ import { flavourOf, type Flavour } from '../masterPlan.ts';
 import { islesOf, type Terrain, type World } from '../terrain.ts';
 import { drawnTrack } from './drawnTrack.ts';
 import { dist, Grid, HEAD, headingOf, ROAD, STEPS, type Dir, type RailState } from './planGrid.ts';
+import { groundSizes, opposite } from './stadiumGround.ts';
 
 export { CELL, ROAD } from './planGrid.ts';
 
+export const HOME_GROW = 1.1; // and the main island this much wider again, a fifth more land: room for the stadium and its car parks
 export const CITY_GROW = 1.6; // worlds 1.6 times wider than today's, about 2.5 times the land
-export const PLAN_RULES = 1; //   bump when these rules change; saved plans keep theirs
+export const PLAN_RULES = 3; //   bump when these rules change (2 and 4: once the railway is laid, railway/relay.ts); saved plans keep theirs
 
 export const ZONES = ['downtown', 'commercial', 'urbanResidential', 'residential', 'entertainment', 'education', 'civic', 'waterfront', 'industrial', 'village', 'farmland'] as const;
 export type Zone = typeof ZONES[number];
@@ -46,7 +48,7 @@ export const RULES = {
   airportFromDowntown: 15,
   runwayEndsFromHomes: 6,
   villageFromCity: 8,
-  hospitalFromIndustry: 6,
+  stadiumFromSea: 8, stadiumFromDowntown: 70, hospitalFromIndustry: 6,
   universityFromIndustry: 6,
 };
 
@@ -114,6 +116,7 @@ export type CityPlan = {
   // Only in a plan whose railway was laid again round its buildings (server/city/railway/relay.ts):
   laid?: { curve: Point[]; tracks: 1 | 2; line?: number }[]; // the finished tracks, each drawn once (line: the first one that runs on it); `lines` are the routes over them
   flyovers?: Flight[]; //                        streets over the railway, their cells joined to nothing else
+  home?: number; //      how much wider its main island is than the first cities' (planWorld.ts); none: as they were
 };
 
 // Ring edges in cells round a centre of size 1 (a centre of size s: s times these).
@@ -133,8 +136,10 @@ const STREETS: Record<Zone, { every: number; drop: number; plots: [number, numbe
   village: { every: 6, drop: 0.4, plots: [[1, 1], [2, 1], [2, 2]] },
   farmland: { every: 12, drop: 0.5, plots: [[2, 2], [3, 3]] },
 };
+// A stadium with its car parks: along the street in front, and back from it, big ones first.
+const GROUND_SIZES = groundSizes();
 const SITE_SIZE: Record<SiteKind, [number, number]> = {
-  harbour: [10, 4], airport: [22, 8], station: [10, 6], freightYard: [6, 2], stadium: [10, 8], // station: Central, a junction with a platform track per row
+  harbour: [10, 4], airport: [22, 8], station: [10, 6], freightYard: [6, 2], stadium: GROUND_SIZES[0]!, // station: Central, a junction with a platform track per row
   hospital: [5, 5], university: [9, 8], powerPlant: [6, 6], waterTreatment: [5, 5], recycling: [4, 4],
 };
 const LONGEST_BRIDGE = 11, SHORT_WATER = 5;
@@ -238,6 +243,7 @@ class Planner {
     const lines = this.railway(outside);
     this.clearBridges(bridges, lines);
     this.streets();
+    this.dropStubs();
     this.dropUnjoined(outside, ferried);
     this.joinStations();
     const plots: CityPlot[] = [];
@@ -258,7 +264,7 @@ class Planner {
     const { district, districts, joined } = this.makeDistricts();
     for (const p of plots) p.district = joined[g.at({ x: p.rect.x, y: p.rect.y })]!;
     return {
-      seed: this.seed, rules: PLAN_RULES, cols: g.cols, rows: g.rows, flavour: this.flavour, personality: this.personality, wind: this.wind,
+      seed: this.seed, ...(this.world.homeGrow ? { home: this.world.homeGrow } : {}), rules: PLAN_RULES, cols: g.cols, rows: g.rows, flavour: this.flavour, personality: this.personality, wind: this.wind,
       centres: this.centres, villages: this.villages, zone: this.zone, open: this.open, isle: g.isle, district, road: g.road, rail: g.rail,
       districts, sites: this.sites, plots, parks, bridges, ferried, outside, missing: this.missing, lines, railScale: this.rail,
     };
@@ -532,11 +538,19 @@ class Planner {
     }
     // The stadium, at the edge of downtown or in the entertainment district.
     {
-      const dDown = down();
-      this.place('stadium', (cells) => {
-        if (!cells.every((i) => this.free(i) && this.is(i, ['entertainment', 'commercial', 'urbanResidential', 'residential', 'civic', 'waterfront']))) return -Infinity;
-        return cells.filter((i) => this.is(i, ['entertainment'])).length * 2 - dDown[cells[0]!]! * 1.5;
-      });
+      const dDown = down(), sea = g.distanceTo((i) => g.sea[i] === 1);
+      // With its car parks all round, in one piece (docs/events.md), and a street round the whole: a smaller city has a smaller one.
+      const villages = new Set(this.villages.map((v) => g.at(v)));
+      const streetRound = (cells: number[], w: number) => this.roundOf({ x: cells[0]! % g.cols, y: Math.floor(cells[0]! / g.cols), w, h: cells.length / w })?.every((i) => this.free(i) && g.isle[i] === g.isle[cells[0]!]) && !cells.some((i) => villages.has(i));
+      // On the main island, if need be a smaller one; on another only if there is no room at all.
+      const spot = (onHome: boolean) => (cells: number[]) => {
+        if (onHome && !home(cells[0]!)) return -Infinity;
+        if (!cells.every((i) => this.free(i) && this.is(i, ['entertainment', 'commercial', 'urbanResidential', 'residential', 'civic', 'waterfront', 'education', 'village', 'farmland']))) return -Infinity;
+        if (cells.some((i) => sea[i]! < RULES.stadiumFromSea || dDown[i]! > RULES.stadiumFromDowntown)) return -Infinity; // in the city, never out on the coast
+        if (!streetRound(cells, cells.findIndex((i, k) => k > 0 && i !== cells[0]! + k))) return -Infinity;
+        return cells.filter((i) => this.is(i, ['entertainment'])).length * 2 - cells.filter((i) => this.is(i, ['farmland', 'village'])).length * 0.4 - dDown[cells[0]!]! * 1.5;
+      };
+      if (![true, false].some((onHome) => GROUND_SIZES.some((size) => this.place('stadium', spot(onHome), 1, size)))) this.missing.push('stadium');
     }
     // The hospital: central, away from industry.
     {
@@ -580,14 +594,25 @@ class Planner {
       }
     }
     if (!best || top === -Infinity) {
+      if (kind === 'stadium') return undefined; // the next size or island is tried
       if (kind === 'station' && w > 6 && h > 3) return this.place(kind, score, step, [w - 2, h - 1]); // a smaller junction
       this.missing.push(kind);
       return undefined;
     }
     return this.reserve({ kind, rect: best });
   }
+  // The cells right round a piece of land, if they are all on the map.
+  private roundOf(r: Rect): number[] | undefined {
+    const inner = new Set(this.g.cellsOf(r)), all = this.g.cellsOf({ x: r.x - 1, y: r.y - 1, w: r.w + 2, h: r.h + 2 });
+    return all?.filter((i) => !inner.has(i));
+  }
   private reserve(site: Site): Site {
     for (const i of this.g.cellsOf(site.rect)!) { this.open[i] = OPEN.reserved; this.g.blocked[i] = 1; } // no road through it
+    if (site.kind !== 'station') for (const i of this.g.cellsOf(site.rect)!) this.g.kept[i] = 1;
+    if (site.kind === 'stadium') for (const i of this.roundOf(site.rect) ?? []) { this.approach[i] = 1; this.g.ring.add(i); } // for the street round it
+    if (site.kind === 'stadium') for (const [x, y] of [[-2, -2], [site.rect.w, -2], [-2, site.rect.h], [site.rect.w, site.rect.h]] as const) // and outside its corners: a bend is drawn rounder than its cells
+      for (const i of this.g.cellsOf({ x: site.rect.x + x, y: site.rect.y + y, w: 2, h: 2 }) ?? []) this.g.ring.add(i);
+    if (site.kind === 'stadium') for (const i of opposite(site.rect).flatMap((r) => this.g.cellsOf(r) ?? [])) if (this.open[i] === OPEN.none) { this.open[i] = OPEN.park; this.g.blocked[i] = this.g.kept[i] = 1; } // trees
     this.sites.push(site);
     return site;
   }
@@ -708,7 +733,7 @@ class Planner {
       for (let x = r.x - 1; x <= r.x + r.w; x++) {
         const inside = x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
         const p = { x, y };
-        if (inside || !g.canBuild(p) || this.open[g.at(p)] === OPEN.reserved) continue;
+        if (inside || !g.canBuild(p) || this.open[g.at(p)] === OPEN.reserved || this.open[g.at(p)] === OPEN.park) continue; // park: the trees opposite a stadium's ways in
         const d = dist(p, main);
         if (d < least) [best, least] = [p, d];
       }
@@ -728,7 +753,7 @@ class Planner {
         const reach = (r: number) => {
           for (let d = r; d > 2; d--) {
             const p = { x: Math.round(c.cell.x + Math.cos(a) * d), y: Math.round(c.cell.y + Math.sin(a) * d) };
-            if (g.canBuild(p) && g.isle[g.at(p)] === c.isle && this.owner[g.at(p)] === this.centres.indexOf(c) && this.open[g.at(p)] !== OPEN.reserved) return p;
+            if (g.canBuild(p) && g.isle[g.at(p)] === c.isle && this.owner[g.at(p)] === this.centres.indexOf(c) && this.open[g.at(p)] !== OPEN.reserved && this.open[g.at(p)] !== OPEN.park) return p;
           }
           return undefined;
         };
@@ -738,6 +763,9 @@ class Planner {
       }
       ring.forEach((p, k) => { if (ring.length > 2) g.lay(g.route(p, [ring[(k + 1) % ring.length]!], SHORT_WATER, freight), ROAD.main); });
     }
+    // A street all round the stadium and its car parks.
+    const ground = this.sites.find((s) => s.kind === 'stadium');
+    if (ground) for (const i of this.roundOf(ground.rect)!) g.road[i] ||= ROAD.street;
     // Then every centre, village and site joined to the network, nearest first.
     const targets: Point[] = [...this.centres.slice(1).map((c) => c.cell), ...this.villages];
     for (const s of this.sites) {
@@ -958,7 +986,7 @@ class Planner {
         const out: Point[] = [];
         for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
           const q = { x: p.x + dx, y: p.y + dy };
-          if (dx * dx + dy * dy <= 9 && g.canBuild(q) && (!g.blocked[g.at(q)] || g.rail[g.at(q)])) out.push(q);
+          if (dx * dx + dy * dy <= 9 && g.canBuild(q) && !g.ring.has(g.at(q)) && (!g.blocked[g.at(q)] || g.rail[g.at(q)])) out.push(q);
         }
         return out.length ? out : [p];
       };
@@ -1004,7 +1032,7 @@ class Planner {
         const spot = (x: number, y: number): Point | undefined => {
           for (let r = 0; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
             const q = { x: Math.round(x) + dx, y: Math.round(y) + dy };
-            if (g.canBuild(q) && !g.blocked[g.at(q)] && g.isle[g.at(q)] === e.isle && clearAround(q, 4)) return q; // room to curve through
+            if (g.canBuild(q) && !g.blocked[g.at(q)] && !g.ring.has(g.at(q)) && g.isle[g.at(q)] === e.isle && clearAround(q, 4)) return q; // room to curve through
           }
           return undefined;
         };
@@ -1271,6 +1299,19 @@ class Planner {
         finish();
       }
     }
+  }
+
+  // Streets that ran up to the trees across from a stadium's car parks go, back to the last crossing.
+  private dropStubs(): void {
+    const g = this.g, ground = this.sites.find((s) => s.kind === 'stadium');
+    const beside = (i: number) => { const p = g.point(i); return STEPS.map(([, dx, dy]) => ({ x: p.x + dx, y: p.y + dy })).filter((q) => g.inside(q)).map((q) => g.at(q)); };
+    for (const from of ground ? opposite(ground.rect).flatMap((r) => g.cellsOf(r) ?? []).flatMap(beside) : [])
+      for (let i: number | undefined = from; i !== undefined && g.road[i] && g.road[i] !== ROAD.main;) {
+        const on: number[] = beside(i).filter((j) => g.road[j]);
+        if (on.length > 1) break;
+        g.road[i] = ROAD.none;
+        i = on[0];
+      }
   }
 
   // Roads that don't join up: a street network cut off (by hills, the railway or a green belt)

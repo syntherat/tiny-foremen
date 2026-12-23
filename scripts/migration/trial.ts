@@ -4,8 +4,8 @@ import { inTransaction, openStore } from '../../server/city/persistence/store.ts
 import { claimWorld, eventsOf, loadPlan, recordEvent, savePlan } from '../../server/city/persistence/worlds.ts';
 import { cellOf, planOf } from '../../shared/masterPlan.ts';
 import { terrainOf } from '../../shared/terrain.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
-import { cityPlan, CITY_GROW, OPEN, type CityPlan } from '../../shared/city/cityPlan.ts';
+import { newWorld } from '../../shared/city/planWorld.ts';
+import { cityPlan, OPEN, type CityPlan } from '../../shared/city/cityPlan.ts';
 import { original117 } from '../../shared/city/catalogue.ts';
 import { Placement } from '../../shared/city/placement.ts';
 import { develop, start } from '../../shared/city/development.ts';
@@ -19,7 +19,7 @@ import { rehearsal } from './fixtures.ts';
 import { builtBridges } from '../../server/city/rebuild/carry.ts';
 
 function place(town: TownMap) {
-  const world = modernWorld(town.world.seed, CITY_GROW);
+  const world = newWorld(town.world.seed, town.world.homeGrow);
   const plan = cityPlan(world.world, terrainOf(world), builtBridges(town));
   const old = planOf(town, terrainOf(town));
   const city = new Placement(plan, { dominant: 'traditional', complement: 'contemporary' }, original117);

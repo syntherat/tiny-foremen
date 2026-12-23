@@ -1,14 +1,14 @@
 // For a world whose plan has no plot for the hall: a civic parcel, found before ordinary plots are cut.
 import { BUILT_SHARE, OPEN, ZONES, type CityPlan, type CityPlot } from '../../../shared/city/cityPlan.ts';
 import { clearance } from '../../../shared/city/clearance.ts';
-import { Grid, STEPS } from '../../../shared/city/planGrid.ts';
+import { gridOf, STEPS } from '../../../shared/city/planGrid.ts';
 import { walks } from '../../../shared/city/selection.ts';
 import { cells, frontage } from '../../../shared/city/siteFit.ts';
 import type { Terrain } from '../../../shared/terrain.ts';
 
 // track: cells under the drawn railway, when the hall must also stay clear of it.
 export function hallParcel(p: CityPlan, terrain: Terrain, track = new Set<number>()) {
-  const grid = new Grid(terrain, terrain.world);
+  const grid = gridOf(terrain);
   const c = p.centres[0]!.cell, distance = walks(p, grid.at(c));
   let best = Infinity, result: { lot: CityPlot; court: number[] } | undefined;
   const depth = Math.ceil(3 / BUILT_SHARE.civic[1]);

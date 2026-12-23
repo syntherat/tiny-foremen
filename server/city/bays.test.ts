@@ -60,10 +60,10 @@ for (const [name, town] of [['a mid-sized', developed()], ['a full', crowded()],
     assert.ok(row && row.sides.includes(b.side), 'inside a straight stretch');
     assert.ok(bays!.every(o => !row.cells.includes(o.cell) || o.side === b.side), 'one side of a street only');
     assert.ok(b.for.length <= SPACES[b.use]);
-    for (const id of b.for) { // near enough to walk
+    for (const id of b.for) { // near enough to walk, but a loading bay stands along its first building's own side, wherever the door is
       const far = new Map([[doors.get(id)!, 0]]);
       for (const [i, n] of far) if (n < 5) for (const j of plain.ways.get(i) ?? []) if (!far.has(j)) far.set(j, n + 1);
-      assert.ok(b.use === 'loading' && b.for.length === 1 || far.has(b.cell), id);
+      assert.ok(b.use === 'loading' && b.for[0] === id || far.has(b.cell), id);
     }
   }
   for (const s of scenery.streets) for (const p of s.props) if (p.id.startsWith('roads-light')) assert.ok(!bays!.some(b => b.cell === s.cy * view.cols + s.cx && ({ N: s.cy + 0.5 - p.y / 3, S: p.y / 3 - s.cy - 0.5, W: s.cx + 0.5 - p.x / 3, E: p.x / 3 - s.cx - 0.5 })[b.side] > 0), 'no lamp in a bay');

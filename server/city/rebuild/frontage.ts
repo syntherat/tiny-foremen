@@ -1,5 +1,5 @@
 import { OPEN, ZONES, type CityPlot } from '../../../shared/city/cityPlan.ts';
-import { Grid, STEPS } from '../../../shared/city/planGrid.ts';
+import { gridOf, STEPS } from '../../../shared/city/planGrid.ts';
 import type { Placement } from '../../../shared/city/placement.ts';
 import { cells } from '../../../shared/city/siteFit.ts';
 import type { Terrain } from '../../../shared/terrain.ts';
@@ -7,7 +7,7 @@ import type { Terrain } from '../../../shared/terrain.ts';
 // Only offer unused, flat street frontage. Existing plots keep their boundaries.
 // Candidate rectangles can overlap. Placement holds the winning plot exclusively.
 export function frontageLots(city: Placement, terrain: Terrain, parking: boolean | 'retail' = false) {
-  const p = city.plan, g = new Grid(terrain, terrain.world);
+  const p = city.plan, g = gridOf(terrain);
   const taken = new Set(p.plots.flatMap(l => cells(l.rect,p.cols)));
   const lots: CityPlot[] = [];
   const models = city.designs.filter(d => parking === 'retail' ? d.kind === 'Shopping mall' : d.family === 'Parking');

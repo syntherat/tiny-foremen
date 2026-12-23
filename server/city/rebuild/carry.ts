@@ -279,6 +279,9 @@ export function upgrade(town: TownMap, world: Draft['world'], plan: CityPlan, ci
   };
   const doors = [...city.sites.values()].map(s => s.door);
   for (const door of doors) street(door);
+  // And to the ferry of every island somebody is on, at both ends: a boat nobody can walk to takes nobody.
+  const lived = new Set(doors.map(d => plan.isle[d]!));
+  for (const l of result.links) if (lived.has(plan.isle[l.to]!)) { street(l.from); street(l.to); }
   for (const b of bridges) { street(index(b.to)); street(index(b.from)); }
   if (plan.outside[0]) street(index(plan.outside[0]));
   if (landing) {

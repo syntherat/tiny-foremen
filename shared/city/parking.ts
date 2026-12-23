@@ -127,6 +127,25 @@ export function rows(w: number, d: number, more = false): Stall[] {
       p => near ? p.go(0.45).over({ x: 0, y: a ? a + 1.6 : Math.min(edge - 0.9, 1.9) }) : p.until('y', a + (way === S ? -TIGHT : TIGHT)).turn(TIGHT, (way === S) === (right > 0) ? 1 : -1).until('x', right * TIGHT).turn(TIGHT, right > 0 ? -1 : 1));
   });
 }
+// The big ones' sizes.
+export const LOTS: Record<string, [w: number, d: number]> = { lot0: [3, 2], lot1: [5, 3], lot2: [7, 4] };
+// The parking of a stadium (docs/events.md): pieces that lie against it and each other and share one surface. A wing along
+// each side of it, with a walk between, and at its front a piece on each side of the main walk. w, d: the piece, in cells;
+// lot: the part of it that is parking; at: that part's middle, from the piece's; join: the end (-1 left, 1 right, as seen
+// from inside with the street in front) where the next piece begins.
+export type Fans = { w: number; d: number; lot: [w: number, d: number]; at: Point; join: 1 | -1; wing: boolean };
+const wing = (w: number, d: number, join: 1 | -1): Fans => ({ w, d, lot: [w, d - 1], at: { x: 0, y: 0.5 }, join, wing: true });
+const half = (lot: number, join: 1 | -1, walk = 1): Fans => ({ w: lot + walk, d: 3, lot: [lot, 3], at: { x: join * walk / 2, y: 0 }, join, wing: false }); // walk: its share of the main one
+export const FANS: Record<string, Fans> = { wingl0: wing(12, 5, -1), wingl1: wing(11, 5, -1), wingl2: wing(7, 5, -1), wingr0: wing(12, 5, 1), wingr1: wing(11, 5, 1), wingr2: wing(7, 5, 1),
+  sidel0: wing(9, 4, -1), sidel1: wing(8, 3, -1), sider0: wing(9, 4, 1), sider1: wing(8, 3, 1), frontl0: half(4, 1), frontl1: half(3, 1), frontr0: half(4, -1), frontr1: half(3, -1), frontr2: half(3, -1, 0) };
+// Every fifth space of the rows in the middle is a bed with a tree.
+export const planted = ({ lot: [w, d] }: Fans): number[] => { if (d < 3) return []; const { front } = rowsOf(w, d, true); return front.filter(x => x > 0).filter((_, i, all) => i % 5 === 2 && all.length > 4).flatMap(x => [-x, x]); };
+function fanStalls(f: Fans): Stall[] {
+  const { x: dx, y } = { x: f.at.x * CELL, y: f.at.y * CELL }, beds = planted(f), here = (p: Point) => ({ x: p.x + dx, y: p.y + y });
+  const inner = (j: Join): Join => ({ at: { x: j.at.x - dx, y: j.at.y - y }, way: j.way });
+  const move = (p: Pen): Pen => { const legs = p.done().map(l => ({ ...l, line: l.line.map(here) })); p.done = () => legs; return p; };
+  return rows(...f.lot, true).filter(s => !(Math.abs(s.z) < 1 && beds.includes(s.x))).map(s => ({ ...s, x: s.x + dx, z: s.z + y, drive: s.drive + dx, in: j => move(s.in(inner(j))), out: j => move(s.out(inner(j))) }));
+}
 export const STALLS: Record<string, { d: number; stalls: Stall[] }> = {
   'parking-pocket': { d: 1, stalls: [beside(-0.63, -0.2), beside(0.63, -0.2)] },
   'parking-side': { d: 1, stalls: [beside(1.86, 0)] },
@@ -137,7 +156,8 @@ export const STALLS: Record<string, { d: number; stalls: Stall[] }> = {
   'parking-rear': { d: 2, stalls: [0.675, -0.585].map(x => court(3, 2, { x, z: -1.59, way: S },
     p => p.until('y', ROUND - 0.05).turn(ROUND, -1).until('x', x - ROUND).gear(true).turn(ROUND, -1),
     p => x > 0 ? p.go(0.25).over({ x: 2, y: 1.1 }) : p.until('y', -ROUND - 0.05).turn(ROUND, -1).until('x', 2 - ROUND).turn(ROUND, 1))) },
-  lot0: { d: 2, stalls: rows(3, 2) }, lot1: { d: 3, stalls: rows(5, 3, true) }, lot2: { d: 4, stalls: rows(7, 4, true) },
+  ...Object.fromEntries(Object.entries(LOTS).map(([id, [w, d]]) => [id, { d, stalls: rows(w, d, true) }])),
+  ...Object.fromEntries(Object.entries(FANS).map(([id, f]) => [id, { d: f.d, stalls: fanStalls(f) }])),
 };
 
 // On a dirt road nobody painted any lines: the same spaces, but everybody stands a bit askew, the same way every time.
@@ -157,9 +177,9 @@ function askew(s: Stall, n: number, most: number): Stall {
 }
 // The car parks as they are on a dirt road (scripts/render/parkingDirt.ts draws them). The office side bay and the
 // workshop court are modern buildings, which never stand on one.
-export const DIRT: Record<string, { d: number; stalls: Stall[] }> = Object.fromEntries(['parking-pocket', 'parking-lane', 'parking-solar', 'lot0', 'lot1', 'lot2'].map(id => {
+export const DIRT: Record<string, { d: number; stalls: Stall[] }> = Object.fromEntries(['parking-pocket', 'parking-lane', 'parking-solar', ...Object.keys(LOTS)].map(id => {
   const { d, stalls } = STALLS[id]!;
-  return [id, { d, stalls: stalls.map((s, n) => askew(s, n, /^lot/.test(id) ? d > 2 ? 0.17 : 0.2 : 0.3)) }];
+  return [id, { d, stalls: stalls.map((s, n) => askew(s, n, id in LOTS ? d > 2 ? 0.17 : 0.2 : 0.3)) }];
 }));
 for (const [id, look] of Object.entries(DIRT)) STALLS['dirt-' + id] = look;
 

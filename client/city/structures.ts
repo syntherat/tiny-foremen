@@ -7,7 +7,7 @@ import type { Rect } from '../../shared/town.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { slicesOf } from '../../shared/city/slices.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
-import type { Pictures } from './pictures.ts';
+import type { Picture, Pictures } from './pictures.ts';
 import { lampGlow, type Windows } from './night.ts';
 import { HALF } from '../../shared/city/roofs.ts';
 import type { Snow } from './snow.ts';
@@ -276,12 +276,32 @@ export class Structures {
   }
   // Where a spot of its model is, a chimney's top say, in road cells from the middle of its plot: across, up, and to its
   // front. In pixels, and in tiles of this side. Not while it goes up.
+  // Asked for many times a frame for the same one (a stadium's lamps and players): it remembers where that is.
+  private lately = 0;
+  private one(id: string): Shown | undefined {
+    if (this.shown[this.lately]?.id !== id) this.lately = Math.max(0, this.shown.findIndex(s => s.id === id));
+    const s = this.shown[this.lately];
+    return s?.id === id ? s : undefined;
+  }
   topOf(id: string, [x, up, z]: readonly [number, number, number]): { x: number; y: number; tile: { x: number; y: number }; up: number; size: number; alpha: number; depth: number } | undefined {
-    const s = this.shown.find(s => s.id === id);
+    const s = this.one(id);
     if (!s || s.share < 1) return undefined;
     for (let n = Number(s.picture.slice(s.picture.lastIndexOf('-') + 1)); n > 0; n--) [x, z] = [z, -x]; // as scripts/render/page.ts turns the model
     const size = SHARP / s.sharp, by = iso(x * CELL * size, z * CELL * size), tile = tileAt(s.at.x + by.x, s.at.y + by.y), high = up * CELL * TILE_W * Math.sqrt(3 / 8) * size;
     return { x: s.at.x + by.x, y: s.at.y + by.y - high, tile, up: high, size, alpha: s.alpha * s.there, depth: s.far.depth };
+  }
+  // A stadium's picture as it stands here, for whoever draws in it (audience.ts).
+  pictureOf(id: string): { name: string; left: number; top: number; sharp: number; slices: Shown['slices']; info: Picture; alpha: number } | undefined {
+    const s = this.one(id), info = s && this.pictures.art.manifest[s.picture];
+    return s && info && s.share >= 1 ? { name: s.picture, left: s.box.left, top: s.box.top, sharp: s.sharp, slices: s.slices, info, alpha: s.alpha * s.there } : undefined;
+  }
+  // In front of all of a picture that is within `half` pixels of x: a light that lies over several slices of it.
+  before(id: string, x: number, half: number): number {
+    const s = this.one(id);
+    if (!s) return 0;
+    let most = s.far.depth;
+    for (const q of s.slices) if (q.depth > most && s.box.left + q.to / s.sharp > x - half && s.box.left + q.from / s.sharp < x + half) most = q.depth;
+    return most;
   }
   boxOf(id: string): View | undefined { return this.shown.find(s => s.id === id)?.box; }
 

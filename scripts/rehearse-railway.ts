@@ -10,10 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { CITY_GROW, type CityPlan } from '../shared/city/cityPlan.ts';
+import { type CityPlan } from '../shared/city/cityPlan.ts';
 import { terrainOf } from '../shared/terrain.ts';
 import type { TownMap } from '../shared/town.ts';
-import { modernWorld } from '../shared/worldShape.ts';
+import { planWorld } from '../shared/city/planWorld.ts';
 import { folderOf } from '../shared/work.ts';
 import { follow } from '../server/city/grow.ts';
 import { faultsOf } from '../server/city/railway/faults.ts';
@@ -53,7 +53,7 @@ const moved = readCopy(dir);
 for (const [i, { name, project, town, plan, city }] of moved.entries()) {
   const was = first[i]!;
   for (const part of ['sites', 'addresses', 'work', 'districts', 'bridges', 'harbour', 'styles'] as const) assert.deepEqual(city[part], was.city[part], name + ': same ' + part);
-  const told = (p: CityPlan, c: Copied['city']) => { const f = faultsOf(viewOf(p, c, town, true), p.plots, terrainOf(modernWorld(p.seed, CITY_GROW))); return `${f.places.length} crossings, ${f.slanted.length} slanted, ${f.close.length} by a station, ${f.under.length} buildings with track under them, ${f.missed.length} stations without straight track`; };
+  const told = (p: CityPlan, c: Copied['city']) => { const f = faultsOf(viewOf(p, c, town, true), p.plots, terrainOf(planWorld(p))); return `${f.places.length} crossings, ${f.slanted.length} slanted, ${f.close.length} by a station, ${f.under.length} buildings with track under them, ${f.missed.length} stations without straight track`; };
   console.log(`\n${name}, ${city.sites.length} buildings\n  now: ${told(was.plan, was.city)}\n  new: ${told(plan, city)}`);
   if (!fs.existsSync(project)) { console.log('  its project folder is gone: not grown'); continue; }
   const files = scanProject(project).files, folders = (list: string[]) => new Set(list.map(folderOf)), edits = town.work?.folders ?? {};

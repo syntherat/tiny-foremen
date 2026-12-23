@@ -4,18 +4,18 @@
 import * as THREE from 'three';
 import { ball, block, body, face, FORE, hair, hairline, hangs, HEAD, paint, put, ring, rod, TORSO, tube, UPPER, wrap, type Joints, type Person, type Ring } from './castModels.ts';
 import type { Pose } from './castMoves.ts';
-import type { CrewId, Folk as FolkId, PorterId } from '../../shared/city/folk.ts';
+import { AWAY_FANS, HOME_FANS, type CrewId, type Folk as FolkId, type PlayerId, type PorterId } from '../../shared/city/folk.ts';
 
 type Hair = 'short' | 'crop' | 'side' | 'long' | 'bun' | 'tail' | 'bob' | 'curls' | 'puffs' | 'bald' | 'scarf' | 'turban' | 'cap' | 'beanie' | 'sunhat' | 'helmet';
 type Clothes = 'tee' | 'shirt' | 'jumper' | 'jacket' | 'coat' | 'suit' | 'dress' | 'skirt' | 'tunic' | 'vest';
 type Thing = 'bag' | 'rucksack' | 'briefcase' | 'shopping' | 'stick' | 'phone' | 'hammer' | 'shovel' | 'plank';
 export type Folk = {
-  who: FolkId | CrewId | PorterId;
+  who: FolkId | CrewId | PorterId | PlayerId;
   skin: number; hair: number; head: Hair; hat?: number;
   wears: Clothes; top: number; over?: number; //      over: the jacket, the skirt or the vest
   legs: number; bare?: boolean; shorts?: boolean; shoes: number;
   size?: number; broad?: number; child?: boolean; old?: boolean; beard?: boolean; glasses?: boolean;
-  has?: Thing; colour?: number;
+  has?: Thing; colour?: number; scarf?: number;
 };
 
 const PALE = 0xf3cdb0, FAIR = 0xe9b68e, TAN = 0xd09a6c, OLIVE = 0xc48a5e, BROWN = 0x9a6343, DEEP = 0x6f4530, DARK = 0x543324;
@@ -57,6 +57,19 @@ export const CREW: Folk[] = [
 export const PORTERS: Folk[] = [
   { who: 'apron', skin: TAN, hair: UMBER, head: 'cap', hat: 0x3f6f64, wears: 'vest', top: 0xefe6d4, over: 0x3f6f64, legs: 0x4a5468, shoes: 0x5c4030, broad: 1.05 },
   { who: 'overalls', skin: DEEP, hair: BLACK, head: 'cap', hat: 0xb5533f, wears: 'vest', top: 0xd9dfe4, over: 0x44617f, legs: 0x44617f, shoes: 0x4a3628, broad: 1.08 },
+];
+
+// At a stadium: townspeople in the colours of their side, with a scarf and empty hands; and the players.
+const RED = 0xc8463c, BLUE = 0x3f6fb0, CREAM = 0xf2ecdc;
+const fan = (id: FolkId, i: number, side: number): Folk => {
+  const { has: _, over: __, ...f } = FOLK.find(q => q.who === id)!, top = i % 3 === 2 ? CREAM : side, dress = f.wears === 'dress';
+  return { ...f, wears: dress ? 'dress' : i % 2 ? 'jumper' : 'tee', top, over: dress ? top : f.shorts ? 0x55607a : top, scarf: top === CREAM ? side : CREAM, ...(f.hat && i % 3 !== 1 ? { hat: side } : {}) };
+};
+export const FANS: Folk[] = [...HOME_FANS.map((id, i) => fan(id, i, RED)), ...AWAY_FANS.map((id, i) => fan(id, i, BLUE))];
+const kit = (who: PlayerId, skin: number, hair: number, head: Hair, top: number, shorts: number): Folk => ({ who, skin, hair, head, wears: 'tee', top, over: shorts, shorts: true, legs: skin, bare: true, shoes: 0x2b2630 });
+export const PLAYERS: Folk[] = [
+  kit('home', BROWN, BLACK, 'crop', RED, CREAM), kit('home2', FAIR, SAND, 'short', RED, CREAM), kit('away', DEEP, BLACK, 'curls', BLUE, 0x2e3f63), kit('away2', TAN, UMBER, 'tail', BLUE, 0x2e3f63),
+  kit('keeper', OLIVE, BLACK, 'side', 0xe0c24a, 0x3d3f4a), kit('referee', PALE, CHESTNUT, 'crop', 0x2f3038, 0x2f3038),
 ];
 
 const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
@@ -139,6 +152,10 @@ function clothesOf(j: Joints, f: Folk): void {
       if (f.head === 'helmet') { const bright = 0xf4f0c4; on(wrap(TORSO, { from: 0.075, to: 0.1, color: bright, grow: 0.0145 })); for (const s of [1, -1]) on(wrap(TORSO, { from: 0.1, to: 0.285, a0: s * 0.62, a1: s * 0.9, color: bright, grow: 0.0145 })); on(wrap(TORSO, { from: -0.012, to: 0.016, color: 0x5a3a24, grow: 0.015 })); }
       else collar(f.top);
   }
+  if (f.scarf !== undefined) {
+    j.torso.add(tube([[0, 0.276, 0.083], [0.082, 0.296, 0.045], [0.098, 0.305, -0.03], [0, 0.295, -0.082], [-0.098, 0.305, -0.03], [-0.082, 0.296, 0.045]], 0.026, f.scarf, true));
+    for (const [k, s] of [[0, 1], [1, -1]] as const) j.torso.add(tube([[s * 0.03, 0.27, 0.09], [s * 0.045, 0.2, 0.1], [s * 0.05, 0.14 - k * 0.03, 0.1]], 0.02, f.scarf));
+  }
   if (f.shorts) on(wrap(TORSO, { from: -0.03, to: 0.02, color: f.over ?? f.legs, grow: 0.006 }));
 }
 
@@ -179,6 +196,20 @@ export function stroll(f: Folk, t: number): Pose {
 export function linger(f: Folk, t: number): Pose {
   const s = sin(t * PI * 2), walking = stroll(f, 0);
   return { ...walking, legL: [0], legR: [0], shinL: 0, shinR: 0, up: -0.003 - 0.003 * s, armL: [f.has === 'shopping' ? 0 : 0.06, 0.12], head: [(walking.head?.[0] ?? 0) + 0.02 * s, 0.25 * s, 0], torso: [f.old ? 0.17 : 0.01 * s, 0, 0.012 * s], ...(f.has === 'stick' ? { armR: [0.3, 0.12] as [number, number] } : {}) };
+}
+
+// ---------- at a stadium ----------
+
+const SEATED: Pose = { legL: [1.45, 0.1], legR: [1.45, 0.1], shinL: 1.35, shinR: 1.35, up: -0.19 };
+export const FAN_MOVES: Record<'sit' | 'clap' | 'cheer' | 'dance', (t: number) => Pose> = {
+  sit: t => { const s = t < 0.5 ? 1 : -1; return { ...SEATED, armL: [0.55, 0.05], foreL: [0.6, -0.25], armR: [0.55, 0.05], foreR: [0.6, -0.25], head: [0.04, 0.22 * s, 0], torso: [0.05, 0, 0.02 * s] }; },
+  clap: t => { const k = 0.5 - 0.5 * cos(t * PI * 2); return { ...SEATED, armL: [1.05, 0.12 + 0.2 * k], foreL: [0.95, -0.75 + 0.5 * k], armR: [1.05, 0.12 + 0.2 * k], foreR: [0.95, -0.75 + 0.5 * k], torso: [-0.03, 0, 0], head: [-0.05, 0, 0] }; },
+  cheer: t => { const s = sin(t * PI * 2); return { armL: [2.75, 0.35 + 0.25 * s], foreL: [0.25, 0.1], armR: [2.75, 0.35 - 0.25 * s], foreR: [0.25, 0.1], legL: [0.06, 0.1], legR: [-0.04, 0.1], torso: [-0.06, 0, 0.07 * s], head: [-0.18, 0, 0.05 * s], up: 0.02 * abs(s) }; },
+  dance: t => { const s = sin(t * PI * 2), c = cos(t * PI * 2); return { armL: [1.5 + 1.1 * s, 0.35], foreL: [0.9], armR: [1.5 - 1.1 * s, 0.35], foreR: [0.9], legL: [0.25 * max(0, s), 0.12], legR: [0.25 * max(0, -s), 0.12], shinL: 0.5 * max(0, s), shinR: 0.5 * max(0, -s), torso: [0.03, 0.3 * s, 0.12 * c], head: [0, -0.2 * s, -0.1 * c], up: -0.03 * abs(c) }; },
+};
+export function sprint(t: number): Pose {
+  const s = sin(t * PI * 2), c = cos(t * PI * 2);
+  return { legL: [s * 0.85], legR: [-s * 0.85], shinL: 0.25 + 1.1 * max(0, c), shinR: 0.25 + 1.1 * max(0, -c), up: -0.03 + 0.03 * abs(c), armL: [-s * 0.8, 0.1], foreL: [1.3], armR: [s * 0.8, 0.1], foreR: [1.3], torso: [0.17, 0.12 * s, 0], head: [-0.1, 0, 0] };
 }
 
 // ---------- the crew at work ----------

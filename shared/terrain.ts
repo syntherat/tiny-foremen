@@ -32,7 +32,8 @@ export type Isle = { seed: number; cx: number; cy: number; radius: number };
 // open sea, so the land that was there stays as it was.
 // `modern`: a modern world (shared/worldShape.ts), big from the start, with gentler land:
 // fewer hills, so there's room for towns and farms.
-export type World = Isle & { isles?: Isle[]; modern?: boolean };
+// `homeGrow`: how much wider than usual the main island was made (its radius already is).
+export type World = Isle & { isles?: Isle[]; modern?: boolean; homeGrow?: number };
 
 export function islesOf(world: World): Isle[] {
   return [world, ...(world.isles ?? [])];

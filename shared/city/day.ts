@@ -1,10 +1,11 @@
 // A day in the city (docs/traffic.md): how busy the streets are at this hour, where people want to be, and
 // what drives. Only numbers: traffic.ts and parkers.ts do the driving.
 import type { Zone } from './cityPlan.ts';
+import type { Draw } from './crowds.ts';
 import type { Life } from './folk.ts';
 import type { Sky } from './sky.ts';
 
-export type When = { hour: number; weekend: boolean; idle?: boolean; air?: Air }; // hour: 0 to 24, with parts; idle: no agent is working; air: without it, the weather is fair
+export type When = { hour: number; weekend: boolean; idle?: boolean; air?: Air; draws?: Draw[] }; // hour: 0 to 24, with parts; idle: no agent is working; air: without it, the weather is fair; draws: matches and concerts people go to now
 // What the weather is to people. fall: how hard it rains or snows; hot and cold: 0 to 1.
 export type Air = { fall: number; snow: boolean; storm: boolean; hot: number; cold: number };
 const part = (n: number) => Math.min(1, Math.max(0, n));

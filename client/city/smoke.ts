@@ -15,7 +15,7 @@ const FEW = matchMedia('(prefers-reduced-motion: reduce)');
 
 type Puff = { image?: Phaser.GameObjects.Image; age: number; way: number; thick: number }; // way: its own drift, -1 to 1
 type Chimney = { site: string; seed: number; stack: Stack; top: [number, number, number]; puffs: Puff[]; next: number; seen: boolean };
-export type Puffed = { at: { x: number; y: number }; up: number; dx: number; dy: number; size: number; alpha: number; colour: number }; // for the live turn: dx, dy: from the chimney's top, in pixels
+export type Puffed = { at: { x: number; y: number }; up: number; dx: number; dy: number; size: number; alpha: number; colour: number; faces?: { x: number; y: number } }; // for the live turn: faces: a lamp, seen only from where it points; dx, dy: from the chimney's top, in pixels
 
 export class Smoke {
   private readonly scene: Phaser.Scene;

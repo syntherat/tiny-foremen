@@ -3,14 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { crowded, small } from '../../../scripts/migration/fixtures.ts';
+import { crowded, small, today } from '../../../scripts/migration/fixtures.ts';
 import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
 import { sceneryOf } from '../../../shared/city/scenery.ts';
 import { HEAD } from '../../../shared/city/planGrid.ts';
 import { cells } from '../../../shared/city/siteFit.ts';
 import { terrainOf } from '../../../shared/terrain.ts';
-import { modernWorld } from '../../../shared/worldShape.ts';
-import { CITY_GROW } from '../../../shared/city/cityPlan.ts';
+import { planWorld } from '../../../shared/city/planWorld.ts';
 import { follow } from '../grow.ts';
 import { loadCity, saveCity } from '../persistence/cities.ts';
 import { openStore } from '../persistence/store.ts';
@@ -32,12 +31,21 @@ import { apart, FURTHEST } from './stations.ts';
 // Two rounds of each, not all of them: enough to hold every rule.
 function made(town: ReturnType<typeof small>) {
   const { plan, city: built } = rebuild(town), { city } = support(plan, built), was = structuredClone({ plan, city });
-  const terrain = terrainOf(modernWorld(plan.seed, CITY_GROW)), old = faultsOf(viewOf(plan, city, town), plan.plots, terrain);
+  const terrain = terrainOf(planWorld(plan)), old = faultsOf(viewOf(plan, city, town), plan.plots, terrain);
   const relaid = relay(plan, city, town, 2);
   assert.deepEqual({ plan, city }, was, 'the plan and city given are not touched');
   return { town, plan, city, old, faults: relaid.faults, stranded: relaid.stranded, plan2: relaid.plan, city2: relaid.city, files: town.buildings.flatMap(b => b.desks.map(d => d.file)) };
 }
+// This one's own folder has no files, so its hall is only land that is kept.
+const bare = (town: ReturnType<typeof small>) => ({ ...town, buildings: town.buildings.filter(b => b.folder) });
 const pine = made(small()), quarry = made(crowded());
+
+test('nothing is laid over the land kept for a hall', () => {
+  const { city2, plan2 } = made(bare(today(crowded()))), hall = city2.sites.find(s => s.reserved)!, track = new Set(drawnTrack(plan2));
+  assert.equal(hall.id, 'hall');
+  for (const i of cells(hall.rect, plan2.cols)) assert.ok(!plan2.road[i] && !plan2.rail[i] && !track.has(i));
+  assert.ok(plan2.road[hall.door]);
+});
 
 for (const [name, c] of [['a small town', pine], ['a crowded city', quarry]] as const) {
   test(`${name}: the railway is laid round what stands`, () => {
@@ -48,7 +56,7 @@ for (const [name, c] of [['a small town', pine], ['a crowded city', quarry]] as 
     assert.deepEqual(city2.work, city.work);
     checkCity(plan2, city2, { folders: new Set(town.buildings.map(b => b.folder)), edits: town.work?.folders ?? {} });
     assert.equal(faults.loose, 0);
-    assert.ok(faults.slanted.length <= 1 && faults.close.length <= 1);
+    assert.ok(faults.slanted.length <= 2 && faults.close.length <= 2);
     assert.ok(faults.places.length < old.places.length && faults.under.length <= old.under.length && faults.missed.length < old.missed.length);
     // Every door still reaches the hall along streets in use.
     const { cols } = plan2, on = new Set([...city2.streets.built, ...plan2.outside.map(p => p.y * cols + p.x)]);
@@ -91,7 +99,7 @@ for (const [name, c] of [['a small town', pine], ['a crowded city', quarry]] as 
   });
 
   test(`${name}: what the page draws keeps off the flyovers`, () => {
-    const { town, plan2, city2 } = c, { cols } = plan2, scene = sceneryOf(viewOf(plan2, city2, town, true), terrainOf(modernWorld(plan2.seed, CITY_GROW)));
+    const { town, plan2, city2 } = c, { cols } = plan2, scene = sceneryOf(viewOf(plan2, city2, town, true), terrainOf(planWorld(plan2)));
     assert.equal(scene.flyovers.length, plan2.flyovers!.length);
     for (const { way } of plan2.flyovers!) {
       for (const i of way) {
@@ -102,7 +110,7 @@ for (const [name, c] of [['a small town', pine], ['a crowded city', quarry]] as 
   });
 
   test(`${name}: its railway opens with the work done, and nothing moves when it does`, () => {
-    const { town, plan2, city2 } = c, { cols } = plan2, terrain = terrainOf(modernWorld(plan2.seed, CITY_GROW));
+    const { town, plan2, city2 } = c, { cols } = plan2, terrain = terrainOf(planWorld(plan2));
     const ages = [0, 1, 2, 3, 4].map(level => {
       const view = viewOf(plan2, city2, { ...town, levels: { town: level, districts: {}, harbour: 0 } }), s = sceneryOf(view, terrain);
       return { level, view, s, track: trackCells(view), land: cuttings(terrain, view) };

@@ -5,7 +5,7 @@
 // Used for the test cities only, until its layouts are approved for real ones. It works things out
 // and saves nothing; the same city always gives the same railway.
 import { withStreets } from '../spread.ts';
-import { CITY_GROW, OPEN, type CityPlan, type CityPlot } from '../../../shared/city/cityPlan.ts';
+import { OPEN, type CityPlan, type CityPlot } from '../../../shared/city/cityPlan.ts';
 import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
 import { CELL, dist, neighbours, ROAD, STEPS } from '../../../shared/city/planGrid.ts';
 import { sceneryOf } from '../../../shared/city/scenery.ts';
@@ -13,7 +13,7 @@ import { cells, frontage } from '../../../shared/city/siteFit.ts';
 import type { CityView } from '../../../shared/city/view.ts';
 import { terrainOf, type Terrain } from '../../../shared/terrain.ts';
 import type { Point, Rect, TownMap } from '../../../shared/town.ts';
-import { modernWorld } from '../../../shared/worldShape.ts';
+import { planWorld } from '../../../shared/city/planWorld.ts';
 import { levelCrossingsOf, noDoorsOf, placementOf, resultOf } from '../grow.ts';
 import { upgrade } from '../rebuild/carry.ts';
 import type { City } from '../rebuild/rebuild.ts';
@@ -25,7 +25,7 @@ import { placeStations, type Stations } from './stations.ts';
 import { layStreets, type Streets } from './streets.ts';
 import { layTracks, type Costs, type Route } from './tracks.ts';
 
-export const RELAID_RULES = 2; // the plan's rules once its railway is laid this way (PLAN_RULES is 1)
+export const RELAID_RULES = 4; // the plan's rules once its railway is laid this way (PLAN_RULES is 3)
 
 const BASE = { stray: 0.12, street: 9, near: 25 };
 // What suits one city doesn't suit the next, so each of these is tried.
@@ -109,9 +109,11 @@ export type Relaid = { plan: CityPlan; city: City; faults: Faults; plots: { kept
 // rounds: for each of TRIES. A fixed number, so the same city always gets the same railway.
 export function relay(saved: CityPlan, city: City, town: TownMap, rounds = 8): Relaid {
   const plan = withStreets(saved, city);
-  if (!plan.lines.length) return { plan, city, faults: faultsOf(viewOf(plan, city, town), plan.plots, terrainOf(modernWorld(plan.seed, CITY_GROW))), plots: { kept: plan.plots.length, trimmed: 0, lost: 0 }, moved: 0, unserved: 0, stranded: 0, rings: 0 };
+  if (!plan.lines.length) return { plan, city, faults: faultsOf(viewOf(plan, city, town), plan.plots, terrainOf(planWorld(plan))), plots: { kept: plan.plots.length, trimmed: 0, lost: 0 }, moved: 0, unserved: 0, stranded: 0, rings: 0 };
   if (plan.laid) throw Error('this railway was laid again already');
-  const world = modernWorld(plan.seed, CITY_GROW), terrain = terrainOf(world), view = viewOf(plan, city, town);
+  const world = planWorld(plan), terrain = terrainOf(world), shown = viewOf(plan, city, town);
+  // The land kept for a town hall isn't in the view, since nothing stands there yet, but no track or street may take it.
+  const view: CityView = { ...shown, sites: [...shown.sites, ...city.sites.filter(s => s.reserved).map(({ id, use, design, kind, name, rect, front, door, district }) => ({ id, use, design, kind, name, rect, front, door, district, level: 0 }))] };
   // Kept for the harbour and the ferries' footpaths. The rest of what was kept clear was the old track.
   const oldTrack = drawnTrack(plan), tile = (i: number) => Math.floor(Math.floor(i / world.width) / CELL) * plan.cols + Math.floor(i % world.width / CELL);
   const paths = city.ferries.flatMap(f => [...f.approach, ...f.exit]).map(tile), keep = new Set([...city.kept.cells.filter(i => !oldTrack.has(i)), ...paths]);

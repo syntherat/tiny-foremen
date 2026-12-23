@@ -11,13 +11,14 @@ import { buildModernTown } from '../town/planned.ts';
 import { savedFile, saveTown } from '../town/saved.ts';
 import { setBays } from './bays.ts';
 import { CityKeeper } from './keeper.ts';
-import { loadCity } from './persistence/cities.ts';
+import { loadCity, updateCity } from './persistence/cities.ts';
 import { openStore, storeFile } from './persistence/store.ts';
 import { allWorlds, eventsOf, loadPlan, worldOf } from './persistence/worlds.ts';
 import { setByLand } from './byLand.ts';
 import { setGoods, setServices } from './industry.ts';
 import { setMoney } from './money.ts';
 import { setPeople } from './people.ts';
+import { roomFor, setStadiums } from './stadiums.ts';
 import { booksOf, perEdit } from '../../shared/city/money.ts';
 import { viewOf } from './view.ts';
 import { switchWorlds } from './switch.ts';
@@ -175,8 +176,9 @@ test('savings: a guess until turned on, then only edits add to them; a new city 
   assert.equal(read().savings, guess.savings, 'no work, no change');
   await run(worked(48));
   assert.equal(read().savings, guess.savings + 3 * perEdit(booksOf(seen(worked(48)))), 'three edits');
+  const kept = read().savings;
   await run(worked(48), [...FILES, 'api/s.ts']);
-  assert.equal(read().savings, guess.savings + 3 * perEdit(booksOf(seen(worked(48)))), 'a new file alone adds nothing');
+  assert.equal(read().savings, kept, 'a new file alone adds nothing');
   await run(worked(45), FILES);
   const later = withLevels(buildModernTown('/fixtures/Later', ['a.ts', 'src/b.ts']), { folders: { src: 4 }, total: 4, trips: 0 });
   await run(later, ['a.ts', 'src/b.ts']);
@@ -300,4 +302,29 @@ test('the page gets a city as it looks now, and is told when it changes; looking
   assert.ok(now && now !== 'planning' && now.version > seen.version && now.version === keeper.versionOf(town.project));
   const shown = unpack(JSON.parse(now.view) as Packed).stations;
   for (const st of shown) if (st.name !== 'Central') assert.equal(names[st.rect.x + ',' + st.rect.y], st.name);
+});
+
+test('a round stadium gets bigger only over empty land, keeps its door, and goes back exactly', (t) => {
+  const { dir, project, town } = setUp(t);
+  assert.throws(() => setStadiums(dir, true, () => town), /no cities yet/);
+  switchWorlds(dir);
+  const use = <T>(f: (db: ReturnType<typeof openStore>, id: string) => T) => { const db = openStore(storeFile(dir)); try { return f(db, worldOf(db, project)!.id); } finally { db.close(); } };
+  const plan = use((db, id) => loadPlan<CityPlan>(db, id)!), city = use((db, id) => loadCity(db, id)!);
+  const siteAt = (x: number, y: number) => { const rect = { x, y: y + 1, w: 9, h: 7 }; return { id: 'support-900', use: 'support' as const, design: 'oval', name: 'Oval bowl', kind: 'Stadium', zone: 'entertainment' as const, district: -1, front: 'N' as const, door: y * plan.cols + x, lot: rect, rect, reserved: false }; };
+  // A small one where a street passes and there is room for the big one.
+  const at = plan.road.findIndex((road, i) => { if (!road) return false; const x = i % plan.cols, y = Math.floor(i / plan.cols), s = siteAt(x, y), clear = (k: number) => !plan.road[k] && !plan.rail[k] && plan.zone[k]! >= 0; return y + 9 < plan.rows && x + 9 < plan.cols && [1, 5, 9].every(b => [0, 4, 9].every(a => clear(i + a + b * plan.cols))) && !!roomFor(plan, { ...city, sites: [...city.sites, s] }, town, s); });
+  assert.ok(at >= 0, 'room somewhere in the city');
+  const found = siteAt(at % plan.cols, Math.floor(at / plan.cols));
+  const small = { ...city, sites: [...city.sites, found] };
+  use((db, id) => updateCity(db, id, city, small));
+  const inOurs = setStadiums(dir, true, p => p === project ? town : undefined);
+  assert.deepEqual(inOurs.worlds.map(w => [w.done, w.full]), [[1, 0]]);
+  const big = use((db, id) => loadCity(db, id)!), now = big.sites.find(s => s.id === found.id)!;
+  assert.deepEqual([now.design, now.door, now.front, now.rect.w * now.rect.h], ['grounds0', found.door, found.front, 90]);
+  assert.deepEqual(big.sites.filter(s => s.id !== found.id), city.sites, 'nothing else moves');
+  setStadiums(dir, false, p => p === project ? town : undefined);
+  assert.deepEqual(use((db, id) => loadCity(db, id)!), small, 'and back');
+  // Something in the way: it stays small.
+  const crowded = { ...small, sites: [...small.sites, ...city.sites.slice(0, 1).map(s => ({ ...s, id: 'support-901', use: 'support' as const, rect: { x: now.rect.x + now.rect.w - 1, y: now.rect.y + now.rect.h - 1, w: 1, h: 1 } }))] };
+  assert.ok(![crowded].some(c => { const r = roomFor(plan, c, town, found); return r && r.x === now.rect.x && r.y === now.rect.y; }));
 });

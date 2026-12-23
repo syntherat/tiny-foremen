@@ -84,3 +84,7 @@ The page shows the city ([city-view.md](city-view.md)). When a project is opened
 
 - Today's modern town gives a folder no building when its map has no plot left. The new city gives every folder an address, so a large project can gain many folders at the switch.
 - A folder's further buildings (annexes) can find no room near it. They are listed; the folder keeps its main building.
+
+Streets are built to every door, and to both ends of the ferry of each island somebody is on (`upgrade()` in `carry.ts`, `support.ts`): without them nobody could reach the boat.
+
+A project's first city (`server/city/first.ts`): every folder there is gets its place, then the homes and shops, then folders that found no land look once more along the new streets. A grown city keeps some plots downtown and in the commercial districts free for folders to come (`keptPlots()` in `support.ts`: 15% of the folders, at most 60). A zone that is over its share of buildings stops only what would add to it, not the rest of the city (`valid()` in `placement.ts`).

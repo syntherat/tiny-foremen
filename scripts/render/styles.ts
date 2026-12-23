@@ -199,45 +199,5 @@ Object.assign(MADE, {
   fieldHouse: () => hall(false), wave: () => hall(true),
 });
 
-function sportsGround(oval: boolean) {
-  const g = plot(oval ? 9 : 7, oval ? 7 : 5);
-  g.add(box(5.2, 0.08, 3.08, 0x569551), box(0.04, 0.01, 2.8, chalk, 0, 0.08),
-    cylinder(0.47, 0.01, chalk, 0, 0.08, 0, 36), cylinder(0.43, 0.02, 0x569551, 0, 0.08, 0, 36));
-  for (const side of [-1, 1]) {
-    g.add(box(4.85, 0.02, 0.04, chalk, 0, 0.08, 1.38 * side), box(0.04, 0.02, 2.8, chalk, 2.4 * side, 0.08),
-      box(0.15, 0.29, 0.83, chalk, side * 2.51, 0.08), box(0.04, 0.02, 1.33, chalk, side * 1.83, 0.08));
-    for (const z of [-0.65, 0.65]) g.add(box(0.57, 0.02, 0.04, chalk, side * 2.12, 0.08, z));
-  }
-  if (oval) {
-    g.add(cylinder(2.4, 0.04, 0x478353, 0, 0, 0, 64));
-    const bowl = group();
-    for (let i = 0; i < 64; i++) {
-      const a = i * Math.PI / 32, entry = i % 8 === 0;
-      const section = group();
-      for (let j = 0; j < 7; j++) {
-        const r = 2.37 + 0.127 * j;
-        section.add(box(r * 0.1, 0.23 + j * 0.16, 0.135, entry ? slate : j === 3 ? chalk : teal, 0, 0, r));
-      }
-      section.add(box(0.331, 1.42, 0.12, entry ? ink : glass, 0, 0, 3.24),
-        box(0.061, 1.55, 0.19, chalk, 0, 0, 3.32),
-        box(0.35, 0.1, 0.72, i % 4 ? chalk : 0xb3d8d5, 0, 1.5 + 0.14 * Math.cos(4 * a), 3.03));
-      section.rotation.y = a;
-      bowl.add(section);
-    }
-    bowl.scale.x = 1.3;
-    g.add(bowl);
-  } else {
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 6; j++) g.add(box(5.88, 0.2 + 0.13 * j, 0.139, j % 3 ? copper : sand, 0, 0, side * (1.61 + 0.133 * j)));
-      for (let i = -5; i <= 5; i++) g.add(box(0.09, 1.25, 0.11, ink, 0.55 * i, 0, side * 2.38));
-      g.add(box(6.02, 0.1, 0.78, slate, 0, 1.25, side * 2.05));
-    }
-    g.add(box(0.1, 0.75, 1.46, ink, -3.16, 0.58));
-    for (const z of [-0.56, 0.56]) g.add(box(0.07, 0.62, 0.07, slate, -3.16, 0, z));
-  }
-  return g;
-}
-
-Object.assign(MADE, { oval: () => sportsGround(true), stands: () => sportsGround(false) });
 
 export { tree, masonry };

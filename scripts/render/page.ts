@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { packRoof, roofOf } from '../../shared/city/roofs.ts';
 import { findWindows, isPane } from './windows.ts';
+import { grassOf, packSeen, seatsOf } from '../../shared/city/stands.ts';
 import { light, load, place, urlOf } from './build.ts';
 import type { CastInfo } from '../../shared/cast.ts';
 import { HEADINGS, rowId, SHARP as SHARPER, vehicleModel, type Lamp, type VehicleKind, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
@@ -73,6 +74,7 @@ async function renderJob(job: Job): Promise<Rendered> {
 
   const png = job.roofs ? '' : renderer.domElement.toDataURL('image/png');
 
+  const seen = job.stadium ? seenIn(group, job.stadium) : undefined;
   const origin = new THREE.Vector3(0, 0, 0).applyMatrix4(toCamera);
   return {
     id: job.id,
@@ -83,8 +85,18 @@ async function renderJob(job: Job): Promise<Rendered> {
     originY: Math.round((camera.top - origin.y) * PX),
     base: [tiles(ground.min.x), tiles(ground.min.z), tiles(ground.max.x), tiles(ground.max.z)],
     windows: job.roofs ? [] : windowsIn(scene, camera, job.panes),
+    ...(seen ? { seen } : {}),
     ...(roof ? { roof: packRoof(roof) } : {}),
   };
+}
+
+// Is there nothing between us and somebody at each of these places? The seats themselves don't count.
+function seenIn(group: THREE.Group, design: string): string {
+  const solid: THREE.Object3D[] = [], ray = new THREE.Raycaster(), from = new THREE.Vector3();
+  const walk = (o: THREE.Object3D) => { if (o.name === 'seats') return; if ((o as THREE.Mesh).isMesh) solid.push(o); o.children.forEach(walk); };
+  walk(group);
+  const free = (p: { x: number; up: number; z: number }, high: number) => { ray.set(from.set(p.x, p.up + high, p.z).applyMatrix4(group.matrixWorld), VIEW); return !ray.intersectObjects(solid, false).length; };
+  return packSeen([...seatsOf(design).map(p => free(p, 0.07) && free(p, 0.14)), ...grassOf(design).map(p => free(p, 0.04) && free(p, 0.18))]);
 }
 
 // Everything that faces up well above the ground, white. The slope comes from the surface itself: not every model's normals can be trusted.

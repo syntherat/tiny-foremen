@@ -202,5 +202,5 @@ great sheds two to eight cells across. How the city uses them: [city-view.md](ci
 Two panes that meet at a corner are two windows, by the way they face, and a pane's narrow side is part of
 it. A building's paving lies flat: anything below the ground would cover the kerb of the street in front.
 
-`node scripts/city-app-art.ts` then puts them in `client/public/art/city/`, and the 3D models they are made
+`node scripts/city-app-art.ts` then puts them in `client/public/art/city/` (it first checks that every file is there, and copies nothing if not), and the 3D models they are made
 from in `client/public/art/models/` (for the live quarter turn). Run it after drawing pictures again.

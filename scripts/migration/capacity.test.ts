@@ -10,8 +10,8 @@ test('Quarry diagnostics isolate access, eligibility and competition without cha
   const r = capacity(review);
   assert.deepEqual(review, before);
   assert.equal(r.zones.reduce((sum, z) => sum + z.total, 0), r.plots);
-  assert.deepEqual([r.plots, r.reachable, r.eligible, r.fits, r.own], [605, 223, 7, 7, 6]);
-  assert.deepEqual(r.conflicts, [{ zone: 'commercial', x: 135, y: 78, occupiedCells: 3 }]);
+  assert.deepEqual([r.plots, r.reachable, r.eligible, r.fits, r.own], [599, 208, 2, 2, 2]);
+  assert.deepEqual(r.conflicts, []);
   assert.equal(r.workshopFirst, r.own);
-  assert.deepEqual([r.access, r.shops, r.accessWithShops], [13, 5, 46]);
+  assert.deepEqual([r.access, r.shops, r.accessWithShops], [9, 2, 39]);
 });

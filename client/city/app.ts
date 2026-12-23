@@ -6,9 +6,12 @@ import { askLabel } from '../agentLooks.ts';
 import type { Blueprint } from '../blueprint.ts';
 import { originOf } from '../modernBuildings.ts';
 import { api, fetchChart, setProject, setState } from '../projects.ts';
+import { eventsOn } from '../../shared/city/events.ts';
 import { TROUBLES } from '../../shared/city/emergencies.ts';
 import { sampleSky } from '../../shared/city/sky.ts';
+import type { CityView } from '../../shared/city/view.ts';
 import type { WorldEvent } from '../../shared/events.ts';
+import { terrainOf } from '../../shared/terrain.ts';
 import { projectLabel, type ProjectInfo } from '../../shared/town.ts';
 import type { Picture } from './pictures.ts';
 import { CityScene } from './scene.ts';
@@ -19,9 +22,15 @@ import './city.css';
 
 const PAINTERS = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1)); // they paint the land
 
-// The city's clock: the real one. To try another: ?hour=8.5, &weekend=1, and &pace=60 for a minute a second.
-function clockOf(search: string): () => Date {
+// The city's clock: the real one. To try another: ?hour=8.5, &weekend=1, and &pace=60 for a minute a second;
+// ?event=match: the next day with one, 40 minutes before it starts, or &after=-10 minutes from its end (docs/events.md).
+function clockOf(search: string, view: CityView): () => Date {
   const q = new URLSearchParams(search), hour = q.get('hour'), pace = Number(q.get('pace')) || 1, began = Date.now(), from = new Date();
+  const kind = q.get('event'), biome = kind ? terrainOf(view).biome : undefined;
+  for (let k = 0; biome && k < 366; k++) {
+    const e = eventsOn(view, biome, new Date(from.getFullYear(), from.getMonth(), from.getDate() + k)).find(e => e.kind === kind && !e.off && (hour === null || new Date(e.starts).getHours() === Math.floor(Number(hour))));
+    if (e) { const at = q.has('after') ? e.ends + (Number(q.get('after')) || 0) * 60e3 : e.starts - 40 * 60e3; return () => new Date(at + (Date.now() - began) * pace); }
+  }
   if (hour === null && pace === 1 && !q.has('weekend')) return () => new Date();
   if (hour !== null) from.setHours(0, Math.round(Number(hour) * 60) || 0, 0, 0);
   if (q.has('weekend')) while ((from.getDay() % 6 === 0) !== (q.get('weekend') !== '0')) from.setDate(from.getDate() + 1);
@@ -49,7 +58,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
       // As much as belongs to the hour (docs/traffic.md); ?traffic=0.5 is half of it, 0 only parked cars.
       traffic: Number(new URLSearchParams(location.search).get('traffic') ?? 1) || 0, people: Number(new URLSearchParams(location.search).get('people') ?? 1) || 0, trains: new URLSearchParams(location.search).get('trains') !== '0', // ?trains=0: none
       ...(trouble ? { emergency: trouble } : {}), ...(sky ? { sky } : {}),
-      now: clockOf(location.search),
+      now: clockOf(location.search, city.view),
       // The 3D models weigh more than the rest together: fetched once the city is there.
       live: async () => {
         const [{ LiveTurn }, { files }] = await Promise.all([import('./turn.ts'), import('../../scripts/render/build.ts')]);

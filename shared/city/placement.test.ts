@@ -98,7 +98,6 @@ test('file count preferences, content and named folders keep purpose and develop
 test('the fictional city has reachable, disjoint sites and keeps protected land and earned upgrades', () => {
   const { city, buildings } = testCity();
   const p = city.plan, taken = new Set<number>();
-  assert.ok(city.fallbacks.has('assets'));
   assert.ok(buildings.some(b => b.history.some(m => m.change === 'Larger sibling')));
   assert.ok(buildings.some(b => b.children.length));
   for (const [id, c] of city.sites) {

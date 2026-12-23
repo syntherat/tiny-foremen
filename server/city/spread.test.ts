@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bridged, crowded, developed, small } from '../../scripts/migration/fixtures.ts';
-import { CITY_GROW, OPEN, ZONES } from '../../shared/city/cityPlan.ts';
+import { OPEN, ZONES } from '../../shared/city/cityPlan.ts';
 import { besideMiddle } from '../../shared/city/forecourt.ts';
 import { cells } from '../../shared/city/siteFit.ts';
 import { terrainOf } from '../../shared/terrain.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
+import { planWorld } from '../../shared/city/planWorld.ts';
 import { checkCity } from './rebuild/check.ts';
 import { travel } from './rebuild/ferries.ts';
 import { rebuild } from './rebuild/rebuild.ts';
@@ -17,7 +17,7 @@ const all = [small, developed, crowded, bridged].map(make => { const town = make
 test('a ferry whose landing is cut off gets another one, and everybody can get home', () => {
   let tried = 0;
   for (const { town, plan, city } of all) for (const f of city.ferries) {
-    const terrain = terrainOf(modernWorld(plan.seed, CITY_GROW));
+    const terrain = terrainOf(planWorld(plan));
     assert.equal(joinFerries(plan, city, terrain), city, 'nothing changes while every landing is reached');
     // Close the street at its landing, if nobody's door is there.
     if (city.sites.some(s => s.door === f.from) || city.ferries.some(o => o !== f && o.from === f.from)) continue;

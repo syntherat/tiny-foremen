@@ -3,6 +3,7 @@
 import { CELL, type CityPlan } from '../../../shared/city/cityPlan.ts';
 import { HEAD } from '../../../shared/city/planGrid.ts';
 import { sceneryOf } from '../../../shared/city/scenery.ts';
+import { groundOn, opposite } from '../../../shared/city/stadiumGround.ts';
 import type { CityView } from '../../../shared/city/view.ts';
 import type { Terrain } from '../../../shared/terrain.ts';
 import type { Point, Rect } from '../../../shared/town.ts';
@@ -15,6 +16,7 @@ export type Land = {
   inside: (x: number, y: number) => boolean;
   step: (i: number, dx: number, dy: number) => number; // the cell next to it, or -1 off the map
   taken: Uint8Array; //   a building, a big site kept for later, the harbour or a ferry's footpath
+  round: Set<number>; //  the street round a stadium's ground: no track on it, and it stays whole
   station: Uint8Array;
   near: Uint8Array; //    1 close to a station, 2 close to Central
   stand: (stations: CityView['stations']) => Pick<Land, 'station' | 'near'>; // the two, with the stations elsewhere
@@ -45,6 +47,10 @@ export function landOf(view: CityView, plan: CityPlan, terrain: Terrain, keep: I
   for (const p of plan.plots) fill(later, p.rect);
   for (const s of plan.sites) if (s.kind !== 'station' && s.kind !== 'freightYard') fill(taken, s.rect);
   for (const i of keep) taken[i] = 1;
+  const ground = plan.sites.find(s => s.kind === 'stadium' && groundOn(s.rect, 'S'))?.rect, round = new Set<number>();
+  if (ground) for (let y = ground.y - 1; y <= ground.y + ground.h; y++) for (let x = ground.x - 1; x <= ground.x + ground.w; x++) if (inside(x, y) && !taken[at(x, y)]) round.add(at(x, y));
+  // Nor a street through the trees opposite its ways in: cars can't turn in where another street comes out.
+  if (ground) for (const r of opposite(ground)) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (inside(x, y) && !plan.road[at(x, y)]) taken[at(x, y)] = 1;
   const stand = (stations: CityView['stations']) => {
     const station = grid(), near = grid();
     for (const s of stations) { fill(station, s.rect); fill(near, s.rect, CLEAR.station); }
@@ -68,6 +74,6 @@ export function landOf(view: CityView, plan: CityPlan, terrain: Terrain, keep: I
     for (let b = 0; b < CELL; b++) for (let a = 0; a < CELL; a++) if (terrain.isWater(x + a, y + b) || terrain.isHill(x + a, y + b)) return false;
     return true;
   };
-  return { view, plan, terrain, cols, rows, at, inside, step, taken, ...stand(view.stations), stand, later, water, hill, old, far, flat,
+  return { view, plan, terrain, cols, rows, at, inside, step, taken, round, ...stand(view.stations), stand, later, water, hill, old, far, flat,
     doors: new Set(view.sites.map(s => s.door)), ways: sceneryOf(view, terrain).ways, outside: new Set(view.outside.map((c: Point) => at(c.x, c.y))) };
 }

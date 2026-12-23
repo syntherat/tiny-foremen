@@ -4,8 +4,7 @@
 import { CELL, type CityPlan } from '../../shared/city/cityPlan.ts';
 import { terrainOf, type Terrain } from '../../shared/terrain.ts';
 import { yardsOf, type Rect, type TownMap } from '../../shared/town.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
-import { CITY_GROW } from '../../shared/city/cityPlan.ts';
+import { planWorld } from '../../shared/city/planWorld.ts';
 import type { Prepared } from '../../server/city/rebuild/prepare.ts';
 import type { City, CitySite, Rebuilt } from '../../server/city/rebuild/rebuild.ts';
 
@@ -37,7 +36,7 @@ function oldMap(town: TownMap) {
 }
 
 export function cityMap(plan: CityPlan, city: City) {
-  const world = modernWorld(plan.seed, CITY_GROW), t = terrainOf(world), rootSite = city.addresses.find(a => !a.folder)?.site ?? 'hall';
+  const world = planWorld(plan), t = terrainOf(world), rootSite = city.addresses.find(a => !a.folder)?.site ?? 'hall';
   let roads = '';
   plan.road.forEach((r, i) => { if (r) roads += `M${i % plan.cols} ${Math.floor(i / plan.cols)}h1v1h-1Z`; });
   const ferries = city.ferries.map(f => `<polyline fill="none" stroke="#12629c" stroke-width="2" points="${[...f.approach, ...f.water, ...f.exit].map(i => i % t.width + ',' + Math.floor(i / t.width)).join(' ')}"/>`).join('');

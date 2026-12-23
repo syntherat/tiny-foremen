@@ -21,7 +21,7 @@ test('Quarry keeps independent progress and needs verified island connections', 
   const { review, stages, retail } = study(crowded());
   assert.deepEqual(retail.map(r=>[r.design.width,r.design.depth,r.fits]),[[8,9,false],[10,11,false],[12,13,false]]);
   const updated = stages[4][1], park = updated.parkingReview!;
-  assert.deepEqual([park.lots.size,park.integrated.size,park.links.length,park.missing.length],[7,4,36,62]);
+  assert.deepEqual([park.lots.size,park.integrated.size,park.links.length,park.missing.length],[7,7,34,64]);
   for (const id of park.integrated) {
     const old = stages[3][1].city.sites.get(id)!, current = updated.city.sites.get(id)!;
     assert.equal(old.design.kind,current.design.kind);
@@ -30,9 +30,9 @@ test('Quarry keeps independent progress and needs verified island connections', 
   }
   assert.ok([...updated.city.sites.values()].every(s=>s.design.kind !== 'Shopping mall'));
   const [[,compact],[,land],[,last],[,early]] = stages;
-  assert.equal(review.overlay.folders.filter(f => !f.needsSite).length,6);
+  assert.equal(review.overlay.folders.filter(f => !f.needsSite).length,2);
   assert.ok(compact.overflow > 0 && compact.suites > 0);
-  assert.deepEqual([land.own, land.suites], [80, 18]);
+  assert.deepEqual([land.own, land.suites], [73, 25]);
   assert.equal(early.own,98);
   assert.equal(last.own,early.own);
   assert.equal(early.links.length,3);

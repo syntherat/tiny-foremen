@@ -11,6 +11,7 @@ import './crossingModels.ts';
 import './busStopModels.ts';
 import './hydrantModels.ts';
 import './carModels.ts';
+import './stadiumModels.ts';
 import { KITS, type Piece } from './scene.ts';
 
 // Where a file is fetched from. The packaged preview maps these paths to embedded data.

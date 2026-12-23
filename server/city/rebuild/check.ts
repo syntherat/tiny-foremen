@@ -5,6 +5,7 @@ import type { City } from './rebuild.ts';
 import { BUILDING_STEPS, levelFor } from '../../../shared/work.ts';
 import { BUILT_SHARE, CELL, OPEN, type CityPlan } from '../../../shared/city/cityPlan.ts';
 import { cells, frontage, inside } from '../../../shared/city/siteFit.ts';
+import { ofStadium } from '../../../shared/city/stadiumGround.ts';
 import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
 import { terrainOf } from '../../../shared/terrain.ts';
 import { walks } from '../../../shared/city/selection.ts';
@@ -80,10 +81,12 @@ export function checkCity(saved: CityPlan, city: City, { folders, edits }: { fol
   const taken = new Map<number, string>(), sites = new Map(city.sites.map(s => [s.id, s]));
   assert.equal(sites.size, city.sites.length, 'every site has its own id');
   for (const s of city.sites) {
-    assert.ok(cells(frontage(s.rect, s.front), plan.cols).includes(s.door) && plan.road[s.door], s.id + ' opens onto a street');
+    // A stadium opens onto the street its main walk leads to, in front of its car parks.
+    const front = s.kind === 'Stadium' ? Math.max(0, ...city.sites.filter(o => ofStadium(o.id) === s.id && o.front === s.front).map(o => s.front === 'N' || s.front === 'S' ? o.rect.h : o.rect.w)) : 0;
+    assert.ok(cells(frontage(s.rect, s.front, front), plan.cols).includes(s.door) && plan.road[s.door], s.id + ' opens onto a street');
     for (const i of cells(s.rect, plan.cols)) {
       assert.ok(!taken.has(i), `${s.id} and ${taken.get(i)} overlap`);
-      const own = plan.open[i] === OPEN.reserved && plan.sites.some(r => keptFor[r.kind] === s.kind && inside(r.rect, i % plan.cols, Math.floor(i / plan.cols)));
+      const own = plan.open[i] === OPEN.reserved && plan.sites.some(r => (keptFor[r.kind] === s.kind || (r.kind === 'stadium' && ofStadium(s.id))) && inside(r.rect, i % plan.cols, Math.floor(i / plan.cols)));
       assert.ok(!plan.road[i] && (plan.open[i] === OPEN.none || own) && !plan.rail[i], s.id + ' stands on free land');
       taken.set(i, s.id);
     }

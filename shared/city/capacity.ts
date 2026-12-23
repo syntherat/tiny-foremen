@@ -54,7 +54,7 @@ export const CAPACITY: Record<string, Capacity> = {
   'Recycling centre': { jobs: [10, 60] },
   'Substation': { jobs: [1, 3] },
   'Parking garage': { jobs: [1, 6] },
-  'Surface parking': {},
+  'Surface parking': {}, 'Stadium parking': {},
 };
 export const INDUSTRIAL = ['Factory', 'Warehouse', 'Industrial campus', 'Workshop or garage'];
 

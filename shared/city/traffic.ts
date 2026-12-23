@@ -12,7 +12,8 @@ import { VEHICLES, type Area, type Paint, type VehicleKind } from '../vehicles.t
 import type { Barriers, Live } from './barriers.ts';
 import { Buses, type Ride } from './buses.ts';
 import type { Zone } from './cityPlan.ts';
-import { busyAt, careful, goods, outNow, pull, type When } from './day.ts';
+import { busier, parkPull } from './crowds.ts';
+import { busyAt, careful, goods, outNow, type When } from './day.ts';
 import { Drivers, type Drive } from './drivers.ts';
 import { Emergencies } from './emergencies.ts';
 import { Freight, type Haul } from './freight.ts';
@@ -144,7 +145,7 @@ export class Traffic {
   }
 
   // How many belong on the streets now.
-  private now(): number { return this.full && this.when ? Math.max(1, Math.round(this.full * busyAt(this.when))) : this.full; }
+  private now(): number { return this.full && this.when ? Math.max(1, Math.round(Math.min(this.full, this.full * busyAt(this.when) * busier(this.when)))) : this.full; }
 
   // The same numbers every time, from the seed.
   luck(): number { let t = this.seed = this.seed + 0x6d2b79f5 >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
@@ -236,7 +237,7 @@ export class Traffic {
     let best: { d: number; to: NonNullable<Car['to']> } | undefined;
     if (out.length && this.luck() < AWAY) { const far = this.trips.to(this.lanes, out); if (far.has(car.path)) { car.to = { far, near: false }; return; } }
     for (let n = 0, found = 0; n < 9 && found < 3; n++) {
-      const place = park ? any(this.parkers.goals, p => p.spaces.some(s => s.in && Parkers.fits(car, s.truck)) ? (car.big ? goods(this.zoneAt(p.spaces[0]!.at)) : pull(this.zoneAt(p.spaces[0]!.at), when)) * p.spaces.length ** 0.5 : 0) : undefined, stop = park ? undefined : any(this.stops, s => s.goods);
+      const place = park ? any(this.parkers.goals, p => p.spaces.some(s => s.in && Parkers.fits(car, s.truck)) ? (car.big ? goods(this.zoneAt(p.spaces[0]!.at)) : parkPull(this.zoneAt(p.spaces[0]!.at), p.spaces[0]!.at, when)) * p.spaces.length ** 0.5 : 0) : undefined, stop = park ? undefined : any(this.stops, s => s.goods);
       if (!place && !stop) return;
       const far = place ? this.trips.to(place, new Set(place.spaces.flatMap(s => s.in ? [s.in.lane.path] : []))) : this.trips.to(stop!.path, [stop!.path]), d = far.get(car.path);
       if (d === undefined) continue;

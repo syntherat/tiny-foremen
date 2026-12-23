@@ -28,12 +28,11 @@ export function footprints({ rect: r, front }: Pick<CityPlot, 'rect' | 'front'>,
   const shift = (a: Rect) => Math.abs((sideways ? a.y - r.y : a.x - r.x) - slack / 2);
   return out.sort((a, b) => shift(a) - shift(b));
 }
-
-export function frontage(r: Rect, front: CityPlot['front']): Rect {
+export function frontage(r: Rect, front: CityPlot['front'], back = 0): Rect { // back: the street lies that many cells further off
   switch (front) {
-    case 'N': return { ...r, y: r.y - 1, h: 1 };
-    case 'S': return { ...r, y: r.y + r.h, h: 1 };
-    case 'W': return { ...r, x: r.x - 1, w: 1 };
-    case 'E': return { ...r, x: r.x + r.w, w: 1 };
+    case 'N': return { ...r, y: r.y - 1 - back, h: 1 };
+    case 'S': return { ...r, y: r.y + r.h + back, h: 1 };
+    case 'W': return { ...r, x: r.x - 1 - back, w: 1 };
+    case 'E': return { ...r, x: r.x + r.w + back, w: 1 };
   }
 }

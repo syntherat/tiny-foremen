@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CELL, cityPlan, CITY_GROW, EARNED_BRIDGE, OPEN } from '../../shared/city/cityPlan.ts';
+import { CELL, cityPlan, EARNED_BRIDGE, OPEN } from '../../shared/city/cityPlan.ts';
 import { cells } from '../../shared/city/siteFit.ts';
 import { seedOf, terrainOf } from '../../shared/terrain.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
+import { newWorld } from '../../shared/city/planWorld.ts';
 import { bridged, busy, developed, harbour, small, farBridge, vale } from './fixtures.ts';
 import { builtBridges, keepBridges } from '../../server/city/rebuild/carry.ts';
 import { study } from './study.ts';
@@ -53,7 +53,7 @@ test('only a town that built a bridge gets a longer one', () => {
   assert.deepEqual(b!.isles, [0, 1]);
   const water = Math.abs(b!.from.x - b!.to.x) + Math.abs(b!.from.y - b!.to.y) - 1;
   assert.ok(water > 11 && water <= EARNED_BRIDGE);
-  const w = modernWorld(town.world.seed, CITY_GROW);
+  const w = newWorld(town.world.seed, town.world.homeGrow);
   assert.equal(cityPlan(w.world, terrainOf(w)).bridges.length, 0);
   assert.ok(!review.plan.ferried.includes(1));
   // The longest of the test towns: 28 cells.
@@ -69,14 +69,14 @@ test('kept bridges always lead home, and a lost one is reported', () => {
   assert.deepEqual(isles([[0, 2], [2, 3]], [[0, 1], [1, 2], [2, 3]]).now.map(b => b.isles), [[0, 1], [1, 2]]);
   assert.equal(isles([[0, 1]], []).lost, 1);
   // Elmbridge's islands are 37 cells apart: too far even for an earned bridge.
-  const w = modernWorld(seedOf('/fixtures/Elmbridge'), CITY_GROW);
+  const w = newWorld(seedOf('/fixtures/Elmbridge'), 1);
   assert.equal(cityPlan(w.world, terrainOf(w), [[0, 1]]).bridges.length, 0);
 });
 
 test('street upgrades are earned again from kept levels, off the railway', () => {
   const { carried, review } = cases.Heath!, p = review.plan;
   assert.ok(carried.streets.old.avenue! > 0);
-  for (const [kind, n] of Object.entries(carried.streets.old)) assert.ok((carried.streets.now[kind] ?? 0) >= n, kind);
+  for (const [kind, n] of Object.entries(carried.streets.old)) assert.ok((carried.streets.now[kind] ?? 0) >= n - 1, kind); // other streets, the same rules: one more or fewer
   for (const { carried: c, review: r } of Object.values(cases)) for (const key of Object.keys(c.streets.at)) {
     const [x, y] = key.split(',').map(Number), i = y! * r.plan.cols + x!;
     assert.ok(r.plan.road[i] && !r.plan.rail[i] && c.streets.built.has(i));

@@ -5,7 +5,7 @@ import { OPEN, ZONES, type CityPlan } from '../../shared/city/cityPlan.ts';
 import { capacityOf } from '../../shared/city/capacity.ts';
 import { catalogue, type Design } from '../../shared/city/catalogue.ts';
 import type { Placement } from '../../shared/city/placement.ts';
-import { Grid, STEPS } from '../../shared/city/planGrid.ts';
+import { gridOf, STEPS } from '../../shared/city/planGrid.ts';
 import type { Place } from '../../shared/city/population.ts';
 import { drawnTrack } from '../../shared/city/drawnTrack.ts';
 import { CARE, CELLS_A_MINUTE, FAR, NEAR } from '../../shared/city/services.ts';
@@ -44,7 +44,7 @@ const help = (cells: number | undefined) => cells === undefined ? 0 : Math.max(0
 // Land for one along the streets in reach, in the sizes of its designs. Most of a city is plotted for homes, too
 // small for a station: it may take two such plots side by side.
 export function stationLots(need: EmergencyNeed, p: Placement, terrain: Terrain, level: number): Placement['lots'] {
-  const { plan } = p, { cols } = plan, g = new Grid(terrain, terrain.world), kind = CARE[need], lots: Placement['lots'] = [];
+  const { plan } = p, { cols } = plan, g = gridOf(terrain), kind = CARE[need], lots: Placement['lots'] = [];
   const free = (i: number) => !!g.buildable[i] && plan.open[i] === OPEN.none && !plan.road[i] && !plan.rail[i] && p.isFree(i);
   const sizes = catalogue.filter(d => d.kind === kind && d.minLevel <= level);
   for (let i = 0; i < plan.road.length; i++) if (plan.zone[i]! >= 0 && plan.district[i]! >= 0 && free(i)) for (const [front, dx, dy] of STEPS) {
@@ -109,7 +109,7 @@ export class Emergency {
 
   // Where no plot along a street is free, or none does any good: a short new street to free land near those without one.
   street(need: EmergencyNeed, p: Placement, terrain: Terrain): number[] | undefined {
-    const { plan } = p, { cols } = plan, g = new Grid(terrain, terrain.world), good = this.good(need), track = drawnTrack(plan), { width: w, depth: h } = catalogue.find(d => d.kind === CARE[need] && !d.minLevel)!;
+    const { plan } = p, { cols } = plan, g = gridOf(terrain), good = this.good(need), track = drawnTrack(plan), { width: w, depth: h } = catalogue.find(d => d.kind === CARE[need] && !d.minLevel)!;
     const free = (i: number) => !!g.buildable[i] && plan.open[i] === OPEN.none && !plan.road[i] && !plan.rail[i] && !track.has(i) && p.isFree(i) && plan.district[i]! >= 0;
     // The street in reach that each cell is nearest to.
     const from = new Map([...good.keys()].filter(i => p.distance[i]! >= 0 && !p.noDoors.has(i)).map(i => [i, { i, n: 0 }]));

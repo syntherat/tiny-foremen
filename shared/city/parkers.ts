@@ -5,7 +5,8 @@
 // till it is in, or gone past, nobody else moves in that bay or car park. It turns off only when nobody is
 // where it swings out, and it comes back out only into a gap. Spaces are limited: without a free one it
 // just drives on. As many come out as go in, so the streets stay as full as they were.
-import { pull, type When } from './day.ts';
+import { stayPull } from './crowds.ts';
+import type { When } from './day.ts';
 import type { Lanes, Path } from './lanes.ts';
 import { restOf } from './patrols.ts';
 import { placesOf, poseOn, STEP, type OwnCar, type Place, type Space, type Stretch, type Way } from './parking.ts';
@@ -82,7 +83,7 @@ export class Parkers {
       if (s.in) car.path = s.in.lane.path;
       this.stand(car, s);
     }
-    for (const s of spaces) if (!s.place.own && !this.who.has(s) && streets.luck() < (this.want && streets.when && !s.truck ? 0.25 + 0.5 * pull(streets.zoneAt(s.at), streets.when) : FULL[s.truck ? 'truck' : 'car'])) {
+    for (const s of spaces) if (!s.place.own && !this.who.has(s) && streets.luck() < (this.want && streets.when && !s.truck ? 0.25 + 0.5 * stayPull(streets.zoneAt(s.at), s.at, streets.when) : FULL[s.truck ? 'truck' : 'car'])) {
       const car = streets.make(Math.floor(s.at.y / 3) * cols + Math.floor(s.at.x / 3), s.truck);
       if (!car) continue;
       if (s.in) car.path = s.in.lane.path;
@@ -236,7 +237,7 @@ export class Parkers {
         if ((spot.left -= dt) > 0) continue;
         const { place } = spot.space;
         if (!this.canGo(spot.space) || (car.home ? !this.want || !streets.when : about >= this.want && !car.haul)) { spot.left = 1 + 2 * streets.luck(); continue; }
-        if (streets.when && !car.big && !car.home && streets.luck() < 0.9 * pull(streets.zoneAt(spot.space.at), streets.when)) { spot.left = 15 + 30 * streets.luck(); continue; } // where people want to be they stay
+        if (streets.when && !car.big && !car.home && streets.luck() < 0.9 * stayPull(streets.zoneAt(spot.space.at), spot.space.at, streets.when)) { spot.left = 15 + 30 * streets.luck(); continue; } // where people want to be they stay
         about++;
         this.mover.set(place, car);
         Object.assign(spot, { doing: 'out', leg: 0, s: 0, v: 0, rest: 0.8, waited: 0 });

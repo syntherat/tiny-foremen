@@ -39,5 +39,5 @@ export const catalogue: Design[] = models.map(model => {
 });
 
 // Reproduce the approved Cedar Bay preview and the original migration baseline.
-export const original126 = catalogue.filter(d => !['parking-sites', 'goods', 'utilities'].includes(d.collection));
+export const original126 = catalogue.filter(d => !['parking-sites', 'goods', 'utilities', 'grounds'].includes(d.collection));
 export const original117 = original126.filter(d => d.collection !== 'compact');

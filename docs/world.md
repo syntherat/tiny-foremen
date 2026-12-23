@@ -172,7 +172,7 @@ cell is one road piece of the kits (`TILES_PER_UNIT` in `scripts/render/scene.ts
 
 About 300 to 400 plots a world, in about 50 ms.
 
-`modernWorld(seed, grow)` takes an optional growth factor (1 for towns today; the new city planner uses 1.6, see `city-planning.md`).
+`modernWorld(seed, grow, homeGrow)` takes optional growth factors: `grow` for every island (1 for towns; the city planner uses 1.6, see `city-planning.md`) and `homeGrow` for the main one again (1.1 since 2026-12-24, about a fifth more land). A city's land is worked out from its seed each time, so its plan remembers the second one (`home`, read by `shared/city/planWorld.ts`); a plan without it keeps the land it had.
 
 `npm run plans` (`scripts/render-plans.ts`) draws eight worlds from above into
 `assets/rendered/plans/` and `plans.html`: districts coloured by character, roads, plots with

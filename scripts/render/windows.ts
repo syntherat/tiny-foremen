@@ -10,8 +10,8 @@ const SMALLEST = 14; //  pixels: smaller bits are slivers between bars
 const EDGE = 4; //       times smaller than the pane it touches: that pane's own edge
 const ROUGHNESS = 2.5; // square pixels: a corner that adds less than this to the outline is dropped
 
-// Of the models made here, by their colour (scale.ts): navy panes in brick walls count, teal roofs and the police's blue paint don't.
-const DARK_PANE = 0x23364b, PAINT = new Set([0x267879, 0x345587]);
+// Of the models made here, by their colour (scale.ts): navy panes in brick walls count, teal roofs, the police's blue paint and a stadium's blue seats don't.
+const DARK_PANE = 0x23364b, PAINT = new Set([0x267879, 0x345587, 0x3d6ea8, 0x4f82ba]);
 export const isPane = (hex: number): boolean => hex === DARK_PANE || (!PAINT.has(hex) && isGlass(hex >> 16, (hex >> 8) & 255, hex & 255));
 
 export function areaOf(c: number[]): number {

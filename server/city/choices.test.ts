@@ -11,8 +11,8 @@ import { checkCity } from './rebuild/check.ts';
 import { rebuild } from './rebuild/rebuild.ts';
 import { placementOf } from './grow.ts';
 import { wayTo } from './spread.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
-import { CITY_GROW, ZONES } from '../../shared/city/cityPlan.ts';
+import { planWorld } from '../../shared/city/planWorld.ts';
+import { ZONES } from '../../shared/city/cityPlan.ts';
 import type { Rect } from '../../shared/town.ts';
 import { EDITS_EACH, support } from './support.ts';
 import { viewOf } from './view.ts';
@@ -76,7 +76,7 @@ test('homes that go by the land leave the ground before the stations alone', () 
 });
 
 test('a new street never runs up against a flyover', () => {
-  const { plan, city } = rebuild(crowded()), terrain = terrainOf(modernWorld(plan.seed, CITY_GROW)), beside = (i: number) => [i - 1, i + 1, i - plan.cols, i + plan.cols];
+  const { plan, city } = rebuild(crowded()), terrain = terrainOf(planWorld(plan)), beside = (i: number) => [i - 1, i + 1, i - plan.cols, i + plan.cols];
   const wayIn = (flyovers: number[][]) => {
     const p = placementOf({ ...plan, flyovers: flyovers.map(way => ({ way, climb: [0, 0] })) } as unknown as typeof plan, city);
     p.distance = p.plan.road.map(r => r ? 1 : -1) as unknown as typeof p.distance;

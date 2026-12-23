@@ -93,6 +93,16 @@ export const works = [
     ['recycling', 'Recycling centre', 1.3, ['Sorting yard', 4, 4, 0], ['Sorting hall', 4, 4, 1], ['Garden hall', 4, 4, 2]],
     ['substation', 'Substation', 1.9, ['Open yard', 2, 2, 0], ['Switch house', 2, 2, 1], ['Planted wall', 2, 2, 2]],
   ]],
-] as const satisfies typeof districts;
+  // Step 15 (docs/events.md): the stadiums that hold the most.
+  ['grounds', 'Big stadiums', [
+    ['grounds', 'Stadium', 0.6, ['Grand bowl', 10, 9, 0]],
+    ['wingl', 'Stadium parking', 0.7, ['Left wing, long', 12, 5, 0], ['Left wing', 11, 5, 1], ['Left wing, short', 7, 5, 2]],
+    ['wingr', 'Stadium parking', 0.7, ['Right wing, long', 12, 5, 0], ['Right wing', 11, 5, 1], ['Right wing, short', 7, 5, 2]],
+    ['sidel', 'Stadium parking', 0.8, ['Left side', 9, 4, 0], ['Left side, small', 8, 3, 1]],
+    ['sider', 'Stadium parking', 0.8, ['Right side', 9, 4, 0], ['Right side, small', 8, 3, 1]],
+    ['frontl', 'Stadium parking', 0.9, ['Left of the main walk', 5, 3, 0], ['Left of the main walk, small', 4, 3, 1]],
+    ['frontr', 'Stadium parking', 0.9, ['Right of the main walk', 5, 3, 0], ['Right of the main walk, small', 4, 3, 1], ['Right of a narrow walk', 3, 3, 2]],
+  ]],
+] as const satisfies [string, string, [key: string, kind: string, zoom: number, ...Variant[]][]][];
 
 export const allDistricts = [...districts, ...additions];

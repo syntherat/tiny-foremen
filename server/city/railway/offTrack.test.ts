@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bridged, crowded, fixture } from '../../../scripts/migration/fixtures.ts';
+import { bridged, crowded, fixture, today } from '../../../scripts/migration/fixtures.ts';
 import type { TownMap } from '../../../shared/town.ts';
+import { HOME_GROW } from '../../../shared/city/cityPlan.ts';
+import { sceneryOf } from '../../../shared/city/scenery.ts';
+import { Walking } from '../../../shared/city/walking.ts';
+import { terrainOf } from '../../../shared/terrain.ts';
+import { viewOf } from '../view.ts';
 import { checkCity } from '../rebuild/check.ts';
 import { rebuild } from '../rebuild/rebuild.ts';
 import { support } from '../support.ts';
@@ -17,10 +22,14 @@ const middling = () => fixture('Elm', { '': [8, 150], src: [40, 155], lib: [20, 
 
 for (const [name, town] of [['a middling project', middling()], ['a crowded one', crowded()], ['one that fills its islands', bridged()]] as const) {
   test(`${name}: no building of a new city touches the track or its gravel, then or after more work`, () => {
-    const { plan, before, city } = begun(town);
+    const { plan, before, city } = begun(today(town));
     assert.ok(plan.laid);
     assert.deepEqual(onTrack(plan, city).map(s => s.name), []);
-    assert.equal(city.sites.length, before.sites.length, 'none is lost');
+    assert.ok(city.sites.length >= before.sites.length, 'none is lost');
+    assert.equal(plan.home, HOME_GROW);
+    // Everybody can walk from the hall to every building, both ways.
+    const view = viewOf(plan, city, town), walking = new Walking(view, sceneryOf(view, terrainOf(view))), hall = walking.door(view.sites[0]!);
+    for (const s of view.sites) assert.ok(walking.route(hall, walking.door(s)) && walking.route(walking.door(s), hall), `${s.id} can be reached`);
     assert.equal(new Set(city.sites.map(s => s.id)).size, city.sites.length);
     checkCity(plan, city, { folders: new Set(town.buildings.map(b => b.folder)), edits: town.work?.folders ?? {} });
     assert.deepEqual(onTrack(plan, support(plan, city, city.work.total + 1500).city).map(s => s.name), []);

@@ -41,9 +41,10 @@ export type ModernWorld = { world: World; width: number; height: number; shape: 
 // channel of open sea away from all the rest. Then everything is moved so the map starts at 0.
 // grow: islands this many times wider (1 for today's towns; the city plan uses CITY_GROW,
 // shared/city/cityPlan.ts, for the approved 1.5 to 2 times larger worlds).
-export function modernWorld(seed: number, grow = 1): ModernWorld {
+// homeGrow: the main island this many times wider again.
+export function modernWorld(seed: number, grow = 1, homeGrow = 1): ModernWorld {
   const shape = shapeOf(seed);
-  const radii = SHAPES[shape].radii.map((r) => Math.round(r * grow));
+  const radii = SHAPES[shape].radii.map((r, i) => Math.round(r * grow * (i ? 1 : homeGrow)));
   const isles: Isle[] = [{ seed, cx: 0, cy: 0, radius: radii[0]! }];
   radii.slice(1).forEach((radius, i) => {
     const isleSeed = seed + 7919 * (i + 1);
@@ -79,7 +80,7 @@ export function modernWorld(seed: number, grow = 1): ModernWorld {
   const moved = isles.map((isle) => ({ ...isle, cx: isle.cx + dx, cy: isle.cy + dy }));
   const [home, ...others] = moved;
   return {
-    world: { ...home!, ...(others.length > 0 ? { isles: others } : {}), modern: true },
+    world: { ...home!, ...(others.length > 0 ? { isles: others } : {}), modern: true, ...(homeGrow === 1 ? {} : { homeGrow }) },
     width: maxX - minX + 2 * MARGIN + 1,
     height: maxY - minY + 2 * MARGIN + 1,
     shape,

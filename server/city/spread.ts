@@ -4,7 +4,7 @@
 import { BUILT_SHARE, CELL, OPEN, ROAD, ZONES, type CityPlan, type CityPlot, type Zone } from '../../shared/city/cityPlan.ts';
 import { drawnTrack } from '../../shared/city/drawnTrack.ts';
 import type { Placement } from '../../shared/city/placement.ts';
-import { Grid, Heap, STEPS } from '../../shared/city/planGrid.ts';
+import { gridOf, Heap, type Grid, STEPS } from '../../shared/city/planGrid.ts';
 import { cells, frontage } from '../../shared/city/siteFit.ts';
 import type { Dir } from '../../shared/masterPlan.ts';
 import type { Rect } from '../../shared/town.ts';
@@ -29,7 +29,7 @@ const plotted = (p: Placement) => new Set(p.plan.plots.filter(l => cells(frontag
 // Free land along the streets, as plots of every small size. They overlap: a building holds the one it takes.
 // works: industrial land and the land along country lanes too, in the sizes factories and farms need.
 export function streetPlots(p: Placement, terrain: Terrain, flats: boolean, works = false): CityPlot[] {
-  const { plan } = p, { cols } = plan, g = new Grid(terrain, terrain.world), out: CityPlot[] = [];
+  const { plan } = p, { cols } = plan, g = gridOf(terrain), out: CityPlot[] = [];
   const planned = plotted(p);
   const central = (i: number) => flats && plan.centres.some(({ cell: c }) => Math.hypot(i % cols - c.x, Math.floor(i / cols) - c.y) <= ROUND_CENTRE);
   const free = (i: number) => !planned.has(i) && !!g.buildable[i] && plan.open[i] === OPEN.none && !plan.road[i] && !plan.rail[i] && !p.occupied.has(i) && !p.protectedCells.has(i);
@@ -133,15 +133,17 @@ export type Access = { way: number[]; front?: Dir };
 const BEND = 2, OVER_PLOT = 3, BESIDE = 2, CROSSES = 10, OLD = 0.4; // what each counts for, beside a cell of new street
 export function wayTo(p: Placement, terrain: Terrain, rect: Rect, touching = false): Access | undefined {
   // Never over land a zone can't spare: then round that zone.
+  // (A cell of track it crosses takes none: counted, a full zone would be found over and over, without end.)
+  const track = drawnTrack(p.plan);
   for (const full = new Set(ZONES.filter(z => slackOf(p, z) <= 0));;) {
-    const found = wayRound(p, terrain, rect, full, touching), over = found && ZONES.filter(z => found.way.filter(i => ZONES[p.plan.zone[i]!] === z).length > slackOf(p, z));
+    const found = wayRound(p, terrain, rect, full, touching), over = found && ZONES.filter(z => !full.has(z) && found.way.filter(i => !track.has(i) && ZONES[p.plan.zone[i]!] === z).length > slackOf(p, z));
     if (!over?.length) return found;
     for (const z of over) full.add(z);
   }
 }
 
 function wayRound(p: Placement, terrain: Terrain, rect: Rect, full: Set<Zone>, touching: boolean): Access | undefined {
-  const { plan } = p, { cols, road } = plan, g = new Grid(terrain, terrain.world), track = drawnTrack(plan), planned = plotted(p), crossable = crossings90(p, g, road, track), own = new Set(cells(rect, cols));
+  const { plan } = p, { cols, road } = plan, g = gridOf(terrain), track = drawnTrack(plan), planned = plotted(p), crossable = crossings90(p, g, road, track), own = new Set(cells(rect, cols));
   const raised = besideFlyovers(plan);
   const free = (i: number) => !!g.buildable[i] && !full.has(ZONES[plan.zone[i]!]!) && !road[i] && !raised.has(i) && !plan.rail[i] && !track.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && (plan.open[i] === OPEN.none || plan.open[i] === OPEN.buffer) && !own.has(i);
   const joins = (i: number) => !!road[i] && !p.noDoors.has(i), there = (i: number) => joins(i) && p.distance[i]! >= 0;
@@ -180,7 +182,7 @@ function wayRound(p: Placement, terrain: Terrain, rect: Rect, full: Set<Zone>, t
 const CLEAR = 3; // cells a crossing keeps from a station
 const LONGEST = 24, SHORTEST = 3, WORTH = 6; // cells, and the building land one must open up
 export function sideStreets(p: Placement, terrain: Terrain): number[] {
-  const { cols } = p.plan, road = p.plan.road.slice(), g = new Grid(terrain, terrain.world), added: number[] = [];
+  const { cols } = p.plan, road = p.plan.road.slice(), g = gridOf(terrain), added: number[] = [];
   const planned = plotted(p);
   const city = (i: number) => { const z = ZONES[p.plan.zone[i]!]; return !!z && FILLED.includes(z); };
   const raised = besideFlyovers(p.plan);

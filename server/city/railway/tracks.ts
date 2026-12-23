@@ -40,11 +40,15 @@ type Goal = (p: Point, h: number, run: number) => number | undefined; // reached
 type Leg = { goal: Goal; target: Point; near?: Point; station?: number; over?: Point[] };
 
 export function layTracks(land: Land, costs: Costs): Route[] {
-  const { view, plan, cols, rows, at, inside, taken, station, near, later, water, hill, old, far, doors, ways } = land;
+  const { view, plan, cols, rows, at, inside, taken, round, station, near, later, water, hill, old, far, doors, ways } = land;
   const laidBy = new Map<number, Set<number>>(), axis = new Map<number, number>(); // which lines run on a cell, and which way
   const promised = new Set<number>(); // land a station will move to, for a line laid already
   const linksOf = (i: number) => ways.get(i) ?? ([[1, 0], [0, 1], [-1, 0], [0, -1]] as const).map(([dx, dy]) => land.step(i, dx, dy)).filter(j => j >= 0 && view.road[j]);
-  const shut = (x: number, y: number) => !inside(x, y) || !!taken[at(x, y)] || !!station[at(x, y)];
+  // Nor right outside that street's corners: a bend is drawn rounder than its cells, and would cut them.
+  const isRound = (x: number, y: number) => inside(x, y) && round.has(at(x, y));
+  const outer = new Set([...round].filter(i => { const x = i % cols, y = Math.floor(i / cols); return (isRound(x - 1, y) || isRound(x + 1, y)) && (isRound(x, y - 1) || isRound(x, y + 1)); })
+    .flatMap(i => [-1, 0, 1].flatMap(b => [-1, 0, 1].map(a => at(i % cols + a, Math.floor(i / cols) + b)))));
+  const shut = (x: number, y: number) => !inside(x, y) || !!taken[at(x, y)] || round.has(at(x, y)) || outer.has(at(x, y)) || !!station[at(x, y)];
   const straightOver = (i: number, h: number) => { // the street doesn't also run along the track
     if (h % 2) return false;
     const [dx, dy] = HEAD[h]!, links = linksOf(i);
@@ -62,6 +66,7 @@ export function layTracks(land: Land, costs: Costs): Route[] {
     if (shut(x, y)) return undefined;
     const i = at(x, y), here = at(p.x, p.y), slant = !!(dx && dy);
     const corners = slant ? Number(shut(x, p.y)) + Number(shut(p.x, y)) : 0;
+    if (slant && (round.has(at(x, p.y)) || round.has(at(p.x, y)))) return undefined; // it would clip that street's corner
     if (corners === 2 || (view.isle[i]! < 0 && !old[i])) return undefined; // between two buildings; new track over the sea
     let c = (slant ? Math.SQRT2 : 1) + (turn ? costs.turn : 0) + (water[i] && !old[i] ? 6 : 0) + (hill[i] ? 2 : 0) + corners * 4 +
       (ways.has(i) ? 0 : beside(x, y, nh)) + (later[i] ? costs.plot : 0) + Math.min(1.5, far[i]! * costs.stray) + (slant ? Math.max(costs.avoid.get(i) ?? 0, costs.avoid.get(at(x, p.y)) ?? 0, costs.avoid.get(at(p.x, y)) ?? 0) : costs.avoid.get(i) ?? 0) + (promised.has(i) ? PROMISED : 0);
@@ -135,7 +140,7 @@ export function layTracks(land: Land, costs: Costs): Route[] {
 
   const inRect = (r: Rect, p: Point) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
   const keep = (line: RailLine): Route => ({ line, path: line.path, curve: line.curve, kept: true, stops: new Map(), spots: new Map(), rings: 0 });
-  const done = (line: RailLine, states: State[]): Route => ({ line, path: cellsOf(states, i => !!taken[i] || !!station[i], cols), curve: smooth(states), kept: false, stops: new Map(), spots: new Map(), rings: ringsOf(states) });
+  const done = (line: RailLine, states: State[]): Route => ({ line, path: cellsOf(states, i => shut(i % cols, Math.floor(i / cols)), cols), curve: smooth(states), kept: false, stops: new Map(), spots: new Map(), rings: ringsOf(states) });
 
   // Past a station: straight track along the whole platform and two cells on is free. Straight track
   // close by, with room for the station beside it, costs little: it will move there (stations.ts).

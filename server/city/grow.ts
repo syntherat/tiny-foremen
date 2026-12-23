@@ -10,7 +10,7 @@
 import { besideMiddle } from '../../shared/city/forecourt.ts';
 import { withStreets } from './spread.ts';
 import { catalogue, type Design } from '../../shared/city/catalogue.ts';
-import { CITY_GROW, type CityPlan } from '../../shared/city/cityPlan.ts';
+import { type CityPlan } from '../../shared/city/cityPlan.ts';
 import type { DevelopmentLevel } from '../../shared/city/designRules.ts';
 import { develop, start, type Milestone } from '../../shared/city/development.ts';
 import { bedCells, drawnTrack } from '../../shared/city/drawnTrack.ts';
@@ -22,7 +22,7 @@ import { fileKind, type FileKind } from '../../shared/kinds.ts';
 import { terrainOf } from '../../shared/terrain.ts';
 import type { Rect, TownMap } from '../../shared/town.ts';
 import { BUILDING_STEPS, DISTRICT_STEPS, folderOf, levelFor, noWork } from '../../shared/work.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
+import { planWorld } from '../../shared/city/planWorld.ts';
 import { nearestSuite } from './rebuild/addresses.ts';
 import { builtBridges, keepBridges, placeAll, placeHarbour, upgrade } from './rebuild/carry.ts';
 import { checkCity } from './rebuild/check.ts';
@@ -86,7 +86,7 @@ export function resultOf(city: City, districts = city.districts, addresses = cit
 // The level crossings of a railway that was laid round its city: every one square, none a bridge.
 export function levelCrossingsOf(plan: CityPlan, city: City): City['crossings'] {
   const raised = new Set(plan.flyovers?.flatMap(f => f.way)), ground = { ...plan, road: plan.road.map((r, i) => raised.has(i) ? 0 : r) };
-  const met = railCrossings(ground, terrainOf(modernWorld(plan.seed, CITY_GROW)), new Set(city.sites.map(s => s.door)), new Set(city.streets.built));
+  const met = railCrossings(ground, terrainOf(planWorld(plan)), new Set(city.sites.map(s => s.door)), new Set(city.streets.built));
   return treatments(ground, met.filter(m => m.used)).map(c => ({ cells: c.meeting.cells, verdict: c.verdict === 'bridge' ? 'full barriers' : c.verdict, signals: c.signals, clearStop: c.clearStop, set: c.set }));
 }
 
@@ -125,7 +125,7 @@ export function follow(saved: CityPlan, city: City, town: TownMap, files: string
   return { city: next, changes };
 
   function build() {
-    const world = modernWorld(plan.seed, CITY_GROW), terrain = terrainOf(world);
+    const world = planWorld(plan), terrain = terrainOf(world);
     const p = placementOf(plan, city), before = new Map(p.sites), addresses = next.addresses;
     clearOfTrack(p, plan);
     const root = city.addresses.find(a => !a.folder)?.id ?? city.sites.find(s => s.reserved)!.id;
@@ -250,7 +250,7 @@ export function follow(saved: CityPlan, city: City, town: TownMap, files: string
 const useOf = (id: string): SiteUse => id.startsWith('parking-') ? 'parking' : id.startsWith('structure-') ? 'structure' : id.includes('/') ? 'annex' : 'folder';
 
 // Each district's edits, from the folders living in it. A level once earned stays.
-function districtsOf(city: City, before: City, p?: Placement): City['districts'] {
+export function districtsOf(city: City, before: City, p?: Placement): City['districts'] {
   const at = new Map<string, number>(city.sites.map(s => [s.id, s.district])), sums = new Map<number, number>();
   if (p) for (const [id, s] of p.sites as Map<string, Choice>) at.set(id, s.lot.district);
   for (const a of city.addresses) sums.set(at.get(a.site)!, (sums.get(at.get(a.site)!) ?? 0) + a.edits);

@@ -54,7 +54,7 @@ export const assignments: Record<string, KindRules & { models: Record<string, Va
   },
   'Stadium': {
     family: 'Entertainment', preferred: ['entertainment'], neighbours: ['downtown'],
-    models: { 'scaleStadium': variant('contemporary', 3), 'stands': variant('traditional', 2), 'oval': variant('metropolitan', 4) },
+    models: { 'scaleStadium': variant('contemporary', 3), 'stands': variant('traditional', 2), 'oval': variant('metropolitan', 4), 'grounds0': variant('metropolitan', 4) },
   },
   'Hotel': {
     family: 'Hospitality', preferred: ['commercial', 'waterfront', 'downtown'], neighbours: ['entertainment'],
@@ -125,6 +125,10 @@ export const assignments: Record<string, KindRules & { models: Record<string, Va
     models: {
       'parking-pocket': variant('contemporary', 0), 'parking-lane': variant('green', 0), 'parking-solar': variant('green', 1),
       'lot0': variant('contemporary', 0), 'lot1': variant('green', 0), 'lot2': variant('green', 1) },
+  },
+  'Stadium parking': { // only where a stadium wants it (shared/city/stadiumGround.ts)
+    family: 'Parking', preferred: ['entertainment'], neighbours: ['commercial', 'downtown', 'civic'],
+    models: Object.fromEntries(['wingl0', 'wingl1', 'wingl2', 'wingr0', 'wingr1', 'wingr2', 'sidel0', 'sidel1', 'sider0', 'sider1', 'frontl0', 'frontl1', 'frontr0', 'frontr1', 'frontr2'].map(id => [id, variant('contemporary', 0)])),
   },
   'Architectural landmark': {
     family: 'Civic', preferred: ['civic', 'downtown'], neighbours: ['entertainment', 'waterfront'],

@@ -44,7 +44,9 @@ export class Grid {
   readonly isle: Int16Array; //      which island, or -1
   readonly road: Uint8Array; //      ROAD
   readonly rail: Uint8Array; //      a railway runs here
+  readonly ring = new Set<number>(); // the street round the stadium's ground: no track on it, nor over its corners
   readonly blocked: Uint8Array; //   no road may be laid here (reserved sites, rail)
+  readonly kept: Uint8Array; //      a big site's land, but a station's: no track may cut its corner
 
   constructor(terrain: Terrain, world: World) {
     this.cols = Math.floor(terrain.width / CELL);
@@ -57,6 +59,7 @@ export class Grid {
     this.road = new Uint8Array(n);
     this.rail = new Uint8Array(n);
     this.blocked = new Uint8Array(n);
+    this.kept = new Uint8Array(n);
     const isles = islesOf(world);
     for (let y = 0; y < this.rows; y++) {
       for (let x = 0; x < this.cols; x++) {
@@ -232,7 +235,7 @@ export class Grid {
       if (q.x < x0 || q.y < y0 || q.x > x1 || q.y > y1) return false;
       const j = this.at(q);
       if (this.sea[j]) return false;
-      if (this.blocked[j] && !this.rail[j] && !goal.has(j)) return false;
+      if (this.blocked[j] && !this.rail[j] && !goal.has(j) || this.ring.has(j)) return false;
       return true;
     };
     const extra = (j: number) => (this.wet[j] ? 3 : !this.buildable[j] && this.isle[j]! >= 0 ? 3 : 0) + opts.cost(j);
@@ -262,6 +265,7 @@ export class Grid {
         const q = { x: p.x + dx, y: p.y + dy };
         if (!passable(q)) continue;
         if (dx && dy && !passable({ x: q.x, y: p.y }) && !passable({ x: p.x, y: q.y })) continue; // no squeezing between corners
+        if (dx && dy && (this.ring.has(this.at({ x: q.x, y: p.y })) || this.ring.has(this.at({ x: p.x, y: q.y })))) continue;
         const nrun = dh === 0 ? Math.min(run + 1, L) : 1;
         const ns = stateOf(q, nh, nrun);
         const nc = c + (dx && dy ? Math.SQRT2 : 1) + extra(this.at(q)) + (dh ? 0.4 : 0);
@@ -283,7 +287,8 @@ export class Grid {
       const last = out.at(-1);
       if (last && last.x !== st.p.x && last.y !== st.p.y) {
         const a = { x: st.p.x, y: last.y }, b = { x: last.x, y: st.p.y };
-        out.push(this.canBuild(a) || !this.canBuild(b) ? a : b); // the land alone decides, so it's the same every time
+        const keptA = this.kept[this.at(a)]!, keptB = this.kept[this.at(b)]!;
+        out.push(keptA !== keptB ? keptA ? b : a : this.canBuild(a) || !this.canBuild(b) ? a : b); // the land alone decides, so it's the same every time
       }
       if (!last || last.x !== st.p.x || last.y !== st.p.y) out.push(st.p);
     }
@@ -337,4 +342,12 @@ export class Heap {
     }
     return top;
   }
+}
+
+// The grid of a piece of land, only to read: made once, since a growing city asks for it again for every street it tries.
+const grids = new WeakMap<Terrain, Grid>();
+export function gridOf(terrain: Terrain): Grid {
+  let grid = grids.get(terrain);
+  if (!grid) grids.set(terrain, grid = new Grid(terrain, terrain.world));
+  return grid;
 }

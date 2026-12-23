@@ -1,9 +1,9 @@
 // The part of a saved plan and city that the page draws (shared/city/view.ts).
 import { withStreets } from './spread.ts';
-import { CITY_GROW, type CityPlan } from '../../shared/city/cityPlan.ts';
+import { type CityPlan } from '../../shared/city/cityPlan.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import type { TownMap } from '../../shared/town.ts';
-import { modernWorld } from '../../shared/worldShape.ts';
+import { planWorld } from '../../shared/city/planWorld.ts';
 import { CAPACITY, capacityOf } from '../../shared/city/capacity.ts';
 import { catalogue } from '../../shared/city/catalogue.ts';
 import type { City } from './rebuild/rebuild.ts';
@@ -58,7 +58,7 @@ export function withNames(plan: CityPlan, city: City, level: number): City {
 export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' | 'world' | 'harbour' | 'levels'>, whole = false): CityView {
   const plan = withStreets(saved, city);
   const { bridges, ...railway } = railwayOf(plan, city, town.levels?.town ?? 0, whole);
-  const { world, width, height } = modernWorld(town.world.seed, CITY_GROW);
+  const { world, width, height } = planWorld(plan);
   const level = new Map(placesOf(city).map(p => [p.id, p.level]));
   for (const a of city.addresses) if (a.how === 'own') level.set(a.site, a.level);
   const folders = new Map<string, City['addresses']>();

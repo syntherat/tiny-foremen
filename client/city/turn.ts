@@ -28,6 +28,7 @@ import { cityModels } from '../../scripts/render/cityModels.ts';
 import type { Kit, Piece } from '../../scripts/render/scene.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
 import { SIGNAL_GLOW, SOFT, through } from './night.ts';
+import type { Screen3, Standing3 } from './audience.ts';
 import type { Puffed } from './smoke.ts';
 import { PALETTES } from '../palette.ts';
 import type { Light } from '../../shared/daylight.ts';
@@ -53,7 +54,7 @@ function fitOf(from: number, to: number, long: number): [number, number, number,
   const xx = sum(s, 0, 0), xy = sum(s, 0, 1), yy = sum(s, 1, 1), d = xx * yy - xy * xy, row = (i: number): [number, number] => { const a = sum(t, i, 0), b = sum(t, i, 1); return [(a * yy - b * xy) / d, (b * xx - a * xy) / d]; };
   return [...row(0), ...row(1)];
 }
-type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; puffs: Puffed[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
+type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; puffs: Puffed[]; standing: Standing3[]; screens: Screen3[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
 // People, boats, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
 // of so many headings all round (0 is +y, a quarter is +x); it shows the one for how it is seen now. lit: windows that shine.
 export type Shot = { frame: Phaser.Textures.Frame; originX: number; originY: number };
@@ -272,17 +273,33 @@ export class LiveTurn {
       size.set([-frames[f + 4]! * sx, frames[f + 5]! * sy, frames[f + 2]! * sx, -frames[f + 3]! * sy].map(v => v / PX), i * 4);
       cut.set([frames[f]! / atlas.width, frames[f + 1]! / atlas.height, frames[f + 2]! / atlas.width, frames[f + 3]! / atlas.height], i * 4);
     }
-    const g = new THREE.InstancedBufferGeometry();
+    return this.upright(at, size, cut, atlas, white);
+  }
+  // Whoever is inside a stadium, by the thousand: the same way.
+  private crowd({ image, name, cards }: Standing3): THREE.Object3D {
+    const n = cards.length, at = new Float32Array(n * 3), size = new Float32Array(n * 4), cut = new Float32Array(n * 4);
+    cards.forEach((c, i) => {
+      const [x, y, w, h, left, top] = c.cut as [number, number, number, number, number, number];
+      at.set([c.at.x / CELL, c.up / UP_PX, c.at.y / CELL], i * 3);
+      size.set([left * c.scale / PX, -top * c.scale / PX, w * c.scale / PX, -h * c.scale / PX], i * 4);
+      cut.set([x / image.width, y / image.height, w / image.width, h / image.height], i * 4);
+    });
+    return this.upright(at, size, cut, image, { value: 0 }, name); // the floodlights are on: never dark, and in front of the step behind them
+  }
+  private readonly maps = new Map<string, THREE.Texture>();
+  private upright(at: Float32Array, size: Float32Array, cut: Float32Array, atlas: CanvasImageSource, white: { value: number }, name?: string): THREE.Mesh {
+    const n = at.length / 3, g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], 3));
     g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3));
     g.setAttribute('size', new THREE.InstancedBufferAttribute(size, 4));
     g.setAttribute('cut', new THREE.InstancedBufferAttribute(cut, 4));
     g.instanceCount = n;
-    const map = new THREE.CanvasTexture(atlas);
+    const map = (name && this.maps.get(name)) || new THREE.CanvasTexture(atlas as HTMLCanvasElement);
     map.flipY = false;
+    if (name) this.maps.set(name, map);
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, tint: night.tint, snow: treeSnow, white }, side: THREE.DoubleSide,
-      vertexShader: 'attribute vec3 at; attribute vec4 size; attribute vec4 cut; varying vec2 v; void main() { v = cut.xy + position.xy * cut.zw; vec4 p = modelViewMatrix * vec4(at, 1.0); p.xy += size.xy + position.xy * size.zw; gl_Position = projectionMatrix * p; }',
+      uniforms: { map: { value: map }, tint: name ? { value: new THREE.Color(1, 1, 1) } : night.tint, near: { value: name ? 0.15 : 0 }, snow: treeSnow, white }, side: THREE.DoubleSide,
+      vertexShader: 'uniform float near; attribute vec3 at; attribute vec4 size; attribute vec4 cut; varying vec2 v; void main() { v = cut.xy + position.xy * cut.zw; vec4 p = modelViewMatrix * vec4(at, 1.0); p.xy += size.xy + position.xy * size.zw; p.z += near; gl_Position = projectionMatrix * p; }',
       fragmentShader: 'uniform sampler2D map; uniform sampler2D snow; uniform float white; uniform vec3 tint; varying vec2 v; void main() { vec4 c = texture2D(map, v); if (c.a < 0.5) discard; if (white > 0.0) { vec4 s = texture2D(snow, v); c.rgb = mix(c.rgb, s.rgb, s.a * white); } gl_FragColor = vec4(c.rgb * tint, 1.0); }',
     }));
     mesh.frustumCulled = false;
@@ -358,6 +375,7 @@ export class LiveTurn {
 
   // Smoke: soft dots that keep their place over the chimney on the screen, whichever way it turns.
   private dot?: THREE.CanvasTexture;
+  private puffed?: THREE.Group;
   private smoke(puffs: Puffed[]): THREE.Group {
     const all = new THREE.Group();
     if (!this.dot) {
@@ -371,9 +389,20 @@ export class LiveTurn {
       s.center.set(0.5 - p.dx / p.size, 0.5 + p.dy / p.size);
       s.scale.set(p.size / PX, p.size / PX, 1);
       s.position.set(p.at.x / CELL, p.up / UP_PX, p.at.y / CELL);
+      s.userData.faces = p.faces;
       all.add(s);
     }
-    return all;
+    return this.puffed = all;
+  }
+
+  // A stadium's big screen, as it is at this moment, or the light on its grass.
+  private screen({ canvas, corners, shine }: Screen3): THREE.Mesh {
+    const g = new THREE.BufferGeometry(), map = canvas && new THREE.CanvasTexture(canvas);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(c => [c.at.x / CELL, c.up / UP_PX, c.at.y / CELL]), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
+    if (!map) return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xdcffd0, transparent: true, opacity: shine ?? 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map }));
   }
 
   // The railway on the streets, over the roads' models.
@@ -435,6 +464,7 @@ export class LiveTurn {
   // ends they are as the still city shows them.
   private head(angle: number, along: number): void {
     const ramp = Math.max(0, Math.min(1, along / 0.25, (1 - along) / 0.25)), much = ramp * ramp * (3 - 2 * ramp), cos = Math.cos(angle), sin = Math.sin(angle);
+    for (const s of this.puffed?.children ?? []) { const f = s.userData.faces as { x: number; y: number } | undefined; if (f) s.visible = f.x * (cos - sin) + f.y * (sin + cos) > 0; }
     for (const h of this.heading) {
       const faces = h.card.glow?.faces;
       if (faces) h.sprite.visible = faces.x * (cos - sin) + faces.y * (sin + cos) > -0.1;
@@ -463,6 +493,8 @@ export class LiveTurn {
     if (r.snow && r.treeSnow && treeSnow.value.image !== r.treeSnow) { treeSnow.value.dispose(); treeSnow.value = new THREE.CanvasTexture(r.treeSnow); treeSnow.value.flipY = false; treeSnow.value.colorSpace = THREE.SRGBColorSpace; }
     (this.scene.background as THREE.Color).setHex(through(this.sea.getHex(), tint));
     const land = this.land(r), decks = this.decks(r);
+    for (const s of r.standing) if (s.cards.length) land.add(this.crowd(s));
+    for (const s of r.screens) land.add(this.screen(s));
     if (decks) land.add(decks); // it goes when the land goes
     const arms = this.arms(r.bars, tint), smoke = this.smoke(r.puffs);
     this.city.add(land, arms, smoke, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));

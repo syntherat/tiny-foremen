@@ -3,7 +3,7 @@
 // card at full size; the rest shows a quarter-size copy, which is also what's drawn from far away.
 import * as Phaser from 'phaser';
 
-export type Picture = { width: number; height: number; originX: number; originY: number; windows: number[][] };
+export type Picture = { width: number; height: number; originX: number; originY: number; windows: number[][]; seen?: string }; // seen: of a stadium, which seats and spots of its pitch can be seen (shared/city/stands.ts)
 export type Art = { manifest: Record<string, Picture>; url: (id: string) => string };
 
 const FAR = 4; //        the small copy is this many times smaller

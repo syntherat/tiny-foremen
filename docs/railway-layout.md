@@ -92,3 +92,5 @@ What is built later keeps off the gravel too (`clearOfTrack()` in `grow.ts`). `o
 - Flyovers have no street lamps.
 - A few rings are left (one to three a city), nearly all a line's own way round past its stations. Now and then one is a plain turning loop, where a line comes to a station and has no other way back.
 - Some lines are longer than before, to keep clear of buildings and cross streets squarely.
+
+Land kept for a town hall that isn't built yet counts as a building here, so no track or street is laid over it.

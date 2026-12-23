@@ -4,15 +4,17 @@ import { catalogue } from '../../shared/city/catalogue.ts';
 import { gallery } from '../render/gallery.ts';
 import { exhibit, exhibition } from './layout.ts';
 
+const GROUNDS = ['grounds0', 'wingl0', 'wingl1', 'wingl2', 'wingr0', 'wingr1', 'wingr2', 'sidel0', 'sidel1', 'sider0', 'sider1', 'frontl0', 'frontl1', 'frontr0', 'frontr1', 'frontr2'];
+
 test('all approved designs have unique IDs and matching render plots', () => {
-  const approved = catalogue.slice(0, 138); // what steps 12 and 13 added comes after them (docs/goods.md, docs/utilities.md)
+  const approved = catalogue.slice(0, 138); // what steps 12, 13 and 15 added comes after them (docs/goods.md, docs/utilities.md, docs/events.md)
   assert.ok(approved.every(d => d.collection !== 'goods' && d.collection !== 'utilities'));
-  assert.deepEqual(catalogue.slice(138).map(d => d.id), ['foodPlant', 'power', 'waterworks', 'recycling', 'substation'].flatMap(k => [0, 1, 2].map(n => k + n)));
-  assert.equal(new Set(catalogue.map(d => d.id)).size, 153);
+  assert.deepEqual(catalogue.slice(138).map(d => d.id), ['foodPlant', 'power', 'waterworks', 'recycling', 'substation'].flatMap(k => [0, 1, 2].map(n => k + n)).concat(GROUNDS));
+  assert.equal(new Set(catalogue.map(d => d.id)).size, 153 + GROUNDS.length);
   assert.equal(new Set(approved.map(d => d.kind)).size, 40);
-  assert.equal(new Set(catalogue.map(d => d.name)).size, 153);
+  assert.equal(new Set(catalogue.map(d => d.name)).size, 153 + GROUNDS.length);
   for (const kind of new Set(catalogue.map(d => d.kind))) {
-    assert.equal(catalogue.filter(d => d.kind === kind).length, ({ Office: 7, 'Workshop or garage': 7, 'Mixed use': 4, 'Surface parking': 6, 'Parking garage': 6, 'Shopping mall': 6 } as Record<string, number>)[kind] ?? 3, kind);
+    assert.equal(catalogue.filter(d => d.kind === kind).length, ({ Office: 7, 'Workshop or garage': 7, 'Mixed use': 4, 'Surface parking': 6, 'Parking garage': 6, 'Shopping mall': 6, Stadium: 4, 'Stadium parking': 15 } as Record<string, number>)[kind] ?? 3, kind);
   }
   const images = gallery.flatMap(([, , rows]) => rows.flatMap(row => row.options));
   for (const [i, image] of images.entries()) {

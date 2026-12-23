@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { box, cylinder, group, MADE } from './made.ts';
 import { plot } from './scale.ts';
-import { rowsOf } from '../../shared/city/parking.ts';
+import { FANS, LOTS, planted, rowsOf, type Fans } from '../../shared/city/parking.ts';
 
 const aisle = 0x666b80, bay = 0x595e72, kerb = 0xc3cbe6, paving = 0xd9d8cd, joint = 0xc3c3b8, paint = 0xf3eedf, blue = 0x3f6fb5, green = 0x4f9a78, yellow = 0xf2b134;
 const grass = 0x86b36a, soil = 0x7a5843, leaf = 0x4f8a4f, light = 0x77ad58, trunk = 0x835e42, steel = 0x7d8298, dark = 0x39435a, white = 0xf4f1e8, stop = 0xd5d8e2;
@@ -108,6 +108,34 @@ function lot(w: number, d: number): THREE.Group {
   g.add(line(-0.006, 0.006, e - 0.3, e - 0.14), arrow(0.085, e - 0.22, false), arrow(-0.085, e - 0.22, true), walk(0, e, 0.19), drain(0.62, 0.02), drain(-0.62, 0.02));
   return g;
 }
+// A stadium's (shared/city/parking.ts, FANS): open to the pieces beside it, with a kerb and a bed only where the ground ends.
+function fans(f: Fans): THREE.Group {
+  const [w, d] = f.lot, { back, front, middle, z } = rowsOf(w, d, true), row = z / 3, X = f.w / 2, Z = f.d / 2, x = w / 2, e = d / 2, trees = planted(f), g = group(), lot = group(), k = 0.022;
+  const last = Math.max(...front) / 3 + 0.1667, first = Math.min(...front.filter(v => v > 0)) / 3 - 0.1667, deep = d === 4 ? 0.485 : 0.245;
+  g.add(strip(-X, X, -Z, Z, aisle, LOW));
+  for (const v of back) lot.add(space(v / 3, -row, 1));
+  for (const v of front) lot.add(space(v / 3, row, -1));
+  for (const m of middle) if (!trees.includes(m.x)) lot.add(space(m.x / 3, m.z / 3, m.to, 0.1667, undefined, 0.235));
+  for (const v of trees) lot.add(island(v / 3 - 0.13, v / 3 + 0.13, -deep, deep));
+  for (const s of [-1, 1]) {
+    const side = (a: number, b: number, z0: number, z1: number) => lot.add(island(Math.min(s * a, s * b), Math.max(s * a, s * b), z0, z1));
+    if (d > 2) { side(last + 0.02, last + 0.24, -deep, deep); side(first - 0.24, first - 0.02, -deep, deep); }
+    side(0.2, first - 0.02, e - 0.5, e - 0.012);
+    if (f.wing || s !== f.join) side(last + 0.02, x - 0.022, e - 0.5, e - 0.012);
+  }
+  lot.add(line(-0.006, 0.006, e - 0.3, e - 0.14), arrow(0.085, e - 0.22, false), arrow(-0.085, e - 0.22, true), walk(0, e, 0.19), drain(0.62, 0.02));
+  lot.position.set(f.at.x, 0, f.at.y);
+  const drive = f.at.x;
+  g.add(lot, mouth(f.w, Z, drive, 0.19), strip(-X, drive - 0.19, Z - k, Z, kerb, KERB), strip(drive + 0.19, X, Z - k, Z, kerb, KERB));
+  const s = f.join;
+  if (f.wing) {
+    // The walk beside the stadium, and beds at both ends of the ground.
+    const a = s * (X - 3), b = -s * X;
+    g.add(slabs(Math.min(a, b), Math.max(a, b), -Z, -Z + 0.98, 0.25), strip(Math.min(a, b), Math.max(a, b), -Z + 0.98, -Z + 1, kerb, KERB));
+    for (const t of [-1, 1]) g.add(island(t < 0 ? -X : X - 0.2, t < 0 ? -X + 0.2 : X, t === s ? -Z + 0.02 : -Z + 1, Z - 0.02));
+  } else if (f.w > w) g.add(slabs(s > 0 ? -X : X - 1, s > 0 ? -X + 1 : X, -Z, Z, 0.25)); // half of the main walk
+  return g;
+}
 const grounds: Record<string, [w: number, d: number, make: () => THREE.Group]> = {
   'parking-pocket': [1, 1, () => {
     const g = yard(1, 1, 0, 0.4);
@@ -150,7 +178,8 @@ const grounds: Record<string, [w: number, d: number, make: () => THREE.Group]> =
     g.add(arrow(0.59, 0.72, false), arrow(0.745, 0.72, true), walk(0.667, 1, 0.17), drain(0.0, 0.0));
     return g;
   }],
-  lot0: [3, 2, () => lot(3, 2)], lot1: [5, 3, () => lot(5, 3)], lot2: [7, 4, () => lot(7, 4)],
+  ...Object.fromEntries(Object.entries(FANS).map(([id, f]) => [id, [f.w, f.d, () => fans(f)] as [number, number, () => THREE.Group]])),
+  ...Object.fromEntries(Object.entries(LOTS).map(([id, [w, d]]) => [id, [w, d, () => lot(w, d)] as [number, number, () => THREE.Group]])),
 };
 
 // ---------- what stands on it ----------
