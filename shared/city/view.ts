@@ -44,6 +44,8 @@ export type CityView = Grids & {
   sites: ViewSite[]; // what stands: no reserved land
   harbour?: { landing: Point; out: Point; design: HarbourDesign; level: number };
   townLevel: number;
+  savings: number; //   coins (money.ts)
+  guessed?: true; //    the savings are what it would start with: they aren't kept yet
 };
 export type Packed = Omit<CityView, keyof Grids> & Record<keyof Grids, string>;
 

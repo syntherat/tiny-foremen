@@ -15,7 +15,7 @@ function nextOf(level: number, edits: number) {
   return { left: Math.max(0, to - edits), share: Math.min(1, Math.max(0, (edits - from) / (to - from))) };
 }
 
-export function detailsOf(s: ViewSite, town: string): Details {
+export function detailsOf(s: ViewSite, town: string, trades: [string, string][] = []): Details {
   const [own, ...others] = s.folders ?? [], lines: [string, string][] = [];
   if (own) {
     lines.push(['Work done', many(own.edits, 'edit')]);
@@ -25,6 +25,7 @@ export function detailsOf(s: ViewSite, town: string): Details {
   if (residents) lines.push(['Homes for', many(residents, 'person', 'people')]);
   if (jobs) lines.push(['Jobs for', many(jobs, 'person', 'people')]);
   if (serves) lines.push(['Room for', `${serves.toLocaleString('en-US')} ${NEEDS[need!] ?? 'people'}`]);
+  lines.push(...trades);
   if (s.use === 'support') lines.push(['Built for', "the city's people"]);
   if (s.use === 'annex') lines.push(['Part of', 'the building beside it']);
   return {
@@ -52,6 +53,8 @@ export class Card {
     parent.appendChild(this.root);
   }
 
+  get isOpen(): boolean { return !this.root.hidden; }
+
   show(d?: Details): void {
     this.root.hidden = !d;
     this.root.replaceChildren();
@@ -69,7 +72,7 @@ export class Card {
     }
     const list = el('dl'), row = (k: string, v: Node | string) => { const dd = el('dd', '', v); list.append(el('div', '', el('dt', '', k), dd)); return dd; };
     if (cut >= 0) row('Building', d.kind);
-    for (const [k, v] of d.lines) row(k, v);
+    d.lines.forEach(([k, v], n) => row(k === d.lines[n - 1]?.[0] ? '' : k, v)); // several of one kind: named once
     for (const n of d.routes ?? []) { const r = this.work.routes()[n]; if (r) { const chip = el('i', 'chip'); chip.style.background = r.colour; list.append(el('div', '', el('dt', '', chip, r.name), el('dd', '', 'stops here'))); } }
     if (list.childElementCount) this.root.append(list);
     if (d.folders) this.root.append(el('h3', '', 'Also in this building'), el('ul', '', ...d.folders.map(f => el('li', '', f))));

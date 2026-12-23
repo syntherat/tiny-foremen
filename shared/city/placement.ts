@@ -236,9 +236,9 @@ export class Placement {
     return this.select({ id, kind, level }, undefined, undefined, undefined, rank);
   }
 
-  freeLots(wanted: (lot: CityPlot) => boolean) {
-    return this.lots.filter(l => !l.reservedFor && wanted(l) && !cells(l.rect, this.plan.cols).some(i => this.held.has(i) || this.occupied.has(i))).length;
-  }
+  private free(l: Lot) { return !l.reservedFor && !cells(l.rect, this.plan.cols).some(i => this.held.has(i) || this.occupied.has(i)); }
+  freeLots(wanted: (lot: CityPlot) => boolean) { return this.lots.filter(l => wanted(l) && this.free(l)).length; }
+  freePlots(zone: Zone) { return this.lots.filter(l => l.zone === zone && this.free(l)).map(l => l.rect); }
 
   // Cells these zones may still build on, by their share.
   roomIn(zones: readonly Zone[]) {

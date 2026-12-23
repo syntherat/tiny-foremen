@@ -14,6 +14,10 @@
 //   tiny-foremen city people undo   take those buildings away again
 //   tiny-foremen city bays     give the new cities parking and loading bays at the kerb
 //   tiny-foremen city bays undo     take those away again
+//   tiny-foremen city goods    give the new cities the farms and industry their people need
+//   tiny-foremen city goods undo    take them away again
+//   tiny-foremen city money    keep the new cities' savings: every edit adds to them
+//   tiny-foremen city money undo    forget them again
 //   tiny-foremen city railway   lay every new city's railway again, round its buildings: backed up,
 //                        checked, all or nothing (asks first). Takes a few minutes
 //   tiny-foremen city railway undo   put the cities back as they were before that
@@ -32,6 +36,8 @@ import { DIR, forgetTown, loadTown } from '../server/town/saved.ts';
 import { backupSaves, backupStore, restoreSaves } from '../server/city/persistence/backup.ts';
 import { backupDir, openStore, storeFile } from '../server/city/persistence/store.ts';
 import { setBays } from '../server/city/bays.ts';
+import { setGoods } from '../server/city/industry.ts';
+import { setMoney } from '../server/city/money.ts';
 import { setPeople } from '../server/city/people.ts';
 import { switchRailway, undoRailway } from '../server/city/railway/switch.ts';
 import { switchWorlds, undoSwitch } from '../server/city/switch.ts';
@@ -57,12 +63,16 @@ if (first === 'hooks') {
   await people(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'bays' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await bays(rest[1] !== 'undo');
+} else if (first === 'city' && rest[0] === 'goods' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
+  await goods(rest[1] !== 'undo');
+} else if (first === 'city' && rest[0] === 'money' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
+  await money(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'railway' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await railway(rest[1] === 'undo');
 } else if (first === 'restore' && rest.length === 1) {
   await restore(path.resolve(rest[0]!));
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
-  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city [undo]   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
+  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city [undo]   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
 } else {
   await start(path.resolve(first ?? process.cwd()));
 }
@@ -155,6 +165,22 @@ async function bays(on: boolean): Promise<void> {
   console.log(`City database backed up to ${backup}`);
   for (const w of worlds) console.log(`  ${w.name}: ${w.parking} parking and ${w.loading} loading bays ${on ? 'made' : 'taken away'}`);
   console.log(on ? 'On. To go back: tiny-foremen city bays undo' : 'Off.');
+}
+
+async function goods(on: boolean): Promise<void> {
+  if (!await stoppedAndSure(on ? 'Give every new city the farms, food plants, warehouses and factories its people need?' : 'Take those farms and that industry, and what was built for people since, out of every new city?')) return;
+  const { backup, worlds } = setGoods(DIR, on, project => loadTown(project));
+  console.log(`The city database is copied to ${backup}`);
+  for (const w of worlds) console.log(`  ${w.name}: ${w.count} buildings ${on ? `built, ${w.given} of them given` : 'taken away'}`);
+  console.log(on ? 'On. To go back: tiny-foremen city goods undo' : 'Off.');
+}
+
+async function money(on: boolean): Promise<void> {
+  if (!await stoppedAndSure(on ? 'Start keeping the savings of every new city?' : 'Forget the savings of every new city?')) return;
+  const { backup, worlds } = setMoney(DIR, on, project => loadTown(project));
+  console.log(`The city database is copied to ${backup}`);
+  for (const w of worlds) console.log(`  ${w.name}: ${w.savings.toLocaleString('en-US')} coins ${on ? 'to start with' : 'forgotten'}`);
+  console.log(on ? 'On. To go back: tiny-foremen city money undo' : 'Off.');
 }
 
 async function railway(undo: boolean): Promise<void> {

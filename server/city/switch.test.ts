@@ -14,7 +14,11 @@ import { CityKeeper } from './keeper.ts';
 import { loadCity } from './persistence/cities.ts';
 import { openStore, storeFile } from './persistence/store.ts';
 import { allWorlds, eventsOf, loadPlan, worldOf } from './persistence/worlds.ts';
+import { setGoods } from './industry.ts';
+import { setMoney } from './money.ts';
 import { setPeople } from './people.ts';
+import { booksOf, perEdit } from '../../shared/city/money.ts';
+import { viewOf } from './view.ts';
 import { switchWorlds, undoSwitch } from './switch.ts';
 
 const FILES = ['README.md', 'src/a.ts', 'src/b.ts', 'docs/x.md', 'release/big.bin'];
@@ -141,6 +145,67 @@ test('kerb bays: none in a city that was there before until turned on, some in a
   assert.deepEqual(setBays(dir, true, townOf).worlds, [], 'on twice changes nothing');
   setBays(dir, false, townOf);
   assert.deepEqual(read().city, before, 'off again: just as it was');
+});
+
+test('savings: a guess until turned on, then only edits add to them; a new city has them from the start', async (t) => {
+  const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 }), townOf = () => worked(45);
+  assert.throws(() => setMoney(dir, true, townOf), /no new cities/);
+  switchWorlds(dir);
+  const read = (folder = project) => { const db = openStore(storeFile(dir)), { id } = worldOf(db, folder)!; try { return loadCity(db, id)!; } finally { db.close(); } };
+  const run = async (map: typeof town, files = FILES) => { const keeper = new CityKeeper(dir); keeper.follow(map, files); await keeper.close(); };
+  const seen = (map: typeof town) => { const db = openStore(storeFile(dir)), { id } = worldOf(db, map.project)!; try { return viewOf(loadPlan<CityPlan>(db, id)!, loadCity(db, id)!, map); } finally { db.close(); } };
+  await run(worked(45));
+  assert.equal(read().savings, undefined, 'work alone does not start them in an older city');
+  const guess = seen(worked(45)), before = read();
+  assert.ok(guess.guessed && guess.savings > 0);
+  setMoney(dir, true, townOf);
+  assert.equal(read().savings, guess.savings, 'it starts with what the page showed');
+  assert.equal(seen(worked(45)).guessed, undefined);
+  assert.deepEqual(setMoney(dir, true, townOf).worlds, [], 'on twice changes nothing');
+  await run(worked(45));
+  assert.equal(read().savings, guess.savings, 'no work, no change');
+  await run(worked(48));
+  assert.equal(read().savings, guess.savings + 3 * perEdit(booksOf(seen(worked(48)))), 'three edits');
+  await run(worked(48), [...FILES, 'api/s.ts']);
+  assert.equal(read().savings, guess.savings + 3 * perEdit(booksOf(seen(worked(48)))), 'a new file alone adds nothing');
+  await run(worked(45), FILES);
+  const later = withLevels(buildModernTown('/fixtures/Later', ['a.ts', 'src/b.ts']), { folders: { src: 4 }, total: 4, trips: 0 });
+  await run(later, ['a.ts', 'src/b.ts']);
+  assert.ok(read(later.project).savings! >= 20);
+  setMoney(dir, false, townOf);
+  assert.equal(read().savings, undefined);
+  assert.deepEqual(read().sites, before.sites, 'nothing else changed');
+});
+
+test('farms and industry: none in a city from before until turned on, and off again it is just as it was', async (t) => {
+  const { dir, project, town } = setUp(t), worked = (n: number) => withLevels(town, { folders: { src: n }, total: n, trips: 0 }), at = worked(400), townOf = () => at;
+  assert.throws(() => setGoods(dir, true, townOf), /no new cities/);
+  switchWorlds(dir);
+  const read = () => { const db = openStore(storeFile(dir)), { id } = worldOf(db, project)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
+  const run = async (map: typeof town) => { const keeper = new CityKeeper(dir); keeper.follow(map, FILES); await keeper.close(); };
+  await run(at);
+  assert.deepEqual(setGoods(dir, true, townOf).worlds, [], 'only a city that builds for its people');
+  setPeople(dir, true);
+  setBays(dir, true, townOf);
+  await run(at);
+  const { city: before } = read(), done = setGoods(dir, true, townOf).worlds.find(w => w.count)!, { city: now, kinds } = read();
+  assert.ok(done && now.goods && kinds.includes('goods-on'));
+  assert.deepEqual(now.sites.slice(0, before.sites.length), before.sites);
+  assert.equal(now.sites.length, before.sites.length + done.count);
+  assert.deepEqual(setGoods(dir, true, townOf).worlds, [], 'on twice changes nothing');
+  await run(at);
+  assert.equal(read().city.sites.length, now.sites.length, 'the same work builds nothing more');
+  setGoods(dir, false, townOf);
+  assert.deepEqual(read().city, before, 'off again: just as it was');
+  setGoods(dir, true, townOf);
+  await run(worked(460));
+  assert.ok(read().city.sites.length > now.sites.length, 'and it goes on growing');
+  setGoods(dir, false, townOf);
+  assert.deepEqual(read().city.sites.map(s => s.id), before.sites.map(s => s.id), 'what was built for people since goes too');
+  await run(worked(460));
+  const ids = read().city.sites.map(s => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length > before.sites.length, 'and its work earns it again');
 });
 
 test('the page gets a city as it looks now, and is told when it changes; looking saves nothing', async (t) => {

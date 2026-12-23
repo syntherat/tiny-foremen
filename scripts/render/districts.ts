@@ -250,6 +250,26 @@ function panels(g: THREE.Group, n: number, z: number, y: number, length: number)
   }
 }
 
+// A factory's sawtooth roof: each tooth a wall that rises to a row of windows, under seamed metal.
+function sawtooth(w: number, d: number, teeth: number, wall: number) {
+  const g = group(), t = w / teeth, rise = t * 0.44, tilt = Math.atan2(rise, t), long = Math.hypot(rise, t);
+  for (let i = 0; i < teeth; i++) {
+    const x = (i - (teeth - 1) / 2) * t, slope = group();
+    for (let k = 0; k < 14; k++) g.add(box(t / 14, (k + 0.5) / 14 * rise, d, wall, x + ((k + 0.5) / 14 - 0.5) * t, 0));
+    slope.add(box(long + 0.03, 0.035, d + 0.06, steel));
+    for (const s of [-1, 1]) slope.add(box(long + 0.05, 0.075, 0.05, slate, 0, -0.02, s * (d / 2 + 0.035))); // the trim along both ends
+    slope.add(box(0.05, 0.06, d + 0.12, slate, long / 2, -0.005)); // and along the ridge
+    const seams = Math.round(d / 0.17);
+    for (let k = 1; k < seams; k++) slope.add(box(long, 0.03, 0.018, 0x7f929e, 0, 0.03, (k / seams - 0.5) * d));
+    slope.rotation.z = tilt;
+    place(g, slope, x, 0, rise / 2);
+    g.add(box(0.03, rise * 0.72, d - 0.08, glass, x + t / 2 + 0.005, rise * 0.12));
+    const panes = Math.max(2, Math.round(d / 0.3));
+    for (let k = 0; k <= panes; k++) g.add(box(0.045, rise * 0.8, 0.028, chalk, x + t / 2 + 0.008, rise * 0.08, (k / panes - 0.5) * (d - 0.08)));
+  }
+  return g;
+}
+
 function industry(kind: 'factory' | 'warehouse' | 'campus'): Builder {
   return ({ g, w, d, v }) => {
     const campus = kind === 'campus', freight = kind === 'warehouse';
@@ -265,12 +285,9 @@ function industry(kind: 'factory' | 'warehouse' | 'campus'): Builder {
     place(g, shed, x, z);
     if (!v && freight) place(g, gable(a, b, slate), x, z, 1.1);
     else if (!v) {
-      for (let i = 0; i < 4; i++) {
-        const roof = box(a * 0.26, 0.09, b, steel, (i - 1.5) * a / 4, 1.29);
-        roof.rotation.z = 0.28;
-        roof.position.z = z;
-        g.add(roof);
-      }
+      // The slanted panels stop short of the chimneys, which stand on the flat roof behind them.
+      const back = -d / 2 + 0.86;
+      place(g, sawtooth(a, front - back, 4, brick), 0, (front + back) / 2, 1.1);
       for (const j of [-1, 1]) {
         g.add(cylinder(0.17, 2.51, brick, j * a * 0.39, 0, -d / 2 + 0.58),
           cylinder(0.19, 0.16, chalk, j * a * 0.39, 2.31, -d / 2 + 0.58));
@@ -461,4 +478,4 @@ for (const [, , rows] of districts) for (const [key, , , ...variants] of rows) {
   });
 }
 
-export { place, ribbon, canopy, gable, pool, mast, clock, portico, bays, panels };
+export { place, ribbon, canopy, gable, pool, mast, clock, portico, bays, panels, sawtooth };

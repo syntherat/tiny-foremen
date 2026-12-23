@@ -161,6 +161,20 @@ Clicking gives the building whose picture is under the pointer, or a yard by its
 what is saved: folder, level, work done, files, the folders sharing the building, and how many people it
 has room for ([population.md](population.md)). A click that slips more than 6 pixels is a drag.
 
+## Landmarks of the older town (`server/city/view.ts`)
+
+A town earns a fountain, monument or playground as it grows, and older plans often put them side by side.
+The view shows one of a kind within 14 cells; the others are drawn as small gardens (`GARDENS` in
+`shared/modernLooks.ts`), on the same land. The old "Bus stop" with its toy bus is always a garden: the
+city has real stops. Nothing saved changes. New ones are also placed further apart (`crowding()` in
+`server/city/rebuild/carry.ts`).
+
+## Clear of the railway (`bedCells()` in `shared/city/drawnTrack.ts`)
+
+Nothing new is built where the gravel under the track lies, also where only its edge does, as beside a
+bend. Before, only the track's middle line counted, so some older plots touch it. A brand-new city's first
+layout still goes by the middle line: with the gravel its railway came out worse.
+
 ## Seeing past buildings (`Structures.seeThrough`)
 
 | When | What fades to 22% |

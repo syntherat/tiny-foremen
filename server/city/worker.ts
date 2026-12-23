@@ -6,12 +6,14 @@ import { pack } from '../../shared/city/view.ts';
 import type { TownMap } from '../../shared/town.ts';
 import { follow } from './grow.ts';
 import { withBays } from './bays.ts';
+import { keepingBays } from './industry.ts';
 import type { Update } from './keeper.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
 import { openStore, type Store } from './persistence/store.ts';
 import { allWorlds, loadPlan, worldOf } from './persistence/worlds.ts';
 import type { Job } from './railway/layer.ts';
 import type { Relaid } from './railway/relay.ts';
+import { earned, withSavings } from './money.ts';
 import { rebuild, type City } from './rebuild/rebuild.ts';
 import { linesOf, peopleOn, turnOn } from './people.ts';
 import { support } from './support.ts';
@@ -35,7 +37,7 @@ function saved(db: Store, project: string): World | undefined {
 }
 
 function settle(db: Store, town: TownMap, plan: CityPlan, first: City, people: boolean): World {
-  const city = withBays(plan, { ...first, bays: [] }, town);
+  const city = withSavings(plan, withBays(plan, { ...first, bays: [] }, town), town);
   const id = settleWorld(db, town, plan, city);
   if (people) turnOn(db, id);
   return { id, plan, city, people };
@@ -43,10 +45,11 @@ function settle(db: Store, town: TownMap, plan: CityPlan, first: City, people: b
 
 function step(db: Store, world: World, { town, files }: Update): World {
   const grown = follow(world.plan, world.city, town, files);
-  const { city: next, built } = world.people ? support(world.plan, grown.city) : { city: grown.city, built: [] };
+  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, avoid => support(world.plan, grown.city, undefined, false, avoid)) : { city: grown.city, built: [] };
   const named = withNames(world.plan, next, town.levels?.town ?? 0), levels = (c: City) => c.districts.map(d => d.id + ':' + d.level).join();
   // New bays come with what work built or raised, never by themselves.
-  const city = named.bays && (grown.changes.length || built.length || levels(named) !== levels(world.city)) ? withBays(world.plan, named, town) : named;
+  const laid = named.bays && (grown.changes.length || built.length || levels(named) !== levels(world.city)) ? withBays(world.plan, named, town) : named;
+  const city = laid.savings === undefined ? laid : earned(world.city, laid, viewOf(world.plan, laid, town));
   updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built)]);
   open.set(town.project, { ...world, city });
   return { ...world, city };

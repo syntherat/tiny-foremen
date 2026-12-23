@@ -1,5 +1,5 @@
-// The people who live in the new cities, and the building crew (docs/characters.md): who there is, and what is
-// on their two sheets (client/public/art/cast/{townspeople,crew}.{png,json}, drawn by scripts/render-townsfolk.ts).
+// The people who live in the new cities, the building crew and the porters (docs/characters.md): who there is, and
+// what is on their sheets (client/public/art/cast/{townspeople,crew,porters}.{png,json}, drawn by scripts/render-townsfolk.ts).
 import type { Frame } from './people.ts';
 
 // What somebody mostly does all day; day.ts says when each is about. `child`: only out with a grown-up.
@@ -13,9 +13,11 @@ export type Folk = keyof typeof TOWNSPEOPLE;
 export const FOLK_IDS = Object.keys(TOWNSPEOPLE) as Folk[];
 export const CREW_IDS = ['hammer', 'shovel', 'plank'] as const;
 export type CrewId = (typeof CREW_IDS)[number];
+export const PORTER_IDS = ['apron', 'overalls'] as const; // who load and unload lorries
+export type PorterId = (typeof PORTER_IDS)[number];
 
 // The moves, each 8 ways round (0 is N, clockwise), and how many frames of it.
-export const FOLK_SHOWS = { walk: 8, stand: 1 } as const, CREW_SHOWS = { walk: 8, stand: 1, hammer: 8, dig: 8 } as const;
+export const FOLK_SHOWS = { walk: 8, stand: 1 } as const, CREW_SHOWS = { walk: 8, stand: 1, hammer: 8, dig: 8 } as const, PORTER_SHOWS = { walk: 8, stand: 1, carry: 8 } as const;
 // `first`: the first frame of each person's moves, which follow in the order above.
 export type FolkSheet = { tall: number; first: Record<string, number>; frames: Frame[] };
 

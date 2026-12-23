@@ -6,7 +6,7 @@ import { bridged, small } from '../../scripts/migration/fixtures.ts';
 import { Terrain } from '../terrain.ts';
 import { noWork, withLevels } from '../work.ts';
 import { catalogue } from './catalogue.ts';
-import { sceneryOf } from './scenery.ts';
+import { GARDEN, sceneryOf } from './scenery.ts';
 import { fitsDirt, modernAt, starterOf, STARTERS, stillOld } from './starters.ts';
 
 const isOld = (s: { design: string }) => s.design.startsWith('starter-');
@@ -46,5 +46,8 @@ for (const make of [small, bridged]) test(`${make.name}: old buildings and dirt 
     for (const s of v.sites) if (!fitsDirt(s)) assert.notEqual(at.get(s.door), 'gravel', `${s.id} (${s.design}) at ${work.total} edits`);
   }
   // What it looks like is all that changes: the saved plots, doors and kinds are as they were.
-  assert.deepEqual(first.v.sites.map(s => [s.id, s.kind, s.rect, s.door]), fresh.sites.filter(s => !s.reserved).map(s => [s.id, s.kind, s.rect, s.door]));
+  // A landmark shown as a garden (server/city/view.ts) says so.
+  const saved = new Map(fresh.sites.map(s => [s.id, s.kind]));
+  for (const s of first.v.sites) if (s.kind === GARDEN) assert.equal(s.use, 'structure');
+  assert.deepEqual(first.v.sites.map(s => [s.id, s.kind === GARDEN ? saved.get(s.id) : s.kind, s.rect, s.door]), fresh.sites.filter(s => !s.reserved).map(s => [s.id, s.kind, s.rect, s.door]));
 });

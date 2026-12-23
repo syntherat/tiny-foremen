@@ -1,6 +1,6 @@
 import { parkingStudy } from '../../shared/city/parkingDesigns.ts';
 import { compact } from '../../shared/city/compact.ts';
-import { sheets, allDistricts } from '../../shared/city/designs.ts';
+import { sheets, allDistricts, works } from '../../shared/city/designs.ts';
 import { vehicles } from './districtSheet.ts';
 import type { Piece } from './scene.ts';
 
@@ -30,6 +30,9 @@ export const gallery: Page[] = [
       name, plot: `${w} × ${d}`, pieces: parkingPieces(id, 'parking-'+key, w, d, cars),
     })),
   }))],
+  ...works.map(([id, title, rows]): Page => [id, title, rows.map(([key, kind, zoom, ...variants]) => ({
+    kind, zoom, options: variants.map(([name, w, d, i]) => ({ name, plot: `${w} × ${d}`, pieces: [{ kit: 'made', model: key + i }] })),
+  }))]),
 ];
 
 export function parkingPieces(id: string, model: string, w: number, d: number,

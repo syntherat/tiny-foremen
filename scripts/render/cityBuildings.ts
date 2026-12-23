@@ -4,11 +4,11 @@ import './parkingModels.ts';
 import './parkingPaved.ts';
 import './parkingDirt.ts';
 import * as THREE from 'three';
-import { additions } from '../../shared/city/designs.ts';
+import { additions, works } from '../../shared/city/designs.ts';
 import { box, cylinder, group, MADE } from './made.ts';
 import { plot, vents, chalk, sand, slate, ink, glass, teal, copper, lawn } from './scale.ts';
 import { tree, masonry } from './styles.ts';
-import { place, ribbon, canopy, gable, pool, mast, clock, portico, bays, panels } from './districts.ts';
+import { place, ribbon, canopy, gable, pool, mast, clock, portico, bays, panels, sawtooth } from './districts.ts';
 
 const brick = 0xa45642, red = 0xc74337, gold = 0xf2ac3e, steel = 0x99adba, jade = 0x408673;
 type Builder = (g: THREE.Group, v: number) => void;
@@ -314,13 +314,55 @@ const motel: Builder = (g, v) => {
   for (let j = -1; j <= 1; j++) g.add(box(0.06, 0.12, 0.02, gold, -0.75 + j * 0.1, 0.75, 0.75));
 };
 
-const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel };
-for (const [sheet, , rows] of additions) for (const [key, , , ...variants] of rows) {
+// Where a farm's harvest becomes food (docs/goods.md): a mill, a creamery, a cannery.
+const foodPlant: Builder = (g, v) => {
+  const crates = (x: number, z: number, color: number) => { for (let i = 0; i < 3; i++) g.add(box(0.19, 0.16, 0.19, color, x + (i === 2 ? 0.1 : i * 0.21), i === 2 ? 0.16 : 0, z)); };
+  if (!v) {
+    place(g, masonry(0.98, 0.94, 4, brick, chalk), -0.27, -0.24);
+    place(g, gable(1, 0.98, slate), -0.27, -0.24, 1.6);
+    g.add(box(0.26, 0.3, 0.3, sand, -0.27, 1.5, 0.27), box(0.03, 0.5, 0.03, ink, -0.27, 0.95, 0.38)); // the sack hoist
+    g.add(cylinder(0.29, 1.32, steel, 0.6, 0, -0.42));
+    for (let j = 0; j < 4; j++) g.add(cylinder(0.305, 0.035, slate, 0.6, 0.2 + j * 0.3, -0.42));
+    cap(g, 0.6, -0.42, 1.32, 0.33, 0.25, gold);
+    const chute = box(0.62, 0.08, 0.1, gold, 0.3, 1.42, -0.42);
+    chute.rotation.z = -0.25;
+    g.add(chute);
+    canopy(g, -0.27, 0.46, 0.88, copper, 0.42);
+    crates(0.44, 0.33, sand);
+  } else if (v === 1) {
+    g.add(box(1.72, 0.74, 1.02, chalk, -0.42, 0, -0.27), box(1.76, 0.14, 1.06, teal, -0.42, 0.5, -0.27), box(1.8, 0.07, 1.1, slate, -0.42, 0.74, -0.27));
+    vents(g, 0.81, -1, -0.42);
+    const doors = group();
+    bays(doors, 2, 0, teal, 0.58);
+    place(g, doors, -0.42, 0.26);
+    for (const [x, h] of [[0.78, 1.26], [1.17, 1.04]] as const) {
+      g.add(cylinder(0.185, h, 0xe9eef0, x, 0, -0.44, 24), cylinder(0.195, 0.09, teal, x, h * 0.66, -0.44, 24));
+      cap(g, x, -0.44, h, 0.19, 0.11, steel, 24);
+    }
+    g.add(box(1.05, 0.05, 0.05, steel, 0.78, 0.92, -0.44));
+    for (let i = 0; i < 5; i++) g.add(cylinder(0.055, 0.17, steel, 0.68 + i * 0.14, 0, 0.12), cylinder(0.035, 0.05, slate, 0.68 + i * 0.14, 0.17, 0.12)); // milk churns
+    g.add(box(0.5, 0.3, 0.05, teal, 0.95, 0.35, 0.62), cylinder(0.03, 0.36, slate, 0.78, 0, 0.62), cylinder(0.03, 0.36, slate, 1.12, 0, 0.62));
+  } else {
+    g.add(box(2.24, 0.82, 1.5, sand, -0.2, 0, -0.42), box(2.28, 0.12, 1.54, red, -0.2, 0.62, -0.42));
+    place(g, sawtooth(2.2, 1.42, 4, sand), -0.2, -0.42, 0.82);
+    const doors = group();
+    bays(doors, 3, 0, red, 0.5);
+    place(g, doors, -0.2, 0.35);
+    g.add(cylinder(0.13, 1.96, brick, 1.19, 0, -1.08), cylinder(0.15, 0.12, chalk, 1.19, 1.84, -1.08));
+    for (const z of [-0.62, -0.08]) { g.add(cylinder(0.21, 1.1, steel, 1.19, 0, z, 24), cylinder(0.22, 0.08, gold, 1.19, 0.74, z, 24)); cap(g, 1.19, z, 1.1, 0.22, 0.15, slate, 24); }
+    canopy(g, -0.2, 0.62, 2.1, red, 0.7);
+    crates(0.98, 0.62, red); crates(0.98, 0.92, gold);
+    for (const x of [-1.2, -0.85]) g.add(tree(x, 1.22));
+  }
+};
+
+const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel, foodPlant };
+for (const [sheet, , rows] of [...additions, ...works]) for (const [key, , , ...variants] of rows) {
   variants.forEach(([, w, d, v]) => {
     const model = key + v;
     if (model in MADE) throw new Error('Duplicate model ' + model);
     MADE[model] = () => {
-      const g = plot(w, d, sheet === 'farm' || key === 'church' || key === 'greenhouse');
+      const g = plot(w, d, sheet === 'farm' || sheet === 'goods' || key === 'church' || key === 'greenhouse');
       builders[key](g, v);
       const { min, max } = new THREE.Box3().setFromObject(g, true);
       if (Math.max(-min.x, max.x) > w / 2 + 0.0001 || Math.max(-min.z, max.z) > d / 2 + 0.0001) {

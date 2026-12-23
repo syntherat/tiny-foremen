@@ -28,6 +28,8 @@ import { Structures } from './structures.ts';
 import { Agents, colourOf, kindOf } from './agents.ts';
 import { whenOf, type When } from '../../shared/city/day.ts';
 import { Cars } from './traffic.ts';
+import { tradeOf } from '../../shared/city/freight.ts';
+import type { Car } from '../../shared/city/traffic.ts';
 import { TrafficLights } from './trafficLights.ts';
 import { loadTrains, Rails } from './trains.ts';
 import { loadVehicles } from './vehicle.ts';
@@ -349,7 +351,9 @@ export class CityScene extends Phaser.Scene {
   }
 
   // Keep the camera on one agent: the one clicked, or with W the lead, then the next one.
+  private unfollow(): void { if (this.followed) this.follow(undefined); if (this.lorry) this.pick(undefined); }
   follow(agent: Agent | undefined): void {
+    if (agent && this.lorry) this.pick(undefined);
     this.followed = agent;
     if (agent && this.cameras.main.zoom < 1) this.glide = 1.3;
   }
@@ -358,8 +362,17 @@ export class CityScene extends Phaser.Scene {
     this.follow(all[all.indexOf(this.followed!) + 1] ?? (this.followed ? undefined : all[0]));
   }
   private glide?: number | undefined; // the zoom it's going to
+  // The lorry whose card is open: the camera keeps to it, and the card says what it does now.
+  private lorry?: Car | undefined;
+  private lorryCard = '';
+  private lorryAt() { const root = this.lorry && this.cars?.whereIs(this.lorry); return root && { root, gone: false, driving: true }; }
   private track(dt: number): void {
-    const a = this.followed, cam = this.cameras.main;
+    const { lorry } = this, a = this.followed ?? this.lorryAt(), cam = this.cameras.main;
+    if (lorry) {
+      const d = this.cars?.tell(lorry), text = JSON.stringify(d ?? '');
+      if (!d) { this.pick(undefined); return; }
+      if (text !== this.lorryCard) { this.lorryCard = text; this.card.show(d); }
+    }
     if (!a || this.turning) return;
     if (a.gone) { this.follow(undefined); return; }
     const k = 1 - Math.exp((a.driving ? -12 : -5) * dt), zoom = this.glide ? cam.zoom + (this.glide - cam.zoom) * k : cam.zoom;
@@ -520,13 +533,15 @@ export class CityScene extends Phaser.Scene {
   pickAt(x: number, y: number): void {
     const p = this.cameras.main.getWorldPoint(x, y), agent = this.agents.hit(p.x, p.y);
     if (agent) { this.follow(agent); return; }
+    const lorry = this.cars?.hit(p.x, p.y);
+    if (lorry) { this.pick(undefined); this.follow(undefined); this.lorry = lorry; if (this.cameras.main.zoom < 1) this.glide = 1.3; return; }
     this.pick(this.sides[this.turn]!.at(p.x, p.y));
   }
 
   pick(id: string | undefined): void {
     const { view } = this, site = view.sites.find(s => s.id === id);
-    this.picked = undefined;
-    if (site) this.picked = { ids: [site.id], rect: tilesOf(site.rect), details: detailsOf(site, view.name) };
+    this.picked = undefined; this.lorry = undefined; this.lorryCard = '';
+    if (site) this.picked = { ids: [site.id], rect: tilesOf(site.rect), details: detailsOf(site, view.name, tradeOf(site.id, this.cars?.traffic.freight.jobs ?? [])) };
     else if (id?.startsWith('station-')) {
       const { stations } = this.scenery, i = stations.findIndex(p => pieceKey(p) === id);
       if (i < 0) return this.pick(undefined);
@@ -595,7 +610,7 @@ export class CityScene extends Phaser.Scene {
       if (!p.isDown) { this.point(p); return; }
       if (p.getDistance() < SLIP) return; // a click, so far
       this.input.setDefaultCursor('grabbing');
-      if (this.followed) this.follow(undefined);
+      this.unfollow();
       cam.scrollX -= (p.x - p.prevPosition.x) / cam.zoom;
       cam.scrollY -= (p.y - p.prevPosition.y) / cam.zoom;
       this.keepIn();
@@ -622,7 +637,7 @@ export class CityScene extends Phaser.Scene {
     if (this.time.now - this.pointed < 60) return;
     this.pointed = this.time.now;
     const at = this.cameras.main.getWorldPoint(p.x, p.y);
-    this.input.setDefaultCursor(this.agents.hit(at.x, at.y) || this.sides[this.turn]!.at(at.x, at.y) ? 'pointer' : 'grab');
+    this.input.setDefaultCursor(this.agents.hit(at.x, at.y) || this.cars?.hit(at.x, at.y) || this.sides[this.turn]!.at(at.x, at.y) ? 'pointer' : 'grab');
   }
 
   private keepIn(): void { // the middle of the view stays over the land
@@ -652,6 +667,9 @@ export class CityScene extends Phaser.Scene {
   get isReady(): boolean { return this.ready; }
   get isTurning(): boolean { return this.turning; }
   get seesStreets(): boolean { return this.streets; }
+  get showsCard(): boolean { return this.card.isOpen; }
+  get hour(): number { return this.when().hour; }
+  get busy(): boolean { return [...this.agents.all.values()].some(a => a.busy); }
   get followedName(): string | undefined { return this.followed && this.calls(this.followed); }
   private calls(a: Agent): string { return a.look.who; }
   // What the one who plays this agent is called, or else what kind it is.
@@ -674,7 +692,7 @@ export class CityScene extends Phaser.Scene {
   goTo(to: { agent?: string; site?: string; station?: number; at?: { x: number; y: number } }, keep = false): void {
     if (!this.ready || this.turning) return;
     if (to.agent) { const a = this.agents.all.get(to.agent); if (a) this.follow(a); return; }
-    if (this.followed) this.follow(undefined);
+    this.unfollow();
     this.glide = undefined;
     const { view } = this, site = view.sites.find(s => s.id === to.site), stop = to.station === undefined ? undefined : view.stations[to.station], rect = site?.rect ?? stop?.rect;
     const at = rect ? { x: (rect.x + rect.w / 2) * CELL, y: (rect.y + rect.h / 2) * CELL } : to.at;
@@ -687,7 +705,7 @@ export class CityScene extends Phaser.Scene {
 
   // All of the city's islands.
   fit(): void {
-    if (this.followed) this.follow(undefined);
+    this.unfollow();
     const { by } = this.sides[this.turn]!, cam = this.cameras.main, whole = by.size;
     const box = (rects: { x: number; y: number; w: number; h: number }[]) => {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

@@ -13,7 +13,7 @@ import { catalogue, type Design } from '../../shared/city/catalogue.ts';
 import { CITY_GROW, type CityPlan } from '../../shared/city/cityPlan.ts';
 import type { DevelopmentLevel } from '../../shared/city/designRules.ts';
 import { develop, start, type Milestone } from '../../shared/city/development.ts';
-import { drawnTrack } from '../../shared/city/drawnTrack.ts';
+import { bedCells, drawnTrack } from '../../shared/city/drawnTrack.ts';
 import { Placement, type Choice } from '../../shared/city/placement.ts';
 import { cells } from '../../shared/city/siteFit.ts';
 import { railCrossings, treatments } from '../../shared/city/railCrossings.ts';
@@ -64,10 +64,11 @@ export function noDoorsOf(plan: CityPlan, track = drawnTrack(plan)): Set<number>
   return out;
 }
 
-// Where nothing new may go: under the drawn track, or opening onto a crossing or a flyover.
+// Where nothing new may go: under the drawn track and its gravel, or opening onto a crossing or a flyover.
 export function clearOfTrack(p: Placement, plan: CityPlan) {
   const track = drawnTrack(plan);
   for (const i of track) p.protectedCells.add(i);
+  for (const i of bedCells(plan)) if (!p.occupied.has(i)) p.protectedCells.add(i);
   for (const i of noDoorsOf(plan, track)) p.noDoors.add(i);
   // The land right beside Central's middle stays free, on both sides, for its house (forecourt.ts).
   const central = plan.sites.find(s => s.kind === 'station')?.rect;

@@ -169,6 +169,10 @@ export const assignments: Record<string, KindRules & { models: Record<string, Va
     family: 'Agriculture', preferred: ['farmland'], neighbours: ['village'],
     models: { 'farmhouse0': variant('traditional', 0), 'farmhouse1': variant('traditional', 1), 'farmhouse2': variant('coastal', 1) },
   },
+  'Food plant': {
+    family: 'Agriculture', preferred: ['farmland'], neighbours: ['industrial'],
+    models: { 'foodPlant0': variant('traditional', 0), 'foodPlant1': variant('contemporary', 1), 'foodPlant2': variant('industrial', 2) },
+  },
   'Greenhouse': {
     family: 'Agriculture', preferred: ['farmland'], neighbours: [],
     models: { 'greenhouse0': variant('green', 0), 'greenhouse1': variant('industrial', 0), 'greenhouse2': variant('green', 2, 'traditional') },

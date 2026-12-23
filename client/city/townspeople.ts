@@ -16,14 +16,14 @@ import { iso } from '../iso.ts';
 import { ART, UNIT } from './foreman.ts';
 import { UP, type Side } from './side.ts';
 
-const SIZE = 0.84; //    next to an agent, who should stand out
+export const SIZE = 0.84; //    next to an agent, who should stand out
 const ROUND = 30; //     pixels round the screen where they are drawn already
 const PLATFORM = 0.13 * UP; // pixels a platform is high (scripts/render/stationModels.ts)
 const FROM = 0.3; //     zoomed out further than this they are too small to see
 const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<string, Promise<FolkSheet>>>();
 
-type SheetName = 'townspeople' | 'crew';
-function sheetOf(scene: Phaser.Scene, name: SheetName): Promise<FolkSheet> {
+type SheetName = 'townspeople' | 'crew' | 'porters';
+export function sheetOf(scene: Phaser.Scene, name: SheetName): Promise<FolkSheet> {
   const { textures } = scene, all = sheets.get(textures) ?? new Map<string, Promise<FolkSheet>>();
   sheets.set(textures, all);
   let sheet = all.get(name);
@@ -39,7 +39,7 @@ function sheetOf(scene: Phaser.Scene, name: SheetName): Promise<FolkSheet> {
   }
   return sheet;
 }
-const put = (image: Phaser.GameObjects.Image, sheet: FolkSheet, i: number) => { const [, , w, h, left, top] = sheet.frames[i]!; image.setFrame(i, true, false).setOrigin(-left / w, -top / h); };
+export const put = (image: Phaser.GameObjects.Image, sheet: FolkSheet, i: number) => { const [, , w, h, left, top] = sheet.frames[i]!; image.setFrame(i, true, false).setOrigin(-left / w, -top / h); };
 
 // Just before the piece of a station they stand on, and behind a train that is before it (slices.ts).
 const onFloor = (r: Rect) => r.x + r.y + (r.w + r.h) / 2 + 0.005;

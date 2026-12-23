@@ -96,7 +96,7 @@ The city goes by the page's clock, as its light does. Nothing is saved. The `N` 
 | Weekend | no rush hours: 0.2 in the morning, 0.65 in the afternoon | shops, parks, evenings out |
 
 - A quarter fewer drive while no agent is working.
-- Every trip goes somewhere: to a space where people want to be at that hour, with goods to a door (big trucks), or out
+- Every trip goes somewhere: to a space where people want to be at that hour, with goods from one door to another (lorries, [goods.md](goods.md#goods-on-the-road)), or out
   of town (1 in 20). Then the car parks, stays, and leaves for somewhere else. So homes fill up at night and
   offices by day.
 - Fewer trucks at rush hour, more at night. Rubbish trucks only on weekday mornings, tractors only by day, more taxis late.

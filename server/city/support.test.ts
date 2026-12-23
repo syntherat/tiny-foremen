@@ -4,6 +4,8 @@ import { crowded, developed, small } from '../../scripts/migration/fixtures.ts';
 import { CAPACITY, capacityOf } from '../../shared/city/capacity.ts';
 import { catalogue } from '../../shared/city/catalogue.ts';
 import { populationOf } from '../../shared/city/population.ts';
+import { bedCells } from '../../shared/city/drawnTrack.ts';
+import { cells } from '../../shared/city/siteFit.ts';
 import { checkCity } from './rebuild/check.ts';
 import { rebuild } from './rebuild/rebuild.ts';
 import { EDITS_EACH, keptForFolders, peopleOf, support } from './support.ts';
@@ -31,7 +33,7 @@ test('jobs without workers are filled by commuters, and the districts add up', (
 });
 
 for (const [name, town] of [['a mid-sized', developed()], ['a full', crowded()]] as const) test(name + ' city builds only what edits earned, keeps every rule and moves nothing', () => {
-  const { plan, city } = rebuild(town), folders = new Set(town.buildings.map(b => b.folder)), saved = structuredClone(city);
+  const { plan, city } = rebuild(town), bed = bedCells(plan), folders = new Set(town.buildings.map(b => b.folder)), saved = structuredClone(city);
   assert.equal(support(plan, city, EDITS_EACH - 1).built.length, 0);
   let now = city;
   for (const edits of [50, 51, 300, town.work!.total]) {
@@ -41,6 +43,7 @@ for (const [name, town] of [['a mid-sized', developed()], ['a full', crowded()]]
     assert.equal(next.sites.length, now.sites.length + built.length);
     checkCity(plan, next, { folders, edits: town.work!.folders });
     assert.equal(support(plan, next, edits).built.length, 0, 'the same work never builds twice');
+    assert.ok(next.sites.slice(now.sites.length).every(s => !cells(s.rect, plan.cols).some(i => bed.has(i))), 'nothing new on the gravel under the track');
     now = next;
   }
   assert.ok(now.sites.length > city.sites.length);

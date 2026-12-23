@@ -26,7 +26,7 @@ const STANCE: Record<Name, { arms: Pose; sway: number; tilt: number; seconds: nu
 
 const box = (w: number, h: number, d: number, color: number) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
 const put = (o: THREE.Object3D, x: number, y: number, z: number, tip = 0) => { o.position.set(x, y, z); o.rotation.x = tip; return o; };
-const crate = (j: Joints) => {
+export const crate = (j: Joints) => {
   const g = new THREE.Group().add(box(0.2, 0.15, 0.15, 0xb9854a));
   for (const y of [-0.066, 0.066]) g.add(put(box(0.208, 0.02, 0.158, 0x8a5c30), 0, y, 0));
   for (const x of [-0.094, 0.094]) { const post = box(0.02, 0.15, 0.158, 0x8a5c30); post.position.x = x; g.add(post); }

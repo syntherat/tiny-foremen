@@ -96,6 +96,9 @@ export class Parkers {
     return !FIELD.has(car.kind.id) && car.long <= LONG[truck ? 'truck' : 'car'] && (truck ? car.big || car.kind.id === 'van' : !car.big);
   }
 
+  // Is there a space for it in this place now?
+  free(place: Place, car: Car): boolean { return !this.mover.has(place) && place.spaces.some(s => s.in && Parkers.fits(car, s.truck) && !this.who.has(s)) && !this.closed(place); }
+
   // ---------- on the street ----------
 
   // Before anybody moves: who heads for a space, and how far it still is.
@@ -213,7 +216,7 @@ export class Parkers {
         car.brake = false;
         if ((spot.left -= dt) > 0) continue;
         const { out, place } = spot.space;
-        if (!out || about >= this.want || this.mover.has(place) || out.over.some(o => this.who.has(o))) { spot.left = 1 + 2 * streets.luck(); continue; }
+        if (!out || (about >= this.want && !car.haul) || this.mover.has(place) || out.over.some(o => this.who.has(o))) { spot.left = 1 + 2 * streets.luck(); continue; }
         if (streets.when && !car.big && streets.luck() < 0.9 * pull(streets.zoneAt(spot.space.at), streets.when)) { spot.left = 15 + 30 * streets.luck(); continue; } // where people want to be they stay
         about++;
         this.mover.set(place, car);

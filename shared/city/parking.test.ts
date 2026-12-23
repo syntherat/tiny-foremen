@@ -75,8 +75,18 @@ test('with a time of day cars drive to a space, as many as belong to the hour, t
     t.update(0.05);
     for (const c of t.cars) if (!known.has(c)) { known.add(c); const at = t.pose(c).at; for (const o of t.cars) if (o !== c && !(o.away > 0)) assert.ok(Math.hypot(t.pose(o).at.x - at.x, t.pose(o).at.y - at.y) > 0.6, 'a new car comes where there is room'); }
   }
-  run(200);
-  assert.ok(about() >= rush * 0.6, `${about()} of ${rush} in the evening`);
+});
+
+test('the streets fill again in the evening', () => { // how far depends on who has found a space: several towns together
+  let share = 0;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const { view, scenery, lanes } = town(), t = new Traffic(view, scenery, lanes, 6, () => 1.3, seed, { hour: 3, weekend: false }), most = 19;
+    for (let k = 0; k < 20 * 100; k++) t.update(0.05);
+    t.when = { hour: 18, weekend: false };
+    for (let k = 0; k < 20 * 300; k++) t.update(0.05);
+    share += t.cars.filter(c => !c.spot).length / most / 5;
+  }
+  assert.ok(share > 0.5, `${Math.round(share * 100)}% of rush hour`);
 });
 
 test('nobody comes or goes where somebody looks', () => {

@@ -265,6 +265,14 @@ export function lookOfStructure(kind: ModernStructureKind): ModernLook {
   return { main: { id: main, u: 0.5, v: 0.55 }, extras, room: kind === 'stadium' || kind === 'botanicGarden' ? { across: 0.95, deep: 0.9 } : PLACE };
 }
 
+// Small gardens, where a new city would show the same landmark twice (server/city/view.ts).
+const planter = (u: number, v: number): Placed => ({ id: 'suburban-planter', u, v });
+export const GARDENS: ModernLook[] = [
+  { main: { id: 'suburban-tree-large', u: 0.5, v: 0.55 }, extras: [planter(0.2, 0.2), planter(0.8, 0.2), planter(0.2, 0.85), planter(0.8, 0.85)], room: { across: 0.45, deep: 0.45 } },
+  { main: { id: 'suburban-planter', u: 0.5, v: 0.5 }, extras: [tree('small', 0.12), tree('small', 0.88), planter(0.5, 0.1), planter(0.5, 0.9)], room: { across: 0.4, deep: 0.4 } },
+  { main: { id: 'suburban-tree-small', u: 0.3, v: 0.6 }, extras: [tree('large', 0.85), planter(0.6, 0.75), planter(0.25, 0.15), planter(0.6, 0.3)], room: { across: 0.4, deep: 0.4 } },
+];
+
 // The yards, modern: the testing ground a sports pitch with floodlights; the farmland keeps its crop rows
 // (a row per to-do item, client/farm.ts) with a tractor parked by them; the pasture a livestock shed at the
 // back, hay and the animals in front. Their gates face S.

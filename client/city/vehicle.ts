@@ -112,6 +112,7 @@ export class Vehicle {
     this.body.setTexture(on ? FAR : SHEET, this.body.frame.name).setScale((on ? LESS : 1) / SHARP);
   }
   get objects(): Phaser.GameObjects.Image[] { return [this.beam, this.body, ...this.lamps]; }
+  get at(): { x: number; y: number } { return this.body; }
   get visible(): boolean { return this.body.visible; }
   show(on: boolean): void { if (on !== this.body.visible) for (const o of on ? [this.body] : this.objects) o.setVisible(on); }
   // For the live turn: `way` it heads, as the plan has it.

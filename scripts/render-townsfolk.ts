@@ -1,7 +1,7 @@
-// Draw the townspeople and the building crew (docs/characters.md): their two sheets, straight into the page's art,
+// Draw the townspeople, the building crew and the porters (docs/characters.md): their sheets, straight into the page's art,
 // then a review sheet of everybody.
 //
-//   client/public/art/cast/{townspeople,crew}.{png,json}   every move, and where each frame is (shared/city/folk.ts)
+//   client/public/art/cast/{townspeople,crew,porters}.{png,json}   every move, and where each frame is (shared/city/folk.ts)
 //   assets/rendered/cast/townspeople.png                   for review (git-ignored)
 //
 // Usage: node scripts/render-townsfolk.ts [--review]   (--review: only the review sheet)
@@ -23,7 +23,7 @@ const newPage = async (path: string) => {
 };
 try {
   if (!process.argv.includes('--review')) {
-    await Promise.all(['townspeople', 'crew'].map(async what => {
+    await Promise.all(['townspeople', 'crew', 'porters'].map(async what => {
       const { picture, sheet, size } = await (await newPage('scripts/render/folkSheet.html')).evaluate(w => (window as unknown as { drawFolk(w: string): { picture: string; sheet: FolkSheet; size: [number, number] } }).drawFolk(w), what), file = OUT + what;
       fs.writeFileSync(file + '.png', Buffer.from(picture.split(',')[1]!, 'base64'));
       fs.writeFileSync(file + '.json', JSON.stringify(sheet) + '\n');

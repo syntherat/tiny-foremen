@@ -31,6 +31,7 @@ Styles are all in `client/city/city.css`. Names and commands go in as text, neve
 | F | whole city | / | find |
 | V | see streets | C | cities |
 | N | real time, day, night | G | go to who needs you |
+| Click a lorry | follow it, with its card (Esc lets go) | B | the city's savings ([money](money.md)) |
 | W | follow the next agent | + and - | zoom |
 | Esc | close | T | the old town |
 

@@ -1,7 +1,7 @@
 // The catalogue describes designs. A constructed site's ID, work and history belong to its world.
 import { parkingStudy } from './parkingDesigns.ts';
 import { compact } from './compact.ts';
-import { sheets, allDistricts } from './designs.ts';
+import { sheets, allDistricts, works } from './designs.ts';
 
 import { assignments } from './assignments.ts';
 import type { DesignRules } from './designRules.ts';
@@ -26,6 +26,8 @@ const models: Model[] = [
     kind: section === 'lots' ? 'Surface parking' : section === 'decks' ? 'Parking garage' :
       section === 'retail' ? 'Shopping mall' : key === 'side' ? 'Office' : key === 'rear' ? 'Workshop or garage' : 'Mixed use',
   }))),
+  ...works.flatMap(([collection, , rows]) => rows.flatMap(([key, kind, , ...variants]) =>
+    variants.map(([name, width, depth, i]) => ({ id: key + i, name, kind, collection, width, depth })))),
 ];
 
 export const catalogue: Design[] = models.map(model => {
@@ -37,5 +39,5 @@ export const catalogue: Design[] = models.map(model => {
 });
 
 // Reproduce the approved Cedar Bay preview and the original migration baseline.
-export const original126 = catalogue.filter(d => d.collection !== 'parking-sites');
+export const original126 = catalogue.filter(d => d.collection !== 'parking-sites' && d.collection !== 'goods');
 export const original117 = original126.filter(d => d.collection !== 'compact');

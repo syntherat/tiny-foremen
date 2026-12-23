@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { WorldEvent } from '../../../shared/events.ts';
 import type { ViewSite } from '../../../shared/city/view.ts';
 import { AlertBook } from './alertBook.ts';
+import { saying } from './money.ts';
 import { search } from './search.ts';
 
 const event = (kind: WorldEvent['kind'], more: Partial<WorldEvent> = {}): WorldEvent => ({ kind, project: '/p', sessionId: 's', agentId: 'main', agentType: 'main', time: 0, ...more });
@@ -57,4 +58,10 @@ test('search finds folders by name before path, stations and agents', () => {
   for (const q of ['ju', 'lead']) assert.equal(search(view, juno, q)[0]!.agent, 's:main');
   assert.equal(search(view, [], 'demo')[0]!.site, 'c');
   assert.deepEqual([search(view, [], '  '), search(view, [], 'zzz')], [[], []]);
+});
+
+test('the savings say what an edit adds, only while somebody works', () => {
+  assert.deepEqual(saying(1670, false, false), ['+1,670', ' with every edit']);
+  assert.match(saying(1670, true, false)[1], /savings wait/);
+  assert.match(saying(1670, false, true)[1], /estimate/);
 });

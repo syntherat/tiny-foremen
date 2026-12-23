@@ -4,7 +4,7 @@
 import { grownTo, pavedOf, planHarbour, type Harbour } from '../harbour.ts';
 import type { Character, Dir, MasterPlan } from '../masterPlan.ts';
 import { crossingsOf, deckTiles, type Crossing } from '../modernBridges.ts';
-import { CITY_TRACTOR, DOCK_LOOKS, lookOfStructure, YARD_LOOKS, type ModernLook } from '../modernLooks.ts';
+import { CITY_TRACTOR, DOCK_LOOKS, GARDENS, lookOfStructure, YARD_LOOKS, type ModernLook } from '../modernLooks.ts';
 import { BAY_PICTURES, layBays } from './bays.ts';
 import { gateOf, openGates } from './parking.ts';
 import { TURN_OF } from './turned.ts';
@@ -412,6 +412,7 @@ export function trackCells(v: Pick<CityView, 'lines' | 'cols'>): Set<number> {
 const STRUCTURES: ModernStructureKind[] = ['waterTower', 'windTurbine', 'busStop', 'playground', 'modernFountain', 'monument', 'radioMast', 'tankFarm', 'stadium', 'tvTower', 'botanicGarden'];
 const plain = (s: string) => s.replace(/^modern/, '').replace(/\s/g, '').toLowerCase();
 
+export const GARDEN = 'Garden';
 // How a yard or structure carried over from the older town looks: the town's own pictures.
 export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLook | undefined {
   if (s.use === 'yard') {
@@ -419,6 +420,7 @@ export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLoo
     return look?.main.id === 'cars-tractor' ? { ...look, main: { ...look.main, id: CITY_TRACTOR } } : look;
   }
   if (s.use !== 'structure') return undefined;
+  if (s.name === GARDEN) return GARDENS[Number(s.id.split('-')[1]) % GARDENS.length];
   return lookOfStructure(STRUCTURES.find(k => plain(k) === plain(s.name)) ?? 'modernFountain');
 }
 

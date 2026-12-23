@@ -86,6 +86,8 @@ export class Agent {
   get isAsking(): boolean { return this.tone === 'hand'; }
   get moving(): boolean { return this.state === 'walking'; }
   get waiting(): boolean { return !!this.ride && !this.aboard && this.next >= this.line.length; } // on the pier
+  // At a job, or on the way to one.
+  get busy(): boolean { return this.goal !== 'resting' && !this.asleep; }
   get working(): Activity | undefined { return this.state === 'there' && this.goal !== 'resting' && !this.asleep ? this.goal : undefined; }
   // Where the camera should look: a ride goes on the boat's deck.
   get head(): number { return this.driving ? INCAR : this.person.tall * this.root.scale; }

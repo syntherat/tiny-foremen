@@ -49,6 +49,8 @@ export type City = {
   nextFolder: number; // the number of the next new folder's site: never used twice
   crossings: { cells: number[]; verdict: string; signals: boolean; clearStop: boolean; set: number }[];
   bays?: Bay[]; //                      parking and loading at the kerb (bays.ts); none until turned on for this city
+  goods?: { given: number }; //         farms and industry are on (docs/goods.md); given: how many buildings it got beyond what its work had earned
+  savings?: number; //                 coins put by (money.ts); none until turned on for this city
   stations?: Record<string, string>; // the names given so far, by where the station is (stationNames.ts)
 };
 export type Rebuilt = { plan: CityPlan; city: City; moved: { id: string; name: string }[]; losses: string[]; draft: Draft; carried: ReturnType<typeof carry> };

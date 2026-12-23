@@ -3,6 +3,7 @@
 import * as Phaser from 'phaser';
 import type { When } from '../../shared/city/day.ts';
 import { HIGH } from '../../shared/city/flyover.ts';
+import { doing } from '../../shared/city/freight.ts';
 import { Lanes } from '../../shared/city/lanes.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
 import type { Drive } from '../../shared/city/drivers.ts';
@@ -12,6 +13,8 @@ import type { Light } from '../../shared/daylight.ts';
 import { rowId, type VehicleSheet } from '../../shared/vehicles.ts';
 import { iso } from '../iso.ts';
 import { DECK } from './agents.ts';
+import type { Details } from './card.ts';
+import { Porters } from './porters.ts';
 import type { Side } from './side.ts';
 import { Vehicle } from './vehicle.ts';
 
@@ -22,12 +25,13 @@ export class Cars {
   readonly traffic: Traffic;
   private readonly shown = new Map<Car, Vehicle>();
   private readonly agents = new Map<Drive, Vehicle>(); // the agents' own cars
+  private readonly porters: Porters; // who loads and unloads
   private side?: Side;
   private tint = 0xffffff;
   private readonly scene: Phaser.Scene;
 
   constructor(scene: Phaser.Scene, view: CityView, scenery: Scenery, share: number, when: When) {
-    this.scene = scene;
+    this.scene = scene; this.porters = new Porters(scene);
     const sheet = scene.cache.json.get('vehicles') as VehicleSheet;
     this.traffic = new Traffic(view, scenery, new Lanes(view, scenery), share, (kind, paint) => sheet[rowId(kind, paint)]!.long, view.world.seed, when);
   }
@@ -62,6 +66,19 @@ export class Cars {
       if (car.bus) v.fade(Math.max(0, car.bus.seen));
     }
     this.drives(side, light, time, far);
+    this.porters.update([...this.shown].flatMap(([car, v]) => v.visible && !far ? [car] : []), side, light);
+  }
+
+  // The lorry on an errand that is drawn at this place, in the pixels of this side.
+  hit(x: number, y: number): Car | undefined {
+    return [...this.shown].filter(([c, v]) => c.haul && v.visible && Math.abs(x - v.at.x) < 17 && y < v.at.y + 9 && y > v.at.y - 20).sort((a, b) => b[1].at.y - a[1].at.y)[0]?.[0];
+  }
+  whereIs(car: Car): { x: number; y: number } | undefined { return this.shown.get(car)?.at; }
+  // Its card.
+  tell(car: Car): Details | undefined {
+    if (car.gone || car.away > 0 || !car.haul) return undefined;
+    const d = doing(car.haul);
+    return { title: d.goods, kind: car.kind.name, lines: [['From', d.from], ['To', d.to], ['Now', d.now]] };
   }
 
   // Every frame, like the others; it comes and goes softly.
@@ -82,6 +99,6 @@ export class Cars {
   // Those on the screen as they stand, for the live turn.
   cards(glow: number) {
     const cards = ({ at, way, z }: Pose, v: Vehicle, on = glow) => v.cards(at, way, DECK * HIGH * z, on);
-    return [...[...this.shown].filter(([, v]) => v.visible).flatMap(([car, v]) => cards(this.traffic.pose(car), v, car.spot?.doing === 'parked' ? 0 : glow)), ...[...this.agents].filter(([, v]) => v.visible).flatMap(([d, v]) => cards(d.now, v))];
+    return [...this.porters.cards(), ...[...this.shown].filter(([, v]) => v.visible).flatMap(([car, v]) => cards(this.traffic.pose(car), v, car.spot?.doing === 'parked' ? 0 : glow)), ...[...this.agents].filter(([, v]) => v.visible).flatMap(([d, v]) => cards(d.now, v))];
   }
 }

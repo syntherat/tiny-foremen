@@ -4,13 +4,13 @@
 import * as THREE from 'three';
 import { ball, block, body, face, FORE, hair, hairline, hangs, HEAD, paint, put, ring, rod, TORSO, tube, UPPER, wrap, type Joints, type Person, type Ring } from './castModels.ts';
 import type { Pose } from './castMoves.ts';
-import type { CrewId, Folk as FolkId } from '../../shared/city/folk.ts';
+import type { CrewId, Folk as FolkId, PorterId } from '../../shared/city/folk.ts';
 
 type Hair = 'short' | 'crop' | 'side' | 'long' | 'bun' | 'tail' | 'bob' | 'curls' | 'puffs' | 'bald' | 'scarf' | 'turban' | 'cap' | 'beanie' | 'sunhat' | 'helmet';
 type Clothes = 'tee' | 'shirt' | 'jumper' | 'jacket' | 'coat' | 'suit' | 'dress' | 'skirt' | 'tunic' | 'vest';
 type Thing = 'bag' | 'rucksack' | 'briefcase' | 'shopping' | 'stick' | 'phone' | 'hammer' | 'shovel' | 'plank';
 export type Folk = {
-  who: FolkId | CrewId;
+  who: FolkId | CrewId | PorterId;
   skin: number; hair: number; head: Hair; hat?: number;
   wears: Clothes; top: number; over?: number; //      over: the jacket, the skirt or the vest
   legs: number; bare?: boolean; shorts?: boolean; shoes: number;
@@ -52,6 +52,11 @@ export const CREW: Folk[] = [
   { who: 'hammer', skin: BROWN, hair: BLACK, head: 'helmet', hat: 0x3f78b5, wears: 'vest', top: 0x4d6078, over: 0xcfd63a, legs: 0x5f574a, shoes: 0x7a5232, broad: 1.1, beard: true, has: 'hammer' },
   { who: 'shovel', skin: FAIR, hair: GINGER, head: 'helmet', hat: 0xf4f2ea, wears: 'vest', top: 0x8a5a4a, over: 0xcfd63a, legs: 0x44546c, shoes: 0x7a5232, has: 'shovel' },
   { who: 'plank', skin: DARK, hair: BLACK, head: 'helmet', hat: 0xf4f2ea, wears: 'vest', top: 0xd6cfbf, over: 0xcfd63a, legs: 0x44546c, shoes: 0x7a5232, broad: 1.04, has: 'plank' },
+];
+// Who carries goods between a lorry and a building: work clothes and empty hands.
+export const PORTERS: Folk[] = [
+  { who: 'apron', skin: TAN, hair: UMBER, head: 'cap', hat: 0x3f6f64, wears: 'vest', top: 0xefe6d4, over: 0x3f6f64, legs: 0x4a5468, shoes: 0x5c4030, broad: 1.05 },
+  { who: 'overalls', skin: DEEP, hair: BLACK, head: 'cap', hat: 0xb5533f, wears: 'vest', top: 0xd9dfe4, over: 0x44617f, legs: 0x44617f, shoes: 0x4a3628, broad: 1.08 },
 ];
 
 const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();

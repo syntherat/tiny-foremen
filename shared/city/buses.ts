@@ -130,11 +130,13 @@ export function planBuses(v: CityView, scenery: Pick<Scenery, 'streets' | 'railC
 
 // Is there room for a stop: a plain piece of street, straight, with nothing on its pavement?
 function fits(p: Path, s: Street | undefined, lanes: Lanes, cols: number): boolean {
-  if (!s || p.kind !== 'street' || p.long < 2.5 || p.long > 3.5 || lanes.blind.has(p.to) || lanes.junctions.has(p.cell)) return false;
-  if (s.wet || s.join || s.upgrade || !['roads-road-straight', 'made-gravel-straight'].includes(s.piece.id)) return false;
+  if (!straight(p, s, lanes)) return false;
   const w = wayOf(p), x = p.cell % cols * CELL + CELL / 2, y = Math.floor(p.cell / cols) * CELL + CELL / 2;
   return !s.props.some(q => (q.y - y) * w.x - (q.x - x) * w.y > 0.3);
 }
+// A plain, straight piece of street, where a bus or a lorry can stand at the kerb. `ends`: also on the way to a dead end, or beside a bay.
+export const straight = (p: Path, s: Street | undefined, lanes: Lanes, ends = false): s is Street => !!s && p.kind === 'street' && p.long >= 2.5 && p.long <= 3.5 && (ends || !lanes.blind.has(p.to)) && !lanes.junctions.has(p.cell)
+  && !s.wet && !s.join && !s.upgrade && (['roads-road-straight', 'made-gravel-straight'].includes(s.piece.id) || (ends && s.piece.id.startsWith('made-bay-')));
 const wayOf = (p: Path): Point => { const a = p.line[0]!, b = p.line.at(-1)!; return Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? { x: Math.sign(b.x - a.x), y: 0 } : { x: 0, y: Math.sign(b.y - a.y) }; };
 
 function stopAt(p: Path, s: Street, cols: number, school: boolean, free: (cell: number) => boolean): Stop {

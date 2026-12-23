@@ -173,7 +173,7 @@ export function placeAll(town: TownMap, plan: CityPlan, city: Placement, result:
   const hall = city.sites.get(hallOf(result))!;
   const wanted: { place: Place; size: number; go: () => Choice | undefined }[] = [];
   const industrial: string[] = STRUCTURES_FOR.industrial;
-  const add = (id: string, name: string, rect: Rect, sideways: boolean, from: number, suits: Zone[], yard = false, heavy = false) => {
+  const add = (id: string, name: string, rect: Rect, sideways: boolean, from: number, suits: Zone[], yard = false, heavy = false, apart = false) => {
     if (only && !only.has(id)) return;
     const [w, h] = cellsOf(rect);
     const design = { id, name, kind: name, collection: 'carried', width: sideways ? h : w, depth: sideways ? w : h } as Design;
@@ -183,7 +183,7 @@ export function placeAll(town: TownMap, plan: CityPlan, city: Placement, result:
       return city.facility(id, design, c => d[c.door]! < 0 || (yard && c.lot.front !== 'S') ? undefined :
         // A yard may settle for nearer land. Anything else takes land that suits it if there is any,
         // and industrial things have only farmland to fall back on.
-        heavy && c.lot.zone !== 'farmland' && !suits.includes(c.lot.zone) ? undefined : [yard || suits.includes(c.lot.zone) ? 0 : 1, d[c.door]! + (suits.includes(c.lot.zone) ? 0 : DETOUR), c.lot.rect.w * c.lot.rect.h]);
+        heavy && c.lot.zone !== 'farmland' && !suits.includes(c.lot.zone) ? undefined : [yard || suits.includes(c.lot.zone) ? 0 : 1, d[c.door]! + (suits.includes(c.lot.zone) ? 0 : DETOUR) + (apart ? crowding(city, name, c.rect) : 0), c.lot.rect.w * c.lot.rect.h]);
     } });
   };
   const zones = (fits: (c: Character) => boolean) => (Object.keys(CHARACTER) as Zone[]).filter(z => fits(CHARACTER[z]));
@@ -202,11 +202,19 @@ export function placeAll(town: TownMap, plan: CityPlan, city: Placement, result:
     const folder = byPath.get(built[Math.min(built.length - 1, i * 3)]?.folder ?? '') ?? byPath.get('')!; // the hall, if that folder is gone
     const near = city.sites.get(folder.host)!;
     const kinds = (isLandmark(s.kind) ? LANDMARKS_FOR : STRUCTURES_FOR) as Record<Character, string[]>;
-    add('structure-' + i, words(s.kind), s.rect, 'EW'.includes(s.front ?? 'S'), near.door, zones(c => kinds[c].includes(s.kind)), false, industrial.includes(s.kind));
+    add('structure-' + i, words(s.kind), s.rect, 'EW'.includes(s.front ?? 'S'), near.door, zones(c => kinds[c].includes(s.kind)), false, industrial.includes(s.kind), true);
   });
   // The biggest first: they have the fewest places to go.
   for (const w of wanted.slice().sort((a, b) => b.size - a.size)) w.place.site = w.go();
   return wanted.map(w => w.place);
+}
+
+// Two fountains side by side look silly: how much further one may walk to a place with none like it near by.
+const APART = 14, SPREAD = 8; // cells between two of a kind; cells of walking for each one it lacks
+function crowding(city: Placement, name: string, r: Rect): number {
+  let sum = 0;
+  for (const [id, s] of city.sites) if (id.startsWith('structure-') && s.design.kind === name) sum += Math.max(0, APART - Math.hypot(r.x - s.rect.x, r.y - s.rect.y)) * SPREAD;
+  return sum;
 }
 
 const words = (kind: string) => { const s = kind.replace(/^modern/, '').replace(/([A-Z])/g, ' $1').trim().toLowerCase(); return s[0]!.toUpperCase() + s.slice(1); };

@@ -15,6 +15,7 @@ import type { City } from './rebuild/rebuild.ts';
 
 const FILLED: Zone[] = ['downtown', 'commercial', 'urbanResidential', 'residential', 'entertainment', 'education', 'waterfront'];
 const SIZES = [[1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [2, 3]] as const; // along the street, back from it
+const WORKS: Partial<Record<Zone, readonly (readonly [number, number])[]>> = { industrial: [[3, 2], [4, 3], [5, 3], [5, 4]], farmland: [[2, 2], [3, 2], [3, 3]] };
 const ROUND_CENTRE = 16; // cells: homes this near a centre may be flats
 const QUAY = 10; //         tiles a ferry keeps from the harbour
 
@@ -24,7 +25,8 @@ export const hallOf = (city: City) => (city.sites.find(s => s.id === city.addres
 const plotted = (p: Placement) => new Set(p.plan.plots.filter(l => cells(frontage(l.rect, l.front), p.plan.cols).some(i => p.distance[i]! >= 0)).flatMap(l => cells(l.rect, p.plan.cols)));
 
 // Free land along the streets, as plots of every small size. They overlap: a building holds the one it takes.
-export function streetPlots(p: Placement, terrain: Terrain, flats: boolean): CityPlot[] {
+// works: industrial land and the land along country lanes too, in the sizes factories and farms need.
+export function streetPlots(p: Placement, terrain: Terrain, flats: boolean, works = false): CityPlot[] {
   const { plan } = p, { cols } = plan, g = new Grid(terrain, terrain.world), out: CityPlot[] = [];
   const planned = plotted(p);
   const central = (i: number) => flats && plan.centres.some(({ cell: c }) => Math.hypot(i % cols - c.x, Math.floor(i / cols) - c.y) <= ROUND_CENTRE);
@@ -32,12 +34,13 @@ export function streetPlots(p: Placement, terrain: Terrain, flats: boolean): Cit
   if (flats) for (const l of plan.plots) if (l.zone === 'residential' && central(l.rect.y * cols + l.rect.x)) out.push({ ...l, zone: 'urbanResidential' });
   for (let i = 0; i < plan.zone.length; i++) {
     const zone = ZONES[plan.zone[i]!];
-    if (!zone || !FILLED.includes(zone) || plan.district[i]! < 0 || !free(i)) continue;
+    const sizes = zone && (FILLED.includes(zone) ? SIZES : works ? WORKS[zone] : undefined);
+    if (!zone || !sizes || plan.district[i]! < 0 || !free(i)) continue;
     const { x, y } = g.point(i);
     for (const [front, dx, dy] of STEPS) {
       const street = i + dx + dy * cols;
       if (!g.inside({ x: x + dx, y: y + dy }) || !plan.road[street] || p.distance[street]! < 0) continue;
-      for (const [along, back] of SIZES) {
+      for (const [along, back] of sizes) {
         const rect = { x: x - Math.max(0, dx) * (back - 1), y: y - Math.max(0, dy) * (back - 1), w: dx ? back : along, h: dx ? along : back };
         const area = g.cellsOf(rect);
         if (!area || !area.every(j => free(j) && plan.zone[j] === plan.zone[i])) continue;

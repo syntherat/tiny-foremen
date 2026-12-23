@@ -7,6 +7,7 @@ import { AlertBook, type Alert } from './alertBook.ts';
 import { Drawer, type Plans } from './drawer.ts';
 import { CityMap } from './map.ts';
 import { MapSheet } from './mapSheet.ts';
+import { Money } from './money.ts';
 import { button, count, el, icon, inkOn, SIZES, storeys, type Icon } from './parts.ts';
 
 const EVERY = 90; //      ms between looks at the city
@@ -35,6 +36,7 @@ export class Desk {
   private readonly follow: HTMLButtonElement;
   private readonly streets: HTMLButtonElement;
   private readonly lamp: HTMLButtonElement;
+  private readonly money: Money;
   private map?: CityMap;
   private drawn = '';
   private listed = '';
@@ -65,7 +67,8 @@ export class Desk {
     this.frame.onpointerdown = e => { down = true; this.frame.setPointerCapture(e.pointerId); look(e); };
     this.frame.onpointermove = e => { if (down) look(e); };
     this.frame.onpointerup = this.frame.onpointercancel = () => { down = false; };
-    page.append(el('div', 'city-top', plate, tools), this.alerts, mini);
+    this.money = new Money(page, () => scene.pick(undefined));
+    page.append(el('div', 'city-top', plate, tools, this.money.chip), this.alerts, mini);
     addEventListener('keydown', this.key);
     addEventListener('resize', this.resized);
     if (options.light) scene.setMode(options.light);
@@ -74,7 +77,7 @@ export class Desk {
   private readonly timer: number;
 
   destroy(): void {
-    clearInterval(this.timer); this.close();
+    clearInterval(this.timer); this.close(); this.money.destroy();
     removeEventListener('keydown', this.key); removeEventListener('resize', this.resized);
     for (const c of ['.city-top', '.city-alerts', '.city-mini']) this.page.querySelector(c)?.remove();
   }
@@ -112,6 +115,8 @@ export class Desk {
     const text = this.follow.querySelector('span')!;
     if (text.textContent !== words) text.textContent = words;
     if (this.streets.getAttribute('aria-pressed') !== String(scene.seesStreets)) this.streets.setAttribute('aria-pressed', String(scene.seesStreets));
+    if (scene.showsCard) this.money.toggle(false); // a building or a lorry was clicked
+    this.money.tick(view, scene.hour, scene.busy);
     if (this.sheet) this.sheet.tick?.(); else this.where();
     this.list();
   }
@@ -193,9 +198,10 @@ export class Desk {
     if (k === 'm') { if (map) this.close(); else this.openMap(); }
     else if (k === 'c') { if (this.sheet instanceof Drawer) this.close(); else void this.cities(); }
     else if (k === '/') { e.preventDefault(); if (this.sheet instanceof MapSheet) this.sheet.focus(); else this.openMap(true); }
-    else if (k === 'escape') this.close();
+    else if (k === 'escape') { if (this.sheet) this.close(); else this.money.toggle(false); }
     else if (this.sheet) return;
     else if (k === 'n') this.nextLight();
+    else if (k === 'b') this.money.toggle();
     else if (k === 'g') { const first = this.book.list.find(a => a.kind === 'asks'); if (first) this.scene.goTo({ agent: first.agent }); }
     else if (k === '+' || k === '=') this.scene.zoomBy(1.4);
     else if (k === '-') this.scene.zoomBy(1 / 1.4);

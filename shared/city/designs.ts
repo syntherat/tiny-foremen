@@ -80,4 +80,12 @@ export const additions = [
   ]],
 ] as const satisfies typeof districts;
 
+// Step 12: what farms grow is made into food here (docs/goods.md). Listed by themselves, last in the
+// catalogue, so everything that was approved before keeps its number.
+export const works = [
+  ['goods', 'Food plants', [
+    ['foodPlant', 'Food plant', 1.6, ['Flour mill', 2, 2, 0], ['Creamery', 3, 2, 1], ['Cannery', 3, 3, 2]],
+  ]],
+] as const satisfies typeof districts;
+
 export const allDistricts = [...districts, ...additions];

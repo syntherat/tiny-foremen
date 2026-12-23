@@ -48,6 +48,7 @@ export const CAPACITY: Record<string, Capacity> = {
   'Barn': { jobs: [2, 8] },
   'Silo': { jobs: [1, 3] },
   'Greenhouse': { jobs: [2, 12] },
+  'Food plant': { jobs: [15, 120] },
   'Parking garage': { jobs: [1, 6] },
   'Surface parking': {},
 };

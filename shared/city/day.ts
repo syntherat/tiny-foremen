@@ -55,7 +55,7 @@ const FREIGHT = new Set(['delivery', 'flatbed', 'tanker', 'container']), FIELD =
 export function outNow(kind: string, { hour: h, weekend }: When): number {
   if (FIELD.has(kind)) return between(h, 6, 19) ? 1 : 0;
   if (kind === 'rubbish') return !weekend && between(h, 5, 11) ? 2 : 0;
-  if (FREIGHT.has(kind)) return (weekend ? 0.5 : 1) * (between(h, 7, 9.5) || between(h, 16.5, 19) ? 0.5 : between(h, 19, 23) ? 0.4 : h < 7 || h >= 23 ? 1.6 : 1.3);
+  if (FREIGHT.has(kind)) return (weekend ? 0.5 : 1) * (between(h, 7, 9.5) || between(h, 16.5, 19) ? 1 : between(h, 19, 23) ? 0.8 : h < 7 || h >= 23 ? 2 : 2.6);
   if (kind === 'taxi') return h >= 19 || h < 3 ? 3 : 1;
   if (kind === 'sports') return weekend || h >= 19 ? 2 : 1;
   return 1;

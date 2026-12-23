@@ -7,8 +7,10 @@ import { modernWorld } from '../../shared/worldShape.ts';
 import { CAPACITY, capacityOf } from '../../shared/city/capacity.ts';
 import { catalogue } from '../../shared/city/catalogue.ts';
 import type { City } from './rebuild/rebuild.ts';
+import { booksOf, opening } from '../../shared/city/money.ts';
 import { noise } from '../../shared/noise.ts';
 import { railAge } from '../../shared/city/railAge.ts';
+import { GARDEN } from '../../shared/city/scenery.ts';
 import { stillOld } from '../../shared/city/starters.ts';
 import { towerOf } from '../../shared/city/towers.ts';
 import { reachOf, type Piece } from './railway/reach.ts';
@@ -23,6 +25,7 @@ const room = (...of: Parameters<typeof capacityOf>) => {
 // The low designs a grown city's centre outgrows. Bigger ones are tall enough as they are.
 const SMALL = new Set(catalogue.filter(d => d.width * d.depth <= 6 && d.minLevel <= 2).map(d => d.id));
 
+const ONE_IN = 14; // cells round a landmark without another like it
 const REACH = 0.55; // cells from a station's land to the middle of a track that serves it (0.5 where it runs right beside)
 
 // The railway as far as the city has built it (shared/city/railAge.ts), and what is still to come.
@@ -64,7 +67,11 @@ export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' |
   // What the city's age still leaves old (shared/city/starters.ts). Its door's district is the one behind it.
   const hall = (city.sites.find(s => s.id === city.addresses.find(a => !a.folder)?.id) ?? city.sites.find(s => s.reserved) ?? city.sites[0])?.rect;
   const age = { edits: city.work.total, across: plan.cols + plan.rows };
-  const lookOf = (s: City['sites'][number]) => {
+  // Landmarks the older town put up: a city has real bus stops, and one fountain in a place is enough. The others are small gardens.
+  const marks = city.sites.filter(s => s.use === 'structure').sort((a, b) => Number(a.id.split('-')[1]) - Number(b.id.split('-')[1])), shown: City['sites'] = [], gardens = new Set<string>();
+  for (const s of marks) if (s.name === 'Bus stop' || shown.some(o => o.name === s.name && Math.hypot(o.rect.x - s.rect.x, o.rect.y - s.rect.y) < ONE_IN)) gardens.add(s.id); else shown.push(s);
+  const lookOf = (s: City['sites'][number]): { design: string; name: string; kind?: string } => {
+    if (gardens.has(s.id)) return { design: s.design, name: GARDEN, kind: GARDEN };
     const { x, y, w, h } = s.rect, district = plan.district[y * plan.cols + x]!, sideways = s.front === 'E' || s.front === 'W';
     const old = hall && stillOld({ kind: s.kind, w: sideways ? h : w, d: sideways ? w : h, level: level.get(s.id) ?? 0, zone: plan.districts[district]?.zone ?? '', districtLevel: districts.get(district) ?? 0,
       away: Math.abs(x + w / 2 - hall.x - hall.w / 2) + Math.abs(y + h / 2 - hall.y - hall.h / 2), luck: noise(s.door, 211, plan.seed) }, age);
@@ -73,7 +80,7 @@ export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' |
     const tall = SMALL.has(s.design) && towerOf({ kind: s.kind, w: sideways ? h : w, d: sideways ? w : h, level: level.get(s.id) ?? 0, zone: plan.districts[district]?.zone ?? '', x: x + w / 2, y: y + h / 2, door: s.door }, plan.centres, city.work.total, plan.seed);
     return tall ? { design: tall.id, name: tall.name } : { design: s.design, name: s.name };
   };
-  return {
+  const view: CityView = {
     name: town.name, world, width, height, cols: plan.cols, rows: plan.rows,
     road: plan.road, rail: plan.rail, open: plan.open, zone: plan.zone, district: plan.district, isle: plan.isle,
     zones: plan.districts.map(d => d.zone), levels: plan.districts.map(d => districts.get(d.id) ?? 0),
@@ -81,12 +88,15 @@ export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' |
     outside: plan.outside, bridges: city.bridges, streets: city.streets, ...(city.bays?.length ? { bays: city.bays } : {}),
     ferries: city.ferries.map(({ from, to, approach, water, exit }) => ({ from, to, approach, water, exit })),
     crossings: [...city.crossings.map(({ cells, verdict }) => ({ cells, verdict })), ...bridges],
-    sites: city.sites.filter(s => !s.reserved).map(s => ({ s, ...lookOf(s) })).map(({ design, name, s: { id, use, kind, rect, front, door } }) => ({
+    sites: city.sites.filter(s => !s.reserved).map(s => ({ s, ...lookOf(s) })).map(({ design, name, s: { id, use, rect, front, door, ...s }, kind = s.kind }) => ({
       id, use, design, name, kind, rect, front, door, level: level.get(id) ?? 0,
       ...(folders.has(id) ? { folders: folders.get(id)!.map(({ folder, level, edits, files }) => ({ path: folder, level, edits, files })) } : {}),
       ...(CAPACITY[kind] ? { people: room(kind, rect.w * rect.h, level.get(id) ?? 0) } : {}),
     })),
     ...(city.harbour && town.harbour ? { harbour: { ...city.harbour, design: town.harbour, level: town.levels?.harbour ?? 1 } } : {}),
-    townLevel: town.levels?.town ?? 0,
+    townLevel: town.levels?.town ?? 0, savings: city.savings ?? 0,
+    ...(city.savings === undefined ? { guessed: true as const } : {}),
   };
+  if (view.guessed) view.savings = opening(booksOf(view), city.work.total);
+  return view;
 }

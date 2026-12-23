@@ -38,8 +38,8 @@ to match. Softer colours than the twelve and no ring or label, so the agents sta
 | File | Does |
 |---|---|
 | `scripts/render/townsfolk.ts` | who there is (`FOLK`, `CREW`), put together from hair or hats, clothes and things to carry; how they walk and stand |
-| `scripts/render-townsfolk.ts` | draws everything: the two picture sheets and the review sheet (`--review`: only that) |
-| `scripts/render/folkSheet.{html,ts}` | the picture sheets, `client/public/art/cast/{townspeople,crew}.{png,json}`: 8 ways round, shadow included |
+| `scripts/render-townsfolk.ts` | draws everything: the three picture sheets and the review sheet (`--review`: only that) |
+| `scripts/render/folkSheet.{html,ts}` | the picture sheets, `client/public/art/cast/{townspeople,crew,porters}.{png,json}`: 8 ways round, shadow included |
 | `scripts/render/studio.ts` | the stage, cutting and packing, shared with the twelve's sheets |
 | `scripts/render/townsfolk.html`, `townsfolkPage.ts` | the review sheet, `assets/rendered/cast/townspeople.png` |
 
@@ -50,7 +50,7 @@ to match. Softer colours than the twelve and no ring or label, so the agents sta
 | Children | 4 | two thirds as tall, bigger heads |
 | Crew | 3 | bright yellow vests, white or blue hard hats (yellow with orange is Rook's), a hammer, a shovel, a plank |
 
-The crew also hammers and digs. The sheets keep 64 shades of each colour (`shrink.py --fine`): 256 colours are too few
+Two porters in work clothes load and unload lorries ([goods.md](goods.md)): they walk, stand and carry a crate. The crew also hammers and digs. The sheets keep 64 shades of each colour (`shrink.py --fine`): 256 colours are too few
 for so many people.
 
 To add somebody, add a line to `FOLK` and one to `TOWNSPEOPLE` in `shared/city/folk.ts`, in the same place, and draw again.
