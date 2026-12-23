@@ -105,7 +105,7 @@ export class Side {
     this.layer = scene.add.layer();
     this.mark = scene.add.graphics().setDepth(FLAT + 0.95).setData('light', 1);
     this.objects.push(this.mark);
-    this.structures = new Structures(scene, pictures, this.by, FLAT);
+    this.structures = new Structures(scene, pictures, this.by, FLAT, new Map(view.sites.filter(s => s.use !== 'station').map(s => [s.id, tilesOf(s.rect)])), scenery.track);
     const terrain = turnedOnce(world.terrain, this.by), laying = growth.works.get('streets'), all = standingOf(world);
     const step = (go: () => void) => { this.steps.push(go); }, chunks = <T>(list: T[], n: number, go: (part: T[]) => void) => { for (let i = 0; i < list.length; i += n) step(() => go(list.slice(i, i + n))); };
     chunks(all, 200, part => { for (const s of part) this.structures.add(s); });

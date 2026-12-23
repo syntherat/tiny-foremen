@@ -45,7 +45,7 @@ npm start
 | `tiny-foremen hooks` | only check and add the Claude Code hooks |
 | `tiny-foremen fresh [path]` | forget a project's saved town and lay it out again (stop the server first) |
 | `tiny-foremen backup` | copy every saved town into `~/.claude/tiny-foremen/backups/`, checked, without changing them (safe while running) |
-| `tiny-foremen city` | move every saved town to the new city plan, with a checked backup first (stop the server; asks first). The page then shows the new cities, with a button to the old towns |
+| `tiny-foremen city` | move every saved town to the new city plan, with a checked backup first (stop the server; asks first; takes a few minutes, as every railway is laid round the buildings too). The page then shows the new cities, with a button to the old towns |
 | `tiny-foremen city undo` | set the new cities aside again |
 | `tiny-foremen city railway` | lay every new city's railway again, round its buildings, with a checked backup first (stop the server; asks first; takes a few minutes); add `undo` to go back |
 | `tiny-foremen city bays` | give the new cities kerb parking and loading bays ([bays.md](bays.md); stop the server; asks first); add `undo` to take them away |

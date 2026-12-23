@@ -2,7 +2,7 @@
 
 Built 2026-12-22. [City planning](city-planning.md) · [City view](city-view.md) · [Crossing review](crossing-review.md)
 
-**Status: used for the generated test cities. Saved cities keep the railway they were planned with until [the switch below](#the-switch-and-the-undo) is run.** The server never lays one itself.
+**Status: used for the generated test cities. Saved cities keep the railway they were planned with until [the switch below](#the-switch-and-the-undo) is run.** A new project's city is laid this way by itself, before it is first shown.
 
 The city plan lays its railway before any building stands, so tracks cross streets at any angle and run under plots. `relay(plan, city, town)` in `server/city/railway/relay.ts` lays it again once the buildings are known. It gives back a new plan and city and changes nothing it was given. No building, address or level changes. A station moves where that puts it beside its own straight track. The same city always gets the same railway.
 
@@ -67,8 +67,20 @@ Stations moved: 26, 32 and 16, by 6 to 8 cells on average and 18 at most. 30 new
 - **If anything fails, nothing has changed.** That includes the server running at the start or again by the end, the database changing meanwhile, and a city that would get more slanted crossings or more track under buildings than it had.
 - **The copy for the undo** is `city.db.before-railway-<time>`, beside the database, so it's never pruned with the older backups.
 - **Work done in between is not lost by an undo.** The town saves have it, and a city catches up when its town is next opened. Homes and shops turned on or off since stay that way.
-- **Projects started later** get the old layout. Run the command again: cities that have their new railway are left alone. Each run is undone in turn.
+- **Projects started later** need no command (see below). Run again, the command leaves cities that have their new railway alone. Each run is undone in turn.
+- **`tiny-foremen city`**, the switch to the city plan, runs this for every city it makes.
 - A city whose town save can't be read is named and left alone.
+
+## A new project
+
+However big the project already is when it is first opened, its city is worked out in a thread of its own (`server/city/worker.ts`, `railway/layer.ts`), up to about a minute and a half:
+
+1. Its buildings are placed.
+2. The railway is laid round them.
+3. Any building the track or its gravel still touches gets another plot (`railway/offTrack.ts`): folders' buildings and structures all together, or else each that can; homes and shops go and are built again elsewhere.
+4. Only then is the city saved and shown.
+
+What is built later keeps off the gravel too (`clearOfTrack()` in `grow.ts`). `offTrack.test.ts` holds this for three projects, also after more work. Twenty-seven made-up projects were tried as well: none had a building on the gravel in the end. If a building ever found no other plot, the page would still draw it clear of the rails (`docs/city-view.md`).
 
 ## Trying it on a copy of saved cities
 

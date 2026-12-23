@@ -10,6 +10,7 @@ import { iso, tileAt, TILE_W } from '../iso.ts';
 import type { Pictures } from './pictures.ts';
 import { lampGlow, type Windows } from './night.ts';
 import { RISE, Scaffold } from './scaffold.ts';
+import { bedAt, fitBeside, trim, type Track } from './trim.ts';
 
 const SHARP = 2; // pictures are twice the city's size
 const NEAR = 0.45; // zoomed in further than this, full pictures
@@ -25,7 +26,7 @@ const FLOOR = 11; //   pixels: a floor's height
 export type Building = { id: string; fresh: boolean; was?: Standing | undefined };
 type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold: Scaffold };
 type View = { left: number; top: number; right: number; bottom: number };
-type Shown = { id: string; alpha: number; wish: number; hid: number; share: number; cut: number; there: number; // share: of its height that stands, cut: as its pictures have it, there: 0 gone to 1
+type Shown = { sharp: number; id: string; alpha: number; wish: number; hid: number; share: number; cut: number; there: number; // share: of its height that stands, cut: as its pictures have it, there: 0 gone to 1
   slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; ground?: number; at: { x: number; y: number } }; // ground: the depth of one that lies flat
 
 // The land its picture covers, which may be less than its plot.
@@ -41,12 +42,17 @@ export class Structures {
   private readonly sites = new Map<string, Site>();
   private readonly by: Turn;
   private readonly flat: number;
+  private readonly plots: Map<string, Rect>;
+  private readonly tracks: Track[];
 
-  constructor(scene: Phaser.Scene, pictures: Pictures, by: Turn, flat: number) {
+  // plots: the land of its buildings, as the plan has it, which may reach under a track.
+  constructor(scene: Phaser.Scene, pictures: Pictures, by: Turn, flat: number, plots: Map<string, Rect>, tracks: Track[]) {
     this.scene = scene;
     this.pictures = pictures;
     this.by = by;
     this.flat = flat;
+    this.plots = plots;
+    this.tracks = tracks;
   }
 
   // These are going up.
@@ -65,11 +71,12 @@ export class Structures {
   add(s: Standing): Shown | undefined {
     const picture = s.design + '-' + this.by.picture(s.turn), { pictures, scene } = this;
     if (!pictures.has(picture)) return undefined;
-    const rect = this.by.rect(s.rect), at = iso(rect.x + rect.w / 2, rect.y + rect.h / 2), info = pictures.art.manifest[picture]!;
+    const plot = this.plots.get(s.id), fit = plot ? fitBeside(plot, this.tracks) : { x: 0, y: 0, size: 1 }, back = this.by.step(fit), sharp = SHARP / fit.size; // sharp: its picture's pixels to one of the city's
+    const rect = this.by.rect(s.rect), at = iso(rect.x + rect.w / 2 + back.x, rect.y + rect.h / 2 + back.y), info = pictures.art.manifest[picture]!;
     const { key, frame, scale } = pictures.far(picture);
-    const left = at.x - info.originX / SHARP, top = at.y - info.originY / SHARP;
-    const far = scene.add.image(left, top, key, frame).setOrigin(0).setScale(scale / SHARP).setDepth(s.flat ? this.flat + 0.32 : rect.x + rect.y + (rect.w + rect.h) / 2 + (s.over ? 0.3 : 0));
-    const shown: Shown = { id: s.id, alpha: 1, wish: 1, hid: -Infinity, share: 1, cut: 1, there: 1, slices: [], lit: [], picture, far, near: [], rect, lift: s.over ? 0.3 : 0, ...(s.flat ? { ground: this.flat + 0.32 } : {}), at, box: { left, top, right: left + info.width / SHARP, bottom: top + info.height / SHARP } };
+    const left = at.x - info.originX / sharp, top = at.y - info.originY / sharp;
+    const far = scene.add.image(left, top, key, frame).setOrigin(0).setScale(scale / sharp).setDepth(s.flat ? this.flat + 0.32 : rect.x + rect.y + (rect.w + rect.h) / 2 + (s.over ? 0.3 : 0));
+    const shown: Shown = { sharp, id: s.id, alpha: 1, wish: 1, hid: -Infinity, share: 1, cut: 1, there: 1, slices: [], lit: [], picture, far, near: [], rect, lift: s.over ? 0.3 : 0, ...(s.flat ? { ground: this.flat + 0.32 } : {}), at, box: { left, top, right: left + info.width / sharp, bottom: top + info.height / sharp } };
     this.shown.push(shown);
     return shown;
   }
@@ -168,7 +175,7 @@ export class Structures {
     }
   }
   private solidAt(s: Shown, x: number, y: number): boolean {
-    return x >= s.box.left && x < s.box.right && y >= s.box.top + (s.box.bottom - s.box.top) * (1 - s.share) && y < s.box.bottom && this.pictures.solid(s.picture, (x - s.box.left) * SHARP, (y - s.box.top) * SHARP);
+    return x >= s.box.left && x < s.box.right && y >= s.box.top + (s.box.bottom - s.box.top) * (1 - s.share) && y < s.box.bottom && this.pictures.solid(s.picture, (x - s.box.left) * s.sharp, (y - s.box.top) * s.sharp);
   }
 
   // Buildings an agent works in: a warm light at the door, and on its floor in anything tall.
@@ -197,7 +204,7 @@ export class Structures {
     const key = `floor:${s.picture}:${up}`, info = this.pictures.art.manifest[s.picture]!, { textures } = this.scene;
     if (!textures.exists(key)) {
       const t = textures.createCanvas(key, info.width, info.height)!, c = t.context, { x, y, w, h } = s.rect;
-      const at = (tx: number, ty: number, z: number) => { const p = iso(tx, ty); return [(p.x - s.box.left) * SHARP, (p.y - z - s.box.top) * SHARP] as const; };
+      const at = (tx: number, ty: number, z: number) => { const p = iso(tx, ty); return [(p.x - s.box.left) * s.sharp, (p.y - z - s.box.top) * s.sharp] as const; };
       c.fillStyle = 'rgba(255,196,64,.78)';
       c.beginPath();
       for (const q of [at(x, y + h, up), at(x + w, y + h, up), at(x + w, y, up), at(x + w, y, up + FLOOR), at(x + w, y + h, up + FLOOR), at(x, y + h, up + FLOOR)]) c.lineTo(...q);
@@ -206,7 +213,7 @@ export class Structures {
       c.drawImage(this.pictures.image(s.picture), 0, 0);
       t.refresh();
     }
-    return this.scene.add.image(s.box.left, s.box.top, key).setOrigin(0).setScale(1 / SHARP).setData('light', 1).setDepth(s.rect.x + s.rect.y + s.rect.w + s.rect.h - 0.48 + s.lift);
+    return this.scene.add.image(s.box.left, s.box.top, key).setOrigin(0).setScale(1 / s.sharp).setData('light', 1).setDepth(s.rect.x + s.rect.y + s.rect.w + s.rect.h - 0.48 + s.lift);
   }
 
   // These full pictures are about to leave the graphics card.
@@ -219,7 +226,7 @@ export class Structures {
     if (full ? s.lit.length : s.farLit) return;
     const add = (from: number, to: number, depth: number) => {
       const f = windows.frame(s.picture, from, to);
-      return f && this.scene.add.image(s.box.left + from / SHARP, s.box.top, f.key, f.frame).setOrigin(0).setData('light', 1).setDepth(depth + 0.001);
+      return f && this.scene.add.image(s.box.left + from / s.sharp, s.box.top, f.key, f.frame).setOrigin(0).setScale(SHARP / s.sharp).setData('light', 1).setDepth(depth + 0.001);
     };
     if (full) s.lit = s.slices.map(q => add(q.from, q.to, q.depth)).filter(i => i !== undefined);
     else s.farLit = add(0, this.pictures.art.manifest[s.picture]!.width, s.far.depth);
@@ -233,7 +240,7 @@ export class Structures {
     for (const s of this.shown) {
       if (s.id.startsWith('signal-')) continue; // nothing to say about one
       if (x < s.box.left || x >= s.box.right || y < s.box.top || y >= s.box.bottom || s.share < 1) continue;
-      if ((!best || s.wish > best.wish || (s.wish === best.wish && s.far.depth > best.far.depth)) && this.pictures.solid(s.picture, (x - s.box.left) * SHARP, (y - s.box.top) * SHARP)) best = s;
+      if ((!best || s.wish > best.wish || (s.wish === best.wish && s.far.depth > best.far.depth)) && this.pictures.solid(s.picture, (x - s.box.left) * s.sharp, (y - s.box.top) * s.sharp)) best = s;
     }
     return best?.id.split('#')[0];
   }
@@ -253,7 +260,7 @@ export class Structures {
   private hides(s: Shown, mine: Shown[], land: Rect): boolean {
     if (s.rect.x + s.rect.w <= land.x || s.rect.y + s.rect.h <= land.y) return false; // behind
     if (s.rect.x < land.x + land.w && s.rect.y < land.y + land.h) return false; // beside, behind or on it
-    const solid = (q: Shown, x: number, y: number) => x >= q.box.left && x < q.box.right && y >= q.box.top && y < q.box.bottom && this.pictures.solid(q.picture, (x - q.box.left) * SHARP, (y - q.box.top) * SHARP);
+    const solid = (q: Shown, x: number, y: number) => x >= q.box.left && x < q.box.right && y >= q.box.top && y < q.box.bottom && this.pictures.solid(q.picture, (x - q.box.left) * q.sharp, (y - q.box.top) * q.sharp);
     const step = TILE_W / 4, { left, right, top, bottom } = s.box;
     let n = 0;
     const over = (box: View, inside: (x: number, y: number) => boolean) => {
@@ -266,7 +273,29 @@ export class Structures {
     return mine.some(q => over(q.box, (x, y) => solid(q, x, y))) || over(ground, (x, y) => { const t = tileAt(x, y); return t.x >= land.x && t.x < land.x + land.w && t.y >= land.y && t.y < land.y + land.h; });
   }
 
-  private cut(s: Shown, key: string): void {
+  // Its picture without the lawn or paving that lies on a track's gravel, or as it is.
+  private trimmed(s: Shown, key: string): string {
+    const plot = this.plots.get(s.id), bed = plot && bedAt(plot, this.tracks).map(p => ({ ...this.by.point(p), reach: p.reach }));
+    if (!bed?.length) return key;
+    const name = `trim:${this.by.turn}:${s.id}:${s.picture}`, { textures } = this.scene;
+    if (textures.exists(name)) return name;
+    const { width, height } = this.pictures.art.manifest[s.picture]!, t = textures.createCanvas(name, width, height)!;
+    t.context.drawImage(this.pictures.image(s.picture), 0, 0);
+    const image = t.context.getImageData(0, 0, width, height), { x, y, w, h } = s.rect;
+    trim(image.data, width, height, (px, py) => {
+      const g = tileAt(s.box.left + (px + 0.5) / s.sharp, s.box.top + (py + 0.5) / s.sharp);
+      if (g.x < x - 1 || g.x > x + w + 1 || g.y < y - 1 || g.y > y + h + 1) return false; // up in the air
+      return g.x < x || g.x > x + w || g.y < y || g.y > y + h || bed.some(p => Math.hypot(p.x - g.x, p.y - g.y) < p.reach);
+    });
+    t.context.putImageData(image, 0, 0);
+    t.refresh();
+    this.trims.add(name);
+    return name;
+  }
+  private readonly trims = new Set<string>();
+
+  private cut(s: Shown, whole: string): void {
+    const key = this.trimmed(s, whole);
     const info = this.pictures.art.manifest[s.picture]!, texture = this.scene.textures.get(key), half = TILE_W / 2;
     s.slices = [];
     for (const i of s.lit) i.destroy();
@@ -274,11 +303,11 @@ export class Structures {
     const slices = slicesOf(s.rect, s.lift);
     slices.forEach(({ from: across, depth: stands }, n) => {
       const x0 = across * half, depth = s.ground ?? stands;
-      const cutAt = (sx: number) => Math.round((info.originX + (sx - s.at.x) * SHARP) / 2) * 2;
+      const cutAt = (sx: number) => Math.round((info.originX + (sx - s.at.x) * s.sharp) / 2) * 2;
       const from = n ? cutAt(x0) : 0, to = n < slices.length - 1 ? cutAt(x0 + CELL * half) : info.width;
       const name = `${from}-${to}`;
       if (!texture.has(name)) texture.add(name, 0, from, 0, to - from, info.height);
-      s.near.push(this.scene.add.image(s.box.left + from / SHARP, s.box.top, key, name).setOrigin(0).setScale(1 / SHARP).setAlpha(s.alpha * s.there).setDepth(depth));
+      s.near.push(this.scene.add.image(s.box.left + from / s.sharp, s.box.top, key, name).setOrigin(0).setScale(1 / s.sharp).setAlpha(s.alpha * s.there).setDepth(depth));
       s.slices.push({ from, to, depth });
     });
     if (s.share < 1) this.crop(s);
@@ -289,5 +318,6 @@ export class Structures {
     for (const s of this.shown) this.drop(s);
     for (const { scaffold } of this.sites.values()) scaffold.destroy();
     this.work(new Map(), 0);
+    for (const name of this.trims) this.scene.textures.remove(name);
   }
 }

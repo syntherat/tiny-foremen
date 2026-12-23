@@ -52,9 +52,9 @@ export class CityKeeper {
   // Closed: the next look reads it afresh.
   forget(project: string): void { this.shown.delete(project); }
 
-  // When everything sent so far has been saved (for tests and a tidy stop).
+  // When everything sent so far has been saved, new cities too (for tests and a tidy stop).
   settled(): Promise<void> {
-    return this.busy || this.waiting.size ? new Promise(resolve => this.idle.push(resolve)) : Promise.resolve();
+    return this.busy || this.waiting.size || this.planning.size ? new Promise(resolve => this.idle.push(resolve)) : Promise.resolve();
   }
 
   async close(): Promise<void> {
@@ -67,7 +67,7 @@ export class CityKeeper {
     if (this.busy) return;
     const [first] = this.waiting;
     if (!first) {
-      for (const done of this.idle.splice(0)) done();
+      if (!this.planning.size) for (const done of this.idle.splice(0)) done();
       return;
     }
     this.waiting.delete(first[0]);
@@ -87,7 +87,7 @@ export class CityKeeper {
     }
     if (ended) this.busy = '';
     for (const done of this.listeners.splice(0)) done();
-    if (ended) this.next();
+    this.next();
   }
 
   private open(): Worker {

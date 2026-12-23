@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { bridged, crowded, fixture } from '../../../scripts/migration/fixtures.ts';
+import type { TownMap } from '../../../shared/town.ts';
+import { checkCity } from '../rebuild/check.ts';
+import { rebuild } from '../rebuild/rebuild.ts';
+import { support } from '../support.ts';
+import { offTrack, onTrack } from './offTrack.ts';
+import { relay } from './relay.ts';
+
+// As a new project gets its city (worker.ts), with a short search, which leaves more to put right.
+function begun(town: TownMap) {
+  const { plan, city } = rebuild(town), laid = relay(plan, support(plan, city).city, town, 1);
+  return { plan: laid.plan, before: laid.city, city: offTrack(laid.plan, laid.city, town) };
+}
+const middling = () => fixture('Elm', { '': [8, 150], src: [40, 155], lib: [20, 60], docs: [4, 10], server: [50, 170], 'src/a': [6, 30], 'src/b': [9, 80] }, 5);
+
+for (const [name, town] of [['a middling project', middling()], ['a crowded one', crowded()], ['one that fills its islands', bridged()]] as const) {
+  test(`${name}: no building of a new city touches the track or its gravel, then or after more work`, () => {
+    const { plan, before, city } = begun(town);
+    assert.ok(plan.laid);
+    assert.deepEqual(onTrack(plan, city).map(s => s.name), []);
+    assert.equal(city.sites.length, before.sites.length, 'none is lost');
+    assert.equal(new Set(city.sites.map(s => s.id)).size, city.sites.length);
+    checkCity(plan, city, { folders: new Set(town.buildings.map(b => b.folder)), edits: town.work?.folders ?? {} });
+    assert.deepEqual(onTrack(plan, support(plan, city, city.work.total + 1500).city).map(s => s.name), []);
+  });
+}

@@ -139,7 +139,7 @@ async function ask(question: string): Promise<boolean> {
 }
 
 async function city(undo: boolean): Promise<void> {
-  if (!await stoppedAndSure(undo ? 'Set the new cities aside?' : 'Move every saved world to the new city plan? A checked backup is made first.')) return;
+  if (!await stoppedAndSure(undo ? 'Set the new cities aside?' : 'Move every saved world to the new city plan? A checked backup is made first. It takes a few minutes.')) return;
   if (undo) {
     console.log(`Undone. The new cities were kept in ${undoSwitch(DIR)}`);
     return;
@@ -148,6 +148,13 @@ async function city(undo: boolean): Promise<void> {
   console.log(`Backup, checked against the originals: ${backup}`);
   for (const w of worlds) console.log(`  ${w.name}: ${w.folders} folders, ${w.own} with a building of their own${w.changes ? `, ${w.changes} changes since it was saved` : ''}${w.folderGone ? ' (its project folder is missing)' : ''}`);
   for (const r of refused) console.log(`  left alone: ${r.file} (${r.why})`);
+  // Their railways are laid round their buildings at once, so no city ever has a track through one.
+  try {
+    if (worlds.length) await switchRailway(DIR, { running, told: line => console.log(`  ${line}`) });
+  } catch (err) {
+    console.error(`The railways were not laid round the buildings (${(err as Error).message}). To try again: tiny-foremen city railway`);
+    process.exitCode = 1;
+  }
   console.log('Done. To go back: tiny-foremen city undo');
 }
 

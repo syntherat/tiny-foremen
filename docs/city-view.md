@@ -175,6 +175,16 @@ Nothing new is built where the gravel under the track lies, also where only its 
 bend. Before, only the track's middle line counted, so some older plots touch it. A brand-new city's first
 layout still goes by the middle line: with the gravel its railway came out worse.
 
+Those plots keep their place, and only the picture changes (`client/city/trim.ts`), from every side:
+
+| What | How |
+|---|---|
+| walls nearer than 0.3 of a tile to the gravel | the building is drawn further back on its own plot, and smaller if it has to be (0.75 of its size at the least so far, never under 0.6) |
+| lawn or paving nearer than 0.12 of a tile | left out of the full picture |
+
+Zoomed far out the small pictures keep their lawn: it can't be seen there. A new city needs none of this: its
+buildings never touch the track (`docs/railway-layout.md`, "A new project").
+
 ## Seeing past buildings (`Structures.seeThrough`)
 
 | When | What fades to 22% |

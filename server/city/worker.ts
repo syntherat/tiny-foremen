@@ -57,11 +57,10 @@ function step(db: Store, world: World, { town, files }: Update): World {
 
 // A project started since the switch: its world is planned now, like the user's other worlds, and kept.
 // Undefined: its railway is being laid in a thread of its own, which takes most of a minute.
-function begin(db: Store, update: Update): World | undefined {
+function begin(db: Store, update: Update): undefined {
   const { town } = update, others = allWorlds(db), people = others.some(w => peopleOn(db, w.id)), { plan, city } = rebuild(town);
-  if (!others.some(w => loadPlan<CityPlan>(db, w.id)?.laid)) return settle(db, town, plan, city, people);
   planning.set(town.project, update);
-  const here = import.meta.url, job: Job = { plan, city: people ? support(plan, city).city : city, town };
+  const here = import.meta.url, job: Job = { plan, city: people ? support(plan, city).city : city, town, fresh: true };
   const layer = new Worker(new URL('./railway/layer' + here.slice(here.lastIndexOf('.')), here), { workerData: job });
   const end = (go: () => Omit<Answer, 'project' | 'ended'>) => {
     const answer = attempt(town.project, go);
