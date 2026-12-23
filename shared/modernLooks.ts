@@ -13,6 +13,7 @@ import { buildingKind, type BuildingKind } from './kinds.ts';
 import { planOf, type Character, type Dir } from './masterPlan.ts';
 import { terrainOf } from './terrain.ts';
 import { BAY_PICTURES } from './city/bays.ts';
+import { RULE_PICTURES } from './city/junctions.ts';
 import { ROAD_PIECES, STREET_PICTURES } from './modernRoads.ts';
 import type { DockKind } from './harbourDesign.ts';
 import type { Building, ModernStructureKind, Point, Rect, TownMap, YardKind } from './town.ts';
@@ -289,12 +290,15 @@ export const MODERN_SHIPS: Record<'small' | 'medium' | 'large', string[]> = {
   large: ['ships-ship-cargo-a', 'ships-ship-cargo-b', 'ships-ship-cargo-c'], //       feeder, container ship, bulk carrier
 };
 
+// The new cities' tractor, where the older towns have the car kit's.
+export const CITY_TRACTOR = 'made-car-tractor-green';
+
 // Every picture a modern town can use, for rendering and copying.
 export function allModernPictures(): string[] {
   const ids = new Set<string>();
   for (const byUse of Object.values(MAIN)) for (const ladder of Object.values(byUse)) for (const id of ladder) ids.add(id);
   for (const levels of Object.values(EXTRAS)) for (const list of levels) for (const p of list) ids.add(p.id);
-  for (const id of [...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES]) ids.add(id); // the streets (shared/modernRoads.ts)
+  for (const id of [...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES, CITY_TRACTOR]) ids.add(id); // the streets (shared/modernRoads.ts)
   for (const id of Object.values(MODERN_SHIPS).flat()) ids.add(id);
   for (const look of Object.values(DOCK_LOOKS)) for (const p of [look.main, ...look.extras]) ids.add(p.id);
   for (const look of [...Object.keys(STRUCTURE_LOOKS).map((k) => lookOfStructure(k as ModernStructureKind)), ...Object.values(YARD_LOOKS)]) {

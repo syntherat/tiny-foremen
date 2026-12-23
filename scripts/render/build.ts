@@ -6,6 +6,8 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MADE } from './made.ts';
 import { MOVE_BASE, pose, setFace } from './people.ts';
 import './bayModels.ts';
+import './ruleModels.ts';
+import './carModels.ts';
 import { KITS, type Piece } from './scene.ts';
 
 // Where a file is fetched from. The packaged preview maps these paths to embedded data.

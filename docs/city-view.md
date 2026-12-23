@@ -190,7 +190,7 @@ Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still 
 | What to build | `client/city/growth.ts` | compares the last city with the new one; never decides what is earned |
 | Crews | `client/city/scaffold.ts`, `structures.ts`, `side.ts` | scaffold and builders: about 18 s for a new building, 11 s for a level |
 
-- Longer trips are run, so the longest takes about 5 s on foot.
+- Trips of more than 36 tiles go by car ([traffic.md](traffic.md)). Whoever can't drive runs, so the longest takes about 5 s on foot.
 - Buildings hiding an agent fade; one with an agent at work glows at its door.
 - `scene.tell(event)` is an event, `scene.setView(view)` the city after it grew. The new picture is made a
   little per frame and swapped in whole.

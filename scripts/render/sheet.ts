@@ -5,8 +5,9 @@
 import { EXPRESSIONS, MOVES as NEW_MOVES } from './people.ts';
 import type { Job, Kit, Piece } from './scene.ts';
 import { BAY_PICTURES } from '../../shared/city/bays.ts';
+import { RULE_PICTURES } from '../../shared/city/junctions.ts';
 import { AVENUE_PICTURES } from '../../shared/modernRoads.ts';
-import { allModernPictures } from '../../shared/modernLooks.ts';
+import { allModernPictures, CITY_TRACTOR } from '../../shared/modernLooks.ts';
 
 export type Item = { job: Job; label: string; big?: boolean };
 export type Section = { key: string; title: string; note: string; items: Item[] };
@@ -141,8 +142,14 @@ export const SECTIONS: Section[] = [
   {
     key: 'bays',
     title: 'Kerb parking and loading bays (step 8.8)',
-    note: 'Made for us (scripts/render/bayModels.ts): a bay cut into the pavement at three street levels, the cells beside a row of them, and what stands there.',
-    items: BAY_PICTURES.filter(id => id.startsWith('made-')).flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
+    note: 'Made for us (scripts/render/bayModels.ts): a bay cut into the pavement at three street levels, the cells beside a row of them, and what stands there, with the vehicles (carModels.ts).',
+    items: [...BAY_PICTURES, CITY_TRACTOR].flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
+  },
+  {
+    key: 'rules',
+    title: 'Stop signs, stop lines and traffic lights (step 9.3)',
+    note: 'Made for us (scripts/render/ruleModels.ts). At turn 0 they face south. The page lights the lamps.',
+    items: RULE_PICTURES.flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
   },
   {
     key: 'gravel',

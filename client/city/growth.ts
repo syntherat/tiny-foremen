@@ -1,6 +1,9 @@
 // What the city has just earned, going up for you to watch. The server has already saved it: this
 // only works out what is new since the last picture and how far along each piece is, so another
 // tab, a reload or an idle page never builds anything.
+import { surfaceOf } from '../../shared/city/parking.ts';
+import { CELL } from '../../shared/city/planGrid.ts';
+import { TURN_OF } from '../../shared/city/turned.ts';
 import { isHouse, pieceKey, type StationPiece } from '../../shared/city/stations.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
 import { sameCrossing, seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
@@ -15,7 +18,7 @@ export type Work = {
   cells?: number[]; // streets: the cells, in the order they're laid
   station?: { was?: StationPiece | undefined }; // a station's house or part of its great roof, and what was there
   span?: { now: SeaBridge; was?: SeaBridge | undefined }; // a railway bridge over the sea, and the one it takes the place of
-  old?: Scenery; //   streets and harbour: as they were
+  old?: Scenery; //   streets, harbour and car parks: as they were
 };
 
 const NEW = 18, UPGRADE = 11, HARBOUR = 18; // seconds
@@ -28,13 +31,15 @@ export class Growth {
 
   // A new view of the city: what of it is to be built?
   add(before: CityView, after: CityView, old: Scenery, now: Scenery, time: number): void {
+    // A car park whose road has been paved is paved too.
+    const wasLook = surfaceOf(old.streets, before.cols), look = surfaceOf(now.streets, after.cols), at = (s: ViewSite) => [s.design, { x: s.rect.x * CELL, y: s.rect.y * CELL, w: s.rect.w * CELL, h: s.rect.h * CELL }, TURN_OF[s.front]] as const;
     const had = new Map(before.sites.map(s => [s.id, s])), list: Work[] = [], here = new Set(after.sites.map(s => s.id));
     for (const id of this.works.keys()) if (had.has(id) && !here.has(id)) this.works.delete(id);
     for (const s of after.sites) {
       const was = had.get(s.id);
       if (this.works.has(s.id)) continue;
       if (!was) list.push({ id: s.id, kind: 'new', start: 0, seconds: NEW });
-      else if (was.design !== s.design || was.level < s.level || JSON.stringify(was.rect) !== JSON.stringify(s.rect)) list.push({ id: s.id, kind: 'upgrade', start: 0, seconds: UPGRADE, was });
+      else if (was.design !== s.design || was.level < s.level || JSON.stringify(was.rect) !== JSON.stringify(s.rect) || wasLook(...at(was)) !== look(...at(s))) list.push({ id: s.id, kind: 'upgrade', start: 0, seconds: UPGRADE, was, old });
     }
     const uses = new Map(after.sites.map(s => [s.id, ORDER.indexOf(s.use)])), earned = (w: Work) => uses.get(w.id)! + (w.kind === 'upgrade' ? -0.5 : 0);
     list.sort((a, b) => earned(a) - earned(b));
@@ -43,6 +48,9 @@ export class Growth {
     const stood = new Map(old.stations.map(p => [pieceKey(p), p])), houses = now.stations.filter(p => isHouse(p.id) || /-(shed\d|wing$)/.test(p.id)).map(p => ({ p, id: pieceKey(p), was: stood.get(pieceKey(p)) }));
     for (const id of this.works.keys()) if (this.works.get(id)!.station && !now.stations.some(p => pieceKey(p) === id)) this.works.delete(id);
     for (const { id, was } of houses.filter(h => h.was?.id !== h.p.id && !this.works.has(h.id)).slice(0, HOUSES)) this.works.set(id, { id, kind: was ? 'upgrade' : 'new', start: time + 1500, seconds: was ? UPGRADE : NEW, station: { was } });
+
+    const paved = now.stations.flatMap(p => { const id = pieceKey(p), was = stood.get(id); return was?.id === p.id && !this.works.has(id) && wasLook(p.id, was.rect, was.turn) !== look(p.id, p.rect, p.turn) ? [{ id, was }] : []; });
+    for (const { id, was } of paved.slice(0, HOUSES)) this.works.set(id, { id, kind: 'upgrade', start: time + 1500, seconds: UPGRADE, station: { was }, old });
 
     const cells = newCells(before.cols, old, now);
     if (cells.length && cells.length <= MOST_CELLS && !this.works.has('streets')) this.works.set('streets', { id: 'streets', kind: 'upgrade', start: time, seconds: Math.min(14, 2 + cells.length * 0.35), cells, old });

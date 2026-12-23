@@ -17,6 +17,15 @@ import './city.css';
 
 const PAINTERS = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1)); // they paint the land
 
+// The city's clock: the real one. To try another: ?hour=8.5, &weekend=1, and &pace=60 for a minute a second.
+function clockOf(search: string): () => Date {
+  const q = new URLSearchParams(search), hour = q.get('hour'), pace = Number(q.get('pace')) || 1, began = Date.now(), from = new Date();
+  if (hour === null && pace === 1 && !q.has('weekend')) return () => new Date();
+  if (hour !== null) from.setHours(0, Math.round(Number(hour) * 60) || 0, 0, 0);
+  if (q.has('weekend')) while ((from.getDay() % 6 === 0) !== (q.get('weekend') !== '0')) from.setDate(from.getDate() + 1);
+  return () => new Date(from.getTime() + (Date.now() - began) * pace);
+}
+
 // Resolves when the city is on screen.
 export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promise<void> {
   setProject(city.folder, false); // the server may have picked it
@@ -34,6 +43,8 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
     for (const p of painters) p.onerror = e => reject(new Error(e.message || 'the painter stopped'));
     const scene: CityScene = new CityScene({
       view: city.view, painters, page, art: { manifest, url: id => `/art/city/${id}.webp` },
+      // As much as belongs to the hour (docs/traffic.md); ?traffic=0.5 is half of it, 0 only parked cars.
+      traffic: Number(new URLSearchParams(location.search).get('traffic') ?? 1) || 0, now: clockOf(location.search),
       // The 3D models weigh more than the rest together: fetched once the city is there.
       live: async () => {
         const [{ LiveTurn }, { files }] = await Promise.all([import('./turn.ts'), import('../../scripts/render/build.ts')]);

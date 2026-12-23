@@ -2,11 +2,13 @@
 // the plan has them, so turning the view changes only how it's drawn (agents.ts gives it `Eyes`).
 //
 //   walking -> its place -> working -> (done, and shown a moment) -> resting
+//   walking -> its car (shared/city/drivers.ts) -> the kerb by its place -> walks on
 //   walking -> a pier -> waits -> aboard the ferry (boats.ts) -> ashore, walks on
 //
 // New work comes faster than anybody walks, so a trip never takes much longer than LONGEST:
 // close by is a stroll, across the city a run.
 import type * as Phaser from 'phaser';
+import { FAR, type Drive } from '../../shared/city/drivers.ts';
 import type { Leg, Place, Walking } from '../../shared/city/walking.ts';
 import type { MoveName } from '../../shared/cast.ts';
 import type { Point } from '../../shared/town.ts';
@@ -26,6 +28,7 @@ const BOARDING = 0.7; //  seconds from the pier's end to the deck
 export type Look = { key: string; name: string; colour: number; hat: HatKind; character: string; small: boolean };
 // How the side of the city now shown sees a place: on screen, and a direction turned with it.
 export type Eyes = { at: (p: Point, heading: Point) => { x: number; y: number; depth: number }; turn: (d: Point) => Point };
+const DOOR = 0.55, INCAR = 15; // tiles from the car's middle to beside it, and pixels up to its roof
 type Ride = { ferry: number; from: 0 | 1 };
 
 export class Agent {
@@ -38,9 +41,12 @@ export class Agent {
   place: Place; //           where it is, or is going
   ride?: Ride; //            the ferry it stands on the pier for, or is on
   aboard = false;
+  car?: Drive | undefined; //            its car, from when it's called till it has got out
+  driving = false; //        it sits in it
+  call?: (from: number, to: number) => Drive | undefined; // a car, if one can go there
   gone = false;
   site?: string; //          the building it works at
-  private legs: Leg[] = [];
+  private legs: (Leg | { drive: Drive })[] = [];
   private line: Point[] = [];
   private next = 0;
   private speed = STROLL;
@@ -76,7 +82,7 @@ export class Agent {
   get waiting(): boolean { return !!this.ride && !this.aboard && this.next >= this.line.length; } // on the pier
   get working(): Activity | undefined { return this.state === 'there' && this.goal !== 'resting' && !this.asleep ? this.goal : undefined; }
   // Where the camera should look: a ride goes on the boat's deck.
-  get head(): number { return -this.person.head()[1] * this.root.scale; }
+  get head(): number { return this.driving ? INCAR : -this.person.head()[1] * this.root.scale; }
 
   goTo(to: Place, goal: Goal, label: string, icon?: string, instant = false): void {
     if (this.leaving) return;
@@ -120,6 +126,7 @@ export class Agent {
 
   // Just be there: it already was when the page opened, or nothing goes there.
   private put(to: Place): void {
+    this.getOut();
     this.place = to;
     this.pos = { ...to.at };
     this.legs = []; this.line = []; this.next = 0;
@@ -130,7 +137,19 @@ export class Agent {
 
   // ---------- getting about ----------
 
-  private setOut(to: Place): void {
+  private setOut(to: Place, onFoot = false): void {
+    if (this.driving) { // it's on the road: the car goes there instead, or it gets out and walks
+      const cell = this.walking.cellAt(this.pos), legs = cell === undefined ? undefined : this.walking.route({ cell, at: this.pos }, to), first = legs?.[0];
+      this.place = to;
+      this.state = 'walking';
+      if (first && 'line' in first) {
+        const { last } = this.streetsOf(first.line);
+        if (last >= 0 && this.car!.divert(this.walking.cellAt(first.line[last]!)!)) { this.legs = [{ line: first.line.slice(last) }, ...legs!.slice(1)]; this.pace(); return; }
+      }
+      this.car!.divert(-1); // it stops as soon as it can; rideOn() sees that this isn't the place
+      this.legs = [];
+      return;
+    }
     if (this.aboard) { // it lands first, whatever comes next
       const { cell } = this.pier(this.ride!, 1), rest = this.walking.route({ cell, at: this.walking.piers[this.ride!.ferry]![this.ride!.from ? 0 : 1].path[0]! }, to);
       this.place = to;
@@ -149,6 +168,50 @@ export class Agent {
     const [first, ...rest] = legs;
     this.legs = rest;
     this.take([...back, ...(first as { line: Point[] }).line]);
+    if (onFoot || !this.byCar()) this.getOut();
+    this.pace();
+  }
+
+  // The first and last points of a line that are on a street.
+  private streetsOf(line: Point[]): { first: number; last: number } { const on = (p: Point) => this.walking.cellAt(p) !== undefined; return { first: line.findIndex(on), last: line.findLastIndex(on) }; }
+
+  // A long way: to the car, by car, and on from where it stops.
+  private byCar(): boolean {
+    const { line } = this, { first, last } = this.streetsOf(line);
+    let far = 0;
+    for (let i = first + 1; i <= last; i++) far += Math.hypot(line[i]!.x - line[i - 1]!.x, line[i]!.y - line[i - 1]!.y);
+    if (first < 0 || far < FAR) return false;
+    const to = this.walking.cellAt(line[last]!)!;
+    if (!this.car?.divert(to)) { // the one that waits for it already will do
+      this.getOut();
+      this.car = this.call?.(this.walking.cellAt(line[first]!)!, to);
+    }
+    const drive = this.car;
+    if (!drive) return false;
+    this.take([...line.slice(0, first + 1), this.beside(drive, line[first]!)]);
+    this.legs = [{ drive }, { line: line.slice(last) }, ...this.legs];
+    return true;
+  }
+  // Beside its car, on this side of it.
+  private beside(car: Drive, p: Point): Point { const { at, way } = car.pose(), side = Math.sign((p.x - at.x) * -way.y + (p.y - at.y) * way.x) || 1; return { x: at.x - way.y * DOOR * side, y: at.y + way.x * DOOR * side }; }
+  private getOut(): void { this.car?.out(); this.car = undefined; this.driving = false; }
+
+  // Every frame with a car: gets in when it's there, sits in it, and gets out.
+  private rideOn(): void {
+    const car = this.car!;
+    if (!this.driving) {
+      if (car.stage === 'gone' || car.lost) this.setOut(this.place, true);
+      else if (car.stage === 'waiting' && this.next >= this.line.length && this.legs[0] && 'drive' in this.legs[0]) { this.legs.shift(); this.driving = true; car.board(); }
+      return;
+    }
+    this.pos = car.here ? car.now.at : this.pos;
+    if (car.stage !== 'there' && car.stage !== 'gone' && !car.lost) return;
+    const next = this.legs[0], there = car.stage === 'there' && next && 'line' in next && this.walking.cellAt(this.pos) === car.cell && this.walking.cellAt(next.line[0]!) === car.cell;
+    if (car.here) this.pos = this.beside(car, there ? next.line[0]! : this.place.at);
+    this.getOut();
+    if (!there) { this.setOut(this.place, true); return; }
+    this.legs.shift();
+    this.take([this.pos, ...next.line]);
     this.pace();
   }
 
@@ -169,8 +232,9 @@ export class Agent {
   private take(line: Point[]): void { this.line = line; this.next = 0; }
   private pace(): void {
     let far = 0;
-    for (const line of [this.line.slice(this.next), ...this.legs.flatMap(l => 'line' in l ? [l.line] : [])]) for (let i = 1; i < line.length; i++) far += Math.hypot(line[i]!.x - line[i - 1]!.x, line[i]!.y - line[i - 1]!.y);
-    this.speed = Math.max(STROLL * (this.look.small ? 1.1 : 1), far / LONGEST);
+    const toCar = this.car && !this.driving;
+    for (const line of [this.line.slice(this.next), ...(toCar ? [] : this.legs).flatMap(l => 'line' in l ? [l.line] : [])]) for (let i = 1; i < line.length; i++) far += Math.hypot(line[i]!.x - line[i - 1]!.x, line[i]!.y - line[i - 1]!.y);
+    this.speed = Math.max(STROLL * (this.look.small ? 1.1 : 1), far / (toCar ? 1.2 : LONGEST));
   }
 
   private walk(dt: number): void {
@@ -183,8 +247,8 @@ export class Agent {
       left -= d;
       this.next++;
     }
-    if (this.next < this.line.length || this.ride) return;
-    const leg = this.legs.shift();
+    if (this.next < this.line.length || this.ride || (this.legs[0] && 'drive' in this.legs[0])) return;
+    const leg = this.legs.shift() as Leg | undefined;
     if (!leg) this.arrive();
     else if ('ferry' in leg) this.ride = leg; // the ferry takes it from here
     else this.take(leg.line);
@@ -215,13 +279,16 @@ export class Agent {
     this.ride = undefined;
     const leg = this.legs.shift();
     this.take([{ ...this.pos }, spot, ...(leg && 'line' in leg ? leg.line : [])]);
+    this.byCar();
+    this.pace();
   }
 
   // ---------- every frame ----------
 
   update(dt: number, eyes: Eyes): void {
     this.clock += dt;
-    if (this.moving && !this.aboard) this.walk(dt);
+    if (this.car) this.rideOn();
+    if (this.moving && !this.aboard && !this.driving) this.walk(dt);
     if (this.gone) return;
     if (this.working && this.done && this.clock - this.since > WORK) { this.goal = 'resting'; if (this.tone === 'plain') this.tone = 'faint'; }
     if (this.mood && this.clock > this.mood.until) this.mood = undefined;
@@ -230,7 +297,8 @@ export class Agent {
     const look = stepping || !there ? this.heading : { x: there.x - this.pos.x, y: there.y - this.pos.y }, seen = eyes.turn(this.ride ? { x: 1, y: 1 } : look);
     this.facing = stepping ? facingOf(seen.x, seen.y, this.facing) : this.goal === 'resting' || this.ride ? TOWARDS_YOU : directionOf(seen.x, seen.y);
     const at = eyes.at(this.pos, this.heading);
-    this.root.setPosition(at.x, at.y);
+    this.root.setPosition(at.x, at.y).setVisible(!this.driving);
+    if (this.driving) return;
     if (this.root.depth !== at.depth) this.root.setDepth(at.depth);
 
     if (stepping) this.person.show(this.carrying ? 'carry' : 'walk', this.facing);
@@ -247,5 +315,5 @@ export class Agent {
   card() { const { frame, originX, originY, scaleX } = this.person.sprite; return { frame, originX, originY, scale: scaleX * this.root.scale }; }
 
   light(tint: number): void { for (const o of this.root.list) shade(o, tint); }
-  destroy(): void { this.gone = true; this.root.destroy(); }
+  destroy(): void { this.getOut(); this.gone = true; this.root.destroy(); }
 }

@@ -41,6 +41,8 @@ const MS = 200 * SLOW;
 
 type Placed = { model: string; x: number; z: number; y?: number; turn: number; size?: number }; // road units
 export type Floor = { canvas: HTMLCanvasElement; x: number; y: number; size: number }; // a painted square: where it lies, in one side's pixels
+// The lower edge of a card comes towards you, or the ground would cut off what is drawn below its foot: a car's wheels.
+const inFront = (shader: { vertexShader: string }) => { shader.vertexShader = shader.vertexShader.replace('mvPosition.xy += rotatedPosition;', 'mvPosition.xy += rotatedPosition; mvPosition.z += max(0.0, -rotatedPosition.y) * 1.8;'); };
 type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; cards: Card[]; hidden: Set<string> }; // hidden: x,z of buildings still going up
 type Card = { at: { x: number; y: number }; up: number; frame: Phaser.Textures.Frame; scale: number; originX: number; originY: number }; // people and boats, as the pictures they are
 
@@ -314,6 +316,7 @@ export class LiveTurn {
     canvas.getContext('2d')!.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
     const map = new THREE.CanvasTexture(canvas), sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: new THREE.Color().setHex(tint, THREE.LinearSRGBColorSpace), alphaTest: 0.4 }));
     map.colorSpace = THREE.SRGBColorSpace;
+    sprite.material.onBeforeCompile = inFront;
     sprite.center.set(originX, 1 - originY);
     sprite.scale.set(w * scale / PX, h * scale / PX, 1);
     sprite.position.set(at.x / CELL, up / UP_PX + 0.03, at.y / CELL);

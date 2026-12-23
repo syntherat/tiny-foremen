@@ -6,6 +6,8 @@ import { STARTERS } from '../../shared/city/starters.ts';
 import { LOOKS, stationPieces } from '../../shared/city/stations.ts';
 import { TOWERS } from '../../shared/city/towers.ts';
 import { gallery } from './gallery.ts';
+import { ourCars } from './carModels.ts';
+import { PART_DESIGNS, PARTS } from '../../shared/city/parkingParts.ts';
 import type { Piece } from './scene.ts';
 
 export const STATION_PIECES = [...LOOKS.flatMap(l => stationPieces(l.id)), 'ferry-landing'];
@@ -23,4 +25,7 @@ export const cityModels: Record<string, Piece[]> = Object.fromEntries([
   ...TOWERS.map(({ id }) => [id, [{ kit: 'made', model: id }]]),
   ...SIGNALS.map(id => [id, [{ kit: 'made', model: id }]]),
   ...STATION_PIECES.map(id => [id, [{ kit: 'made', model: id }, ...waiting(id)]]),
-]);
+  // Car parks that cars drive into: the empty ground, and what stands on it.
+  ...Object.keys(PARTS).map(id => [id, [{ kit: 'made', model: 'ground-' + id }]]),
+  ...PART_DESIGNS.map(id => [id, [{ kit: 'made', model: id }]]),
+].map(([id, pieces]) => [id, ourCars(pieces as Piece[])]));

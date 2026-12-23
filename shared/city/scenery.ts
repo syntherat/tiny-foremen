@@ -4,8 +4,10 @@
 import { grownTo, pavedOf, planHarbour, type Harbour } from '../harbour.ts';
 import type { Character, Dir, MasterPlan } from '../masterPlan.ts';
 import { crossingsOf, deckTiles, type Crossing } from '../modernBridges.ts';
-import { DOCK_LOOKS, lookOfStructure, YARD_LOOKS, type ModernLook } from '../modernLooks.ts';
+import { CITY_TRACTOR, DOCK_LOOKS, lookOfStructure, YARD_LOOKS, type ModernLook } from '../modernLooks.ts';
 import { BAY_PICTURES, layBays } from './bays.ts';
+import { gateOf, openGates } from './parking.ts';
+import { TURN_OF } from './turned.ts';
 import { ROAD_PIECES, STREET_PICTURES, streetsOf, type Street } from '../modernRoads.ts';
 import { noise } from '../noise.ts';
 import type { Terrain } from '../terrain.ts';
@@ -17,6 +19,8 @@ import { seaBridgesOf, type SeaBridge } from './seaBridges.ts';
 import { closeUp, forecourtOf, type Ground, type HouseSpot } from './forecourt.ts';
 import { laidTrack, loop, type Run } from './laidTrack.ts';
 import { dense } from './drawnTrack.ts';
+import { junctionsOf, postJunctions, RULE_PICTURES, type Junction } from './junctions.ts';
+import { levelCrossings } from './levelCrossings.ts';
 import { signalsOf, type Signal } from './signals.ts';
 import { fitsDirt } from './starters.ts';
 import { lookOf, stationOf, type StationPiece } from './stations.ts';
@@ -46,6 +50,7 @@ export type Scenery = {
   stations: StationPiece[];
   houses: Map<CityView['stations'][number], HouseSpot>; // where each station's house went
   signals: Signal[]; //   the railway's
+  junctions: Junction[]; // who goes first where streets meet
   seaBridges: SeaBridge[]; // the railway's over the sea; none on an older plan's
   landings: Landing[];
   fields: Field[];
@@ -92,7 +97,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   const onRails = (r: Rect) => finished.some(l => { const half = l.double ? 0.86 : 0.3; return l.points.some(q => q.x > r.x - half && q.x < r.x + r.w + half && q.y > r.y - half && q.y < r.y + r.h + half); });
   const houses: Scenery['houses'] = new Map();
   const avenues: { cells: number[]; alongX: boolean }[] = [];
-  const approaches: { from: number[]; grade: number; around: number }[] = [];
+  const approaches: { from: number[]; grade: number; around: number }[] = [], gates: number[] = [], spare = new Set<number>(); // spare: a station's own land nothing ever stands on
   const around = (r: Rect) => { const out: number[] = []; for (let x = r.x; x < r.x + r.w; x++) out.push(cell(x, r.y - 1), cell(x, r.y + r.h)); for (let y = r.y; y < r.y + r.h; y++) out.push(cell(r.x - 1, y), cell(r.x + r.w, y)); return out; };
   closeUp(ground, built, new Set(v.outside.map(c => cell(c.x, c.y))));
   const upgrades: Record<string, RoadUpgrade> = { ...v.streets.upgrades };
@@ -101,12 +106,17 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     if (court) houses.set(s, { at: court.at, long: court.long, side: court.side, form: court.form });
     const stage = s.stage ?? 4;
     stations.push(...stationOf(s.rect, i => track.has(i), v.cols, look, court, stage, i => running.has(i), i => ground.free(i) && !built.has(i), onRails));
+    const grown = stationOf(s.rect, i => track.has(i), v.cols, look, court, 4, i => running.has(i), i => ground.free(i) && !built.has(i), onRails).map(p => p.rect);
+    for (let y = s.rect.y; y < s.rect.y + s.rect.h; y++) for (let x = s.rect.x; x < s.rect.x + s.rect.w; x++) {
+      if (!touched.has(cell(x, y)) && flat(cell(x, y)) && !grown.some(p => p.x < (x + 1) * CELL && p.x + p.w > x * CELL && p.y < (y + 1) * CELL && p.y + p.h > y * CELL)) spare.add(cell(x, y));
+    }
     for (const p of stations) if (p.rect.w === CELL && p.rect.h === CELL) taken.add(cell(p.rect.x / CELL, p.rect.y / CELL));
     if (!court) continue;
     for (const p of stations.slice(-99)) if (/-(hall|central)$/.test(p.id)) take({ x: p.rect.x / CELL, y: p.rect.y / CELL, w: p.rect.w / CELL, h: p.rect.h / CELL });
     if (court.parking) {
       const { id, rect, turn } = court.parking, r = tiles(rect);
       take(rect);
+      gates.push(gateOf(id, r, turn, v.cols));
       if (stage >= 2) stations.push({ id, turn, x: r.x + r.w / 2, y: r.y + r.h / 2, rect: r }); // nobody comes by car before
     }
     for (const i of court.streets) built.add(i);
@@ -125,6 +135,14 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     for (let y = Math.max(0, s.rect.y - 5); y < Math.min(v.rows, s.rect.y + s.rect.h + 5); y++) for (let x = Math.max(0, s.rect.x - 5); x < Math.min(v.cols, s.rect.x + s.rect.w + 5); x++) grade = Math.max(grade, v.levels[v.district[cell(x, y)] ?? -1] ?? 0);
     if (grade > 0) approaches.push({ grade, around: s.name === 'Central' ? 8 : 0, from: [...court.doors, ...court.streets, ...(court.parking ? around(court.parking.rect).filter(i => built.has(i)) : [])] });
   }
+
+  // A car park beside a bend can have its drive one cell past the street: the street runs on to it, if that is free.
+  const besideRails = (i: number) => touched.has(i) && !onRails(tiles({ ...at(i), w: 1, h: 1 })) && offFlyovers(i) && !taken.has(i) && v.open[i] !== OPEN.park && v.open[i] !== OPEN.reserved && flat(i); // the track only passes its corner
+  const spurs = gates.flatMap(i => {
+    const p = at(i), from = [cell(p.x, p.y - 1), cell(p.x + 1, p.y), cell(p.x, p.y + 1), cell(p.x - 1, p.y)].filter(ground.street);
+    return from.length && !built.has(i) && (ground.free(i) || ground.planned(i) || spare.has(i) || besideRails(i)) ? [{ i, from }] : [];
+  });
+  for (const { i } of spurs) { built.add(i); taken.add(i); }
 
   // The harbour, planned on its saved spot as the rebuild did.
   let harbour: Harbour | undefined;
@@ -157,7 +175,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
 
   // No modern building stands on dirt: its street is paved from corner to corner, and on to what is
   // paved already, at first the road out of town. Farm and village buildings are at home on dirt.
-  const crossing = (i: number) => near(i).filter(q => built.has(q)).length > 2;
+  const own = new Set(spurs.map(q => q.i)), crossing = (i: number) => near(i).filter(q => built.has(q) && !own.has(q)).length > 2;
   const out = new Set(v.outside.map(c => cell(c.x, c.y)));
   const paved = (i: number) => out.has(i) || good(i) || (least.get(key(i)) ?? 0) > 0, pave = (i: number) => least.set(key(i), Math.max(1, least.get(key(i)) ?? 0));
   const modern = v.sites.filter(s => built.has(s.door) && !fitsDirt(s)).map(s => s.door), inner = modern.length ? v.sites.find(s => s.folders?.[0]?.path === '')?.door ?? modern[0]! : -1;
@@ -169,6 +187,9 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     pave(door);
     for (const [dx, dy] of Object.values(STEP)) for (let p = at(door), i = door; built.has(i) && (i === door || !crossing(i)); p = { x: p.x + dx, y: p.y + dy }, i = cell(p.x, p.y)) pave(i);
   }
+
+  // The bit of street to a car park is as good as the street it comes from.
+  for (const { i, from } of spurs) least.set(key(i), Math.max(...[i, ...from].map(q => least.get(key(q)) ?? 0), ...from.map(q => good(q) ? 1 : 0)));
 
   // Central's avenue: a planted middle where no other street meets it, once the city has avenues.
   if (v.townLevel >= 2) for (const { cells, alongX } of avenues) {
@@ -270,8 +291,11 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   for (const s of streets) if (over.has(cell(s.cx, s.cy))) s.props = []; // no lamps left on the ground under one
   // A flyover that also crosses a river needs no bridge under it.
   const bridges = spans.filter(b => !deckTiles(b).some(p => over.has(cell(Math.floor(p.x / CELL), Math.floor(p.y / CELL)))));
-  const railCells = [...built].filter(i => crossed.has(i) && !over.has(i)), onRail = new Set(railCells);
+  const railCells = [...built].filter(i => crossed.has(i) && !over.has(i) && !own.has(i)), onRail = new Set(railCells);
   layBays(v.bays ?? [], streets, v.cols, i => over.has(i) || onRail.has(i));
+  openGates([...v.sites.map(s => ({ design: s.design, rect: tiles(s.rect), turn: TURN_OF[s.front] })), ...stations.map(s => ({ design: s.id, rect: s.rect, turn: s.turn }))], streets, v.cols);
+  const junctions = junctionsOf(v.cols, streets, ways, over, levelCrossings(v, { streets, railCells, track: laid }).cells.filter(c => c.kind !== 'beside').map(c => c.cell));
+  postJunctions(junctions, streets, v.cols);
 
   // Each ferry's two landings: a pier straight out from the shore, a boat at the home one.
   const landings: Scenery['landings'] = [];
@@ -347,7 +371,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     fields.push({ rect, crop: Math.floor(noise(x, y, v.world.seed + 304) * 4), alongX: noise(x, y, v.world.seed + 305) < 0.5 });
     clear(rect);
   }
-  return { streets, ways, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, houses, seaBridges: v.lines.some(l => l.laid) ? seaBridgesOf(laid, terrain, v.townLevel, v.world.seed) : [], signals, landings, fields, stone, bare };
+  return { streets, ways, junctions, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, houses, seaBridges: v.lines.some(l => l.laid) ? seaBridgesOf(laid, terrain, v.townLevel, v.world.seed) : [], signals, landings, fields, stone, bare };
 }
 
 // A path of tiles evened out: each place moved to the middle of its neighbours'.
@@ -373,7 +397,10 @@ const plain = (s: string) => s.replace(/^modern/, '').replace(/\s/g, '').toLower
 
 // How a yard or structure carried over from the older town looks: the town's own pictures.
 export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLook | undefined {
-  if (s.use === 'yard') return YARD_LOOKS[s.id.slice('yard-'.length) as YardKind];
+  if (s.use === 'yard') {
+    const look = YARD_LOOKS[s.id.slice('yard-'.length) as YardKind];
+    return look?.main.id === 'cars-tractor' ? { ...look, main: { ...look.main, id: CITY_TRACTOR } } : look;
+  }
   if (s.use !== 'structure') return undefined;
   return lookOfStructure(STRUCTURES.find(k => plain(k) === plain(s.name)) ?? 'modernFountain');
 }
@@ -382,11 +409,11 @@ export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLoo
 export const kindOf = (id: string) => id.slice(0, id.indexOf('-'));
 
 export function pieceIds(view: CityView, scenery: Scenery): string[] {
-  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES]);
+  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES]);
   const add = (look?: ModernLook) => { if (look) for (const p of [look.main, ...look.extras]) ids.add(p.id); };
   for (const s of view.sites) add(carriedLook(s));
   if (scenery.harbour) for (const look of Object.values(DOCK_LOOKS)) add(look);
   if (scenery.landings.length) ids.add('ships-boat-tow-b');
-  if (view.sites.some(s => s.use === 'depot')) ids.add('cars-van');
+  if (view.sites.some(s => s.use === 'depot')) ids.add('made-car-van-white');
   return [...ids];
 }

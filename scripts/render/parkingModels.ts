@@ -163,3 +163,18 @@ for (const [,, row] of parkingStudy) for (const [key,,w,d] of row) {
     return g;
   };
 }
+
+// ---------- the two houses, on their own ----------
+// The cities show these car parks empty, in parts (parkingPaved.ts).
+const part = (x: number, z: number, make: (g: Group) => void) => () => { const all = new Group(), g = new Group(); make(g); g.position.set(-x, 0, -z); all.add(g); return all; };
+Object.assign(MADE, {
+  'parking-side-house': part(-0.34, -0.09, g => place(g, masonry(1.12, 0.64, 3, 0xa45642), -0.34, -0.09)),
+  'parking-rear-house': part(-0.31, 0.58, g => {
+    g.add(box(1.21, 0.74, 0.5, 0xa45642, -0.31, 0, 0.58));
+    place(g, gable(1.22, 0.51, slate), -0.31, 0.58, 0.74);
+    const doors = new Group();
+    bays(doors, 2, 0, teal, 0.43);
+    place(g, doors, -0.31, 0.83);
+    for (const x of [-0.65, -0.31, 0.03]) g.add(box(0.23, 0.2, 0.03, glass, x, 0.36, 0.33));
+  }),
+});

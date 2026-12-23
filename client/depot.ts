@@ -15,7 +15,7 @@ const DOOR = 0x8a949c;
 const FENCE = 0x6f777f;
 const STRIPE = 0xe1b23a; // the loading bay's lines
 
-export function drawDepot(scene: Phaser.Scene, depot: Depot, flatDepth: number): Phaser.GameObjects.GameObject[] {
+export function drawDepot(scene: Phaser.Scene, depot: Depot, flatDepth: number, vanPicture = 'cars/cars-van', vanMiddle = 0.73): Phaser.GameObjects.GameObject[] {
   const { rect: r, front, gate } = depot;
   const kit = solidsKit(scene);
   const objects: Phaser.GameObjects.GameObject[] = [];
@@ -75,10 +75,10 @@ export function drawDepot(scene: Phaser.Scene, depot: Depot, flatDepth: number):
 
   // A van parked in the yard, beside the gate.
   const spot = front === 'S' || front === 'N' ? { x: gate.x === r.x + r.w - 1 ? r.x + 0.8 : r.x + r.w - 0.9, y: bay.y + bay.h / 2 } : { x: bay.x + bay.w / 2, y: gate.y === r.y + r.h - 1 ? r.y + 0.8 : r.y + r.h - 0.9 };
-  if (scene.textures.exists('kenney/cars/cars-van-t1')) {
+  if (scene.textures.exists(`kenney/${vanPicture}-t1`)) {
     const turn = front === 'S' || front === 'N' ? '' : '-t1';
     const at = iso(spot.x, spot.y);
-    const van = scene.add.image(at.x, at.y, `kenney/cars/cars-van${turn}`).setScale(0.5).setOrigin(0.5, 0.73).setDepth(spot.x + spot.y);
+    const van = scene.add.image(at.x, at.y, `kenney/${vanPicture}${turn}`).setScale(0.5).setOrigin(0.5, vanMiddle).setDepth(spot.x + spot.y);
     objects.push(van);
   }
   return objects;

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { findWindows, isPane } from './windows.ts';
 import { light, load, place, urlOf } from './build.ts';
 import type { CastInfo } from '../../shared/cast.ts';
+import { HEADINGS, rowId, SHARP as SHARPER, vehicleModel, type Lamp, type VehicleKind, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
 import { KITS, SHARP, TILES_PER_UNIT, TILE_W, type Job, type Piece, type Rendered } from './scene.ts';
 
 // Pixels per road unit: a tile's side is 1 / TILES_PER_UNIT road units, and its diamond
@@ -71,7 +72,6 @@ async function renderJob(job: Job): Promise<Rendered> {
   const png = renderer.domElement.toDataURL('image/png');
 
   const origin = new THREE.Vector3(0, 0, 0).applyMatrix4(toCamera);
-  const tiles = (n: number) => Math.round(n * TILES_PER_UNIT * 100) / 100;
   return {
     id: job.id,
     png,
@@ -164,4 +164,57 @@ async function animationsOf(kit: keyof typeof KITS, model: string): Promise<stri
   return gltf.animations.map((a) => a.name);
 }
 
-Object.assign(window, { renderJob, renderSheet, animationsOf, renderReady: true });
+// Every vehicle in every colour and heading on one sheet (scripts/render-vehicles.ts), sharper than the
+// rest. Each has a frame just big enough for all its headings; the frames flow along the sheet in lines.
+const WIDE = 4096; // no graphics card's limit is under this
+async function renderVehicles(kinds: VehicleKind[]): Promise<{ png: string; rows: VehicleSheet }> {
+  const px = (PX * SHARPER) / SHARP, drawn: { id: string; frames: HTMLCanvasElement[]; row: VehicleRow }[] = [];
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000), p = new THREE.Vector3();
+  camera.position.copy(VIEW).multiplyScalar(100);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld(true);
+  for (const kind of kinds) for (const paint of kind.paints) {
+    const scene = new THREE.Scene(), group = new THREE.Group();
+    light(scene);
+    await place({ kit: 'made', model: vehicleModel(kind.id, paint) }, group as unknown as THREE.Scene);
+    group.updateMatrixWorld(true);
+    const size = new THREE.Box3().setFromObject(group), { head, tail } = group.children[0]!.userData.lamps as { head: Lamp; tail: Lamp };
+    const extent = new THREE.Box2(), turn = (k: number) => (k * 2 * Math.PI) / HEADINGS, spin = new THREE.Matrix4(), flat = new THREE.Vector2();
+    group.traverse((o) => {
+      const pos = (o as THREE.Mesh).geometry?.attributes.position;
+      if (pos) for (let k = 0; k < HEADINGS; k++) {
+        spin.makeRotationY(turn(k)).premultiply(camera.matrixWorldInverse);
+        for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(spin); extent.expandByPoint(flat.set(p.x, p.y)); }
+      }
+    });
+    const left = Math.ceil(-extent.min.x * px) + 1, top = Math.ceil(extent.max.y * px) + 1, width = left + Math.ceil(extent.max.x * px) + 1, height = top + Math.ceil(-extent.min.y * px) + 1;
+    Object.assign(camera, { left: -left / px, right: (width - left) / px, top: top / px, bottom: (top - height) / px });
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+    scene.add(group);
+    const frames = Array.from({ length: HEADINGS }, (_, k) => {
+      group.rotation.y = turn(k);
+      renderer.render(scene, camera);
+      const frame = document.createElement('canvas');
+      frame.width = width; frame.height = height;
+      frame.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
+      return frame;
+    });
+    drawn.push({ id: rowId(kind.id, paint), frames, row: { at: [], width, height, midX: left, midY: top, long: tiles(size.max.z - size.min.z), wide: tiles(size.max.x - size.min.x), head: head.map(tiles) as Lamp, tail: tail.map(tiles) as Lamp } });
+  }
+  const spots: { frame: HTMLCanvasElement; x: number; y: number }[] = [];
+  let x = 0, y = 0, line = 0;
+  for (const { frames, row } of [...drawn].sort((a, b) => b.row.height - a.row.height)) for (const frame of frames) {
+    if (x + row.width > WIDE) { x = 0; y += line; line = 0; }
+    row.at.push([x, y]);
+    spots.push({ frame, x, y });
+    x += row.width; line = Math.max(line, row.height);
+  }
+  const sheet = document.createElement('canvas'), pen = sheet.getContext('2d')!;
+  sheet.width = WIDE; sheet.height = y + line;
+  for (const s of spots) pen.drawImage(s.frame, s.x, s.y);
+  return { png: sheet.toDataURL('image/png'), rows: Object.fromEntries(drawn.map((d) => [d.id, d.row])) };
+}
+const tiles = (n: number) => Math.round(n * TILES_PER_UNIT * 100) / 100;
+
+Object.assign(window, { renderJob, renderSheet, renderVehicles, animationsOf, renderReady: true });

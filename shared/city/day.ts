@@ -1,0 +1,56 @@
+// A day in the city (docs/traffic.md): how busy the streets are at this hour, where people want to be, and
+// what drives. Only numbers: traffic.ts and parkers.ts do the driving.
+import type { Zone } from './cityPlan.ts';
+
+export type When = { hour: number; weekend: boolean; idle?: boolean }; // hour: 0 to 24, with parts; idle: no agent is working
+export const whenOf = (d: Date, idle = false): When => ({ hour: d.getHours() + d.getMinutes() / 60, weekend: d.getDay() % 6 === 0, idle });
+
+type Key = [hour: number, ...values: number[]];
+// The values at this hour, part way between the two times beside it.
+function at(keys: Key[], hour: number): number[] {
+  const h = (hour % 24 + 24) % 24, i = keys.findIndex((k, n) => h >= k[0] && h < (keys[n + 1]?.[0] ?? 25)), a = keys[i]!, b = keys[i + 1] ?? a, t = b === a ? 0 : (h - a[0]) / (b[0] - a[0]);
+  return a.slice(1).map((v, n) => v + (b[n + 1]! - v) * t);
+}
+
+// ---------- how many ----------
+
+// Of the cars at rush hour, how many drive now.
+const WEEKDAY: Key[] = [[0, 0.2], [4.5, 0.2], [6, 0.45], [7.5, 1], [9, 1], [10.5, 0.5], [12, 0.62], [13.5, 0.62], [14.5, 0.5], [16, 0.65], [17.2, 1], [18.8, 1], [20.5, 0.5], [22.5, 0.3], [24, 0.2]];
+const WEEKEND: Key[] = [[0, 0.28], [2.5, 0.18], [7, 0.2], [10, 0.45], [12, 0.65], [17, 0.65], [20.5, 0.5], [24, 0.28]];
+const IDLE = 0.75; // while no agent works
+export const busyAt = (w: When): number => at(w.weekend ? WEEKEND : WEEKDAY, w.hour)[0]! * (w.idle ? IDLE : 1);
+
+// ---------- where to ----------
+
+// What a district is to somebody in a car: home, work, shops, an evening out.
+const IS: Record<Zone, [home: number, work: number, shops: number, out: number]> = {
+  residential: [1, 0.05, 0, 0], urbanResidential: [1, 0.1, 0.1, 0.05], village: [0.8, 0.2, 0.15, 0.1], farmland: [0.4, 0.4, 0, 0],
+  industrial: [0, 0.9, 0, 0], downtown: [0.15, 1, 0.5, 0.5], commercial: [0.05, 0.7, 1, 0.4], civic: [0, 0.8, 0.2, 0.1],
+  education: [0, 0.8, 0.05, 0.05], entertainment: [0, 0.2, 0.5, 1], waterfront: [0.2, 0.2, 0.4, 0.9],
+};
+const WANTS: Key[] = [[0, 1, 0.05, 0, 0.1], [5, 0.4, 0.5, 0.05, 0], [7, 0.15, 1, 0.1, 0], [9.5, 0.2, 0.8, 0.4, 0.05], [12, 0.25, 0.4, 1, 0.3], [14, 0.35, 0.6, 0.6, 0.2], [16.5, 0.8, 0.2, 0.5, 0.2], [18, 1, 0.05, 0.4, 0.4], [20, 0.7, 0.05, 0.2, 1], [22.5, 1, 0.05, 0, 0.4], [24, 1, 0.05, 0, 0.1]];
+const FREE: Key[] = [[0, 1, 0.05, 0, 0.3], [8, 0.6, 0.2, 0.3, 0.1], [11, 0.3, 0.1, 1, 0.7], [15, 0.3, 0.1, 0.9, 1], [18, 0.7, 0.05, 0.4, 0.9], [21, 0.7, 0.05, 0.05, 1], [24, 1, 0.05, 0, 0.3]];
+
+// How much people want to be in such a district now, 0 to about 1.
+export function pull(zone: Zone | undefined, w: When): number {
+  const wants = at(w.weekend ? FREE : WANTS, w.hour), is = zone ? IS[zone] : IS.commercial;
+  return Math.min(1, 0.03 + wants.reduce((n, v, i) => n + v * is[i]!, 0));
+}
+
+// Where goods come from and go to.
+const GOODS: Partial<Record<Zone, number>> = { industrial: 1, commercial: 0.7, downtown: 0.5, farmland: 0.3, waterfront: 0.3, village: 0.2, entertainment: 0.2 };
+export const goods = (zone: Zone | undefined): number => (zone && GOODS[zone]) ?? 0.08;
+
+// ---------- what drives ----------
+
+const between = (h: number, from: number, to: number) => h >= from && h < to;
+const FREIGHT = new Set(['delivery', 'flatbed', 'tanker', 'container']), FIELD = new Set(['tractor', 'tractor-shovel', 'harvester']);
+// How many of a kind there are now, next to its usual number.
+export function outNow(kind: string, { hour: h, weekend }: When): number {
+  if (FIELD.has(kind)) return between(h, 6, 19) ? 1 : 0;
+  if (kind === 'rubbish') return !weekend && between(h, 5, 11) ? 2 : 0;
+  if (FREIGHT.has(kind)) return (weekend ? 0.5 : 1) * (between(h, 7, 9.5) || between(h, 16.5, 19) ? 0.5 : between(h, 19, 23) ? 0.4 : h < 7 || h >= 23 ? 1.6 : 1.3);
+  if (kind === 'taxi') return h >= 19 || h < 3 ? 3 : 1;
+  if (kind === 'sports') return weekend || h >= 19 ? 2 : 1;
+  return 1;
+}

@@ -31,6 +31,8 @@ import { seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
 import { drawSeaBridge } from './seaBridge.ts';
 import { inkable, lampLights, lightLamps, shade, signalLight, type Windows } from './night.ts';
 import type { Pictures } from './pictures.ts';
+import { surfaceOf } from '../../shared/city/parking.ts';
+import { partsOf, PARTS } from '../../shared/city/parkingParts.ts';
 import { Structures, type Standing } from './structures.ts';
 import type { Growth, Work } from './growth.ts';
 import type { Eyes } from './agent.ts';
@@ -45,7 +47,7 @@ const SQUARES = 90; //     kept, a megabyte each
 const PATCH = 24; //       tiles a side: trees come and go in patches
 const FEW = 0.75; //       zoomed out past this, no grass or flowers
 const RING = 0.6; // tiles the outline of what's picked lies outside its land
-const UP = CELL * TILE_W * Math.sqrt(3 / 8); // pixels a road cell's height comes to
+export const UP = CELL * TILE_W * Math.sqrt(3 / 8); // pixels a road cell's height comes to
 const DECK_UP = 0.5 * UP; // pixels a raised road stands up, as the town's flyovers
 
 export type World = { view: CityView; terrain: Terrain; scenery: Scenery; flats: Flats; plants: Plants; names: string[] };
@@ -54,10 +56,13 @@ type Square = { image: Phaser.GameObjects.Image; used: number; far: boolean; sca
 
 export const tilesOf = (r: Rect): Rect => ({ x: r.x * CELL, y: r.y * CELL, w: r.w * CELL, h: r.h * CELL });
 export const isCarried = (s: ViewSite) => s.use === 'yard' || s.use === 'structure' || s.use === 'depot';
+// A car park is dirt or paved like the road in front. Its ground lies flat, and what stands on it comes with it.
+const asRoad = (s: Standing, look: ReturnType<typeof surfaceOf>): Standing => ({ ...s, design: look(s.design, s.rect, s.turn) });
+const withParts = (s: Standing): Standing[] => s.design in PARTS ? [{ ...s, flat: true }, ...partsOf(s.design, s.rect, s.turn).map((p, n) => ({ id: `${s.id}#${n}`, turn: s.turn, ...p }))] : [s];
 const standing = (s: ViewSite): Standing => ({ id: s.id, design: s.design, turn: TURN_OF[s.front], rect: tilesOf(s.rect) });
-export const standingOf = ({ view, scenery }: Pick<World, 'view' | 'scenery'>): Standing[] => [
-  ...view.sites.filter(s => !isCarried(s)).map(standing),
-  ...scenery.stations.map(s => ({ id: pieceKey(s), design: s.id, turn: s.turn, rect: s.rect, over: !!s.over })),
+export const standingOf = ({ view, scenery }: Pick<World, 'view' | 'scenery'>, look = surfaceOf(scenery.streets, view.cols)): Standing[] => [
+  ...view.sites.filter(s => !isCarried(s)).flatMap(s => withParts(asRoad(standing(s), look))),
+  ...scenery.stations.flatMap(s => withParts(asRoad({ id: pieceKey(s), design: s.id, turn: s.turn, rect: s.rect, over: !!s.over }, look))),
   ...scenery.signals.map((s, i) => { const { id, turn } = signalPiece(s); return { id: 'signal-' + i, design: id, turn, rect: { x: s.x - 0.25, y: s.y - 0.25, w: 0.5, h: 0.5 } }; }),
 ];
 
@@ -99,7 +104,7 @@ export class Side {
     const terrain = turnedOnce(world.terrain, this.by), laying = growth.works.get('streets'), all = standingOf(world);
     const step = (go: () => void) => { this.steps.push(go); }, chunks = <T>(list: T[], n: number, go: (part: T[]) => void) => { for (let i = 0; i < list.length; i += n) step(() => go(list.slice(i, i + n))); };
     chunks(all, 200, part => { for (const s of part) this.structures.add(s); });
-    step(() => this.structures.start([...growth.works.values()].filter(w => w.station || view.sites.some(s => s.id === w.id)).map(w => ({ id: w.id, fresh: w.kind === 'new', was: w.station?.was ? { ...w.station.was, design: w.station.was.id } : w.was && standing(w.was) }))));
+    step(() => this.structures.start([...growth.works.values()].filter(w => w.station || view.sites.some(s => s.id === w.id)).map(w => ({ id: w.id, fresh: w.kind === 'new', was: this.stood(w) }))));
     chunks(scenery.streets, 150, part => this.streets(scenery, part, laying && { cells: new Set(laying.cells), into: this.laid.now }));
     if (laying?.old) step(() => this.streets(laying.old!, laying.old!.streets, { cells: new Set(laying.cells), into: this.laid.before }));
     step(() => this.flyovers());
@@ -167,6 +172,12 @@ export class Side {
       const parts = this.yards.get(w.id);
       if (parts && w.kind === 'new') parts.forEach((o, i) => (o as Phaser.GameObjects.Image).setVisible(p > 0.15 + 0.7 * i / parts.length));
     }
+  }
+
+  // What stood where a crew works now; a car park as the road in front was then.
+  private stood(w: Work): Standing | undefined {
+    const was: Standing | undefined = w.station?.was ? { ...w.station.was, id: w.id, design: w.station.was.id } : w.was && standing(w.was);
+    return was && withParts(w.old ? asRoad(was, surfaceOf(w.old.streets, this.world.view.cols)) : was)[0];
   }
 
   // Where its builders are now, and at what.
@@ -269,7 +280,7 @@ export class Side {
       else this.picture(id, turn, x, y, FLAT + (kind === 'ramp' ? 0.5 : 0.3));
       if (kind === 'flyover') this.raised(x, y, 1 - turn % 2);
       for (const p of s.props) {
-        const post = this.picture(p.id, p.turn, p.x, p.y, depth(p.x, p.y) + 0.2);
+        const post = this.picture(p.id, p.turn, p.x, p.y, p.id === 'made-stop-line' ? FLAT + 0.35 : depth(p.x, p.y) + 0.2);
         if (p.id.startsWith('roads-light') && !only) this.lamps.push(...lampLights(this.scene, post, this.by.picture(p.turn), p.id === 'roads-light-curved', FLAT + 0.9));
       }
       if (part?.cells.has(cell)) part.into.set(cell, this.objects.slice(from) as Phaser.GameObjects.Image[]);
@@ -335,7 +346,7 @@ export class Side {
       // The gate is where its street cell's middle meets the plot.
       const [dx, dy] = { N: [0, 1], S: [0, -1], W: [1, 0], E: [-1, 0] }[s.front] as [number, number], { cols } = this.world.view;
       const gate = this.by.tile({ x: s.door % cols * CELL + 1 + dx * 2, y: Math.floor(s.door / cols) * CELL + 1 + dy * 2 }), first = this.objects.length;
-      if (s.use === 'depot') { this.objects.push(...drawDepot(this.scene, { rect: turned, front, gate }, FLAT)); this.yards.set(s.id, this.objects.slice(first)); continue; }
+      if (s.use === 'depot') { this.objects.push(...drawDepot(this.scene, { rect: turned, front, gate }, FLAT, 'made/made-car-van-white', 0.72)); this.yards.set(s.id, this.objects.slice(first)); continue; }
       if (s.use === 'yard') this.objects.push(...drawModernFence(this.scene, turned, gate));
       const look = carriedLook(s);
       if (!look) continue;

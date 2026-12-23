@@ -12,6 +12,7 @@ import { castFor } from '../../shared/cast.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
 import type { CityView, ViewSite } from '../../shared/city/view.ts';
+import type { Traffic } from '../../shared/city/traffic.ts';
 import { Walking, type Place } from '../../shared/city/walking.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { waitingSpots } from '../../shared/harbour.ts';
@@ -26,7 +27,8 @@ import { el, inkOn } from './ui/parts.ts';
 import { Boats } from './boats.ts';
 import type { Side } from './side.ts';
 
-const DECK = 29, SPAN = 2, PIER = 5; // pixels up: a road over the railway, a bridge over water, a ferry's pier
+export const DECK = 29;
+const SPAN = 2, PIER = 5; // pixels up: a road over the railway, a bridge over water, a ferry's pier
 const YARDS: Partial<Record<Goal, string>> = { testing: 'yard-testing', tending: 'yard-pasture', planting: 'yard-farmland' };
 
 export class Agents {
@@ -43,6 +45,7 @@ export class Agents {
   private readonly raised = new Map<number, { ramp: boolean; turn: number }>();
   private readonly wet = new Set<number>();
   private readonly sessions: string[] = [];
+  traffic?: Traffic; // the streets, with the cars the agents call (shared/city/drivers.ts)
   private helpers = 0;
   private looked = 0;
   private tint = 0xffffff;
@@ -151,6 +154,7 @@ export class Agents {
     const colour = lead ? LEAD_COLORS[this.sessions.indexOf(event.sessionId) % LEAD_COLORS.length]! : HELPER_TYPE_COLORS[event.agentType] ?? HELPER_COLORS[this.helpers++ % HELPER_COLORS.length]!;
     const a = new Agent(this.scene, this.walking, { key, name: lead ? 'lead' : event.agentType, colour, hat: hatFor(lead, event.agentType), character: castFor(key), small: !lead }, this.home);
     a.light(this.tint);
+    a.call = (from, to) => this.traffic?.drivers.call(key, colour, from, to);
     this.all.set(key, a);
     return a;
   }
@@ -187,6 +191,7 @@ export class Agents {
       a.update(dt, deck ? { turn: ground.turn, at: (p, h) => { const q = water.at(p, h); return { x: q.x, y: q.y - deck.up, depth: Math.max(q.depth, deck.depth) }; } }
         : { turn: ground.turn, at: (p, h) => { const q = ground.at(p, h); return this.pierAt(p) ? { ...q, depth: q.depth + 3 } : q; } });
     }
+    if (this.traffic) this.traffic.people = list.filter(a => a.moving && !a.driving && !a.ride).map(a => a.pos);
     this.name(list, cam);
     if (now - this.looked < 90) return;
     this.looked = now;
@@ -228,7 +233,7 @@ export class Agents {
 
   // Flat pictures of them all, for the live turn: feet in tiles, pixels up.
   cards(): { at: Point; up: number; frame: Phaser.Textures.Frame; scale: number; originX: number; originY: number }[] {
-    return [...this.all.values()].map(a => ({ at: a.pos, up: this.boats.deckOf(a)?.up ?? this.up(a.pos, { x: 0, y: 0 }), ...a.card() }))
+    return [...this.all.values()].filter(a => !a.driving).map(a => ({ at: a.pos, up: this.boats.deckOf(a)?.up ?? this.up(a.pos, { x: 0, y: 0 }), ...a.card() }))
       .concat(this.boats.images.map((o, i) => ({ at: this.boats.placed[i]!, up: 0, frame: o.frame, scale: o.scaleX, originX: o.originX, originY: o.originY })));
   }
 }

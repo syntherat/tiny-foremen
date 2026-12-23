@@ -1,0 +1,123 @@
+// One vehicle on the screen: its picture for the way it's heading, and its lamps. Where it goes is
+// decided elsewhere; this only shows it.
+import * as Phaser from 'phaser';
+import type { Point } from '../../shared/town.ts';
+import { HEADINGS, rowId, SHARP, type Lamp, type Paint, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
+import { iso } from '../iso.ts';
+import { lampGlow } from './night.ts';
+
+const SHEET = 'vehicles', UP = 19.6; // pixels up for a tile of height, in this projection
+const WHITE = 0xfff1c4, RED = 0xff3a2a, AMBER = 0xffa21f;
+const BLINK = 360; // ms on, and as long off
+
+// Seen from far away the sharp sheet would shimmer: a small copy takes its place there.
+const FAR = SHEET + '-far', LESS = 4;
+function farSheet(scene: Phaser.Scene): string {
+  if (scene.textures.exists(FAR)) return FAR;
+  const from = scene.textures.get(SHEET).getSourceImage() as HTMLImageElement, half = document.createElement('canvas');
+  half.width = from.width / 2; half.height = from.height / 2;
+  half.getContext('2d')!.drawImage(from, 0, 0, half.width, half.height); // by halves, so every pixel counts
+  const t = scene.textures.createCanvas(FAR, from.width / LESS, from.height / LESS)!;
+  t.context.drawImage(half, 0, 0, t.width, t.height);
+  t.refresh();
+  return FAR;
+}
+
+export type Signals = { brake?: boolean; turn?: -1 | 0 | 1 }; // turn: which side it indicates, -1 left
+
+export function loadVehicles(scene: Phaser.Scene, base = 'art/'): void {
+  scene.load.image(SHEET, base + 'kenney/vehicles/vehicles.png');
+  scene.load.json(SHEET, base + 'kenney/vehicles/vehicles.json');
+}
+
+// The headlights' light on the road, from the bumper on, once for each heading.
+const REACH = 2.6, SPREAD = 0.62, BEAM = 128; // tiles ahead, and to each side; a picture's sides
+function beams(scene: Phaser.Scene): string {
+  const key = 'vehicle-beams';
+  if (scene.textures.exists(key)) return key;
+  const t = scene.textures.createCanvas(key, BEAM * 4, BEAM * 4)!, c = t.context;
+  for (let k = 0; k < HEADINGS; k++) {
+    const turn = k * Math.PI * 2 / HEADINGS, sin = Math.sin(turn), cos = Math.cos(turn), on = iso(sin, cos), side = iso(cos, -sin), x = k % 4 * BEAM, y = Math.floor(k / 4) * BEAM;
+    c.save();
+    c.beginPath(); c.rect(x, y, BEAM, BEAM); c.clip();
+    c.transform(on.x * REACH, on.y * REACH, side.x * SPREAD, side.y * SPREAD, x + BEAM / 2, y + BEAM / 2); // (1, 0): as far as it reaches
+    const g = c.createRadialGradient(0.2, 0, 0, 0.5, 0, 0.5);
+    g.addColorStop(0, 'rgba(255,222,150,0.9)'); g.addColorStop(0.4, 'rgba(255,208,125,0.4)'); g.addColorStop(1, 'rgba(255,195,110,0)');
+    c.fillStyle = g; c.scale(1, 2); c.fillRect(0, -0.5, 1, 1);
+    c.restore();
+    t.add(k, 0, x, y, BEAM, BEAM);
+  }
+  t.refresh();
+  return key;
+}
+
+// How far a picture turns to lie along a slope: fully when it drives across the screen, not at all
+// when it drives straight up or down it.
+function lean(sin: number, cos: number, climb: number): number {
+  const flat = iso(sin, cos), way = Math.sign(flat.x) || 1, turn = Math.atan2((flat.y - climb) * way, flat.x * way) - Math.atan2(flat.y * way, flat.x * way);
+  return turn * Math.min(1, Math.abs(flat.x) / 12);
+}
+
+export class Vehicle {
+  readonly row: VehicleRow;
+  private readonly id: string;
+  private readonly body: Phaser.GameObjects.Image;
+  private readonly lamps: Phaser.GameObjects.Image[]; // front left, front right, back left, back right
+  private readonly beam: Phaser.GameObjects.Image;
+
+  constructor(scene: Phaser.Scene, kind: string, paint: Paint) {
+    this.id = rowId(kind, paint);
+    this.row = (scene.cache.json.get(SHEET) as VehicleSheet)[this.id]!;
+    const { at, width, height, midX, midY } = this.row, sheet = scene.textures.get(SHEET), small = scene.textures.get(farSheet(scene));
+    for (let k = 0; k < HEADINGS; k++) if (!sheet.has(this.id + k)) {
+      sheet.add(this.id + k, 0, ...at[k]!, width, height);
+      small.add(this.id + k, 0, at[k]![0] / LESS, at[k]![1] / LESS, width / LESS, height / LESS);
+    }
+    this.body = scene.add.image(0, 0, SHEET, this.id + 0).setOrigin(midX / width, midY / height).setScale(1 / SHARP);
+    const glow = () => scene.add.image(0, 0, lampGlow(scene)).setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setData('light', 1);
+    this.lamps = [glow(), glow(), glow(), glow()];
+    this.beam = scene.add.image(0, 0, beams(scene), 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setData('light', 1);
+  }
+
+  // At a place, heading so many radians (0 is +y, a quarter is +x), both as the screen is turned now.
+  // `climb`: pixels up for every tile it drives, on a slope. `glow`: how dark it is, 0 to 1. `ground`: the depth of what lies flat.
+  place(at: Point, heading: number, glow: number, time: number, { brake = false, turn = 0 }: Signals = {}, ground = -1.1, lift = 0, climb = 0): void {
+    const sin = Math.sin(heading), cos = Math.cos(heading), step = Math.PI * 2 / HEADINGS, raised = lift > 3 || climb !== 0;
+    // A raised road is drawn in pieces, each over the one behind it: a car goes over every piece it touches.
+    const depth = at.x + at.y + (raised ? this.row.long / 2 * Math.abs(sin + cos) : 0);
+    const middle = iso(at.x, at.y), k = ((Math.round(heading / step) % HEADINGS) + HEADINGS) % HEADINGS;
+    this.body.setFrame(this.id + k).setPosition(middle.x, middle.y - lift).setDepth(depth).setRotation(lean(sin, cos, climb));
+    const spot = ([side, up, ahead]: Lamp, left: boolean) => {
+      const s = left ? side : -side, p = iso(at.x + ahead * sin + s * cos, at.y + ahead * cos - s * sin);
+      return { x: p.x, y: p.y - up * UP - lift - ahead * climb };
+    };
+    const blinking = turn !== 0 && time % (BLINK * 2) < BLINK;
+    this.lamps.forEach((lamp, i) => {
+      const front = i < 2, left = i % 2 === 0, seen = (front ? 1 : -1) * (sin + cos) > -0.15; // only on an end that faces you
+      const amber = blinking && turn === (left ? -1 : 1), stop = !front && brake;
+      const bright = amber ? 0.95 : stop ? 0.95 : glow * (front ? 0.9 : 0.55);
+      lamp.setVisible(seen && bright > 0.02);
+      if (!lamp.visible) return;
+      const p = spot(front ? this.row.head : this.row.tail, left), size = amber || stop ? 15 : front ? 13 : 10;
+      lamp.setPosition(p.x, p.y).setDisplaySize(size, size).setTint(amber ? AMBER : front ? WHITE : RED).setAlpha(bright).setDepth(depth + 0.02);
+    });
+    const ahead = this.row.long / 2 - 0.1, p = iso(at.x + ahead * sin, at.y + ahead * cos);
+    this.beam.setVisible(glow > 0.02).setFrame(k).setPosition(p.x, p.y - lift - ahead * climb).setAlpha(glow * 0.5).setDepth(raised ? depth - 0.01 : ground);
+  }
+
+  // Seen from far away, or close by.
+  far(on: boolean): void {
+    if (on === (this.body.texture.key === FAR)) return;
+    this.body.setTexture(on ? FAR : SHEET, this.body.frame.name).setScale((on ? LESS : 1) / SHARP);
+  }
+  get objects(): Phaser.GameObjects.Image[] { return [this.beam, this.body, ...this.lamps]; }
+  get visible(): boolean { return this.body.visible; }
+  show(on: boolean): void { if (on !== this.body.visible) for (const o of on ? [this.body] : this.objects) o.setVisible(on); }
+  get card() { const { frame, scaleX, originX, originY } = this.body; return { frame, scale: scaleX, originX, originY }; }
+
+  // Partly there, 0 to 1: its lamps too.
+  fade(k: number): void { this.body.setAlpha(k); if (k < 1) for (const o of [this.beam, ...this.lamps]) o.setAlpha(o.alpha * k); }
+  tint(color: number): void { this.body.setTint(color); }
+  destroy(): void { for (const o of this.objects) o.destroy(); }
+}
+

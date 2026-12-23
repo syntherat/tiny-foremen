@@ -1,6 +1,8 @@
 // Approved step 8.6C geometry for the city gallery. One unit is a road cell.
 import './compactModels.ts';
 import './parkingModels.ts';
+import './parkingPaved.ts';
+import './parkingDirt.ts';
 import * as THREE from 'three';
 import { additions } from '../../shared/city/designs.ts';
 import { box, cylinder, group, MADE } from './made.ts';

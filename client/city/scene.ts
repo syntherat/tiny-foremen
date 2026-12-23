@@ -20,9 +20,13 @@ import { PALETTES } from '../palette.ts';
 import { loadPieces } from './art.ts';
 import { Flats } from './flats.ts';
 import { Pictures, type Art } from './pictures.ts';
-import { COARSEST, Side, standingOf, tilesOf, type World } from './side.ts';
+import { COARSEST, Side, standingOf, tilesOf, UP, type World } from './side.ts';
 import { Structures } from './structures.ts';
 import { Agents, colourOf } from './agents.ts';
+import { whenOf, type When } from '../../shared/city/day.ts';
+import { Cars } from './traffic.ts';
+import { TrafficLights } from './trafficLights.ts';
+import { loadVehicles } from './vehicle.ts';
 import { nameOf } from './ui/alertBook.ts';
 import type { Agent } from './agent.ts';
 import { Growth, looksOf, type Work } from './growth.ts';
@@ -40,7 +44,7 @@ const SLIP = 6; // pixels a click may slip before it's a drag
 const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
 
 type SquareAsk = Extract<Ask, { kind: 'square' }>;
-export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
+export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
 
 export class CityScene extends Phaser.Scene {
   readonly times: Record<string, number> = {}; // for the checks: when each part was done, and how long squares took
@@ -129,7 +133,10 @@ export class CityScene extends Phaser.Scene {
 
   private sideOf(key: string): Side | undefined { return [...this.sides, this.coming].find(s => s && key.startsWith(`${s.epoch}/${s.by.turn}:`)); }
 
-  preload(): void { loadPieces(this, pieceIds(this.view, this.scenery), this.options.pieces); }
+  preload(): void {
+    loadPieces(this, pieceIds(this.view, this.scenery), this.options.pieces);
+    loadVehicles(this);
+  }
 
   async create(): Promise<void> {
     this.mark('art');
@@ -157,6 +164,9 @@ export class CityScene extends Phaser.Scene {
     }).then(side => {
       side.show(true);
       this.agents = new Agents(this, this.options.page, view, this.scenery);
+      this.cars = new Cars(this, view, this.scenery, this.options.traffic ?? 0, this.when());
+      this.agents.traffic = this.cars.traffic;
+      this.lamps = new TrafficLights(this, this.scenery.junctions, view.cols, UP);
       this.name(side);
       this.setUpCamera();
       this.fit();
@@ -246,7 +256,9 @@ export class CityScene extends Phaser.Scene {
     this.shine(time);
     side.setLight(this.light);
     const dt = Math.min(0.1, delta / 1000);
-    this.agents.update(dt, time, side, this.cameras.main);
+    this.cars?.update(dt, time, side, this.cameras.main, this.light, this.when(), this.turning);
+    this.agents.update(dt, time, side, this.cameras.main); // after its car has moved
+    this.lamps?.update(this.cars?.traffic.clock ?? time / 1000, side, this.cameras.main, this.light);
     this.build(side, dt, time);
     this.track(dt);
     this.card.tick();
@@ -261,6 +273,9 @@ export class CityScene extends Phaser.Scene {
 
   // ---------- day and night ----------
 
+  private now(): Date { return this.options.now?.() ?? new Date(); }
+  // The hour the traffic goes by. It follows the clock, also while the light is kept at day or night.
+  private when(): When { return whenOf(this.now(), ![...this.agents.all.values()].some(a => a.working)); }
   private windows!: Windows;
   private mode: LightMode = 'auto';
   private light: Light = { phase: 'day', tint: 0xffffff, glow: 0 };
@@ -271,7 +286,7 @@ export class CityScene extends Phaser.Scene {
   // The light follows the clock; a change of mode takes about half a second.
   private shine(time: number): void {
     if (this.lit && time - this.shone < 5000) return;
-    const to = lightAt(new Date(), this.mode), { tint, glow } = this.light, first = !this.shone;
+    const to = lightAt(this.now(), this.mode), { tint, glow } = this.light, first = !this.shone;
     const k = first || Math.abs(to.glow - glow) < 0.02 ? 1 : 0.16;
     this.lit = k === 1;
     this.shone = time;
@@ -283,6 +298,8 @@ export class CityScene extends Phaser.Scene {
   // ---------- the agents ----------
 
   private agents!: Agents;
+  private lamps?: TrafficLights;
+  private cars?: Cars; // the traffic (docs/traffic.md); only parked cars while it's off
   private followed?: Agent | undefined;
   private readonly diffs = new Map<string, [number, number]>();
 
@@ -320,7 +337,7 @@ export class CityScene extends Phaser.Scene {
     const a = this.followed, cam = this.cameras.main;
     if (!a || this.turning) return;
     if (a.gone) { this.follow(undefined); return; }
-    const k = 1 - Math.exp(-5 * dt), zoom = this.glide ? cam.zoom + (this.glide - cam.zoom) * k : cam.zoom;
+    const k = 1 - Math.exp((a.driving ? -12 : -5) * dt), zoom = this.glide ? cam.zoom + (this.glide - cam.zoom) * k : cam.zoom;
     if (this.glide && Math.abs(this.glide - zoom) < 0.01) this.glide = undefined;
     cam.setZoom(zoom);
     cam.scrollX += (a.root.x - cam.width / 2 - cam.scrollX) * k;
@@ -377,12 +394,18 @@ export class CityScene extends Phaser.Scene {
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.coming = undefined;
     this.agents.setCity(view, scenery);
+    // Nobody parks where the crews still work.
+    if (this.cars) this.cars.traffic.parkers.closed = p => this.growth.works.has(p.id.replace(/^[^@]+@([\d.]+),([\d.]+)$/, 'station-$1-$2')) || (p.kerb && !!this.growth.works.get('streets')?.cells?.includes(Number(p.id.slice(4))));
+    this.cars?.setCity(view, scenery);
+    this.lamps?.set(scenery.junctions, view.cols);
     if (side.by.turn === this.turn) {
       this.sides[this.turn] = side;
       this.making.set(this.turn, Promise.resolve(side));
       side.setLight(this.light);
       side.show(true);
       this.agents.update(0, this.time.now, side, this.cameras.main); // everybody onto the new side before the old one goes
+      this.cars?.update(0, this.time.now, side, this.cameras.main, this.light, this.when(), true);
+      this.lamps?.update(this.cars?.traffic.clock ?? this.time.now / 1000, side, this.cameras.main, this.light);
       if (this.hilled.has(shown)) { shown.handHills(side); this.hilled.add(side); }
       shown.destroy();
     } else { // turned meanwhile, to a side that's new already
@@ -503,7 +526,7 @@ export class CityScene extends Phaser.Scene {
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
       let arrive = () => {};
       const arrived = new Promise<void>(done => { arrive = done; });
-      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), by: from.by, width: cam.width, height: cam.height, light: this.light, cards: this.agents.cards(), hidden: this.unbuilt() }, arrived);
+      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), by: from.by, width: cam.width, height: cam.height, light: this.light, cards: [...this.agents.cards(), ...this.cars?.cards() ?? []], hidden: this.unbuilt() }, arrived);
       // Underneath, the next side gets ready.
       this.turn = next;
       from.show(false);

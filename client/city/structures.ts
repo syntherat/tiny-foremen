@@ -13,7 +13,7 @@ import { RISE, Scaffold } from './scaffold.ts';
 const SHARP = 2; // pictures are twice the city's size
 const NEAR = 0.45; // zoomed in further than this, full pictures
 
-export type Standing = { id: string; design: string; turn: number; rect: Rect; over?: boolean }; // as the plan has it, in tiles; over: a roof or bridge above what stands there too
+export type Standing = { id: string; design: string; turn: number; rect: Rect; over?: boolean; flat?: boolean }; // flat: cars drive over it; an id with a # is a part of what comes before it; as the plan has it, in tiles; over: a roof or bridge above what stands there too
 const FADED = 0.22; // how solid a building in the way stays
 const TALL = 60; //    pixels above its land: hides the street behind it
 const HIDES = 6; //    spots hidden, 8 pixels apart, before it counts as in the way
@@ -25,7 +25,7 @@ export type Building = { id: string; fresh: boolean; was?: Standing | undefined 
 type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold: Scaffold };
 type View = { left: number; top: number; right: number; bottom: number };
 type Shown = { id: string; alpha: number; wish: number; hid: number; share: number; cut: number; there: number; // share: of its height that stands, cut: as its pictures have it, there: 0 gone to 1
-  slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; at: { x: number; y: number } };
+  slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; ground?: number; at: { x: number; y: number } }; // ground: the depth of one that lies flat
 
 // The land its picture covers, which may be less than its plot.
 function footprint({ rect: { x, y, w, h }, box, at }: Shown): Rect {
@@ -56,6 +56,7 @@ export class Structures {
       const half = (shown.rect.w + shown.rect.h) * TILE_W / 8, tall = Math.max(10, shown.at.y - shown.box.top - half * 0.6);
       const old = was && was.design + '-' + this.by.picture(was.turn) !== shown.picture ? this.add({ ...was, id: 'was:' + id }) : undefined;
       this.sites.set(id, { shown, was: old, fresh, scaffold: new Scaffold(this.scene, footprint(shown), tall, fresh, this.flat) });
+      for (const s of this.partsOf(id)) s.share = 0;
       this.build(id, 0, 0);
     }
   }
@@ -66,8 +67,8 @@ export class Structures {
     const rect = this.by.rect(s.rect), at = iso(rect.x + rect.w / 2, rect.y + rect.h / 2), info = pictures.art.manifest[picture]!;
     const { key, frame, scale } = pictures.far(picture);
     const left = at.x - info.originX / SHARP, top = at.y - info.originY / SHARP;
-    const far = scene.add.image(left, top, key, frame).setOrigin(0).setScale(scale / SHARP).setDepth(rect.x + rect.y + (rect.w + rect.h) / 2 + (s.over ? 0.3 : 0));
-    const shown: Shown = { id: s.id, alpha: 1, wish: 1, hid: -Infinity, share: 1, cut: 1, there: 1, slices: [], lit: [], picture, far, near: [], rect, lift: s.over ? 0.3 : 0, at, box: { left, top, right: left + info.width / SHARP, bottom: top + info.height / SHARP } };
+    const far = scene.add.image(left, top, key, frame).setOrigin(0).setScale(scale / SHARP).setDepth(s.flat ? this.flat + 0.32 : rect.x + rect.y + (rect.w + rect.h) / 2 + (s.over ? 0.3 : 0));
+    const shown: Shown = { id: s.id, alpha: 1, wish: 1, hid: -Infinity, share: 1, cut: 1, there: 1, slices: [], lit: [], picture, far, near: [], rect, lift: s.over ? 0.3 : 0, ...(s.flat ? { ground: this.flat + 0.32 } : {}), at, box: { left, top, right: left + info.width / SHARP, bottom: top + info.height / SHARP } };
     this.shown.push(shown);
     return shown;
   }
@@ -90,6 +91,7 @@ export class Structures {
     scaffold.update(p, fresh || was ? s.share * height - (s.rect.w + s.rect.h) * TILE_W / 8 : height * k, time);
     if (p < 1) return;
     s.share = s.there = 1;
+    for (const part of this.partsOf(id)) part.share = 1;
     scaffold.destroy();
     if (was) { this.shown.splice(this.shown.indexOf(was), 1); this.drop(was); }
     this.sites.delete(id);
@@ -102,6 +104,8 @@ export class Structures {
     const { x, y, w, h } = footprint(s), round = w + h, shift = Math.floor(p * 5) * 0.23;
     return { middle: { x: x + w / 2 - 0.5, y: y + h / 2 - 0.5 }, spots: [0.18, 0.52, 0.86].map(k => { const d = (k + shift) % 1 * round; return d < w ? { x: x + d, y: y + h + 0.35 } : { x: x + w + 0.35, y: y + h - (d - w) }; }) };
   }
+
+  private partsOf(id: string): Shown[] { return this.shown.filter(s => s.id.startsWith(id + '#')); }
 
   static designs(list: Standing[], by: Turn): string[] { return [...new Set(list.map(s => s.design + '-' + by.picture(s.turn)))]; }
 
@@ -227,7 +231,7 @@ export class Structures {
       if (x < s.box.left || x >= s.box.right || y < s.box.top || y >= s.box.bottom || s.share < 1) continue;
       if ((!best || s.wish > best.wish || (s.wish === best.wish && s.far.depth > best.far.depth)) && this.pictures.solid(s.picture, (x - s.box.left) * SHARP, (y - s.box.top) * SHARP)) best = s;
     }
-    return best?.id;
+    return best?.id.split('#')[0];
   }
   boxOf(id: string): View | undefined { return this.shown.find(s => s.id === id)?.box; }
 
@@ -266,13 +270,14 @@ export class Structures {
     const slices: { x0: number; depth: number }[] = [];
     for (let k = 0; k < w; k += CELL) slices.push({ x0: (x + k - (y + h)) * half, depth: x + k + y + h });
     for (let k = h - CELL; k >= 0; k -= CELL) slices.push({ x0: (x + w - (y + k + CELL)) * half, depth: x + w + y + k });
-    slices.forEach(({ x0, depth }, n) => {
+    slices.forEach(({ x0, depth: front }, n) => {
+      const depth = s.ground ?? front - 0.5 + s.lift;
       const cutAt = (sx: number) => Math.round((info.originX + (sx - s.at.x) * SHARP) / 2) * 2;
       const from = n ? cutAt(x0) : 0, to = n < slices.length - 1 ? cutAt(x0 + CELL * half) : info.width;
       const name = `${from}-${to}`;
       if (!texture.has(name)) texture.add(name, 0, from, 0, to - from, info.height);
-      s.near.push(this.scene.add.image(s.box.left + from / SHARP, s.box.top, key, name).setOrigin(0).setScale(1 / SHARP).setAlpha(s.alpha * s.there).setDepth(depth - 0.5 + s.lift));
-      s.slices.push({ from, to, depth: depth - 0.5 + s.lift });
+      s.near.push(this.scene.add.image(s.box.left + from / SHARP, s.box.top, key, name).setOrigin(0).setScale(1 / SHARP).setAlpha(s.alpha * s.there).setDepth(depth));
+      s.slices.push({ from, to, depth });
     });
     if (s.share < 1) this.crop(s);
   }

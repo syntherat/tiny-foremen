@@ -39,7 +39,7 @@ The town is moving to a modern look. Its new art comes from Kenney's 3D kits, al
 | City Kit (Suburban) | `kenney_city-kit-suburban` | houses, driveways, fences, gardens |
 | City Kit (Commercial) | `kenney_city-kit-commercial` | shops, offices, towers |
 | City Kit (Industrial) | `kenney_city-kit-industrial` | factories, warehouses, chimneys, tanks, containers, turbines |
-| Car Kit | `kenney_car-kit` | cars, vans, lorries, services, tractors |
+| Car Kit | `kenney_car-kit` | cars, vans, lorries and tractors of the older towns; the new cities have [our own](traffic.md) |
 | Watercraft Kit | `kenney_watercraft-kit` | ships and boats, buoys, cargo |
 | Mini Characters | `kenney_mini-characters` | the workers: 21 characters on one 7-joint skeleton, 32 animations |
 
@@ -175,13 +175,21 @@ the credit to `README.md` and this doc.
 
 ## Compact comparison sheets
 
+Run `node scripts/render-vehicles.ts` to draw the vehicles that will drive in the new cities ([traffic.md](traffic.md)).
+
 Run `npm run render -- --only bays` to draw the kerb parking and loading bays ([bays.md](bays.md)).
+
+Run `npm run render -- --only rules` to draw the stop signs, stop lines and traffic lights ([traffic.md](traffic.md)), then `node scripts/copy-rendered.ts`.
 
 Run `node scripts/render-compact.ts` with Chrome and the development dependencies. Open `assets/rendered/compact/index.html` for the [two sheets](capacity.md#compact-buildings). The script reads `shared/city/compact.ts`, loads `compactModels.ts` in a separate render page and checks all nine model bounds against their plots. The masonry helper in `styles.ts` defaults to including a street entry. Pass false for the last argument when stacking a windowed upper section. Existing models keep their original entrances.
 
 ## Live quarter turn (prototype)
 
 `scripts/render/build.ts` holds model placing and lighting, shared by the render page (`page.ts`) and the Harbour City live turn (`scripts/showcase/turn.ts`), so pictures and live frames come from the same models and lights. Its `files.url` lets the packaged preview serve embedded model files. `scripts/showcase/models.ts` lists the pieces behind each preview picture. After the move all 17 gallery sheets and every approved building image rendered byte-identical.
+
+## Car parks in the cities
+
+The car parks cars drive into are drawn empty, as `ground-<design>` models with their signs, trees, roof and houses as pictures of their own, paved and as rough dirt lots (`dirt-` before the name): `scripts/render/parkingPaved.ts`, `parkingDirt.ts`, the two houses in `parkingModels.ts`, places in `shared/city/parkingParts.ts` ([traffic.md](traffic.md)). The sheets below keep their example cars. A new look for them waits for approval: `node scripts/render-parking-look.ts` draws it.
 
 ## Parking comparison sheets
 

@@ -1,0 +1,53 @@
+# Characters
+
+Our own people for the cities, to take the place of the Mini Characters. **Designs only so far: the app still
+shows the old ones** (`shared/cast.ts`, [workers.md](workers.md)).
+
+| File | Does |
+|---|---|
+| `scripts/render/castModels.ts` | the body, its skeleton, what each one wears and holds, how they walk |
+| `scripts/render/castMoves.ts` | feelings and moves, each character's own |
+| `scripts/render/castMoves.html`, `castMovesPage.ts` | the moves side by side; add `?play` to watch, `?who=Juno,Moss` for some |
+| `scripts/render/cast.{html,ts}` | the review sheet: close by, walking, and as small as the city shows them |
+
+| Name | Job | Known by | Holds |
+|---|---|---|---|
+| Juno | plans the city | black bun, round glasses, teal jacket | a plan and a pencil |
+| Rook | builds things | red beard, yellow hard hat, orange vest | a hammer |
+| Moss | grows the farms | straw hat, green dungarees | a watering can |
+| Pixel | writes the code | pink bob, headphones, purple hoodie | a laptop |
+| Dash | brings things in | red cap, yellow jacket, shorts | a parcel |
+| Ember | fixes and welds | red curls, goggles, leather apron | a spanner |
+| Nova | tests everything | silver hair, orange glasses, lab coat | a flask |
+| Otis | sails the ferries | white beard, captain's cap, navy coat | a spyglass |
+| Wren | reads every page | yellow headscarf, long green cardigan | books |
+| Flint | lays the tracks | striped cap, moustache, blue overalls | a lantern |
+| Olive | feeds the crew | tall white hat, plaits, green apron | a pan and a spoon |
+| Ziggy | catches the bugs | green mohawk, denim vest, rucksack | a net |
+
+## Feelings and moves
+
+Eleven faces: glad, calm, busy, cross, sad, amazed, furious, asleep, dreamy, cheeky, wild. Each character does everything
+in their own way.
+
+| Name | Walks | Works | Celebrates | Gets upset | Rests | Own emote |
+|---|---|---|---|---|---|---|
+| Rook | slow, swaying | big overhead swings | flexes both arms | folds arms, stamps | sits and snores | beats their chest |
+| Pixel | small steps to the beat | types fast | spins in the air | hides their face | sits cross-legged, nodding | the robot |
+| Ziggy | skips | lunges with the net | a backflip | holds their head and stamps | lies back, foot swinging | air guitar |
+| Olive | proud, pan held out | stirs and tosses | a cook's kiss | hands on hips, tapping | fans themself | tastes it, spoon up |
+| Juno | quick and upright, reading the plan | sketches, steps back to look | a neat fist pump | rubs their eyes behind the glasses | sips tea, one hand behind | frames the view with their fingers |
+| Moss | long easy strides | waters, crouches to look | a star jump, holding the hat | kicks at the dirt, hat down | lies back, asleep | smells a flower and sighs |
+| Dash | runs, always | runs with the parcel | slides on their knees | checks a watch, throws up their hands | bends over, catching breath | spins on one foot, salutes |
+| Ember | loose, hands in pockets | leans into the spanner | twirls the spanner | blows a curl away, then throws their arm down | sits on a toolbox, swinging feet | blows smoke off the spanner |
+| Nova | darts, stops to write something down | swirls the flask, amazed | small quick claps, bouncing | the flask puffs, they shake it off | thinks, chin in hand | an idea: finger up |
+| Otis | rolling, as at sea | scans with the spyglass | a salute, then a jig | tugs the beard, grumbling | rocks on their heels, humming | turns the ship's wheel |
+| Wren | light, nose in a book | turns pages | hugs the story, twirls | snaps the book shut, looks away | nods off over the page, wakes with a start | balances on one leg |
+| Flint | heavy, eyes on the rails | swings the lantern | pulls an unseen whistle | throws down an unseen cap, stamps | leans, arms folded, boots crossed | a train, arms as its rods |
+
+## How they are built
+
+- One skeleton of 11 joints for all, with elbows and knees: every move fits everybody.
+- Clothes and hair are wrapped round the body's own outline, so they follow it and leave no gaps.
+- A new one is an entry in `DESIGNS`: skin, hair, clothes, a pose and what they hold.
+- Names are one word. These twelve play the agents. The townspeople who fill the streets later have no names.

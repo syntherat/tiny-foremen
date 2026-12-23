@@ -46,3 +46,15 @@ test('a new building and a level each get a crew, once', () => {
   g.add(v, higher, s, s, 1e6);
   assert.deepEqual([...g.works.values()].map(w => [w.id, w.kind, w.was?.level]), [[site.id, 'upgrade', site.level]]);
 });
+
+test('a car park whose road is paved gets a crew, and one whose road stays does not', () => {
+  const rect = { x: 6, y: 3, w: 9, h: 6 }, lot = { id: 'lot0', turn: 0, x: 10.5, y: 6, rect }, road = (surface: 'gravel' | 'asphalt') => [{ cx: 3, cy: 3, links: new Set(['E', 'W']), level: 0, surface, wet: false, props: [], piece: { id: surface === 'gravel' ? 'made-gravel-straight' : 'roads-road-straight', turn: 0 } }] as unknown as typeof s.streets;
+  const dirt = { ...s, stations: [lot], streets: road('gravel') }, paved = { ...s, stations: [lot], streets: road('asphalt') }, id = pieceKey(lot);
+  const g = new Growth();
+  g.add(v, v, dirt, paved, 0);
+  const w = g.works.get(id);
+  assert.deepEqual([w?.kind, w?.station?.was?.id, w?.old === dirt], ['upgrade', 'lot0', true]);
+  const same = new Growth();
+  same.add(v, v, dirt, { ...dirt }, 0);
+  assert.equal(same.works.size, 0);
+});
