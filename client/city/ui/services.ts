@@ -1,6 +1,8 @@
 // The services view of the map: the ground in green, yellow and red by how well each district is
 // served, the tabs, and the card of the district that was clicked (docs/utilities.md).
 import { CARE, isCare, reached, servicesOf, stateOf, TABS, type DistrictService, type Services, type State, type Tab } from '../../../shared/city/services.ts';
+import { renewables, worksOf } from '../../../shared/city/renewables.ts';
+import type { Sky } from '../../../shared/city/sky.ts';
 import { SUBSTATION, WORKS } from '../../../shared/city/utilities.ts';
 import type { CityView } from '../../../shared/city/view.ts';
 import { DISTRICTS, middle, type CityMap, type Layers } from './map.ts';
@@ -39,6 +41,7 @@ export class ServicesView {
   readonly card = el('aside', 'service-card');
   readonly pins = el('div', 'names');
   readonly total = el('p', 'service-total');
+  readonly now = el('p', 'service-now');
   tab: Tab = 'power';
   private picked?: number | undefined;
   private view?: CityView;
@@ -56,7 +59,7 @@ export class ServicesView {
     }));
   }
 
-  show(on: boolean): void { for (const e of [this.tabs, this.key, this.pins, this.total]) e.hidden = !on; this.card.hidden = !on || this.picked === undefined; }
+  show(on: boolean): void { for (const e of [this.tabs, this.key, this.pins, this.total]) e.hidden = !on; if (!on) this.now.hidden = true; this.card.hidden = !on || this.picked === undefined; }
 
   // Of the city as it is now.
   look(view: CityView): void {
@@ -86,6 +89,19 @@ export class ServicesView {
     const state = new Map([...this.services.districts].map(([id, d]) => [id, stateOf(d, this.tab)])), at = (i: number) => this.ground.get(i);
     const is = (s: State | undefined) => (i: number) => { const d = at(i); return d !== undefined && state.get(d) === s; };
     return { railway: false, folders: false, districts: false, ground: [{ colour: UNKNOWN, is: is(undefined) }, ...(['good', 'part', 'none'] as const).map(s => ({ colour: COLOUR[s], is: is(s) }))] };
+  }
+
+  // What wind and sun give just now, on the power tab. air: undefined before the first look at the sky.
+  told(air: { sky: Sky; snow: number; hour: number } | undefined, view: CityView): void {
+    const got = air && this.tab === 'power' ? renewables(worksOf(view.sites, view.townLevel), air.sky, air.hour, air.snow) : undefined, { uses } = this.services.totals.power;
+    const text = got && `${got.wind?.toFixed(2)} ${got.sun?.toFixed(2)} ${uses}`;
+    this.now.hidden = !got || (got.wind === undefined && got.sun === undefined);
+    if (this.now.hidden || this.now.dataset.is === text) return;
+    this.now.dataset.is = text!;
+    const meter = (name: 'wind' | 'sun', of?: number) => { if (of === undefined) return []; const fill = el('i'); fill.style.width = `${Math.round(of * 100)}%`; return [el('span', '', icon(name), name === 'wind' ? 'Wind' : 'Sun', el('span', 'meter', fill), `${Math.round(of * 100)}%`)]; };
+    const share = Math.round(Math.min(1, got!.makes / (uses || 1)) * 100);
+    this.now.replaceChildren(...meter('wind', got!.wind), ...meter('sun', got!.sun), el('span', '', share >= 100 ? 'All the city\'s power now' : `${share < 1 ? 'Under 1' : share}% of the city's power now`));
+    this.now.title = 'How much the wind and the sun give just now, next to all they can. The rest comes from the power station: nobody is ever cut off.';
   }
 
   // Clicked on the map: this district, or none.

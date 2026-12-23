@@ -52,7 +52,7 @@ function fitOf(from: number, to: number, long: number): [number, number, number,
   const xx = sum(s, 0, 0), xy = sum(s, 0, 1), yy = sum(s, 1, 1), d = xx * yy - xy * xy, row = (i: number): [number, number] => { const a = sum(t, i, 0), b = sum(t, i, 1); return [(a * yy - b * xy) / d, (b * xx - a * xy) / d]; };
   return [...row(0), ...row(1)];
 }
-type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
+type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
 // People, boats, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
 // of so many headings all round (0 is +y, a quarter is +x); it shows the one for how it is seen now. lit: windows that shine.
 export type Shot = { frame: Phaser.Textures.Frame; originX: number; originY: number };
@@ -63,6 +63,7 @@ export type Card = Shot & { at: { x: number; y: number }; up: number; scale: num
 export type Glow = { colour: number; alpha: number; faces?: { x: number; y: number } }; // a light, added to what is under it. faces: only seen from that side
 
 // Night in 3D, as the pictures have it (night.ts): the finished colour darkened, glass lit, over it.
+const white = { value: 0 }, treeSnow = { value: new THREE.Texture() }; // how much snow lies, and what lies on the trees
 const night = { tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: 0 }, zoom: { value: 1 } };
 function dim(material: THREE.Material): THREE.Material {
   const m = material as THREE.MeshStandardMaterial, textured = !!m.map;
@@ -70,15 +71,19 @@ function dim(material: THREE.Material): THREE.Material {
   const panes = material instanceof THREE.MeshBasicMaterial || material.vertexColors ? 'none' : textured ? m.userData.kitMap ? 'none' : 'kit' : m.transparent && m.opacity < 0.9 ? 'clear' : m.color && isPane(m.color.getHex()) ? 'upright' : 'none';
   const pane = { none: '0.0', clear: '1.0', upright: 'step(abs(normalize(standing).y), 0.5)', kit: 'step(0.157, plain.b - plain.r) * step(0.059, plain.g - plain.r) * step(plain.g, plain.b)' }[panes];
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { nightTint: night.tint, nightGlow: night.glow });
-    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 standing; varying vec3 room;\nvoid main() { standing = normal; room = position;');
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec3 nightTint; uniform float nightGlow; varying vec3 standing; varying vec3 room;\nvoid main() {')
+    Object.assign(shader.uniforms, { nightTint: night.tint, nightGlow: night.glow, white });
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 standing; varying vec3 room; varying vec3 inCity;\nvoid main() { standing = normal; room = position; vec4 whole = vec4(position, 1.0);\n#ifdef USE_INSTANCING\nwhole = instanceMatrix * whole;\n#endif\ninCity = whole.xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec3 nightTint; uniform float nightGlow; uniform float white; varying vec3 standing; varying vec3 room; varying vec3 inCity;\nfloat grain(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }\nfloat drifts(vec2 p) { vec2 i = floor(p), t = fract(p); t = t * t * (3.0 - 2.0 * t); return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), t.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + 1.0), t.x), t.y); }\nvoid main() {')
       .replace('#include <map_fragment>', '#include <map_fragment>\nvec3 plain = pow(max(diffuseColor.rgb, 0.0), vec3(1.0 / 2.2));')
       .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+        ${material instanceof THREE.MeshBasicMaterial ? '' : `if (white > 0.0) { // on whatever faces up, in patches; less on the streets
+          float up = abs(normalize(cross(dFdx(inCity), dFdy(inCity))).y), deep = drifts(inCity.xz * 5.0) * 0.7 + drifts(inCity.xz * 13.0) * 0.3, line = mix(0.95, ${material.vertexColors ? '0.24' : '0.42'}, white); bool street = inCity.y < 0.04;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.95, 0.97, 0.985), step(0.5, up) * smoothstep(line - (street ? 0.12 : 0.05), line + (street ? 0.2 : 0.05), deep) * (street ? 0.42 : 0.95));
+        }`}
         float someone = step(fract(sin(dot(floor(room * vec3(4.0, 2.7, 4.0)), vec3(12.99, 78.23, 37.72))) * 43758.5), 0.6);
         gl_FragColor.rgb = mix(gl_FragColor.rgb * nightTint, vec3(1.0, 0.85, 0.55), 0.85 * someone * ${pane} * nightGlow);`);
   };
-  material.customProgramCacheKey = () => 'night ' + panes;
+  material.customProgramCacheKey = () => 'night ' + panes + (material instanceof THREE.MeshBasicMaterial ? '' : material.vertexColors ? ' white hill' : ' white');
   return material;
 }
 
@@ -275,9 +280,9 @@ export class LiveTurn {
     const map = new THREE.CanvasTexture(atlas);
     map.flipY = false;
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, tint: night.tint }, side: THREE.DoubleSide,
+      uniforms: { map: { value: map }, tint: night.tint, snow: treeSnow, white }, side: THREE.DoubleSide,
       vertexShader: 'attribute vec3 at; attribute vec4 size; attribute vec4 cut; varying vec2 v; void main() { v = cut.xy + position.xy * cut.zw; vec4 p = modelViewMatrix * vec4(at, 1.0); p.xy += size.xy + position.xy * size.zw; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform sampler2D map; uniform vec3 tint; varying vec2 v; void main() { vec4 c = texture2D(map, v); if (c.a < 0.5) discard; gl_FragColor = vec4(c.rgb * tint, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; uniform sampler2D snow; uniform float white; uniform vec3 tint; varying vec2 v; void main() { vec4 c = texture2D(map, v); if (c.a < 0.5) discard; if (white > 0.0) { vec4 s = texture2D(snow, v); c.rgb = mix(c.rgb, s.rgb, s.a * white); } gl_FragColor = vec4(c.rgb * tint, 1.0); }',
     }));
     mesh.frustumCulled = false;
     return mesh;
@@ -433,6 +438,8 @@ export class LiveTurn {
     night.tint.value.setRGB((tint >> 16) / 255, (tint >> 8 & 255) / 255, (tint & 255) / 255, THREE.LinearSRGBColorSpace);
     night.glow.value = glow;
     night.zoom.value = r.zoom;
+    white.value = r.snow;
+    if (r.snow && r.treeSnow && treeSnow.value.image !== r.treeSnow) { treeSnow.value.dispose(); treeSnow.value = new THREE.CanvasTexture(r.treeSnow); treeSnow.value.flipY = false; treeSnow.value.colorSpace = THREE.SRGBColorSpace; }
     (this.scene.background as THREE.Color).setHex(through(this.sea.getHex(), tint));
     const land = this.land(r), decks = this.decks(r);
     if (decks) land.add(decks); // it goes when the land goes
@@ -494,10 +501,13 @@ export class LiveTurn {
 
   // The whole land's bare ground, kept: under the sharper squares of the side being left.
   lay(floor: Floor[]): void {
-    const group = this.land({ ground: floor, by: new Turn(0, this.land0.width, this.land0.height) }, -2000);
+    const group = this.floor = this.land({ ground: floor, by: new Turn(0, this.land0.width, this.land0.height) }, -2000);
     this.city.add(group);
     if (this.ready) this.renderer.render(this.scene, this.view); // to the graphics card now, not during a turn
   }
+  private floor?: THREE.Group;
+  // Its pictures were painted anew.
+  relay(): void { this.floor?.traverse(o => { const { map } = ((o as THREE.Mesh).material ?? {}) as THREE.MeshBasicMaterial; if (map) map.needsUpdate = true; }); }
   private land0 = { width: 0, height: 0 };
 
   // The land's painted squares, laid back down on the ground where they belong.

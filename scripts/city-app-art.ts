@@ -45,4 +45,5 @@ for (const [to, file] of wanted) {
   size += fs.statSync(file).size;
 }
 fs.writeFileSync(out + 'city/manifest.json', JSON.stringify(manifest));
+fs.copyFileSync(from + 'roofs.json', out + 'city/roofs.json'); // scripts/render-roofs.ts
 console.log(`${wanted.size} files, ${(size / 1048576).toFixed(1)} MB, in client/public/art/{city,models}`);

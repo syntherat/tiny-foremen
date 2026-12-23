@@ -7,6 +7,7 @@ import type { Blueprint } from '../blueprint.ts';
 import { originOf } from '../modernBuildings.ts';
 import { api, fetchChart, setProject, setState } from '../projects.ts';
 import { TROUBLES } from '../../shared/city/emergencies.ts';
+import { sampleSky } from '../../shared/city/sky.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { projectLabel, type ProjectInfo } from '../../shared/town.ts';
 import type { Picture } from './pictures.ts';
@@ -40,6 +41,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
 
   // What happens before the city is there waits for it.
   const trouble = TROUBLES.find(k => k === new URLSearchParams(location.search).get('emergency')); // ?emergency=fire: one at once (docs/emergency.md)
+  const sky = sampleSky(new URLSearchParams(location.search).get('weather') ?? ''); // ?weather=storm: always that (docs/weather.md)
   let ready = false, first: WorldEvent[] = [], early: WorldEvent[] = [], version = city.version, desk: Desk | undefined;
   await new Promise<void>((resolve, reject) => {
     for (const p of painters) p.onerror = e => reject(new Error(e.message || 'the painter stopped'));
@@ -47,7 +49,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
       view: city.view, painters, page, art: { manifest, url: id => `/art/city/${id}.webp` },
       // As much as belongs to the hour (docs/traffic.md); ?traffic=0.5 is half of it, 0 only parked cars.
       traffic: Number(new URLSearchParams(location.search).get('traffic') ?? 1) || 0, people: Number(new URLSearchParams(location.search).get('people') ?? 1) || 0, trains: new URLSearchParams(location.search).get('trains') !== '0', // ?trains=0: none
-      ...(trouble ? { emergency: trouble } : {}),
+      ...(trouble ? { emergency: trouble } : {}), ...(sky ? { sky } : {}),
       now: clockOf(location.search),
       // The 3D models weigh more than the rest together: fetched once the city is there.
       live: async () => {

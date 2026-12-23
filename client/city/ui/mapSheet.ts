@@ -45,7 +45,7 @@ export class MapSheet {
       };
       return b;
     }));
-    this.root.append(this.canvas, this.names, this.people, this.services.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name), this.services.total),
+    this.root.append(this.canvas, this.names, this.people, this.services.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name), this.services.total, this.services.now),
       el('div', 'finder', el('label', 'search', icon('find'), this.field, el('kbd', '', '/')), this.found), button('close', 'Back to the city', 'M', leave, false), el('footer', '', this.services.key, this.legend, this.services.tabs, this.chips), this.services.card);
     this.field.oninput = () => this.look();
     this.field.onkeydown = e => this.key(e);
@@ -110,6 +110,7 @@ export class MapSheet {
 
   // Everybody where they are now.
   tick(): void {
+    if (serving) this.services.told(this.scene.airNow, this.scene.city);
     const all = layers.agents && !serving ? this.scene.people() : [];
     while (this.people.childElementCount > all.length) this.people.lastElementChild!.remove();
     all.forEach((a, i) => {

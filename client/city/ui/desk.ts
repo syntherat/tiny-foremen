@@ -27,6 +27,7 @@ export class Desk {
   private readonly title = el('b');
   private readonly size = el('small');
   private facts = '';
+  private sky = '';
   private elsewhere: string[] = [];
   private connected = true;
   private readonly crest = el('span', 'crest');
@@ -91,7 +92,7 @@ export class Desk {
   online(on: boolean): void { this.connected = on; this.say(); }
   private say(): void {
     const { elsewhere: e } = this, needs = this.connected && e.length > 0;
-    this.size.textContent = !this.connected ? 'Reconnecting...' : needs ? `${e[0]}${e.length > 1 ? ` and ${e.length - 1} more` : ''} needs you` : this.facts;
+    this.size.textContent = !this.connected ? 'Reconnecting...' : needs ? `${e[0]}${e.length > 1 ? ` and ${e.length - 1} more` : ''} needs you` : this.sky.includes(':') ? this.sky : [this.facts, this.sky.toLowerCase()].filter(Boolean).join(', ');
     this.size.classList.toggle('needs', needs);
   }
 
@@ -110,6 +111,7 @@ export class Desk {
       this.crest.replaceChildren(storeys(view.townLevel));
       this.sheet?.draw?.();
     }
+    if (scene.skyWords !== this.sky) { this.sky = scene.skyWords; this.say(); }
     const busy = scene.followedName, pressed = String(!!busy), words = busy ? `Following ${busy}` : 'Follow';
     if (this.follow.getAttribute('aria-pressed') !== pressed) this.follow.setAttribute('aria-pressed', pressed);
     const text = this.follow.querySelector('span')!;

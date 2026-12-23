@@ -19,6 +19,9 @@ import { lightAt, mixColor, type Light, type LightMode } from '../../shared/dayl
 import { Card, detailsOf, type Details } from './card.ts';
 import { Labels, type Label } from './labels.ts';
 import { through, Windows } from './night.ts';
+import { SkyView } from './sky.ts';
+import { Snow } from './snow.ts';
+import { lying, lyingNow, naturalSky, Results, sayingOfSky, withResults, type Sky } from '../../shared/city/sky.ts';
 import { NATURE_ATLAS, prepareNature, wildLook } from '../nature.ts';
 import { PALETTES } from '../palette.ts';
 import { loadPieces } from './art.ts';
@@ -27,7 +30,7 @@ import { Pictures, type Art } from './pictures.ts';
 import { COARSEST, Side, standingOf, tilesOf, UP, type World } from './side.ts';
 import { Structures } from './structures.ts';
 import { Agents, colourOf, kindOf } from './agents.ts';
-import { whenOf, type When } from '../../shared/city/day.ts';
+import { airOf, whenOf, type When } from '../../shared/city/day.ts';
 import { Cars } from './traffic.ts';
 import { tradeOf } from '../../shared/city/freight.ts';
 import type { Car } from '../../shared/city/traffic.ts';
@@ -43,6 +46,7 @@ import { CrewMember, Townspeople } from './townspeople.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { DIFF_COLORS } from '../agentLooks.ts';
 import type { Floor, LiveTurn } from './turn.ts';
+import { whiteTrees } from './treeSnow.ts';
 import { Turn } from '../../shared/city/turned.ts';
 import { SQUARE, STEP, type Answer, type Ask, type Plants, type Wild } from './worker.ts';
 
@@ -51,7 +55,7 @@ const SLIP = 6; // pixels a click may slip before it's a drag
 const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
 
 type SquareAsk = Extract<Ask, { kind: 'square' }>;
-export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; people?: number; trains?: boolean; emergency?: Trouble; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
+export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; people?: number; trains?: boolean; emergency?: Trouble; sky?: Sky; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
 
 export class CityScene extends Phaser.Scene {
   readonly times: Record<string, number> = {}; // for the checks: when each part was done, and how long squares took
@@ -113,10 +117,25 @@ export class CityScene extends Phaser.Scene {
   // The bare ground of the whole land, for the live turn, which stands the trees and hills on it itself.
   private readonly floor: Floor[] = [];
   private floorLeft = -1;
+  private readonly floors: { canvas: HTMLCanvasElement; bare: ImageData; snow: HTMLCanvasElement[] }[] = [];
+  private floorSnow = 0; // how much lies on it as it was last drawn
+  private treeSnow?: HTMLCanvasElement[]; // only the snow on the trees
+  private snowFloor(): void {
+    const { amount, shows } = this.snow;
+    if (this.floorLeft !== 0 || !this.live || Math.abs(amount - this.floorSnow) < 0.03) return;
+    this.floorSnow = amount;
+    for (const { canvas, bare, snow } of this.floors) {
+      const pen = canvas.getContext('2d')!;
+      pen.globalAlpha = 1; pen.putImageData(bare, 0, 0);
+      snow.forEach((s, n) => { pen.globalAlpha = shows[n]!; pen.drawImage(s, 0, 0, canvas.width, canvas.height); });
+    }
+    this.live.relay();
+  }
+  private readonly whitening = new Set<number>(); // sides whose hills' snow is on its way
   private layFloor(): void {
     const scale = 8, side = STEP * scale, { width, height } = this.view, asks: SquareAsk[] = [];
     for (let cy = 0; cy * side < iso(width, height).y; cy++) for (let cx = Math.floor(iso(0, height).x / side); cx * side < iso(width, 0).x; cx++) {
-      asks.push({ kind: 'square', key: `floor:${cx}:${cy}`, turn: 0, scale, cx, cy, far: false });
+      asks.push({ kind: 'square', key: `floor:${cx}:${cy}`, turn: 0, scale, cx, cy, far: false, snow: 'too' });
     }
     this.floorLeft = asks.length;
     asks.forEach(a => this.paint(a));
@@ -124,6 +143,7 @@ export class CityScene extends Phaser.Scene {
 
   private hear(a: Answer): void {
     if (a.kind === 'ready') { if (a.epoch) this.surveyed?.(a); else this.tellWilds(a.wilds); }
+    else if (a.kind === 'hillsnow') { for (const s of [...this.sides, this.coming]) if (s?.by.turn === a.turn) s.setHillSnow(a.sheets); this.whitening.delete(a.turn); }
     else if (a.kind === 'hills') { for (const side of this.unhilled(a.turn)) side.setHills(a.hills); }
     else {
       this.painted.push([a.key, Math.round(a.ms)]);
@@ -131,10 +151,11 @@ export class CityScene extends Phaser.Scene {
       if (name === 'floor') {
         const canvas = document.createElement('canvas'), size = SQUARE * 8;
         canvas.width = canvas.height = SQUARE;
-        canvas.getContext('2d')!.putImageData(a.pixels, 0, 0);
+        canvas.getContext('2d')!.putImageData(a.pixels!, 0, 0);
+        this.floors.push({ canvas, bare: a.pixels!, snow: (a.snow ?? []).map(p => { const c = Object.assign(document.createElement('canvas'), { width: p.width, height: p.height }); c.getContext('2d')!.putImageData(p, 0, 0); return c; }) });
         this.floor.push({ canvas, x: Number(cx) * STEP * 8, y: Number(cy) * STEP * 8, size });
         if (--this.floorLeft === 0) this.live?.lay(this.floor);
-      } else this.sideOf(a.key)?.addSquare(a.key, a.pixels);
+      } else this.sideOf(a.key)?.addSquare(a.key, a.pixels, a.snow);
     }
   }
 
@@ -152,6 +173,9 @@ export class CityScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(PALETTES[this.terrain.biome].sea);
     this.pictures = new Pictures(this, this.options.art);
     this.windows = new Windows(this, this.pictures);
+    this.above = new SkyView(this);
+    this.snow = new Snow(this);
+    this.snow.amount = this.options.sky ? 0 : lyingNow(this.terrain.biome, this.view.world.seed, this.now());
     this.labels = new Labels(this.options.page);
     this.options.page.classList.add('city-ui');
     this.card = new Card(this.options.page, {
@@ -173,6 +197,7 @@ export class CityScene extends Phaser.Scene {
       this.agents = new Agents(this, this.options.page, view, this.scenery);
       this.cars = new Cars(this, view, this.scenery, this.options.traffic ?? 0, this.when());
       this.agents.traffic = this.cars.traffic;
+      if (this.options.traffic) this.snow.onLanes = cell => this.cars!.traffic.ploughs.on(cell);
       if (this.options.emergency) { this.cars.traffic.emergencies.ask = this.options.emergency; this.cars.traffic.emergencies.next = 5; }
       this.bars = new Barriers(view.cols, this.scenery.barriers, this.scenery.track);
       this.agents.bars = this.cars.traffic.bars = this.bars;
@@ -272,10 +297,12 @@ export class CityScene extends Phaser.Scene {
     if (!this.ready) return;
     this.pictures.tick();
     this.windows.tick();
+    this.snow.tick();
     const side = this.sides[this.turn]!;
+    const dt = Math.min(0.1, delta / 1000);
+    this.weather(time, dt);
     this.shine(time);
     side.setLight(this.light);
-    const dt = Math.min(0.1, delta / 1000);
     this.cars?.update(dt, time, side, this.cameras.main, this.light, this.when(), this.turning);
     this.agents.update(dt, time, side, this.cameras.main); // after its car has moved
     this.folk?.update(dt, side, this.cameras.main, this.light, this.when(), this.turning);
@@ -287,38 +314,73 @@ export class CityScene extends Phaser.Scene {
     this.build(side, dt, time);
     this.track(dt);
     this.card.tick();
-    const using = side.update(this.cameras.main, time, this.windows);
-    if (this.coming) { this.coming.setLight(this.light); for (const id of this.coming.update(this.cameras.main, time, this.windows)) using.add(id); }
+    const using = side.update(this.cameras.main, time, this.windows, this.snow);
+    if (this.coming) { this.coming.setLight(this.light); for (const id of this.coming.update(this.cameras.main, time, this.windows, this.snow)) using.add(id); }
+    this.above.update(dt, this.cameras.main, this.light);
     if (!this.turning) this.labels.update(this.cameras.main, this.picked?.ids[0]);
     this.pictures.tidy(using, gone => { for (const s of [...this.sides, this.coming]) s?.structures.forget(gone); });
   }
 
-  settled(): boolean { return this.ready && !this.turning && this.sides[this.turn]!.settled() && !this.windows.busy && this.lit; }
+  settled(): boolean { return this.ready && !this.turning && this.sides[this.turn]!.settled() && !this.windows.busy && !this.snow.busy && this.lit; }
   get facing(): number { return this.turn; }
 
   // ---------- day and night ----------
 
   private now(): Date { return this.options.now?.() ?? new Date(); }
   // The hour the traffic goes by. It follows the clock, also while the light is kept at day or night.
-  private when(): When { return whenOf(this.now(), ![...this.agents.all.values()].some(a => a.working)); }
+  private when(): When { return { ...whenOf(this.now(), ![...this.agents.all.values()].some(a => a.working)), air: airOf(this.sky ??= this.skyNow()) }; }
   private windows!: Windows;
   private mode: LightMode = 'auto';
-  private light: Light = { phase: 'day', tint: 0xffffff, glow: 0 };
+  private daylight: Light = { phase: 'day', tint: 0xffffff, glow: 0 }; // under a clear sky
+  private light: Light = this.daylight; //                                 and under this one
   private lit = false; // the light is as it should be
   private shone = 0;
   setMode(mode: LightMode): void { this.mode = mode; this.lit = false; }
 
   // The light follows the clock; a change of mode takes about half a second.
   private shine(time: number): void {
-    if (this.lit && time - this.shone < 5000) return;
-    const to = lightAt(this.now(), this.mode), { tint, glow } = this.light, first = !this.shone;
+    if (this.lit && time - this.shone < 5000) { this.cover(); return; }
+    const to = lightAt(this.now(), this.mode), { tint, glow } = this.daylight, first = !this.shone;
     const k = first || Math.abs(to.glow - glow) < 0.02 ? 1 : 0.16;
     this.lit = k === 1;
     this.shone = time;
-    this.light = { phase: to.phase, tint: mixColor(tint, to.tint, k), glow: glow + (to.glow - glow) * k };
+    this.daylight = { phase: to.phase, tint: mixColor(tint, to.tint, k), glow: glow + (to.glow - glow) * k };
+    this.cover();
+  }
+  private cover(): void {
+    const now = this.above.over(this.daylight), was = this.light;
+    if (now.tint === was.tint && now.glow === was.glow && now.wet === was.wet) return;
+    this.light = now;
     this.agents?.light(mixColor(this.light.tint, 0xffffff, 0.3)); // a little brighter than the city, to find them at night
     this.cameras.main.setBackgroundColor(through(PALETTES[this.terrain.biome].sea, this.light.tint));
   }
+
+  // ---------- the weather (docs/weather.md) ----------
+
+  private above!: SkyView;
+  private snow!: Snow; // on the roofs
+  private sky?: Sky;
+  private skyNow(): Sky { return this.options.sky ?? withResults(naturalSky(this.terrain.biome, this.view.world.seed, this.now()), this.results.weather(Date.now()), this.results.failed); }
+  private looked = -Infinity;
+  private readonly results = new Results();
+  // The city's own weather, or that of the last tests and builds.
+  private weather(time: number, dt: number): void {
+    if (!this.sky || time - this.looked > 1000) { this.looked = time; this.sky = this.skyNow(); }
+    this.above.turn(this.sky, dt);
+    this.snow.amount = lying(this.snow.amount, this.sky, dt);
+    this.snow.tint = this.light.tint;
+    this.cars?.traffic.ploughs.weather(this.snow.amount, this.sky, dt);
+    if (this.snow.amount) {
+      if (!this.treeSnow) { const { plants, names } = this.world; this.treeSnow = whiteTrees(this.textures, NATURE_ATLAS, plants, names); }
+      for (const s of this.sides) if (s && s !== this.sides[this.turn]) s.snowAhead();
+      // The hills of one side at a time, the one in view first.
+      const next = [this.sides[this.turn], ...this.sides].find(s => s?.hillsBare);
+      if (next && !this.whitening.size) { this.whitening.add(next.by.turn); this.options.painters[0]!.postMessage({ kind: 'hillsnow', turn: next.by.turn } satisfies Ask); }
+    }
+  }
+  // For the map's power tab.
+  get airNow() { const { sky, snow } = this; return sky && { sky, snow: snow.amount, hour: whenOf(this.now()).hour }; }
+  get skyWords(): string { return this.sky ? sayingOfSky(this.sky) : ''; }
 
   // ---------- the agents ----------
 
@@ -342,9 +404,10 @@ export class CityScene extends Phaser.Scene {
     }
     if (event.kind === 'edit') this.diffs.set(key, [event.added ?? 0, event.removed ?? 0]); else this.diffs.delete(key);
     this.agents.tell(event, instant);
+    this.results.tell(event);
     this.options.onTell?.(event);
   }
-  restore(events: WorldEvent[]): void { this.agents.restore(events); this.options.onRestore?.(events); }
+  restore(events: WorldEvent[]): void { this.agents.restore(events); for (const e of [...events].sort((a, b) => a.time - b.time)) this.results.tell(e); this.options.onRestore?.(events); }
 
   // A word that floats up and is gone.
   private pop(text: string, x: number, y: number, color: string): void {
@@ -567,6 +630,7 @@ export class CityScene extends Phaser.Scene {
     this.turning = true;
     this.labels.show(false);
     this.agents.show(false);
+    this.snowFloor();
     try {
       const next = (this.turn + way + 4) % 4, cam = this.cameras.main, from = this.sides[this.turn]!;
       const centre = from.by.back(tileAt(cam.midPoint.x, cam.midPoint.y)), side = await this.sideFor(next);
@@ -575,7 +639,7 @@ export class CityScene extends Phaser.Scene {
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
       let arrive = () => {};
       const arrived = new Promise<void>(done => { arrive = done; });
-      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, light: this.light, cards: [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []], bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
+      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, light: this.light, snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []], bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
       // Underneath, the next side gets ready.
       this.turn = next;
       from.show(false);

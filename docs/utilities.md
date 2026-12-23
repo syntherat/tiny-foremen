@@ -75,6 +75,9 @@ The map (M) has a **Services** button. It colours the ground round the buildings
 | Blue | | the city has no such station yet |
 
 - Yellow pins mark the works, substations, stations or hospital.
+- The power tab also tells what the wind and the sun give just now, next to all they can, and how much of the city's power that is (`shared/city/renewables.ts`).
+  Wind: the turbines and a power station that is a sun and wind park; they give all they can in a strong wind. Sun: such a park and car parks under solar roofs; by the
+  hour, less through clouds, fog or snow. The station makes up the rest, so weather never changes what a district gets.
 - A click on a district opens its card: all six services, and what would end a shortage. Another click closes it.
 - The drive is counted along the streets, 75 cells a minute (a cell is some 10 m, 45 km/h). Ferries don't count.
 - Everything is worked out in the page from the view; each building says which district it counts with (`district` in `shared/city/view.ts`).

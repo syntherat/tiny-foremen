@@ -12,7 +12,7 @@ import { VEHICLES, type Area, type Paint, type VehicleKind } from '../vehicles.t
 import type { Barriers, Live } from './barriers.ts';
 import { Buses, type Ride } from './buses.ts';
 import type { Zone } from './cityPlan.ts';
-import { busyAt, goods, outNow, pull, type When } from './day.ts';
+import { busyAt, careful, goods, outNow, pull, type When } from './day.ts';
 import { Drivers, type Drive } from './drivers.ts';
 import { Emergencies } from './emergencies.ts';
 import { Freight, type Haul } from './freight.ts';
@@ -21,6 +21,7 @@ import { spotAt, type Lanes, type Path } from './lanes.ts';
 import { Parkers, type Goal, type Spot } from './parkers.ts';
 import { touching, type OwnCar, type Place, type Way } from './parking.ts';
 import type { Scenery } from './scenery.ts';
+import { Ploughs } from './ploughs.ts';
 import { nextOn, overdue, setOut, type Round } from './patrols.ts';
 import { Trips } from './trips.ts';
 import type { CityView } from './view.ts';
@@ -46,9 +47,9 @@ const AREA: Record<Zone, Area> = {
   farmland: 'farm', village: 'village', residential: 'homes', urbanResidential: 'homes', industrial: 'industry',
   downtown: 'city', commercial: 'city', civic: 'city', entertainment: 'city', education: 'city', waterfront: 'city',
 };
-const BIG = new Set(['delivery', 'flatbed', 'rubbish', 'tanker', 'container', 'bus', 'bus-school', 'fire-engine', 'harvester']);
+const BIG = new Set(['delivery', 'flatbed', 'rubbish', 'tanker', 'container', 'bus', 'bus-school', 'fire-engine', 'harvester', 'snowplough']);
 const RARE = new Set(['tractor', 'tractor-shovel', 'harvester', 'rubbish', 'sports']); // a quarter as many as the rest
-const PACE: Record<string, number> = { tractor: 0.55, 'tractor-shovel': 0.55, harvester: 0.45, rubbish: 0.75, container: 0.82, tanker: 0.82, flatbed: 0.85, delivery: 0.9, sports: 1.12 };
+const PACE: Record<string, number> = { tractor: 0.55, 'tractor-shovel': 0.55, harvester: 0.45, rubbish: 0.75, snowplough: 0.7, container: 0.82, tanker: 0.82, flatbed: 0.85, delivery: 0.9, sports: 1.12 };
 
 export type Car = {
   id: number; kind: VehicleKind; paint: Paint; long: number; pace: number; big: boolean;
@@ -69,6 +70,7 @@ export type Car = {
   bus?: Ride; //                        it runs on a line (buses.ts)
   haul?: Haul; //                       it is on an errand (freight.ts)
   home?: string; //                     its space at its station (patrols.ts): only its own
+  plough?: { to?: number; at?: Point; seen: number; home?: boolean }; // it clears snow (ploughs.ts): the cell it heads for, and where that is; 0 to 1, as it comes and goes
   round?: Round; //                     what is left of its round
   aside: number; //                     1: pulled over, for an agent's car to pass, or one with its lights on
   lights?: boolean; //                  its blue lights flash (emergencies.ts)
@@ -84,6 +86,7 @@ export type Pose = { at: Point; way: Point; z: number; climb: number }; // way: 
 
 const WIDE_ENOUGH = new Set<Path['kind']>(['street', 'bend', 'junction', 'out', 'in']);
 const off = (c: Car) => c.away > 0 || !!c.spot || !!c.rush; // in no lane now
+const NEAR_AGENT = 30; // tiles
 const SWAY = 3; // tiles it takes a car to pull in to the kerb, and out again
 
 export class Traffic {
@@ -105,6 +108,7 @@ export class Traffic {
   readonly buses: Buses;
   readonly freight: Freight; //         who brings what to whom
   readonly emergencies: Emergencies;
+  readonly ploughs: Ploughs;
   people: Point[] = []; //              agents on their way on foot
   crossing: Point[] = []; //            townspeople on the road just now (strollers.ts)
   private stops: { path: Path; goods: number }[] = []; // where goods can go
@@ -135,6 +139,8 @@ export class Traffic {
     this.buses.set(scenery.buses, lanes);
     this.emergencies = new Emergencies(this, seed);
     this.emergencies.set(view);
+    this.ploughs = new Ploughs(this);
+    this.ploughs.set(view);
   }
 
   // How many belong on the streets now.
@@ -166,6 +172,14 @@ export class Traffic {
     this.enter(car, path);
     this.plan(car);
     return car;
+  }
+  // One that clears snow.
+  plough(path: Path): void {
+    const kind = VEHICLES.find(k => k.id === 'snowplough')!, paint = kind.paints[0]!, car = this.add({ kind, paint, long: this.length(kind.id, paint) }, path, path.long / 2);
+    car.plough = { seen: 0 }; car.due = Infinity;
+    this.enter(car, path);
+    this.send(car);
+    this.plan(car);
   }
   private start(path: Path): Car | undefined {
     const blind = this.lanes.blind.has(path.to), k = this.kindFor(path.cell, k => !(blind && BIG.has(k.id))), s = path.long * (0.3 + 0.4 * this.luck());
@@ -211,6 +225,7 @@ export class Traffic {
   // Somewhere to go: of a few places that suit the hour the nearest that is not next door.
   send(car: Car): void {
     delete car.to;
+    if (car.plough) { this.ploughs.send(car); return; }
     const { when } = this;
     if (!when || !this.full) return;
     if (car.home) { car.astray = 0; const to = nextOn(car, this.parkers.spaceOf(car), this.stops, this.trips, () => this.luck()); if (to) car.to = to; return; }
@@ -245,7 +260,7 @@ export class Traffic {
   private arrive(car: Car): void {
     if (car.haul) { this.freight.watch(car); return; }
     if (car.lights || car.stand) return;
-    if (!car.to) { if (this.clock > car.due || car.home) this.send(car); return; }
+    if (!car.to) { if (this.clock > car.due || car.home || car.plough) this.send(car); return; }
     const left = this.leftTo(car);
     if (left === undefined) { this.send(car); return; }
     if (left < NEAR) { car.to.near = true; if (!car.to.place && left < 1) this.send(car); } else if (car.to.near && left > NEAR * 2 && !car.goal) this.send(car);
@@ -257,9 +272,9 @@ export class Traffic {
     const { when, parkers } = this;
     if (!when || !this.full) return;
     parkers.want = this.now();
-    const about = this.cars.filter(c => !c.bus && (!c.spot || c.spot.doing === 'out')).length, over = about - parkers.want;
+    const about = this.cars.filter(c => !c.bus && !c.plough && (!c.spot || c.spot.doing === 'out')).length, over = about - parkers.want;
     for (const c of this.cars) if (!off(c) && !c.bus) this.arrive(c);
-    const plain = (c: Car) => !off(c) && !this.halts(c) && !c.goal && !c.bus && !c.home && !c.stand && !this.tied(c) && this.unseen(spotAt(c.path, c.s));
+    const plain = (c: Car) => !off(c) && !this.halts(c) && !c.goal && !c.bus && !c.plough && !c.home && !c.stand && !this.tied(c) && this.unseen(spotAt(c.path, c.s));
     // One that finds no way home, or stands still for good, is back at its station the next time nobody looks.
     for (const c of this.cars) if (c.home && !off(c) && !c.goal && !c.lights && (c.still > STUCK || overdue(c, this.clock)) && !this.tied(c) && this.unseen(spotAt(c.path, c.s))) {
       const space = this.parkers.spaceOf(c);
@@ -365,6 +380,7 @@ export class Traffic {
     for (const c of this.cars) if (!off(c)) { this.plan(c); this.inside(c); }
     this.buses.set(scenery.buses, lanes);
     this.emergencies.set(view);
+    this.ploughs.set(view);
   }
 
   update(dt: number): void {
@@ -383,7 +399,7 @@ export class Traffic {
 
   private tick(dt: number): void {
     this.clock += dt;
-    this.drivers.tick(dt, () => this.cars.filter(c => !(c.away > 0) && !c.rush && c.spot?.doing !== 'parked').map(c => ({ ...this.pose(c), long: c.long, wide: c.kind.id === 'harvester' ? 0.89 : 0.67, ...(c.spot ? {} : { path: c.path, s: c.s }) })), (j, paths) => this.busy(j, paths), this.bars);
+    this.drivers.tick(dt, () => this.cars.filter(c => !(c.away > 0) && !c.rush && c.spot?.doing !== 'parked').map(c => ({ ...this.pose(c), long: c.long, wide: c.kind.id === 'harvester' ? 0.89 : c.plough ? 0.76 : 0.67, ...(c.spot ? {} : { path: c.path, s: c.s }) })), (j, paths) => this.busy(j, paths), this.bars);
     for (const c of this.cars) if (!off(c) && !this.halts(c)) c.aside = Math.max(0, Math.min(1, c.aside + (this.drivers.all.length && (c.path.kind === 'over' || (WIDE_ENOUGH.has(c.path.kind) && !c.path.turn === !(c.path.kind === 'bend'))) && this.drivers.comeBy(c.path) ? dt : -dt) / OVERS));
     for (const c of this.cars) if (!off(c)) this.plan(c);
     this.parkers.look();
@@ -417,12 +433,18 @@ export class Traffic {
     this.buses.tick(dt);
     this.freight.tick(dt);
     this.emergencies.tick();
+    this.ploughs.tick(dt);
     if (this.clock > this.looked + TURNOVER) { this.looked = this.clock; this.turnover(); this.buses.turnover(); }
     this.parkers.opened(this.view.cols);
   }
 
   private limit(car: Car, p: Path): number {
-    return Math.min(SPEED[p.level] ?? 3.5, SLOW[p.kind] ?? 9, p.tight < 9 ? 1.35 * Math.sqrt(p.tight + 0.6) : 9) * car.pace;
+    return Math.min(SPEED[p.level] ?? 3.5, SLOW[p.kind] ?? 9, p.tight < 9 ? 1.35 * Math.sqrt(p.tight + 0.6) : 9) * car.pace * (this.drivers.all.length && this.nearAgent(car) ? 1 : careful(this.when?.air, this.ploughs.on(p.cell)));
+  }
+  // The weather never holds an agent up: whoever is near one's car drives as on a dry road.
+  private nearAgent(car: Car): boolean {
+    const { at } = this.pose(car);
+    return this.drivers.all.some(d => { if (d.stage === 'gone') return false; const p = d.pose().at; return Math.abs(p.x - at.x) < NEAR_AGENT && Math.abs(p.y - at.y) < NEAR_AGENT; });
   }
 
   // It stands at a stop or a door; or how far it still is to the next.

@@ -36,9 +36,10 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | Downtown | sedan, hatchback, sports car, SUV, large SUV, van, taxi, delivery truck, rubbish truck |
 | Industry | van, work pickup, delivery truck, flatbed truck, tanker, container truck |
 | Buses | city bus, school bus: on their own lines ([buses.md](buses.md)) |
+| Snowplough | only while snow lies ([weather.md](weather.md)) |
 | Stations and hospitals | police car, fire engine, ambulance: each from its own place ([emergency.md](emergency.md#their-cars)); with its lights on the others pull over ([small emergencies](emergency.md#small-emergencies)) |
 
-- 22 vehicles, 50 with their colours, in real proportions: smooth bodies, glass and pillars, lamps, grilles, door
+- 23 vehicles, 51 with their colours, in real proportions: smooth bodies, glass and pillars, lamps, grilles, door
   lines, mirrors, spoked wheels. A car is a curve along its length (roof, bonnet, sides), so a new one is a few numbers.
 - Each is drawn in 16 headings, 22.5 degrees apart, so it turns smoothly through a bend. All are on one sheet
   (about 1.4 MB), twice as sharp as the buildings, so many cars are drawn at once and stay crisp close up.
@@ -52,6 +53,10 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 In the kerb bays and most car parks they are real cars that can drive off (see Parking). Garages, taxi ranks, bus stands, farm fields, the depot, and the yards of factories
 and warehouses have the same vehicles as part of their pictures. The designs still name the Car Kit's cars;
 `ourCars()` in `carModels.ts` puts ours in their places. The older towns keep the Car Kit's.
+
+## In bad weather
+
+Cars slow down in rain, storms and on snow, and a fifth stay at home in a storm (`careful()` and `busyAt()` in `day.ts`). Near an agent's own car nobody does. See [weather.md](weather.md).
 
 ## Lanes
 

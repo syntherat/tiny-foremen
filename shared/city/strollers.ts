@@ -6,7 +6,7 @@
 //
 // A party is one to three people who walk together. All of it goes by how far along its line it is.
 import type { Point, Rect } from '../town.ts';
-import { aboutNow, afootAt, pull, type When } from './day.ts';
+import { aboutNow, afootAt, lingers, pull, type When } from './day.ts';
 import { FOLK_IDS, TOWNSPEOPLE, type Folk } from './folk.ts';
 import type { Barriers, Live } from './barriers.ts';
 import type { Scenery } from './scenery.ts';
@@ -29,6 +29,9 @@ const RIDERS = 0.55; //     of all those on foot, how many may be waiting for a 
 const FAR_STOP = 75; //     tiles they walk to it at the most
 const SWING = 1.1; //       tiles a second they go sideways at a turn
 const UNSERVED = 15; //     seconds they wait once nothing comes there any more
+// Who comes to a park to stay a while: parties on a mild day, by what is there; and how they stand along its edge.
+const PARKS: Record<string, number> = { Garden: 1, Playground: 1.2, Fountain: 0.7, 'Botanic garden': 3 };
+const GUESTS = 150, EDGE = 0.3, APART = 2.1, STAY = [20, 75] as const; // parties in all; tiles inside the edge, and between two places; seconds
 const SIDE = 0.13; //        tiles they keep to their own right
 
 export type Member = { who: Folk; back: number; side: number; step: number; by?: Point }; // by: how far beside the line one on a trip is now, for turning on the spot; back: tiles behind the first; side: to the right; step: where in a step it starts
@@ -38,6 +41,7 @@ export type Party = {
   rails: { from: number; to: number; track: number }[]; //   where it is between the arms of a level crossing, and first on the track
   stop?: { at: number; left: number };
   waited: number; look: number; going: boolean; walked: number; // going: not standing still
+  park?: { site: string; spot: number; from: number; to: number }; // they stay in a park on their way: from and to, along their line, they are in it
   trip?: Trip; ends: [boolean, boolean]; loose: [number, number]; // ends: do they come and go at a door there, or walk on; loose: tiles at both ends that are on no street
   away?: boolean; //                                        nobody sees them now: aboard, or inside a station
 };
@@ -57,6 +61,8 @@ export class Strollers {
   private bars: Barriers | undefined;
   private walking: Walking;
   private doors: ViewSite[] = [];
+  private parks: ViewSite[] = [];
+  private next = 0;
   private full = 0;
   private due = 0;
   private riders?: Riders;
@@ -70,23 +76,29 @@ export class Strollers {
     this.view = view; this.walking = walking; this.when = when; this.share = share; this.seed = (view.world.seed ^ 0x5bd1e995) >>> 0;
     this.set(view, walking);
     for (let tries = 0; this.count < this.want && tries < MOST * 4; tries++) this.come(true);
+    for (let tries = 0; tries < this.parks.length * 8; tries++) this.visit(true);
   }
 
   // The city as it is after it grew. Whoever's way is gone, is gone.
   setCity(view: CityView, walking: Walking): void {
     this.set(view, walking);
-    for (let i = this.parties.length; i--;) if (this.parties[i]!.line.slice(1, -1).some(p => walking.cellAt(p) === undefined)) { if (!this.parties[i]!.trip || !this.stays(this.parties[i]!)) this.parties.splice(i, 1); }
+    for (let i = this.parties.length; i--;) if (this.lost(this.parties[i]!)) { if (!this.parties[i]!.trip || !this.stays(this.parties[i]!)) this.parties.splice(i, 1); }
     for (const p of this.parties) if (!p.trip || p.trip.stage === 'to' || p.trip.stage === 'from') p.rails = this.railsOn(p.line, p.at);
+  }
+  private lost({ line, at, park }: Party): boolean {
+    if (park && !this.parks.some(s => s.id === park.site)) return true;
+    return line.slice(1, -1).some((p, i) => !(park && at[i + 1]! >= park.from && at[i + 1]! <= park.to) && this.walking.cellAt(p) === undefined);
   }
   private stays(p: Party): boolean { return !!p.away || !['to', 'wait', 'from'].includes(p.trip!.stage) || !!p.trip!.from.hall && p.trip!.stage === 'wait' || p.line.every((q, i) => p.at[i]! < p.loose[0] || p.at[i]! > p.long - p.loose[1] || this.walking.cellAt(q) !== undefined); }
   private set(view: CityView, walking: Walking): void {
     this.view = view; this.walking = walking;
     this.doors = view.sites.filter(s => s.use !== 'yard' && s.use !== 'support' && walking.isStreet(s.door));
+    this.parks = this.doors.filter(s => s.use === 'structure' && s.name in PARKS);
     this.full = this.doors.length < 2 ? 0 : Math.min(MOST, walking.levels.reduce((n, l) => n + 1 / (PER[l] ?? PER.at(-1)!), 0)) * this.share;
   }
 
   luck(): number { let t = this.seed = this.seed + 0x6d2b79f5 >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
-  get count(): number { return this.parties.reduce((n, p) => p.away ? n : n + p.members.length, 0); }
+  get count(): number { return this.parties.reduce((n, p) => p.away || p.park ? n : n + p.members.length, 0); }
   get want(): number { return Math.round(this.full * afootAt(this.when)); }
 
   // ---------- who, and where to ----------
@@ -122,6 +134,43 @@ export class Strollers {
     this.parties.push(party);
     return true;
   }
+
+  // ---------- in the parks ----------
+
+  guests(s: ViewSite): number { return this.full && !this.closed(s.id) ? Math.floor(PARKS[s.name]! * lingers(this.when) + (s.rect.x * 7 + s.rect.y * 13) % 10 / 10) : 0; }
+  // Somebody comes to a park that could have more, stands about in it, and walks on to another door.
+  private visit(about = false): boolean {
+    const taken = new Map<string, Set<number>>();
+    let all = 0;
+    for (const { park } of this.parties) if (park) { all++; const at = taken.get(park.site); if (at) at.add(park.spot); else taken.set(park.site, new Set([park.spot])); }
+    if (all >= GUESTS) return false;
+    const site = this.pick(this.parks, s => Math.max(0, this.guests(s) - (taken.get(s.id)?.size ?? 0)));
+    if (!site) return false;
+    const { cols, isle } = this.view, here = this.walking.door(site, Math.floor(this.luck() * 3)), near = this.doors.filter(s => !this.parks.includes(s) && isle[s.door] === isle[site.door] && Math.abs(s.door % cols - site.door % cols) + Math.abs(Math.floor(s.door / cols) - Math.floor(site.door / cols)) < NEAR[1]!);
+    const from = this.pick(near, s => this.pullOf(s, this.when) + 0.1), to = this.pick(near, s => this.pullOf(s, this.when) + 0.1);
+    if (!from || !to) return false;
+    const a = this.walking.door(from, Math.floor(this.luck() * 3)), b = this.walking.door(to, Math.floor(this.luck() * 3)), come = this.onFoot(a, here), go = this.onFoot(here, b), { round, spots } = this.edgeOf(site);
+    const free = Array.from({ length: spots }, (_, i) => i).filter(i => !taken.get(site.id)?.has(i)), spot = free[Math.floor(this.luck() * free.length)], members = this.members();
+    if (!come || !go || spot === undefined || !members) return false;
+    const way = round(here.at, (spot + 0.5) / spots), before = [this.doorstep(a, from), ...come], party = this.party(members, [...before, ...way, ...[...way].reverse().slice(1), ...go, this.doorstep(b, to)]), n = before.length;
+    party.park = { site: site.id, spot, from: party.at[n]! - 0.01, to: party.at[n + way.length * 2 - 2]! + 0.01 };
+    party.stop = { at: party.at[n + way.length - 1]! - 0.15, left: STAY[0] + (STAY[1] - STAY[0]) * this.luck() }; // just before, where they look to its middle
+    if (about) { if (this.luck() < 0.75) { party.s = party.stop.at; party.stop.left *= this.luck(); } else { party.s = this.luck() * party.long; if (party.s > party.stop.at) delete party.stop; } }
+    this.parties.push(party);
+    return true;
+  }
+  // A park's edge, a little inside: the way along it from the street to a place `t` of the way round, and a step in.
+  private edgeOf({ rect: r }: ViewSite) {
+    const x0 = r.x * 3 + EDGE, y0 = r.y * 3 + EDGE, w = r.w * 3 - EDGE * 2, h = r.h * 3 - EDGE * 2, long = (w + h) * 2, turns = [0, w, w + h, w * 2 + h];
+    const at = (d: number): Point => { d = (d % long + long) % long; return d < w ? { x: x0 + d, y: y0 } : d < w + h ? { x: x0 + w, y: y0 + d - w } : d < w * 2 + h ? { x: x0 + w - (d - w - h), y: y0 + h } : { x: x0, y: y0 + h - (d - w * 2 - h) }; };
+    const round = (gate: Point, t: number): Point[] => {
+      const u = Math.min(w, Math.max(0, gate.x - x0)), v = Math.min(h, Math.max(0, gate.y - y0)), from = gate.y <= y0 ? u : gate.x >= x0 + w ? w + v : gate.y >= y0 + h ? w + h + w - u : w * 2 + h + h - v;
+      const by = ((t * long - from) % long + long * 1.5) % long - long / 2, sign = Math.sign(by) || 1, end = at(from + by), mid = { x: x0 + w / 2, y: y0 + h / 2 }, d = Math.hypot(mid.x - end.x, mid.y - end.y) || 1;
+      const corners = turns.map(c => ((c - from) * sign % long + long) % long).filter(d => d > 0.01 && d < Math.abs(by) - 0.01).sort((a, b) => a - b).map(d => at(from + d * sign));
+      return [at(from), ...corners, end, { x: end.x + (mid.x - end.x) / d * 0.4, y: end.y + (mid.y - end.y) / d * 0.4 }];
+    };
+    return { round, spots: Math.min(10, Math.floor(long / APART)) };
+  }
   private doorstep({ at: p, face }: Place, s: ViewSite): Point { const { cols } = this.view, m = { x: (s.door % cols + 0.5) * 3, y: (Math.floor(s.door / cols) + 0.5) * 3 }, d = Math.hypot(p.x - m.x, p.y - m.y) || 1; return { x: p.x + (face ? (p.x - m.x) / d * DOORSTEP : 0), y: p.y + (face ? (p.y - m.y) / d * DOORSTEP : 0) }; }
   private slowest(members: Member[]): number { return Math.min(...members.map(m => TOWNSPEOPLE[m.who] === 'old' ? 0.62 : TOWNSPEOPLE[m.who] === 'child' ? 0.85 : TOWNSPEOPLE[m.who] === 'runner' ? FAST : 1)); }
   private party(members: Member[], line: Point[]): Party {
@@ -139,7 +188,7 @@ export class Strollers {
     for (let i = this.parties.length; i--;) { const { trip } = this.parties[i]!; if (trip && !riders.again(trip)) this.parties.splice(i, 1); }
     this.goals = this.full ? riders.goals(this.when, this.closed) : new Map();
     if (first) for (let tries = 0; tries < this.goals.size * 6; tries++) this.send(true);
-    while (first && this.count > this.want + 3) { const i = this.parties.findIndex(p => !p.trip); if (i < 0) break; this.parties.splice(i, 1); }
+    while (first && this.count > this.want + 3) { const i = this.parties.findIndex(p => !p.trip && !p.park); if (i < 0) break; this.parties.splice(i, 1); }
   }
 
   // Parties on their way to each stop and platform, and waiting there.
@@ -319,11 +368,14 @@ export class Strollers {
     this.due += dt * COMES;
     if (this.due >= 1) { this.due = Math.min(this.due - 1, 1); if (this.count < this.want) this.come(); }
     if (this.riders && (this.asked -= dt) <= 0) { this.asked = 1; this.goals = this.full ? this.riders.goals(this.when, this.closed) : new Map(); for (let k = 0; k < 3; k++) this.send(); }
+    if ((this.next -= dt) <= 0) { this.next = 0.5; this.visit(); }
+    const wet = (this.when.air?.fall ?? 0) > 0.1;
     for (let i = this.parties.length; i--;) {
       const p = this.parties[i]!, { trip } = p;
+      if (wet && p.park && p.stop) { if (p.s < p.stop.at) delete p.stop; else p.stop.left = Math.min(p.stop.left, 1 + 3 * p.members[0]!.step); } // it rains: out of the park
       if (!p.away && trip?.stage !== 'wait') this.go(p, dt); else p.going = false;
       if (trip ? !this.ride(p, trip, dt) : p.s - p.members.at(-1)!.back >= p.long) this.parties.splice(i, 1);
-      else if (trip || p.members[0]!.by) this.swing(p, dt);
+      else if (trip || p.park || p.members[0]!.by) this.swing(p, dt);
     }
   }
 

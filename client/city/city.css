@@ -207,6 +207,12 @@
 /* The services view of the map (ui/services.ts). */
 .blueprint footer { z-index: 1; }
 .city-ui .service-total { margin-top: 4px; color: #fff; }
+.city-ui .service-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; color: #fff; }
+.city-ui .service-now[hidden] { display: none; }
+.service-now > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.city-ui .service-now svg { width: 18px; height: 18px; }
+.service-now .meter { width: 56px; height: 8px; border: 1.5px solid #fff; border-radius: 5px; overflow: hidden; }
+.service-now .meter i { display: block; height: 100%; background: var(--yellow); }
 .service-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .city-ui .service-tabs button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 8px; border: 1.5px solid #fff; border-radius: 8px; background: none; }
 .city-ui .service-tabs button:hover { background: #1d4d80; }
@@ -269,6 +275,7 @@
   .city-ui .service-tabs button:not([aria-pressed=true]) { padding: 0 8px; }
   .service-tabs button:not([aria-pressed=true]) span { display: none; }
   .city-ui .service-total { position: absolute; left: 0; top: 108px; margin: 0; width: calc(100vw - 32px); font-size: 16px; }
+  .city-ui .service-now { position: absolute; left: 0; top: 130px; margin: 0; width: calc(100vw - 32px); font-size: 14px; }
   .blueprint .chips { flex-wrap: wrap; }
   .service-card { left: 12px; right: 12px; top: auto; bottom: calc(var(--foot, 130px) + 48px); width: auto; max-height: 42%; padding: 10px 14px 12px; }
   .service-card h2 { font-size: 21px; line-height: 26px; }

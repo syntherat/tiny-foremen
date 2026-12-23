@@ -2,8 +2,13 @@
 // what drives. Only numbers: traffic.ts and parkers.ts do the driving.
 import type { Zone } from './cityPlan.ts';
 import type { Life } from './folk.ts';
+import type { Sky } from './sky.ts';
 
-export type When = { hour: number; weekend: boolean; idle?: boolean }; // hour: 0 to 24, with parts; idle: no agent is working
+export type When = { hour: number; weekend: boolean; idle?: boolean; air?: Air }; // hour: 0 to 24, with parts; idle: no agent is working; air: without it, the weather is fair
+// What the weather is to people. fall: how hard it rains or snows; hot and cold: 0 to 1.
+export type Air = { fall: number; snow: boolean; storm: boolean; hot: number; cold: number };
+const part = (n: number) => Math.min(1, Math.max(0, n));
+export const airOf = ({ fall, snow, storm, warm }: Pick<Sky, 'fall' | 'snow' | 'storm' | 'warm'>): Air => ({ fall, snow, storm, hot: part((warm - 22) / 8), cold: part((8 - warm) / 12) });
 export const whenOf = (d: Date, idle = false): When => ({ hour: d.getHours() + d.getMinutes() / 60, weekend: d.getDay() % 6 === 0, idle });
 
 type Key = [hour: number, ...values: number[]];
@@ -19,12 +24,22 @@ function at(keys: Key[], hour: number): number[] {
 const WEEKDAY: Key[] = [[0, 0.2], [4.5, 0.2], [6, 0.45], [7.5, 1], [9, 1], [10.5, 0.5], [12, 0.62], [13.5, 0.62], [14.5, 0.5], [16, 0.65], [17.2, 1], [18.8, 1], [20.5, 0.5], [22.5, 0.3], [24, 0.2]];
 const WEEKEND: Key[] = [[0, 0.28], [2.5, 0.18], [7, 0.2], [10, 0.45], [12, 0.65], [17, 0.65], [20.5, 0.5], [24, 0.28]];
 const IDLE = 0.75; // while no agent works
-export const busyAt = (w: When): number => at(w.weekend ? WEEKEND : WEEKDAY, w.hour)[0]! * (w.idle ? IDLE : 1);
+const STORMY = 0.8; // in a storm some leave the car at home
+export const busyAt = (w: When): number => at(w.weekend ? WEEKEND : WEEKDAY, w.hour)[0]! * (w.idle ? IDLE : 1) * (w.air?.storm ? STORMY : 1);
 
 // Of the people at the busiest hour, how many are out on foot now. More at midday than cars, fewer at night.
 const FEET: Key[] = [[0, 0.05], [5, 0.04], [6.5, 0.3], [8, 1], [9, 0.95], [10.5, 0.5], [12, 0.9], [13.5, 0.9], [15, 0.65], [17, 1], [18.5, 0.95], [20, 0.65], [22, 0.3], [24, 0.05]];
 const FEET_FREE: Key[] = [[0, 0.12], [3, 0.04], [7, 0.12], [10, 0.6], [13, 0.95], [17, 0.95], [20, 0.7], [22.5, 0.35], [24, 0.12]];
-export const afootAt = (w: When): number => at(w.weekend ? FEET_FREE : FEET, w.hour)[0]! * (w.idle ? IDLE : 1);
+export const afootAt = (w: When): number => at(w.weekend ? FEET_FREE : FEET, w.hour)[0]! * (w.idle ? IDLE : 1) * braving(w.air);
+// Who goes out all the same: about two in three in ordinary rain, one in five in a storm. Snow puts off fewer.
+const braving = (air?: Air): number => !air ? 1 : (1 - (air.snow ? 0.4 : 0.55) * air.fall) * (air.storm ? 0.45 : 1);
+// How many come to sit in a park, next to a mild dry day: nobody in the rain, three to four times as many in the heat.
+export function lingers({ hour, weekend, air }: When): number {
+  const day = part(Math.min((hour - 7) / 2, (21.5 - hour) / 2)) * (weekend ? 1.3 : 1);
+  return !air ? day : day * (1 + 2.6 * air.hot) * (1 - 0.6 * air.cold) * part(1 - 2.5 * air.fall);
+}
+// How fast it is safe to drive on a road that has so much snow on it (0 to 1), next to a dry one.
+export const careful = (air: Air | undefined, snow: number): number => (air ? 1 - 0.15 * air.fall - (air.storm ? 0.2 : 0) : 1) * (1 - 0.3 * snow);
 
 // ---------- where to ----------
 
@@ -64,7 +79,8 @@ export function outNow(kind: string, { hour: h, weekend }: When): number {
 // ---------- who walks ----------
 
 // How likely somebody is to be about, next to the others. Children only by day, and on weekdays round school.
-export function aboutNow(life: Life, { hour: h, weekend }: When): number {
+export function aboutNow(life: Life, w: When): number { return aboutDry(life, w) * (life === 'runner' || life === 'old' || life === 'child' ? 1 - 0.75 * (w.air?.fall ?? 0) : 1); }
+function aboutDry(life: Life, { hour: h, weekend }: When): number {
   switch (life) {
     case 'office': return weekend ? 0.5 : between(h, 7, 10) || between(h, 16.5, 19.5) ? 3 : between(h, 11.5, 14) ? 2 : between(h, 6, 23) ? 0.6 : 0.3;
     case 'student': return between(h, 7, 24) || h < 2 ? 1.2 : 0.3;

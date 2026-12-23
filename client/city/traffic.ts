@@ -70,8 +70,8 @@ export class Cars {
       } else if (dark) v.tint(light.tint);
       const way = side.by.step(pose.way);
       v.show(true); v.far(far);
-      v.place(at, Math.atan2(way.x, way.y), car.spot?.doing === 'parked' ? 0 : light.glow, time, { brake: car.brake, turn: this.traffic.signal(car), hazard: car === trouble?.broken && car.stand?.now !== 'off', flash: !!car.lights && trouble?.stage !== 'over' }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb, this.deep(car, at, way, side));
-      if (car.bus) v.fade(Math.max(0, car.bus.seen));
+      v.place(at, Math.atan2(way.x, way.y), car.spot?.doing === 'parked' ? 0 : light.glow, time, { brake: car.brake, turn: this.traffic.signal(car), hazard: !!car.plough || (car === trouble?.broken && car.stand?.now !== 'off'), flash: !!car.lights && trouble?.stage !== 'over' }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb, this.deep(car, at, way, side));
+      if (car.bus ?? car.plough) v.fade(Math.max(0, (car.bus ?? car.plough)!.seen));
     }
     this.drives(side, light, time, far);
     this.art.update(trouble, this.traffic.clock, side, camera.worldView, light, trouble?.broken && this.traffic.pose(trouble.broken));

@@ -402,6 +402,24 @@ function ambulance(): THREE.Group {
   return g;
 }
 
+// A salt hopper with its spreader behind, a curved blade in front, set a little askew so the snow rolls off to the kerb.
+function snowplough(color: number): THREE.Group {
+  const { g, from, to } = truck(color, 0.5, [-0.13]), long = to - from - 0.02, mid = (to + from) / 2 + 0.004, front = 0.25, STEEL = 0xc3c8cd, SALT = 0xe9ecee;
+  const side = new THREE.Shape([[-0.06, 0], [0.06, 0], [0.098, 0.1], [-0.098, 0.1]].map(([x, y]) => new THREE.Vector2(x, y))), bin = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: long, bevelEnabled: false }), materialOf(color));
+  bin.position.set(0, FLOOR + 0.012, mid - long / 2);
+  g.add(slab(0.18, 0.012, to - from, TRIM, 0, FLOOR, (to + from) / 2, 0.002), bin, slab(0.168, 0.006, long - 0.024, SALT, 0, FLOOR + 0.109, mid, 0.003), slab(0.12, 0.014, long - 0.06, SALT, 0, FLOOR + 0.111, mid, 0.006));
+  g.add(both(s => slab(0.006, 0.01, long, STEEL, s * 0.098, FLOOR + 0.108, mid, 0.001)), slab(0.2, 0.01, 0.006, STEEL, 0, FLOOR + 0.108, mid - long / 2, 0.001), slab(0.2, 0.01, 0.006, STEEL, 0, FLOOR + 0.108, mid + long / 2, 0.001));
+  for (const k of [-0.25, 0.25]) g.add(both(s => { const rib = slab(0.004, 0.106, 0.008, 0xf4c531, s * 0.082, FLOOR + 0.01, mid + k * long, 0.001); rib.rotation.z = -s * 0.36; return rib; }));
+  g.add(slab(0.05, 0.05, 0.03, STEEL, 0, 0.05, from - 0.012, 0.003), cylinderUp(0.032, 0.006, 0, 0.042, from - 0.016, DARK));
+  const blade = new THREE.Group();
+  for (let i = 0; i < 5; i++) { const a = -0.5 + i * 0.27, part = slab(0.25, 0.02, 0.006, i === 0 ? DARK : i === 4 ? 0xf4c531 : color, 0, 0, 0, 0.001); part.position.set(0, 0.012 + i * 0.0165, 0.012 - Math.cos(a - 0.05) * 0.014); part.rotation.x = -a * 0.8; blade.add(part); }
+  for (const x of [-0.08, 0, 0.08]) blade.add(slab(0.008, 0.07, 0.008, DARK, x, 0.016, -0.012, 0.001));
+  blade.position.z = front + 0.052; blade.rotation.y = 0.16;
+  g.add(blade, both(s => slab(0.01, 0.012, 0.05, DARK, s * 0.045, 0.036, front + 0.018, 0.001)));
+  g.add(slab(0.12, 0.007, 0.016, DARK, 0, 0.2, 0.09, 0.002), slab(0.1, 0.012, 0.014, 0xf6a21c, 0, 0.206, 0.09, 0.004)); // its amber lights
+  return g;
+}
+
 // ---------- buses, and other big bodies all in one piece ----------
 
 const coach = (wide: number, high: number, back: number, front: number, nose = 0.9): Section => {
@@ -517,7 +535,7 @@ const MAKE: Record<string, (color: number, paint: Paint) => THREE.Group> = {
   sedan, hatchback: c => car(HATCHBACK, c), sports: sportsCar, suv, 'suv-large': c => car(LARGE_SUV, c), van, pickup: c => pickup(c), 'pickup-work': c => pickup(c, true), taxi,
   delivery: c => deliveryTruck(c), flatbed, rubbish: rubbishTruck, tanker, container: (c, p) => containerTruck(c, p === 'blue' ? 0xb5562f : p === 'red' ? 0x2f6d7d : 0x4c7a4f),
   tractor: c => tractor(c), 'tractor-shovel': c => tractor(c, true), harvester,
-  bus: c => bus(0xf0f1ef, c), 'bus-school': schoolBus, police, ambulance, 'fire-engine': fireEngine,
+  bus: c => bus(0xf0f1ef, c), 'bus-school': schoolBus, police, ambulance, 'fire-engine': fireEngine, snowplough,
 };
 
 // Where a vehicle's lamps are, in road units: beside its middle, up, and at its end.

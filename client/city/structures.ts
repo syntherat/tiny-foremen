@@ -9,6 +9,8 @@ import { slicesOf } from '../../shared/city/slices.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
 import type { Pictures } from './pictures.ts';
 import { lampGlow, type Windows } from './night.ts';
+import { HALF } from '../../shared/city/roofs.ts';
+import type { Snow } from './snow.ts';
 import { RISE, Scaffold } from './scaffold.ts';
 import { bedAt, fitBeside, trim, type Track } from './trim.ts';
 
@@ -28,7 +30,7 @@ export type Building = { id: string; fresh: boolean; was?: Standing | undefined 
 type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold: Scaffold };
 type View = { left: number; top: number; right: number; bottom: number };
 type Shown = { sharp: number; id: string; alpha: number; wish: number; hid: number; share: number; cut: number; there: number; // share: of its height that stands, cut: as its pictures have it, there: 0 gone to 1
-  slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; ground?: number; at: { x: number; y: number } }; // ground: the depth of one that lies flat
+  slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image[] | undefined; farSnow?: Phaser.GameObjects.Image[] | undefined; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; ground?: number; at: { x: number; y: number } }; // ground: the depth of one that lies flat
 
 // The land its picture covers, which may be less than its plot.
 function footprint({ rect: { x, y, w, h }, box, at }: Shown): Rect {
@@ -123,7 +125,7 @@ export class Structures {
 
   // Show what's in view. Gives back the full pictures in use, and how many are still on their way.
   // glow: how bright its windows are, 0 by day.
-  update(view: View, zoom: number, now: number, windows: Windows, glow: number): { using: Set<string>; waiting: number } {
+  update(view: View, zoom: number, now: number, windows: Windows, glow: number, snow: Snow): { using: Set<string>; waiting: number } {
     const using = new Set<string>();
     let waiting = 0;
     for (const s of this.shown) {
@@ -147,6 +149,9 @@ export class Structures {
       if (lit) this.light(s, !!full, windows);
       s.farLit?.setVisible(lit && !full).setAlpha(glow * solid);
       for (const i of s.lit) i.setVisible(lit && !!full).setAlpha(glow * solid);
+      const white = seen && snow.amount > 0 && s.share === 1;
+      if (white && full) s.snow ??= this.snowOn(s, s.slices, snow); else if (white) s.farSnow ??= this.snowOn(s, [{ from: 0, to: this.pictures.art.manifest[s.picture]!.width, depth: s.far.depth }], snow);
+      for (const [list, on] of [[s.snow, !!full], [s.farSnow, !full]] as const) list?.forEach((i, n) => i.setVisible(white && on).setAlpha(snow.shows[n % 2]! * solid).setTint(snow.tint));
     }
     return { using, waiting };
   }
@@ -234,6 +239,13 @@ export class Structures {
     for (const s of this.shown) if (gone.has(s.picture)) { for (const i of s.near) i.destroy(); s.near = []; }
   }
 
+  // The snow on its roof, over each of its slices: two layers of each. Undefined: not painted yet.
+  private snowOn(s: Shown, slices: Shown['slices'], snow: Snow): Phaser.GameObjects.Image[] | undefined {
+    const parts = slices.map(q => snow.on(s.picture, q.from, q.to));
+    if (parts.includes(undefined)) return undefined;
+    return parts.flatMap((list, n) => list!.map(({ key, frame, x }) => this.scene.add.image(s.box.left + x / s.sharp, s.box.top + snow.top(s.picture) / s.sharp, key, frame).setOrigin(0).setScale(HALF / s.sharp).setData('light', 1).setDepth(slices[n]!.depth + 0.0005)));
+  }
+
   // Its lit windows, over each of its pictures.
   private light(s: Shown, full: boolean, windows: Windows): void {
     if (full ? s.lit.length : s.farLit) return;
@@ -316,8 +328,8 @@ export class Structures {
     const key = this.trimmed(s, whole);
     const info = this.pictures.art.manifest[s.picture]!, texture = this.scene.textures.get(key), half = TILE_W / 2;
     s.slices = [];
-    for (const i of s.lit) i.destroy();
-    s.lit = [];
+    for (const i of [...s.lit, ...s.snow ?? []]) i.destroy();
+    s.lit = []; s.snow = undefined;
     const slices = slicesOf(s.rect, s.lift);
     slices.forEach(({ from: across, depth: stands }, n) => {
       const x0 = across * half, depth = s.ground ?? stands;
@@ -331,7 +343,7 @@ export class Structures {
     if (s.share < 1) this.crop(s);
   }
 
-  private drop(s: Shown): void { s.far.destroy(); s.farLit?.destroy(); for (const i of [...s.near, ...s.lit]) i.destroy(); }
+  private drop(s: Shown): void { s.far.destroy(); s.farLit?.destroy(); for (const i of [...s.near, ...s.lit, ...s.snow ?? [], ...s.farSnow ?? []]) i.destroy(); }
   destroy(): void {
     for (const s of this.shown) this.drop(s);
     for (const { scaffold } of this.sites.values()) scaffold.destroy();

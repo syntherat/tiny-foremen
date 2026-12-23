@@ -13,6 +13,7 @@ To try something else, add to the page's address: `?people=0` for nobody, `?peop
 | `shared/city/riders.ts` | those who go by bus or train: [riders.md](riders.md) |
 | `shared/city/day.ts` | how many are out each hour (`afootAt`), who is about (`aboutNow`), where people want to be (`pull`) |
 | `client/city/townspeople.ts` | shows those near the camera, and plays the building crew |
+| `client/city/umbrellas.ts` | the umbrellas: drawn in code, seven colours |
 | `shared/city/strollers.test.ts` | the rules below, on test cities |
 
 ## The day
@@ -27,6 +28,12 @@ To try something else, add to the page's address: `?people=0` for nobody, `?peop
 | night | nearly nobody |
 
 Weekends start late and are busiest in the afternoon.
+
+## In the parks, and in bad weather
+
+- People come to gardens, playgrounds, fountains and botanic gardens, stand about for 20 to 75 seconds, each in a place of their own along the edge, and walk on (`visit()`).
+  About one party to a garden on a mild day, three or four in the heat, none at night or in the rain. They come on top of those on the pavements, at most 150 parties.
+- When it starts to rain they leave within seconds, and umbrellas go up one after the other. How weather changes who is out: [weather.md](weather.md#what-it-does-air-in-sharedcitydayts).
 
 ## The rules
 

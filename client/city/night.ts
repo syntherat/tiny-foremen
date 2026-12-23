@@ -141,7 +141,21 @@ export function softDot(scene: Phaser.Scene): string {
 export function lampLights(scene: Phaser.Scene, post: Phaser.GameObjects.Image, turn: number, curved: boolean, ground: number): Phaser.GameObjects.Image[] {
   const key = lampGlow(scene), dx = (turn === 0 || turn === 3 ? 1 : -1) * (curved ? 8 : 9), dy = turn < 2 ? -4 : 4;
   const make = (x: number, y: number, w: number, h: number, alpha: number, depth: number) => scene.add.image(post.x + x, post.y + y, key).setDisplaySize(w, h).setAlpha(0).setData('light', alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setVisible(false);
-  return [make(dx, dy - (curved ? 38 : 34), 26, 26, 0.95, post.depth + 0.01), make(dx * 1.6, dy, 92, 46, 0.42, ground)];
+  return [make(dx, dy - (curved ? 38 : 34), 26, 26, 0.95, post.depth + 0.01), make(dx * 1.6, dy, 92, 46, 0.42, ground).setData('pool', true)];
+}
+
+// Rain left on a street: a few flat patches that show the sky.
+export function puddle(scene: Phaser.Scene): string {
+  const key = 'city-puddle';
+  if (scene.textures.exists(key)) return key;
+  const t = scene.textures.createCanvas(key, 96, 48)!, c = t.context;
+  for (const [color, grow] of [['rgba(70,88,108,0.55)', 0], ['rgba(176,201,220,0.6)', -3.5]] as const) {
+    c.fillStyle = color; c.beginPath();
+    for (const [x, y, w, h] of [[40, 25, 27, 11], [62, 20, 20, 9], [24, 19, 13, 6], [66, 33, 12, 5]] as const) { c.moveTo(x + w + grow, y); c.ellipse(x, y, w + grow, h + grow / 2, 0, 0, Math.PI * 2); }
+    c.fill();
+  }
+  t.refresh();
+  return key;
 }
 
 // A signal's lit lamp, in its own colour. By day its picture is enough.
@@ -150,6 +164,7 @@ export function signalLight(scene: Phaser.Scene, x: number, y: number, light: 'r
   return scene.add.image(x, y, lampGlow(scene)).setDisplaySize(20, 20).setTint(SIGNAL_GLOW[light]).setAlpha(0).setData('light', 1).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setVisible(false);
 }
 
-export function lightLamps(lamps: Phaser.GameObjects.Image[], { glow }: Light): void {
-  for (const l of lamps) l.setVisible(glow > 0.02).setAlpha(glow * (l.getData('light') as number));
+// On a wet street the pools shine more.
+export function lightLamps(lamps: Phaser.GameObjects.Image[], { glow, wet = 0 }: Light): void {
+  for (const l of lamps) l.setVisible(glow > 0.02).setAlpha(glow * (l.getData('light') as number) * (l.getData('pool') ? 1 + 0.9 * wet : 1));
 }

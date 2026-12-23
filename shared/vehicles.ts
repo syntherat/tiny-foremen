@@ -40,6 +40,7 @@ export const VEHICLES: VehicleKind[] = [
   v('police', 'Police car', ['services'], ['black'], 13),
   v('ambulance', 'Ambulance', ['services'], ['white'], 13),
   v('fire-engine', 'Fire engine', ['services'], ['red'], 13),
+  v('snowplough', 'Snowplough', ['services'], ['orange'], 14),
 ];
 
 export const rowId = (id: string, paint: Paint) => `${id}/${paint}`;

@@ -135,6 +135,12 @@ export class Flats {
     this.rails(c, runs);
   }
 
+  // Only the beds of the tracks on land: snow is wiped off them (snowPainter.ts).
+  beds(c: Pen, seen: Box) {
+    c.lineCap = 'butt'; c.lineJoin = 'round';
+    for (const r of this.runs) if (r.box.x0 < seen.x1 && r.box.x1 > seen.x0 && r.box.y0 < seen.y1 && r.box.y1 > seen.y0) this.beside(c, r, 0, (r.double ? BED_DOUBLE : BED) * 0.92);
+  }
+
   // One cell of a street with the railway on it: the track runs through on its gravel, on top of the
   // street, and where people cross there's a deck level with the rails (levelCrossings.ts).
   crossing(c: Pen, { x, y, w, h }: Rect, { kind, alongX }: LevelCell) {

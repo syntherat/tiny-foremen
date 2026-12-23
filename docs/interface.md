@@ -8,7 +8,7 @@ a new city; so do the review pages of [city-view.md](city-view.md).
 
 | Part | What it does | Where |
 |---|---|---|
-| Name plate | the city, its size and level; opens the plan drawer | `client/city/ui/desk.ts` |
+| Name plate | the city, its size, level and weather (with the reason when tests or builds bring it, `docs/weather.md`); opens the plan drawer | `client/city/ui/desk.ts` |
 | Tools | turn, whole city, streets, light, follow; words go on narrow windows, icons stay | `desk.ts` |
 | Names | yellow for folders (`+2`: more share it), black for the town hall, blue for stations with their lines' colours, striped while being built | `client/city/labels.ts` |
 | Agents | a round counter with their letter and colour, name, what they do; yellow: needs your OK, red: failed | `client/city/agents.ts` |
@@ -58,7 +58,7 @@ only lines that are open. Hover for a name, click to go there. Railway, Folders 
 switched off; Districts colours the land by its use. Names never overlap each other; the ones that find
 no room are left out.
 
-**Services** shows power, water, recycling, fire, police and health by district instead
+**Services** (its power tab also says what wind and sun give just now) shows power, water, recycling, fire, police and health by district instead
 ([utilities.md](utilities.md#on-the-map)).
 
 Lines have their name, colour and number of stops from the saved plan (`routes` in `shared/city/view.ts`).

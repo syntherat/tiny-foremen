@@ -516,7 +516,7 @@ Industrial smoke, air pollution, traffic noise, green space, tree planting, rene
 | Heat | Busy parks, air-conditioning units |
 | Storms | Lightning, slower traffic |
 
-Added gradually. **Still to discuss with the user:** how natural weather coexists with the existing agent-driven weather effects.
+Added gradually. Decided 2026-12-23: a city has weather of its own, by climate, date and hour, and failing tests or builds take over the whole sky (`docs/weather.md`).
 
 ### Events
 
@@ -634,6 +634,5 @@ A plan sheet first: one generated world drawn as zones with distances and buffer
 
 | Question | Where |
 |---|---|
-| Natural weather next to agent-driven weather | Section 5, before step 14 |
 | Which agent work travels by air | Step 17 |
 | Balancing every number marked as a starting value | With each system |

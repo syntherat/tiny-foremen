@@ -3,6 +3,7 @@
 // scripts/render-models.ts opens it in a headless browser and calls window.renderJob().
 
 import * as THREE from 'three';
+import { packRoof, roofOf } from '../../shared/city/roofs.ts';
 import { findWindows, isPane } from './windows.ts';
 import { light, load, place, urlOf } from './build.ts';
 import type { CastInfo } from '../../shared/cast.ts';
@@ -67,9 +68,10 @@ async function renderJob(job: Job): Promise<Rendered> {
   const width = Math.ceil((camera.right - camera.left) * PX);
   const height = Math.ceil((camera.top - camera.bottom) * PX);
   renderer.setSize(width, height, false);
-  renderer.render(scene, camera);
+  const roof = job.roofs ? roofIn(scene, camera, job.roofs) : undefined;
+  if (!job.roofs) renderer.render(scene, camera);
 
-  const png = renderer.domElement.toDataURL('image/png');
+  const png = job.roofs ? '' : renderer.domElement.toDataURL('image/png');
 
   const origin = new THREE.Vector3(0, 0, 0).applyMatrix4(toCamera);
   return {
@@ -80,8 +82,32 @@ async function renderJob(job: Job): Promise<Rendered> {
     originX: Math.round((origin.x - camera.left) * PX),
     originY: Math.round((camera.top - origin.y) * PX),
     base: [tiles(ground.min.x), tiles(ground.min.z), tiles(ground.max.x), tiles(ground.max.z)],
-    windows: windowsIn(scene, camera, job.panes),
+    windows: job.roofs ? [] : windowsIn(scene, camera, job.panes),
+    ...(roof ? { roof: packRoof(roof) } : {}),
   };
+}
+
+// Everything that faces up well above the ground, white. The slope comes from the surface itself: not every model's normals can be trusted.
+const least = { value: 0.3 }, flat = { value: 0.5 };
+const skyward = new THREE.ShaderMaterial({
+  uniforms: { least, flat_: flat },
+  side: THREE.DoubleSide,
+  vertexShader: 'varying vec3 at; void main() { at = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform float least; uniform float flat_; varying vec3 at; void main() { float up = abs(normalize(cross(dFdx(at), dFdy(at))).y); gl_FragColor = vec4(vec3(up > flat_ && at.y > least ? 1.0 : 0.0), 1.0); }',
+});
+function roofIn(scene: THREE.Scene, camera: THREE.Camera, how: true | 'low' | 'steep') {
+  least.value = how === 'low' ? -1 : how === 'steep' ? new THREE.Box3().setFromObject(scene).max.y * 0.62 : 0.3; // a tree: the top of its crown
+  flat.value = how === 'steep' ? 0.12 : how === 'low' ? 0.35 : 0.5;
+  scene.overrideMaterial = skyward;
+  renderer.render(scene, camera);
+  return roofOf(...pixels());
+}
+function pixels(): [Uint8ClampedArray, number, number] {
+  const { width, height } = renderer.domElement, flat = document.createElement('canvas');
+  flat.width = width; flat.height = height;
+  const pen = flat.getContext('2d', { willReadFrequently: true })!;
+  pen.drawImage(renderer.domElement, 0, 0);
+  return [pen.getImageData(0, 0, width, height).data, width, height];
 }
 
 // The windows (windows.ts), from the same view drawn in plain texture colours. In the kit's

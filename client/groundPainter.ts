@@ -226,6 +226,13 @@ function paintPixels(pixels: Uint32Array, w: number, h: number, left: number, to
   paintLand(pixels, w, h, lieOf(left, top, scale), terrain, grid);
 }
 
+// How far a tile is from the shore, in tiles: positive in water, negative on land.
+export function shoreAt(terrain: Terrain, grid: Float32Array, sub: number, x: number, y: number): number {
+  const cols = terrain.width * sub + 1, gx = Math.min(Math.max(0, x * sub), cols - 1.001), gy = Math.min(Math.max(0, y * sub), terrain.height * sub - 0.001);
+  const ix = gx | 0, iy = gy | 0, fx = gx - ix, fy = gy - iy, at = (i: number) => grid[i * FIELDS + DIST]!, i = iy * cols + ix;
+  return (at(i) * (1 - fx) + at(i + 1) * fx) * (1 - fy) + (at(i + cols) * (1 - fx) + at(i + cols + 1) * fx) * fy;
+}
+
 export function paintLand(pixels: Uint32Array, w: number, h: number, lie: Lie, terrain: Terrain, grid: Float32Array, sub = SUB): void {
   const cols = terrain.width * sub + 1;
   const maxX = terrain.width * sub, maxY = terrain.height * sub;

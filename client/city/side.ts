@@ -13,7 +13,8 @@ import { crossingKey, type Crossing } from '../../shared/modernBridges.ts';
 import { pictureKey } from '../../shared/modernLooks.ts';
 import { layOutPlot, type Spot } from '../../shared/plotLayout.ts';
 import type { Street } from '../../shared/modernRoads.ts';
-import type { Light } from '../../shared/daylight.ts';
+import { mixColor, type Light } from '../../shared/daylight.ts';
+import { noise } from '../../shared/noise.ts';
 import type { Terrain } from '../../shared/terrain.ts';
 import type { Rect } from '../../shared/town.ts';
 import { drawDepot } from '../depot.ts';
@@ -30,8 +31,9 @@ import { HIGH } from '../../shared/city/flyover.ts';
 import { drawFlyover } from './flyover.ts';
 import { seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
 import { drawSeaBridge } from './seaBridge.ts';
-import { inkable, lampLights, lightLamps, shade, signalLight, type Windows } from './night.ts';
+import { inkable, lampLights, lightLamps, puddle, shade, signalLight, through, type Windows } from './night.ts';
 import type { Pictures } from './pictures.ts';
+import type { Snow } from './snow.ts';
 import { surfaceOf } from '../../shared/city/parking.ts';
 import { partsOf, PARTS } from '../../shared/city/parkingParts.ts';
 import { Structures, type Standing } from './structures.ts';
@@ -39,9 +41,14 @@ import type { Growth, Work } from './growth.ts';
 import type { Eyes } from './agent.ts';
 import type { CrewJob } from '../crew.ts';
 import { SQUARE, STEP, type Plants } from './worker.ts';
+import { country, sideways } from '../../shared/city/flyover.ts';
+import { snowStrip, type Band, type Row } from './snowStrips.ts';
+import { WHITE } from './treeSnow.ts';
 
+const WET = 0x9ea8b6, PUDDLES = 0.3; // a wet street's colour; streets with a puddle
 const FLAT = -2; //        streets and everything else lying on the ground
 const GROUND = -10;
+const BARE = 0.15; //      with more snow than this a square without any isn't shown
 const FAR = 0.4; //        zoomed out past this, trees and hills are part of the ground's picture
 export const COARSEST = 16; //    world pixels a pixel: the whole world, always there while the rest arrives
 const SQUARES = 90; //     kept, a megabyte each
@@ -52,8 +59,8 @@ export const UP = CELL * TILE_W * Math.sqrt(3 / 8); // pixels a road cell's heig
 const DECK_UP = 0.5 * UP; // pixels a raised road stands up, as the town's flyovers
 
 export type World = { view: CityView; terrain: Terrain; scenery: Scenery; flats: Flats; plants: Plants; names: string[] };
-type Ask = (square: { key: string; turn: number; scale: number; cx: number; cy: number; far: boolean }) => void;
-type Square = { image: Phaser.GameObjects.Image; used: number; far: boolean; scale: number };
+type Ask = (square: { key: string; turn: number; scale: number; cx: number; cy: number; far: boolean; snow?: 'too' | 'only' }) => void;
+type Square = { image: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image[]; used: number; far: boolean; scale: number }; // snow: white over it
 
 const LIGHTS = ['red', 'green'] as const;
 export const tilesOf = (r: Rect): Rect => ({ x: r.x * CELL, y: r.y * CELL, w: r.w * CELL, h: r.h * CELL });
@@ -79,6 +86,15 @@ function turnedOnce(terrain: Terrain, by: Turn): TurnedTerrain {
 
 // The level crossings as painted: the canvas, and where each cell of it lies, in this side's pixels.
 export type Decks = { canvas?: HTMLCanvasElement; cuts: { x: number; y: number; w: number; h: number; at: [number, number, number, number] }[] };
+
+// A ground picture with the snow that lies on it now.
+export function snowy(ground: HTMLCanvasElement, snow: { from: HTMLCanvasElement; alpha: number }[] = []): HTMLCanvasElement {
+  if (!snow.length) return ground;
+  const c = Object.assign(document.createElement('canvas'), { width: ground.width, height: ground.height }), pen = c.getContext('2d')!;
+  pen.drawImage(ground, 0, 0);
+  for (const { from, alpha } of snow) { pen.globalAlpha = alpha; pen.drawImage(from, 0, 0, c.width, c.height); }
+  return c;
+}
 
 export class Side {
   readonly epoch: number; // which picture of the city this is: it's made anew as the city grows
@@ -127,6 +143,7 @@ export class Side {
       this.objects.push(...this.port.objects);
     });
     for (const b of scenery.bridges) step(() => {
+      this.deckSnow(b);
       const span = drawModernBridges(scene, [this.bridge(b)], terrain, this.size, FLAT);
       span.update(0);
       this.spans.set('bridge:' + crossingKey(b), span);
@@ -147,6 +164,7 @@ export class Side {
     if (this.steps.length) return false;
     lightLamps(this.lamps, this.light);
     this.glows(this.light.glow);
+    this.soak();
     return true;
   }
 
@@ -228,13 +246,80 @@ export class Side {
 
   private glows(glow: number): void { for (const b of this.spans.values()) b.update(glow); this.port?.update(0, glow); }
   private readonly lamps: Phaser.GameObjects.Image[] = [];
+  private readonly roads: Phaser.GameObjects.Image[] = []; //   darker when wet
+  private readonly puddles: Phaser.GameObjects.Image[] = [];
   private light: Light = { phase: 'day', tint: 0xffffff, glow: 0 };
   setLight(light: Light): void {
-    if (light.tint === this.light.tint && light.glow === this.light.glow) return;
+    if (light.tint === this.light.tint && light.glow === this.light.glow && light.wet === this.light.wet) return;
     this.light = light;
     for (const o of this.layer.list) shade(o, light.tint);
+    this.soak();
     lightLamps(this.lamps, light);
     this.glows(light.glow);
+  }
+
+  // The streets after rain: darker, and with puddles.
+  private soak(): void {
+    const { tint, wet = 0 } = this.light, road = through(tint, mixColor(0xffffff, WET, wet));
+    if (wet) for (const r of this.roads) r.setTint(road);
+    for (const p of this.puddles) p.setVisible(wet > 0.05).setAlpha(wet);
+  }
+
+  // Snow along the sides of the streets in view. A street that is still being laid has none till it lies there.
+  private readonly drifts = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image[]>();
+  private snowed = false;
+  private snowOn(snow: Snow, view: { left: number; top: number; right: number; bottom: number }): void {
+    if (!snow.amount && !this.snowed) return;
+    this.snowed = snow.amount > 0;
+    for (const r of this.roads) {
+      const w = r.displayWidth, h = r.displayHeight, seen = this.snowed && r.active && r.visible && r.x + w > view.left && r.x - w < view.right && r.y + h > view.top && r.y - h < view.bottom;
+      let lies = this.drifts.get(r);
+      if (seen && !lies) {
+        const keys = snow.beside(r);
+        if (!keys) continue;
+        this.drifts.set(r, lies = keys.map(key => this.scene.add.image(r.x, r.y, key).setOrigin(r.originX, r.originY).setScale(r.scaleX, r.scaleY).setDepth(r.depth + 0.03).setData('light', 1)));
+        this.objects.push(...lies);
+      }
+      if (!seen) { lies?.forEach(i => i.setVisible(false)); continue; }
+      const shows = [...snow.shows, snow.lanes(r.getData('cells') as number[])];
+      lies!.forEach((i, n) => i.setVisible(shows[n]! > 0).setAlpha(shows[n]! * r.alpha).setTint(snow.tint));
+    }
+  }
+
+  // Everything else snow lies on, each made when it is first seen white. cells: whose lanes the third layer is.
+  private readonly lies: { box: { x0: number; y0: number; x1: number; y1: number }; make: (snow: Snow) => Phaser.GameObjects.Image[] | undefined; like?: Phaser.GameObjects.Image; cells?: number[]; made?: Phaser.GameObjects.Image[] }[] = [];
+  private known = false; // which pictures can hold snow
+  private coverOn(snow: Snow, view: { left: number; top: number; right: number; bottom: number }): void {
+    if (snow.amount && !this.known) for (const list of [this.objects, ...this.yards.values()]) for (const o of list) {
+      const i = o as Phaser.GameObjects.Image;
+      if (i.type !== 'Image' || !i.texture.key.includes('/')) continue;
+      const holds = snow.holds(i);
+      if (holds === undefined) return;
+      this.known = true;
+      if (!holds || this.lies.some(l => l.like === i)) continue;
+      const x = i.x - i.displayOriginX * i.scaleX, y = i.y - i.displayOriginY * i.scaleY;
+      this.lies.push({ box: { x0: x, y0: y, x1: x + i.displayWidth, y1: y + i.displayHeight }, like: i, make: s => s.onto(i) });
+    }
+    for (const l of this.lies) {
+      const { box, like } = l, seen = snow.amount > 0 && like?.visible !== false && box.x1 > view.left && box.x0 < view.right && box.y1 > view.top && box.y0 < view.bottom;
+      if (seen && !l.made) { l.made = l.make(snow); if (l.made) this.objects.push(...l.made); }
+      if (!l.made) continue;
+      const shows = l.cells ? [...snow.shows, snow.lanes(l.cells)] : snow.shows;
+      l.made.forEach((i, n) => { i.setVisible(seen && shows[n]! > 0); if (seen) i.setAlpha(shows[n]! * (like?.alpha ?? 1)).setTint(snow.tint); });
+    }
+  }
+  private strip(rows: Row[], bands: Band[], depth: number, lanes?: { across: [number, number]; cells: number[] }, like?: Phaser.GameObjects.Image): void {
+    const xs = rows.map(r => r.x), ys = rows.map(r => r.y);
+    this.lies.push({ box: { x0: Math.min(...xs) - 60, y0: Math.min(...ys) - 40, x1: Math.max(...xs) + 60, y1: Math.max(...ys) + 40 }, make: () => snowStrip(this.scene, rows, bands, lanes?.across, depth, this.textures), ...(lanes ? { cells: lanes.cells } : {}), ...(like ? { like } : {}) });
+  }
+  // A line on the plan as rows across a deck, turned to this side. up: pixels above the ground.
+  private rows(line: { x: number; y: number }[], up: (i: number) => number): Row[] {
+    const turned = line.map(p => this.by.point(p)); let at = 0;
+    return turned.map((p, i) => {
+      const s = sideways(turned, i), q = iso(p.x, p.y), d = iso(s.x, s.y);
+      if (i) at += Math.hypot(p.x - turned[i - 1]!.x, p.y - turned[i - 1]!.y);
+      return { x: q.x, y: q.y - up(i), sx: d.x, sy: d.y, at };
+    });
   }
 
   // ---------- pointing at things, and seeing past them ----------
@@ -293,6 +378,14 @@ export class Side {
       if (kind === 'arm') continue; // part of the roundabout's picture
       if (kind === 'divided') for (const side of [-CELL / 2, CELL / 2]) this.picture(id, turn, x + side * (turn % 2), y + side * (1 - turn % 2), FLAT + 0.3);
       else this.picture(id, turn, x, y, FLAT + (kind === 'ramp' ? 0.5 : 0.3));
+      if (kind !== 'flyover') for (const r of this.objects.slice(from) as Phaser.GameObjects.Image[]) {
+        this.roads.push(r.setData('cells', id.includes('roundabout') ? [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => cell + dy * view.cols + dx)).filter(c => c !== cell) : [cell]));
+      }
+      if (!kind && noise(s.cx, s.cy, 611) < PUDDLES) {
+        const p = this.by.point({ x: x + (noise(s.cx, s.cy, 612) - 0.5) * 1.3, y: y + (noise(s.cx, s.cy, 613) - 0.5) * 1.3 }), at = iso(p.x, p.y), size = 16 + 14 * noise(s.cx, s.cy, 614);
+        const pool = this.scene.add.image(at.x, at.y, puddle(this.scene)).setDisplaySize(size, size / 2).setFlipX(noise(s.cx, s.cy, 615) < 0.5).setDepth(FLAT + 0.34).setVisible(false).setAlpha(0);
+        this.puddles.push(pool); this.objects.push(pool);
+      }
       if (kind === 'flyover') this.raised(x, y, 1 - turn % 2);
       for (const p of s.props) {
         const post = this.picture(p.id, p.turn, p.x, p.y, p.id === 'made-stop-line' ? FLAT + 0.35 : depth(p.x, p.y) + 0.2);
@@ -332,7 +425,16 @@ export class Side {
   }
 
   private flyovers(): void {
-    for (const f of this.world.scenery.flyovers) this.objects.push(...drawFlyover(this.scene, f, this.by, DECK_UP * HIGH, FLAT, this.textures));
+    for (const f of this.world.scenery.flyovers) {
+      const made = drawFlyover(this.scene, f, this.by, DECK_UP * HIGH, FLAT, this.textures), pieces = made.slice(1), up = DECK_UP * HIGH, all = this.rows(f.line, i => f.line[i]!.z * up), n = all.length - 1;
+      this.objects.push(...made);
+      const rural = country(f), tall = (i: number) => 5 * Math.min(1, f.line[i]!.z / 0.2);
+      pieces.forEach((piece, k) => {
+        const from = Math.round(n * k / pieces.length), rows = all.slice(from, Math.round(n * (k + 1) / pieces.length) + 1), mid = rows[rows.length >> 1]!, near = mid.sy > 0 ? 1 : -1;
+        this.strip(rows, rural ? [{ from: -1.12, to: -0.5 }, { from: 1.12, to: 0.5 }] : [{ from: -near * 1.14, to: -near * 0.55 }, { from: near * 0.95, to: near * 0.5 }, ...[-1.5, 1.5].map(o => ({ from: o, to: o * 0.86, up: (i: number) => tall(from + i) }))],
+          piece.depth + 0.0005, { across: rural ? [-0.9, 0.9] : [-1.1, near > 0 ? 0.95 : 1.1], cells: [f.cells[0]!] });
+      });
+    }
     this.levelCrossings();
   }
 
@@ -340,6 +442,23 @@ export class Side {
     const lengths = drawSeaBridge(this.scene, b, this.by, UP / CELL, FLAT, this.textures);
     into.set(seaBridgeKey(b), lengths);
     this.objects.push(...lengths.flat());
+    const edge = b.half + 0.1, beds = b.tracks.flatMap(({ off, double }) => double ? [off - 0.56, off + 0.56] : [off]), most = Math.max(...beds) + 0.34, least = Math.min(...beds) - 0.34, all = this.rows(b.line, () => 0), n = all.length - 1;
+    lengths.forEach((list, k) => {
+      const decks = list.filter(i => i.depth < 0), deck = decks.sort((p, q) => p.depth - q.depth).at(-1);
+      if (deck) this.strip(all.slice(Math.round(n * k / lengths.length), Math.round(n * (k + 1) / lengths.length) + 1), [{ from: -edge, to: least }, { from: edge, to: most }], FLAT + 0.697, undefined, deck);
+    });
+  }
+
+  // The road's own bridges over water, a few tiles at a time.
+  private deckSnow(b: Crossing): void {
+    const half = b.wide ? 1.3 : 0.8, walk = b.wide ? 0.28 : 0.18, { view } = this.world, from = Math.floor(b.stretches[0]!.from), to = Math.ceil(b.stretches.at(-1)!.to);
+    const line = b.line.map(p => ({ x: p.x + 0.5, y: p.y + 0.5 })).slice(from, to + 1), on = line.filter(p => p.x > 0 && p.y > 0 && p.x < view.width && p.y < view.height), fine = on.slice(1).flatMap((p, i) => [0, 1, 2, 3].map(t => ({ x: on[i]!.x + (p.x - on[i]!.x) * t / 4, y: on[i]!.y + (p.y - on[i]!.y) * t / 4 }))).concat(on.slice(-1));
+    if (fine.length < 2) return;
+    const all = this.rows(fine, () => 2);
+    for (let i = 0; i + 1 < all.length; i += 16) {
+      const cells = [...new Set(fine.slice(i, i + 17).map(p => Math.floor(p.y / CELL) * view.cols + Math.floor(p.x / CELL)))];
+      this.strip(all.slice(i, i + 17), [{ from: -half, to: -half + walk + 0.3 }, { from: half, to: half - walk - 0.3 }], FLAT + 0.35, { across: [-half + walk, half - walk], cells });
+    }
   }
 
   private raised(x: number, y: number, turn: number): void {
@@ -424,7 +543,7 @@ export class Side {
     this.adopt();
   }
   // The land stays as it is when the city grows: its hills go on to the next picture.
-  handHills(to: Side): void { to.hills = this.hills; this.hills = []; to.take(to.hills); if (to.light.tint !== this.light.tint) for (const o of to.hills) shade(o, to.light.tint); }
+  handHills(to: Side): void { to.hills = this.hills; to.white = this.white; this.hills = []; this.white = []; to.take([...to.hills, ...to.white]); if (to.light.tint !== this.light.tint) for (const o of to.hills) shade(o, to.light.tint); }
 
   private sortPlants(): void {
     const { wilds } = this.world.plants, lists = new Map<string, number[]>();
@@ -443,27 +562,30 @@ export class Side {
       const k = i * 6, p = this.by.point({ x: wilds[k]! + 0.5, y: wilds[k + 1]! + 0.5 }), at = iso(p.x, p.y), f = wilds[k + 3]!;
       const image = this.scene.add.image(at.x, at.y - wilds[k + 2]!, NATURE_ATLAS, names[f]).setScale(wilds[k + 4]!, wilds[k + 5]!)
         .setOrigin(frames[f * 6 + 4]! / frames[f * 6 + 2]!, frames[f * 6 + 5]! / frames[f * 6 + 3]!).setDepth(Math.floor(p.x) + Math.floor(p.y) + 0.1);
-      if (small[f]) image.setData('small', true);
+      if (small[f]) image.setData('small', 0.15 + noise(i, 0, 710) * 0.7); // so much snow covers it
       images.push(image);
     }
     this.grown.set(key, images);
   }
 
-  update(camera: Phaser.Cameras.Scene2D.Camera, now: number, windows: Windows): Set<string> {
+  update(camera: Phaser.Cameras.Scene2D.Camera, now: number, windows: Windows, snow: Snow): Set<string> {
     const v = camera.worldView, zoom = camera.zoom, view = { left: v.x, top: v.y, right: v.right, bottom: v.bottom }, far = zoom < FAR;
-    const { using, waiting } = this.structures.update(view, zoom, now, windows, this.light.glow);
+    const { using, waiting } = this.structures.update(view, zoom, now, windows, this.light.glow, snow);
+    this.snowOn(snow, view);
+    this.coverOn(snow, view);
     this.structures.work(new Map([...this.busy].map(([id, b]) => [id, { ...b, door: this.by.point(b.door) }])), now);
     this.waiting = waiting;
     for (const h of this.hills) h.setVisible(!far && h.x < view.right && h.x + h.displayWidth > view.left && h.y < view.bottom && h.y + h.displayHeight > view.top);
     const scale = zoom >= 0.75 ? 1 : zoom >= FAR ? 2 : zoom >= 0.19 ? 4 : zoom >= 0.09 ? 8 : COARSEST;
-    this.need(scale, view, far, now);
-    this.plants(view, zoom, far);
+    this.need(scale, view, far, now, snow);
+    this.whiten(snow);
+    this.plants(view, zoom, far, snow.amount);
     this.adopt();
     return using;
   }
 
   // Ask for the squares in view, the middle first; show those that are here.
-  private need(scale: number, view: { left: number; top: number; right: number; bottom: number }, far: boolean, now: number): void {
+  private need(scale: number, view: { left: number; top: number; right: number; bottom: number }, far: boolean, now: number, snow?: Snow): void {
     const { width, height } = this.size, side = STEP * scale, half = TILE_W / 2;
     const land = { left: -height * half, right: width * half, top: 0, bottom: (width + height) * half / 2 };
     const x0 = Math.floor(Math.max(view.left, land.left) / side), x1 = Math.floor(Math.min(view.right, land.right) / side);
@@ -475,26 +597,67 @@ export class Side {
       if (have) have.used = now;
       else if (!this.asked.has(key)) wanted.push({ key, cx, cy, gap: Number.isFinite(mx) ? Math.hypot(cx + 0.5 - mx, cy + 0.5 - my) : 0 });
     }
-    for (const [, s] of this.squares) s.image.setVisible(s.scale === COARSEST || (s.used === now && s.far === far));
+    for (const [, s] of this.squares) s.image.setVisible(s.scale === COARSEST || (s.used === now && s.far === far && !(s.snow === undefined && snow && snow.amount > BARE))); // green squares of before it snowed wait for theirs
     const room = scale === COARSEST ? 99 : 4 - this.asked.size; // few at once, so what's wanted now isn't behind what was
     for (const { key, cx, cy } of wanted.sort((a, b) => a.gap - b.gap).slice(0, Math.max(0, room))) {
       this.asked.add(key);
-      this.ask({ key, turn: this.by.turn, scale, cx, cy, far });
+      this.ask({ key, turn: this.by.turn, scale, cx, cy, far, ...(snow?.amount ? { snow: 'too' } : {}) });
+    }
+    // It began to snow on those that are here already.
+    if (snow?.amount) this.askSnow(([, s]) => s.used === now || s.scale === COARSEST);
+  }
+  // A side that is ready but not shown gets the snow of its coarsest squares, so it is white right after a turn.
+  snowAhead(): void { this.askSnow(([, s]) => s.scale === COARSEST); }
+  private askSnow(which: (s: [string, Square]) => boolean): void {
+    for (const [key, s] of this.squares) if (!s.snow && this.bare.size < 3 && !this.bare.has(key) && which([key, s])) {
+      const [, , , cx, cy] = key.split(':');
+      this.bare.add(key);
+      this.ask({ key, turn: this.by.turn, scale: s.scale, cx: Number(cx), cy: Number(cy), far: s.far, snow: 'only' });
     }
   }
 
+  private readonly bare = new Set<string>(); // squares whose snow is on its way
+  private white: Phaser.GameObjects.Image[] = []; // the snow on the hills, one for each of their pictures
+  private lay(key: string, square: Square, layers: ImageData[]): void {
+    square.snow = layers.map((pixels, n) => {
+      const name = 'snow-' + key + n + '-' + Phaser.Utils.String.UUID(), t = this.scene.textures.createCanvas(name, pixels.width, pixels.height)!, { image } = square;
+      t.context.putImageData(pixels, 0, 0);
+      t.refresh();
+      t.setWrap(Phaser.Textures.WrapMode.CLAMP_TO_EDGE);
+      return this.scene.add.image(image.x, image.y, name).setOrigin(0).setScale(image.scaleX * SQUARE / pixels.width).setDepth(image.depth + 0.001 * (n + 1)).setCrop(0, 0, pixels.width * STEP / SQUARE, pixels.height * STEP / SQUARE).setVisible(false).setData('light', 1); // cut where the next one begins: two on top of each other would show
+    });
+  }
+  // As white as it is now: the ground, and the hills.
+  private whiten(snow: Snow): void {
+    for (const s of this.squares.values()) s.snow?.forEach((i, n) => i.setVisible(s.image.visible && snow.shows[n]! > 0).setAlpha(snow.shows[n]!).setTint(snow.tint));
+    this.white.forEach((i, n) => i.setVisible(this.hills[n]!.visible && snow.amount > 0).setAlpha(Math.min(1, snow.amount * 1.3)).setTint(snow.tint));
+  }
+  get hillsBare(): boolean { return this.hills.length > 1 && !this.white.length; }
+  setHillSnow(sheets: ImageData[]): void {
+    if (!this.hillsBare) return;
+    const keys = sheets.map(pixels => { const key = 'hill-snow-' + Phaser.Utils.String.UUID(), t = this.scene.textures.createCanvas(key, pixels.width, pixels.height)!; t.context.putImageData(pixels, 0, 0); t.refresh(); return key; });
+    this.white = this.hills.slice(0, -1).map(h => { // the last is their shadow
+      const { name, cutX, cutY, cutWidth, cutHeight } = h.frame, key = keys[Number(h.texture.key.split('-').at(-1))]!, t = this.scene.textures.get(key);
+      if (!t.has(name)) t.add(name, 0, cutX, cutY, cutWidth, cutHeight);
+      return this.scene.add.image(h.x, h.y, key, name).setOrigin(0).setScale(h.scaleX).setDepth(h.depth + 0.0005).setVisible(false).setData('light', 1);
+    });
+    this.white[0]?.once('destroy', () => { for (const key of keys) this.scene.textures.remove(key); });
+    this.adopt();
+  }
+
   // Every square in view is here, and every full picture.
-  settled(): boolean { return !this.steps.length && this.asked.size === 0 && this.waiting === 0; }
+  settled(): boolean { return !this.steps.length && this.asked.size === 0 && this.bare.size === 0 && this.waiting === 0; }
 
   // The whole land is here, if only coarse: nothing on screen is bare sea that shouldn't be.
   covered(): boolean { return !this.steps.length && ![...this.asked].some(k => k.split(':')[1] === String(COARSEST)); }
 
   // The land's squares now on screen, for the live turn: tiles as this side sees them.
   ground(): { canvas: HTMLCanvasElement; x: number; y: number; size: number }[] {
-    return [...this.squares.values()].filter(s => s.image.visible && !s.far && s.scale !== COARSEST).map(({ image, scale }) => ({ canvas: image.texture.getSourceImage() as HTMLCanvasElement, x: image.x, y: image.y, size: SQUARE * scale }));
+    return [...this.squares.values()].filter(s => s.image.visible && !s.far && s.scale !== COARSEST).map(({ image, scale, snow }) => ({ canvas: snowy(image.texture.getSourceImage() as HTMLCanvasElement, snow?.filter(i => i.visible).map(i => ({ from: i.texture.getSourceImage() as HTMLCanvasElement, alpha: i.alpha }))), x: image.x, y: image.y, size: SQUARE * scale }));
   }
 
-  addSquare(key: string, pixels: ImageData): void {
+  addSquare(key: string, pixels: ImageData | undefined, snow: ImageData[] | undefined): void {
+    if (!pixels) { this.bare.delete(key); const s = this.squares.get(key); if (s && snow && !s.snow) { this.lay(key, s, snow); this.adopt(); } return; }
     if (!this.asked.delete(key)) return;
     const [, s, far, cx, cy] = key.split(':'), scale = Number(s), name = 'square-' + key + '-' + Phaser.Utils.String.UUID();
     const texture = this.scene.textures.createCanvas(name, SQUARE, SQUARE)!;
@@ -502,37 +665,52 @@ export class Side {
     texture.refresh();
     texture.setWrap(Phaser.Textures.WrapMode.CLAMP_TO_EDGE); // after refresh, which undoes it: or its far edge shows as a thin line
     const image = this.scene.add.image(Number(cx) * STEP * scale, Number(cy) * STEP * scale, name).setOrigin(0).setScale(scale).setDepth(GROUND - scale / 100);
+    const square: Square = { image, used: Infinity, far: far === 'far', scale };
+    if (snow) this.lay(key, square, snow);
     this.adopt();
-    this.squares.set(key, { image, used: Infinity, far: far === 'far', scale });
+    this.squares.set(key, square);
     if (this.squares.size > SQUARES) {
       const old = [...this.squares].filter(([, q]) => q.scale !== COARSEST && !q.image.visible).sort((a, b) => a[1].used - b[1].used)[0];
-      if (old) { this.squares.delete(old[0]); this.drop(old[1].image); }
+      if (old) { this.squares.delete(old[0]); this.drop(old[1]); }
     }
   }
 
-  private drop(image: Phaser.GameObjects.Image): void {
-    const { key } = image.texture;
-    image.destroy();
-    this.scene.textures.remove(key);
+  private drop({ image, snow = [] }: Square): void {
+    for (const i of [image, ...snow]) { const { key } = i.texture; i.destroy(); this.scene.textures.remove(key); }
   }
 
-  private plants(view: { left: number; top: number; right: number; bottom: number }, zoom: number, far: boolean): void {
+  private plants(view: { left: number; top: number; right: number; bottom: number }, zoom: number, far: boolean, snow: number): void {
     let fresh = 0;
+    const cold = snow && this.scene.textures.exists(WHITE[0]) ? Math.ceil(snow * 50) : 0, colder = cold !== this.cold;
+    this.cold = cold;
     const few = zoom < FEW, reach = PATCH * TILE_W / 2;
     for (const key of this.patches.keys()) {
       const [px, py] = key.split(',').map(Number) as [number, number], at = iso(px * PATCH, py * PATCH);
       const seen = !far && at.x - reach < view.right && at.x + reach > view.left && at.y - 60 < view.bottom && at.y + reach + 130 > view.top;
       const have = this.grown.get(key);
-      if (!seen) { if (have && this.grown.size > 80) { for (const i of have) i.destroy(); this.grown.delete(key); } else if (have?.[0]?.visible) for (const i of have) i.setVisible(false); continue; }
+      if (!seen) { this.frosted.delete(key); if (have && this.grown.size > 80) { for (const i of have) i.destroy(); this.grown.delete(key); } else if (have?.[0]?.visible) for (const i of have) i.setVisible(false); continue; }
       if (!have) { if (fresh++ < 6) this.grow(key); else continue; }
-      for (const i of this.grown.get(key)!) i.setVisible(!few || !i.getData('small'));
+      if (colder || !have || !this.frosted.has(key)) this.frost(this.grown.get(key)!, cold / 50);
+      this.frosted.add(key);
+      for (const i of this.grown.get(key)!) { const small = i.getData('small') as number | undefined; i.setVisible(small === undefined || (!few && small > snow)); }
+    }
+  }
+
+  // The trees one after the other turn white on top, and later whiter.
+  private cold = 0;
+  private readonly frosted = new Set<string>(); // the patches in view that are as white as they should be
+  private frost(trees: Phaser.GameObjects.Image[], snow: number): void {
+    for (const i of trees) {
+      if (i.getData('small') !== undefined) continue;
+      const luck = noise(Math.round(i.x), Math.round(i.y), 712), to = snow > 0.5 + luck * 0.45 ? WHITE[1] : snow > 0.05 + luck * 0.4 ? WHITE[0] : NATURE_ATLAS;
+      if (i.texture.key !== to) i.setTexture(to, i.frame.name);
     }
   }
 
   destroy(): void {
     this.structures.destroy();
-    for (const o of [...this.objects, ...this.lamps, ...this.hills]) o.destroy();
-    for (const s of this.squares.values()) this.drop(s.image);
+    for (const o of [...this.objects, ...this.lamps, ...this.hills, ...this.white]) o.destroy();
+    for (const s of this.squares.values()) this.drop(s);
     for (const list of this.grown.values()) for (const i of list) i.destroy();
     for (const key of this.textures) this.scene.textures.remove(key);
     this.layer.destroy();

@@ -6,6 +6,7 @@ It only draws what is saved: no address or level changes.
 
 ```bash
 node scripts/render-city-art.ts     # the pictures, into assets/rendered/city/art (git-ignored); names redraw only those
+node scripts/render-roofs.ts        # where snow can lie on them (docs/weather.md)
 node scripts/render-city-view.ts    # three test cities in one page: assets/rendered/city/still-city.html
 ```
 

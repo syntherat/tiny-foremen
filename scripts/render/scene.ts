@@ -43,6 +43,7 @@ export type Job = {
   pieces: Piece[];
   turn?: number; // the whole picture: quarter turns (N, E, S, W views), or eighths with `eighth`
   eighth?: number; // eighth turns, for the 8 directions a person walks in
+  roofs?: boolean | 'low' | 'steep'; // only where snow can lie (shared/city/roofs.ts); low: on the ground of it too, as in a garden; steep: a tree's crown
   panes?: boolean; // windows of the made models by their material: upright panes, light or dark, and clear glass (the new cities)
 };
 
@@ -54,4 +55,5 @@ export type Rendered = {
   id: string; png: string; width: number; height: number; originX: number; originY: number;
   base: [number, number, number, number];
   windows: number[][];
+  roof?: string;
 };
