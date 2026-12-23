@@ -13,13 +13,15 @@ import type { Barriers, Live } from './barriers.ts';
 import { Buses, type Ride } from './buses.ts';
 import type { Zone } from './cityPlan.ts';
 import { busyAt, goods, outNow, pull, type When } from './day.ts';
-import { Drivers } from './drivers.ts';
+import { Drivers, type Drive } from './drivers.ts';
+import { Emergencies } from './emergencies.ts';
 import { Freight, type Haul } from './freight.ts';
 import { lampOf, type Entry, type Junction } from './junctions.ts';
 import { spotAt, type Lanes, type Path } from './lanes.ts';
 import { Parkers, type Goal, type Spot } from './parkers.ts';
-import { touching, type Place, type Way } from './parking.ts';
+import { touching, type OwnCar, type Place, type Way } from './parking.ts';
 import type { Scenery } from './scenery.ts';
+import { nextOn, overdue, setOut, type Round } from './patrols.ts';
 import { Trips } from './trips.ts';
 import type { CityView } from './view.ts';
 
@@ -66,15 +68,23 @@ export type Car = {
   gone?: boolean; //                    taken away
   bus?: Ride; //                        it runs on a line (buses.ts)
   haul?: Haul; //                       it is on an errand (freight.ts)
-  aside: number; //                     1: pulled over, for an agent's car to pass
+  home?: string; //                     its space at its station (patrols.ts): only its own
+  round?: Round; //                     what is left of its round
+  aside: number; //                     1: pulled over, for an agent's car to pass, or one with its lights on
+  lights?: boolean; //                  its blue lights flash (emergencies.ts)
+  rush?: Drive; //                      it drives with them on (drivers.ts): then it is in no lane
+  stand?: Stand; //                     it stops at the kerb for a while
 };
+// Where a car stops at the kerb, by its `odo`, and how far over: on its way there, standing, or off again.
+export type Stand = { at: number; kerb: number; now: 'to' | 'still' | 'off' };
 // Leave to cross a junction: by which paths, and how far it has driven (odo) when it gets to each.
 type Leave = { car: Car; gate: string; parts: { path: Path; from: number }[]; from: number; to: number };
 type Asks = { car: Car; j: Junction; entry?: Entry; k: number; far: number; rank: number };
 export type Pose = { at: Point; way: Point; z: number; climb: number }; // way: where it points, one tile long; climb: how much higher the road is after a tile
 
 const WIDE_ENOUGH = new Set<Path['kind']>(['street', 'bend', 'junction', 'out', 'in']);
-const off = (c: Car) => c.away > 0 || !!c.spot; // on no street now
+const off = (c: Car) => c.away > 0 || !!c.spot || !!c.rush; // in no lane now
+const SWAY = 3; // tiles it takes a car to pull in to the kerb, and out again
 
 export class Traffic {
   readonly cars: Car[] = [];
@@ -94,6 +104,7 @@ export class Traffic {
   readonly drivers: Drivers; //          the agents' own cars
   readonly buses: Buses;
   readonly freight: Freight; //         who brings what to whom
+  readonly emergencies: Emergencies;
   people: Point[] = []; //              agents on their way on foot
   crossing: Point[] = []; //            townspeople on the road just now (strollers.ts)
   private stops: { path: Path; goods: number }[] = []; // where goods can go
@@ -122,6 +133,8 @@ export class Traffic {
     for (const c of this.cars) if (!c.spot) this.send(c);
     this.buses = new Buses(this, share);
     this.buses.set(scenery.buses, lanes);
+    this.emergencies = new Emergencies(this, seed);
+    this.emergencies.set(view);
   }
 
   // How many belong on the streets now.
@@ -166,11 +179,20 @@ export class Traffic {
     const [path] = this.lanes.paths.values(), k = this.kindFor(cell, kind => Parkers.fits({ kind, big: BIG.has(kind.id), long: Math.max(...kind.paints.map(p => this.length(kind.id, p))) }, truck));
     return k && path && this.add(k, path, 0);
   }
+  // A station's own.
+  service(id: OwnCar, home: string): Car | undefined {
+    const [path] = this.lanes.paths.values(), kind = VEHICLES.find(k => k.id === id)!, paint = kind.paints[0]!;
+    if (!path) return undefined;
+    const car = this.add({ kind, paint, long: this.length(id, paint) }, path, 0);
+    car.home = home; car.due = Infinity;
+    return car;
+  }
   // Out of a space, onto the lane.
   join(car: Car, way: Way, v: number): void {
     car.s = way.lane.s; car.v = v; car.next = []; car.tail = car.long / 2;
     if (way.before) car.before = way.before; else delete car.before;
     this.enter(car, way.lane.path);
+    if (car.home) { car.due = Infinity; if (!car.lights) setOut(car, this.clock, this.luck()); }
     this.send(car);
     this.plan(car);
   }
@@ -190,7 +212,9 @@ export class Traffic {
   send(car: Car): void {
     delete car.to;
     const { when } = this;
-    if (!when || !this.full || this.freight.send(car)) return;
+    if (!when || !this.full) return;
+    if (car.home) { car.astray = 0; const to = nextOn(car, this.parkers.spaceOf(car), this.stops, this.trips, () => this.luck()); if (to) car.to = to; return; }
+    if (this.freight.send(car)) return;
     car.due = this.clock + LATE; car.astray = 0;
     const park = Parkers.fits(car, false) || Parkers.fits(car, true), out = this.lanes.entries.length ? [...this.lanes.paths.values()].filter(p => p.kind === 'out') : [];
     const any = <T>(list: T[], weigh: (t: T) => number): T | undefined => { let r = this.luck() * list.reduce((n, t) => n + weigh(t), 0); return list.find(t => (r -= weigh(t)) < 0); };
@@ -220,7 +244,8 @@ export class Traffic {
   // On its way: is it there yet, or past it with no space free? Then it goes somewhere else.
   private arrive(car: Car): void {
     if (car.haul) { this.freight.watch(car); return; }
-    if (!car.to) { if (this.clock > car.due) this.send(car); return; }
+    if (car.lights || car.stand) return;
+    if (!car.to) { if (this.clock > car.due || car.home) this.send(car); return; }
     const left = this.leftTo(car);
     if (left === undefined) { this.send(car); return; }
     if (left < NEAR) { car.to.near = true; if (!car.to.place && left < 1) this.send(car); } else if (car.to.near && left > NEAR * 2 && !car.goal) this.send(car);
@@ -234,7 +259,12 @@ export class Traffic {
     parkers.want = this.now();
     const about = this.cars.filter(c => !c.bus && (!c.spot || c.spot.doing === 'out')).length, over = about - parkers.want;
     for (const c of this.cars) if (!off(c) && !c.bus) this.arrive(c);
-    const plain = (c: Car) => !off(c) && !this.halts(c) && !c.goal && !c.bus && !this.tied(c) && this.unseen(spotAt(c.path, c.s));
+    const plain = (c: Car) => !off(c) && !this.halts(c) && !c.goal && !c.bus && !c.home && !c.stand && !this.tied(c) && this.unseen(spotAt(c.path, c.s));
+    // One that finds no way home, or stands still for good, is back at its station the next time nobody looks.
+    for (const c of this.cars) if (c.home && !off(c) && !c.goal && !c.lights && (c.still > STUCK || overdue(c, this.clock)) && !this.tied(c) && this.unseen(spotAt(c.path, c.s))) {
+      const space = this.parkers.spaceOf(c);
+      if (space && this.unseen(space.at)) { this.quit(c); c.v = 0; c.still = 0; c.next = []; delete c.to; delete c.round; delete c.before; delete c.hold; delete c.since; this.parkers.stand(c, space); }
+    }
     const parks = (c: Car) => Parkers.fits(c, false) || Parkers.fits(c, true), slack = Math.max(1, parkers.want * 0.08);
     const drop = this.cars.find(c => c.still > STUCK && plain(c)) ?? this.cars.find(c => !c.bus && !outNow(c.kind.id, when) && (c.away > 0 || plain(c)))
       ?? (over > 0 ? this.cars.find(c => c.away > 0) : undefined) ?? (over > slack ? this.cars.find(c => !parks(c) && !c.haul && plain(c)) ?? (over > slack * 3 ? this.cars.find(plain) : undefined) : undefined);
@@ -256,6 +286,14 @@ export class Traffic {
     car.gone = true;
   }
 
+  // Back in its lane after a drive with its lights on: there it stands.
+  land(car: Car, { path, s, before }: { path: Path; s: number; before?: Path }): void {
+    delete car.rush;
+    if (before) car.before = before; else delete car.before;
+    car.s = s; car.v = 0; car.next = []; car.still = 0;
+    this.enter(car, path);
+    this.plan(car);
+  }
   private enter(car: Car, path: Path): void {
     car.path = path;
     let list = this.on.get(path);
@@ -307,9 +345,11 @@ export class Traffic {
     this.clashes.clear(); this.shared.clear();
     this.on.clear();
     const lost = this.parkers.set(view, scenery, false);
+    for (const c of lost.filter(c => c.home && !this.parkers.spaceOf(c))) { this.cars.splice(this.cars.indexOf(c), 1); lost.splice(lost.indexOf(c), 1); c.gone = true; } // its station is gone
     if (!this.parkers.want) { for (const c of lost) this.cars.splice(this.cars.indexOf(c), 1); this.buses.set(scenery.buses, lanes); return; } // no traffic: only parked cars
     for (const c of this.cars) {
-      if (c.spot || lost.includes(c)) continue;
+      if (c.rush?.stage === 'gone') { delete c.rush; c.v = 0; lost.push(c); }
+      if (off(c) && !(c.away > 0) || lost.includes(c)) continue;
       const now = lanes.paths.get(c.path.key), was = c.before && lanes.paths.get(c.before.key);
       c.next = []; delete c.hold; delete c.since;
       if (was) c.before = was; else delete c.before;
@@ -321,9 +361,10 @@ export class Traffic {
     this.leaves.clear();
     this.doors();
     this.freight.set(view, scenery);
-    for (const c of this.cars) if (!c.spot) this.send(c); else delete c.to;
+    for (const c of this.cars) if (!c.spot && !c.rush) this.send(c); else delete c.to;
     for (const c of this.cars) if (!off(c)) { this.plan(c); this.inside(c); }
     this.buses.set(scenery.buses, lanes);
+    this.emergencies.set(view);
   }
 
   update(dt: number): void {
@@ -342,7 +383,7 @@ export class Traffic {
 
   private tick(dt: number): void {
     this.clock += dt;
-    this.drivers.tick(dt, () => this.cars.filter(c => !(c.away > 0) && c.spot?.doing !== 'parked').map(c => ({ ...this.pose(c), long: c.long, wide: c.kind.id === 'harvester' ? 0.89 : 0.67, ...(c.spot ? {} : { path: c.path, s: c.s }) })), (j, paths) => this.busy(j, paths), this.bars);
+    this.drivers.tick(dt, () => this.cars.filter(c => !(c.away > 0) && !c.rush && c.spot?.doing !== 'parked').map(c => ({ ...this.pose(c), long: c.long, wide: c.kind.id === 'harvester' ? 0.89 : 0.67, ...(c.spot ? {} : { path: c.path, s: c.s }) })), (j, paths) => this.busy(j, paths), this.bars);
     for (const c of this.cars) if (!off(c) && !this.halts(c)) c.aside = Math.max(0, Math.min(1, c.aside + (this.drivers.all.length && (c.path.kind === 'over' || (WIDE_ENOUGH.has(c.path.kind) && !c.path.turn === !(c.path.kind === 'bend'))) && this.drivers.comeBy(c.path) ? dt : -dt) / OVERS));
     for (const c of this.cars) if (!off(c)) this.plan(c);
     this.parkers.look();
@@ -350,6 +391,7 @@ export class Traffic {
     const pushes = this.cars.map(c => off(c) ? 0 : this.push(c));
     this.cars.forEach((c, i) => {
       if (c.spot) return;
+      if (c.rush) { c.path = c.rush.lane.path; c.brake = c.rush.brake; return; }
       if (c.away > 0) {
         const way = this.lanes.entries[0];
         if ((c.away -= dt) > 0 || !way) return;
@@ -374,6 +416,7 @@ export class Traffic {
     this.parkers.move(dt);
     this.buses.tick(dt);
     this.freight.tick(dt);
+    this.emergencies.tick();
     if (this.clock > this.looked + TURNOVER) { this.looked = this.clock; this.turnover(); this.buses.turnover(); }
     this.parkers.opened(this.view.cols);
   }
@@ -383,8 +426,8 @@ export class Traffic {
   }
 
   // It stands at a stop or a door; or how far it still is to the next.
-  private halts(car: Car): boolean { return ((car.bus ?? car.haul)?.halt ?? 0) > 0; }
-  private toStop(car: Car): number | undefined { return car.bus ? this.buses.ahead(car) : this.freight.ahead(car); }
+  private halts(car: Car): boolean { return ((car.bus ?? car.haul)?.halt ?? 0) > 0 || car.stand?.now === 'still'; }
+  private toStop(car: Car): number | undefined { return car.stand?.now === 'to' ? car.stand.at - car.odo : car.bus ? this.buses.ahead(car) : this.freight.ahead(car); }
 
   // How hard it speeds up (or brakes): for the road ahead, and for whoever is in front.
   private push(car: Car): number {
@@ -626,6 +669,7 @@ export class Traffic {
 
   // Where it stands: between its two axles, each on the line, so a long truck cuts its corners as a real one does.
   pose(car: Car): Pose {
+    if (car.rush) return car.rush.now;
     if (car.spot) return this.parkers.pose(car.spot);
     const half = car.long * AXLES, front = this.along(car, half), back = this.along(car, -half), d = Math.hypot(front.x - back.x, front.y - back.y) || 1;
     return { at: { x: (front.x + back.x) / 2, y: (front.y + back.y) / 2 }, way: { x: (front.x - back.x) / d, y: (front.y - back.y) / d }, z: (front.z + back.z) / 2, climb: (front.z - back.z) / d };
@@ -634,7 +678,8 @@ export class Traffic {
     let s = car.s + by, p = car.path, n = 0;
     if (s < 0 && car.before) { p = car.before; s += p.long; n = -1; }
     for (let i = 0; s > p.long && car.next[i]; i++) { s -= p.long; p = car.next[i]!; n = i + 1; }
-    const kerb = car.bus ? this.buses.over(car.bus, p, s, n) : car.haul ? this.freight.over(car, p, s) : 0;
+    const near = car.stand ? Math.max(0, 1 - Math.abs(car.odo + by - car.stand.at) / SWAY) : 0;
+    const kerb = near ? car.stand!.kerb * near * near * (3 - 2 * near) : car.bus ? this.buses.over(car.bus, p, s, n) : car.haul ? this.freight.over(car, p, s) : 0;
     if (!car.aside && !kerb) return spotAt(p, s);
     const a = spotAt(p, s - 0.1), b = spotAt(p, s + 0.1), at = spotAt(p, s), d = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = Math.max(kerb, car.aside * car.aside * (3 - 2 * car.aside) * OVER);
     return { x: at.x - (b.y - a.y) / d * k, y: at.y + (b.x - a.x) / d * k, z: at.z };
@@ -643,7 +688,8 @@ export class Traffic {
   // Which way it signals, -1 left: only where there is a choice, or when it turns round.
   signal(car: Car): -1 | 0 | 1 {
     const parks = this.parkers.signal(car);
-    if (parks || car.spot) return parks;
+    if (parks || car.spot || car.rush) return parks;
+    if (car.stand) return car.stand.now === 'off' ? -1 : car.stand.now === 'to' ? 1 : 0;
     const stops = car.bus ? this.buses.signal(car) : car.haul ? this.freight.signal(car) : 0;
     if (stops) return stops;
     const sign = (p: Path) => p.kind === 'junction' || p.kind === 'back' ? p.turn : p.kind === 'round' ? 1 : 0;

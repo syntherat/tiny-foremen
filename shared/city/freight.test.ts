@@ -123,3 +123,25 @@ test('when the city grows a lorry goes on with its errand; one whose shop is gon
   assert.ok(t.cars.every(c => c.haul?.job.to.name !== 'Brick bakery'));
   for (let k = 0; k < 20 * 60; k++) t.update(0.05);
 });
+
+test('a rubbish truck calls at a few doors, then drives to the recycling centre', () => {
+  assert.ok(!trade(town().view).some(j => j.step === 'round'), 'without a centre there is none');
+  const t0 = town(), homes = [5, 8, 11, 19, 22].map(x => ({ id: 'Flats ' + x, use: 'support', design: 'flats', name: 'Flats ' + x, kind: 'Apartments', rect: { x, y: 14, w: 1, h: 1 }, front: 'N', door: at(x, 13), level: 1, people: { residents: 40, jobs: 2, serves: 0 } }));
+  const centre = { id: 'Sorting hall', use: 'support', design: 'recycling1', name: 'Sorting hall', kind: 'Recycling centre', rect: { x: 11, y: 3, w: 1, h: 1 }, front: 'S', door: at(11, 4), level: 1 };
+  const t1 = { ...t0, view: { ...t0.view, zones: ['residential'], sites: [...t0.view.sites, ...homes, centre] as ViewSite[] } as CityView };
+  assert.ok(trade(t1.view).filter(j => j.step === 'round').every(j => j.to.name === 'Sorting hall'));
+  const t = new Traffic(t1.view, t1.scenery, t1.lanes, 6, () => 1.74, 5, { hour: 7, weekend: false });
+  let most = 0, brought = 0, was = '';
+  for (let k = 0; k < 20 * 900; k++) {
+    t.update(0.05);
+    for (const c of t.cars) if (c.kind.id === 'rubbish' && c.haul) {
+      const h = c.haul;
+      assert.equal(h.job.step, 'round');
+      most = Math.max(most, h.calls ?? 1);
+      const now = c.id + h.leg + (h.halt > 0);
+      if (h.leg === 'bring' && h.halt > 0 && now !== was) brought++;
+      was = now;
+    }
+  }
+  assert.ok(most > 1 && brought > 0, `${most} calls, ${brought} times to the centre`);
+});

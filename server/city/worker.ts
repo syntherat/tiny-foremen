@@ -6,6 +6,7 @@ import { pack } from '../../shared/city/view.ts';
 import type { TownMap } from '../../shared/town.ts';
 import { follow } from './grow.ts';
 import { withBays } from './bays.ts';
+import { hydrantsFor, withHydrants } from './hydrants.ts';
 import { keepingBays } from './industry.ts';
 import type { Update } from './keeper.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
@@ -45,11 +46,13 @@ function settle(db: Store, town: TownMap, plan: CityPlan, first: City, people: b
 
 function step(db: Store, world: World, { town, files }: Update): World {
   const grown = follow(world.plan, world.city, town, files);
-  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, avoid => support(world.plan, grown.city, undefined, false, avoid)) : { city: grown.city, built: [] };
+  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, avoid => support(world.plan, grown.city, undefined, undefined, avoid)) : { city: grown.city, built: [] };
   const named = withNames(world.plan, next, town.levels?.town ?? 0), levels = (c: City) => c.districts.map(d => d.id + ':' + d.level).join();
   // New bays come with what work built or raised, never by themselves.
   const laid = named.bays && (grown.changes.length || built.length || levels(named) !== levels(world.city)) ? withBays(world.plan, named, town) : named;
-  const city = laid.savings === undefined ? laid : earned(world.city, laid, viewOf(world.plan, laid, town));
+  // Hydrants go up as the work goes on, and make way where a street has changed.
+  const more = hydrantsFor(world.city, laid), ready = more || grown.changes.length || built.length ? withHydrants(world.plan, laid, town, more) : laid;
+  const city = ready.savings === undefined ? ready : earned(world.city, ready, viewOf(world.plan, ready, town));
   updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built)]);
   open.set(town.project, { ...world, city });
   return { ...world, city };

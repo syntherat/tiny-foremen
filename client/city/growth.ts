@@ -11,17 +11,17 @@ import type { CityView, ViewSite } from '../../shared/city/view.ts';
 import { crossingKey } from '../../shared/modernBridges.ts';
 
 export type Work = {
-  id: string; // a site's; or 'streets', 'harbour', 'bridge:' + its key, a sea bridge's 'sea:' key
+  id: string; // a site's; or 'streets', 'hydrants', 'harbour', 'bridge:' + its key, a sea bridge's 'sea:' key
   kind: 'new' | 'upgrade';
   start: number; seconds: number; // on the scene's clock, in ms
   was?: ViewSite; //  an upgrade: how it looked
-  cells?: number[]; // streets: the cells, in the order they're laid
+  cells?: number[]; // streets, hydrants: the cells, in the order they're laid or put up
   station?: { was?: StationPiece | undefined }; // a station's house or part of its great roof, and what was there
   span?: { now: SeaBridge; was?: SeaBridge | undefined }; // a railway bridge over the sea, and the one it takes the place of
   old?: Scenery; //   streets, harbour and car parks: as they were
 };
 
-const NEW = 18, UPGRADE = 11, HARBOUR = 18; // seconds
+const NEW = 18, UPGRADE = 11, HARBOUR = 18, HYDRANT = 3.5; // seconds
 const GAP = 1500, AT_ONCE = 8, MOST = 40, MOST_CELLS = 150;
 const HOUSES = 20; // stations with a crew at a time: when a line opens the rest just stand
 const ORDER = ['folder', 'annex', 'structure', 'yard', 'depot', 'parking', 'support']; // what agents earned first
@@ -54,6 +54,9 @@ export class Growth {
 
     const cells = newCells(before.cols, old, now);
     if (cells.length && cells.length <= MOST_CELLS && !this.works.has('streets')) this.works.set('streets', { id: 'streets', kind: 'upgrade', start: time, seconds: Math.min(14, 2 + cells.length * 0.35), cells, old });
+    // Fire hydrants, once their streets are there: the crew goes from one to the next nearest.
+    const stands = new Set((before.hydrants ?? []).map(hydrantKey)), fresh = (after.hydrants ?? []).filter(h => !stands.has(hydrantKey(h))).map(h => h.cell);
+    if (fresh.length && fresh.length <= MOST_CELLS && !this.works.has('hydrants')) this.works.set('hydrants', { id: 'hydrants', kind: 'new', start: time + (this.works.get('streets')?.seconds ?? 0) * 1000, seconds: fresh.length * HYDRANT, cells: inTurn(fresh, after.cols) });
     if (after.harbour && after.harbour.level !== before.harbour?.level) this.works.set('harbour', { id: 'harbour', kind: old.harbour ? 'upgrade' : 'new', start: time, seconds: HARBOUR, old });
     const crossed = new Set(old.bridges.map(crossingKey));
     for (const b of now.bridges) if (b.link && !crossed.has(crossingKey(b))) this.works.set('bridge:' + crossingKey(b), { id: 'bridge:' + crossingKey(b), kind: 'new', start: time, seconds: HARBOUR });
@@ -89,6 +92,13 @@ export class Growth {
 
 const looks = (b: SeaBridge) => JSON.stringify([b.kind, b.form, b.tracks.map(t => t.double)]);
 
+const hydrantKey = (h: { cell: number; side: string }) => h.cell + h.side;
+function inTurn(cells: number[], cols: number): number[] {
+  const left = cells.slice(1), out = cells.slice(0, 1), far = (i: number) => Math.hypot(i % cols - out.at(-1)! % cols, Math.floor(i / cols) - Math.floor(out.at(-1)! / cols));
+  while (left.length) out.push(...left.splice(left.reduce((a, i, n) => far(i) < far(left[a]!) ? n : a, 0), 1));
+  return out;
+}
+
 // Street cells that are new or look different, each next to one before it where it can be.
 function newCells(cols: number, old: Scenery, now: Scenery): number[] {
   const look = (s: Scenery) => new Map(s.streets.map(q => [q.cy * cols + q.cx, q.piece.id + q.piece.turn + (q.upgrade?.kind ?? '')]));
@@ -104,6 +114,6 @@ function newCells(cols: number, old: Scenery, now: Scenery): number[] {
 
 // Does this change what the city looks like? Edits and files alone don't.
 export function looksOf(v: CityView): string {
-  const { sites, streets, levels, bridges, ferries, harbour, townLevel } = v;
-  return JSON.stringify([sites.map(({ id, design, rect, front, level }) => [id, design, rect, front, level]), streets, levels, bridges, ferries.length, harbour, townLevel]);
+  const { sites, streets, hydrants, levels, bridges, ferries, harbour, townLevel } = v;
+  return JSON.stringify([sites.map(({ id, design, rect, front, level }) => [id, design, rect, front, level]), streets, hydrants, levels, bridges, ferries.length, harbour, townLevel]);
 }

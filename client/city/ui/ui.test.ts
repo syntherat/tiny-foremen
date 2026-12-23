@@ -5,6 +5,8 @@ import type { ViewSite } from '../../../shared/city/view.ts';
 import { AlertBook } from './alertBook.ts';
 import { saying } from './money.ts';
 import { search } from './search.ts';
+import { minutes, remedy, verdict } from './services.ts';
+import type { DistrictService, Services } from '../../../shared/city/services.ts';
 
 const event = (kind: WorldEvent['kind'], more: Partial<WorldEvent> = {}): WorldEvent => ({ kind, project: '/p', sessionId: 's', agentId: 'main', agentType: 'main', time: 0, ...more });
 
@@ -64,4 +66,17 @@ test('the savings say what an edit adds, only while somebody works', () => {
   assert.deepEqual(saying(1670, false, false), ['+1,670', ' with every edit']);
   assert.match(saying(1670, true, false)[1], /savings wait/);
   assert.match(saying(1670, false, true)[1], /estimate/);
+});
+
+test('the services card says what a district gets, how long help takes, and what would end a shortage', () => {
+  const full = { uses: 100, gets: 100 }, d: DistrictService = { id: 1, at: { x: 0, y: 0 }, residents: 80, jobs: 20, power: { uses: 100, gets: 0 }, water: full, recycling: { uses: 100, gets: 40 }, health: 1.4 };
+  const s = { needs: [{ need: 'substations', wanted: 100, have: 0, score: 1, reason: '' }] } as unknown as Services;
+  assert.deepEqual([verdict(d, 'power')[0], verdict(d, 'water')[0], verdict(d, 'recycling')[0]], ['No power yet', 'Enough water', 'Not enough recycling']);
+  assert.equal(verdict(d, 'health')[0], 'An ambulance needs 1 to 2 min');
+  assert.equal(verdict(d, 'fire')[0], 'No fire station yet');
+  assert.deepEqual([0.2, 2.5, Infinity].map(minutes), ['under 1 min', '2 to 3 min', 'no road there']);
+  assert.match(remedy(s, d, 'power', true)!, /^A substation helps/);
+  assert.match(remedy(s, d, 'recycling', true)!, /gives more as the city grows/);
+  assert.match(remedy(s, d, 'power', false)!, /doesn't build/);
+  assert.equal(remedy(s, d, 'water', true), undefined);
 });

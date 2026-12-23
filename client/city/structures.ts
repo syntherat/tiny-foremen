@@ -13,6 +13,7 @@ import { RISE, Scaffold } from './scaffold.ts';
 import { bedAt, fitBeside, trim, type Track } from './trim.ts';
 
 const SHARP = 2; // pictures are twice the city's size
+const WHOLE: Shown['slices'] = []; // from afar a building is one picture
 const NEAR = 0.45; // zoomed in further than this, full pictures
 
 export type Standing = { id: string; design: string; turn: number; rect: Rect; over?: boolean; flat?: boolean }; // flat: cars drive over it; an id with a # is a part of what comes before it; as the plan has it, in tiles; over: a roof or bridge above what stands there too
@@ -179,28 +180,35 @@ export class Structures {
   }
 
   // Buildings an agent works in: a warm light at the door, and on its floor in anything tall.
-  private readonly busy = new Map<string, { glow: Phaser.GameObjects.Image; floor?: Phaser.GameObjects.Image; shown: Shown }>();
+  private readonly busy = new Map<string, { glow: Phaser.GameObjects.Image; up?: number; floor: Phaser.GameObjects.Image[]; on?: Shown['slices']; shown: Shown }>(); // up: how high its lit floor is; on: the slices that is cut to
   work(list: Map<string, { door: { x: number; y: number }; luck: number }>, now: number): void {
-    for (const [id, b] of this.busy) if (!list.has(id)) { b.glow.destroy(); b.floor?.destroy(); this.busy.delete(id); }
+    for (const [id, b] of this.busy) if (!list.has(id)) { b.glow.destroy(); for (const i of b.floor) i.destroy(); this.busy.delete(id); }
     for (const [id, { door, luck }] of list) {
       let b = this.busy.get(id);
       if (!b) {
         const shown = this.shown.find(s => s.id === id);
         if (!shown) continue;
         const p = iso(door.x, door.y), glow = this.scene.add.image(p.x, p.y, lampGlow(this.scene)).setDisplaySize(64, 32).setTint(0xffc23d).setData('light', 1).setDepth(this.flat + 0.96);
-        const tall = shown.at.y - shown.box.top - (shown.rect.w + shown.rect.h) * TILE_W / 16;
-        b = { glow, shown };
-        if (tall > 45) b.floor = this.floor(shown, Math.max(1, Math.round((0.2 + luck * 0.5) * tall / FLOOR)) * FLOOR);
+        const tall = shown.at.y - shown.box.top - (shown.rect.w + shown.rect.h) * TILE_W / 8; // above the far corner of its plot
+        b = { glow, floor: [], shown, ...(tall > 45 ? { up: Math.max(1, Math.round((0.2 + luck * 0.5) * tall / FLOOR)) * FLOOR } : {}) };
         this.busy.set(id, b);
       }
       const pulse = 0.72 + 0.2 * Math.sin(now / 320);
       b.glow.setAlpha(pulse);
-      b.floor?.setAlpha(pulse * Math.max(0.55, b.shown.alpha)).setVisible(b.shown.share === 1);
+      if (b.up === undefined) continue;
+      const { shown: s } = b, on = s.near[0]?.visible ? s.slices : WHOLE;
+      if (b.on !== on) {
+        for (const i of b.floor) i.destroy();
+        b.floor = this.floor(s, b.up, on);
+        b.on = on;
+      }
+      for (const i of b.floor) i.setAlpha(pulse * Math.max(0.55, s.alpha)).setVisible(s.share === 1);
     }
   }
 
-  // One floor of a building, lit: a band round its two near sides, cut to its picture.
-  private floor(s: Shown, up: number): Phaser.GameObjects.Image {
+  // One floor of a building, lit: a band round its two near sides, cut to its picture. In the same slices as the
+  // building, each just over its own, so whoever stands in front of the wall is in front of the band too.
+  private floor(s: Shown, up: number, slices: Shown['slices']): Phaser.GameObjects.Image[] {
     const key = `floor:${s.picture}:${up}`, info = this.pictures.art.manifest[s.picture]!, { textures } = this.scene;
     if (!textures.exists(key)) {
       const t = textures.createCanvas(key, info.width, info.height)!, c = t.context, { x, y, w, h } = s.rect;
@@ -213,7 +221,12 @@ export class Structures {
       c.drawImage(this.pictures.image(s.picture), 0, 0);
       t.refresh();
     }
-    return this.scene.add.image(s.box.left, s.box.top, key).setOrigin(0).setScale(1 / s.sharp).setData('light', 1).setDepth(s.rect.x + s.rect.y + s.rect.w + s.rect.h - 0.48 + s.lift);
+    const texture = textures.get(key), parts = slices.length ? slices : [{ from: 0, to: info.width, depth: s.far.depth }];
+    return parts.map(({ from, to, depth }) => {
+      const name = `${from}-${to}`;
+      if (!texture.has(name)) texture.add(name, 0, from, 0, to - from, info.height);
+      return this.scene.add.image(s.box.left + from / s.sharp, s.box.top, key, name).setOrigin(0).setScale(1 / s.sharp).setData('light', 1).setDepth(depth + 0.002);
+    });
   }
 
   // These full pictures are about to leave the graphics card.
@@ -243,6 +256,11 @@ export class Structures {
       if ((!best || s.wish > best.wish || (s.wish === best.wish && s.far.depth > best.far.depth)) && this.pictures.solid(s.picture, (x - s.box.left) * s.sharp, (y - s.box.top) * s.sharp)) best = s;
     }
     return best?.id.split('#')[0];
+  }
+  // Does one of them hide this place, so many pixels above the ground? In tiles of this side.
+  covers(p: { x: number; y: number }, up: number): boolean {
+    const at = iso(p.x, p.y), x = at.x, y = at.y - up;
+    return this.shown.some(({ box, rect: r, picture, sharp }) => x >= box.left && x < box.right && y >= box.top && y < box.bottom && r.x + r.w > p.x && r.y + r.h > p.y && this.pictures.solid(picture, (x - box.left) * sharp, (y - box.top) * sharp));
   }
   boxOf(id: string): View | undefined { return this.shown.find(s => s.id === id)?.box; }
 

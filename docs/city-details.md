@@ -16,7 +16,7 @@ Approved 2026-12-20. This is the full detail of the design discussion behind the
 | Village | Small cars, vans, occasional buses |
 | Suburb, residential | Family cars, SUVs, school buses |
 | City, downtown, commercial | Sedans, taxis, buses, delivery vans |
-| Industrial | Lorries, tankers, container trucks |
+| Industrial | Trucks, tankers, container trucks |
 
 ### Driving
 
@@ -619,7 +619,7 @@ Not every cell is built. Each world keeps permanent open land that no developmen
 | Downtown | 75 to 85% |
 | Commercial, urban residential | 60 to 70% |
 | Residential, suburbs | 45 to 55% (gardens, parks) |
-| Industrial | 50 to 60% (yards, lorries) |
+| Industrial | 50 to 60% (yards, trucks) |
 | Villages | 25 to 35% |
 | Farmland | 5 to 10% (fields) |
 | Whole world | 25 to 35% stays natural: forest, hills, coast, wetlands, green belts |

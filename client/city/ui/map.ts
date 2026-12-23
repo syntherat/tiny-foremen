@@ -13,7 +13,8 @@ export const DISTRICTS: Record<Zone, [string, string]> = {
   downtown: ['Downtown', '#e0673a'], commercial: ['Shops and offices', '#f6b352'], urbanResidential: ['Flats', '#a48fd0'], residential: ['Houses', '#6f9fe0'], entertainment: ['Going out', '#ee86a6'], education: ['Schools', '#d9b23c'],
   civic: ['City hall', '#6fc0b4'], waterfront: ['Waterfront', '#6cc4d6'], industrial: ['Industry', '#a39b92'], village: ['Village', '#c79f6d'], farmland: ['Farmland', '#86a84f'],
 };
-export type Layers = { railway: boolean; folders: boolean; districts: boolean };
+// ground: the land in other colours, cell by cell, instead of the districts'.
+export type Layers = { railway: boolean; folders: boolean; districts: boolean; ground?: { colour: string; is: (cell: number) => boolean }[] };
 export type Part = 'land' | 'streets' | 'railway'; // drawn one over the other, they make the whole map
 type Room = { left: number; right: number; top: number; bottom: number };
 
@@ -90,16 +91,29 @@ export class CityMap {
   }
 
   private streets(g: CanvasRenderingContext2D, cells: (is: (i: number) => boolean, grow: number) => void, quad: (r: Rect, grow: number) => void, layers: Layers): void {
-    const { view } = this;
-    if (layers.districts) for (const [n, zone] of (Object.keys(DISTRICTS) as Zone[]).entries()) {
+    const { view } = this, coloured = layers.districts || !!layers.ground;
+    if (layers.ground) for (const { colour, is } of layers.ground) { g.fillStyle = colour; cells(is, 0.02); }
+    else if (layers.districts) for (const [n, zone] of (Object.keys(DISTRICTS) as Zone[]).entries()) {
       g.fillStyle = DISTRICTS[zone][1];
       cells(i => view.isle[i]! >= 0 && view.zone[i] === n, 0.02);
     }
-    g.fillStyle = layers.districts ? '#fbf8ef' : PAPER.road; cells(i => !!view.road[i] && this.built.has(i), layers.districts ? 0.05 : -0.1);
+    g.fillStyle = coloured ? '#fbf8ef' : PAPER.road; cells(i => !!view.road[i] && this.built.has(i), coloured ? 0.05 : -0.1);
     const houses = (mine: boolean) => { g.beginPath(); for (const s of view.sites) if (!!s.folders === mine) quad(s.rect, -0.1); g.fill(); };
-    g.fillStyle = layers.districts ? 'rgba(18, 40, 70, .38)' : PAPER.house; houses(false);
-    if (layers.folders && !layers.districts) g.fillStyle = PAPER.folder; else if (layers.districts && layers.folders) g.fillStyle = '#1f1d18';
+    g.fillStyle = coloured ? 'rgba(18, 40, 70, .38)' : PAPER.house; houses(false);
+    if (layers.folders && !coloured) g.fillStyle = PAPER.folder; else if (layers.districts && layers.folders) g.fillStyle = '#1f1d18';
     houses(true);
+  }
+
+  // A white line round these cells.
+  outline(canvas: HTMLCanvasElement, is: (i: number) => boolean): void {
+    const { cols, rows } = this.view, g = canvas.getContext('2d')!, SIDES = [[1, 0, 1, 0, 1, 1], [-1, 0, 0, 0, 0, 1], [0, 1, 0, 1, 1, 1], [0, -1, 0, 0, 1, 0]] as const;
+    g.beginPath(); g.lineCap = 'round';
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (is(y * cols + x)) for (const [dx, dy, ax, ay, bx, by] of SIDES) {
+      if (x + dx >= 0 && x + dx < cols && is((y + dy) * cols + x + dx)) continue;
+      const a = this.at({ x: (x + ax) * CELL, y: (y + ay) * CELL }), b = this.at({ x: (x + bx) * CELL, y: (y + by) * CELL });
+      g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+    }
+    g.strokeStyle = PAPER.sea; g.lineWidth = 6; g.stroke(); g.strokeStyle = PAPER.ink; g.lineWidth = 3; g.stroke();
   }
 
   private railway(g: CanvasRenderingContext2D, line: number): void {

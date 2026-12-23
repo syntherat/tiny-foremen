@@ -10,6 +10,7 @@ import { Riders } from '../../shared/city/riders.ts';
 import { isHouse, pieceKey } from '../../shared/city/stations.ts';
 import { Barriers } from '../../shared/city/barriers.ts';
 import { CrossingArt } from './barriers.ts';
+import type { Trouble } from '../../shared/city/emergencies.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import type { Rect } from '../../shared/town.ts';
 import { Terrain } from '../../shared/terrain.ts';
@@ -50,7 +51,7 @@ const SLIP = 6; // pixels a click may slip before it's a drag
 const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
 
 type SquareAsk = Extract<Ask, { kind: 'square' }>;
-export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; people?: number; trains?: boolean; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
+export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; people?: number; trains?: boolean; emergency?: Trouble; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
 
 export class CityScene extends Phaser.Scene {
   readonly times: Record<string, number> = {}; // for the checks: when each part was done, and how long squares took
@@ -172,6 +173,7 @@ export class CityScene extends Phaser.Scene {
       this.agents = new Agents(this, this.options.page, view, this.scenery);
       this.cars = new Cars(this, view, this.scenery, this.options.traffic ?? 0, this.when());
       this.agents.traffic = this.cars.traffic;
+      if (this.options.emergency) { this.cars.traffic.emergencies.ask = this.options.emergency; this.cars.traffic.emergencies.next = 5; }
       this.bars = new Barriers(view.cols, this.scenery.barriers, this.scenery.track);
       this.agents.bars = this.cars.traffic.bars = this.bars;
       this.folk = new Townspeople(this, view, this.agents, this.options.people ?? 1, this.when(), this.bars);

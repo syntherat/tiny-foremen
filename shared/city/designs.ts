@@ -86,6 +86,13 @@ export const works = [
   ['goods', 'Food plants', [
     ['foodPlant', 'Food plant', 1.6, ['Flour mill', 2, 2, 0], ['Creamery', 3, 2, 1], ['Cannery', 3, 3, 2]],
   ]],
+  // Step 13 (docs/utilities.md). The first three have a plot of their own in every plan.
+  ['utilities', 'Power, water and recycling', [
+    ['power', 'Power station', 0.86, ['Brick turbine hall', 6, 6, 0], ['Sun and wind park', 6, 6, 1], ['Cooling towers', 6, 6, 2]],
+    ['waterworks', 'Water works', 1.04, ['Pump house', 5, 5, 0], ['Round basins', 5, 5, 1], ['Green reservoir', 5, 5, 2]],
+    ['recycling', 'Recycling centre', 1.3, ['Sorting yard', 4, 4, 0], ['Sorting hall', 4, 4, 1], ['Garden hall', 4, 4, 2]],
+    ['substation', 'Substation', 1.9, ['Open yard', 2, 2, 0], ['Switch house', 2, 2, 1], ['Planted wall', 2, 2, 2]],
+  ]],
 ] as const satisfies typeof districts;
 
 export const allDistricts = [...districts, ...additions];

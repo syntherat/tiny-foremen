@@ -277,7 +277,8 @@ function taxi(color: number): THREE.Group {
   return g;
 }
 
-const lightBar = (y: number, z: number, w: number) => group(slab(w, 0.007, 0.016, DARK, 0, y, z, 0.002), slab(w * 0.42, 0.009, 0.014, 0x2a62d8, -w * 0.27, y + 0.004, z, 0.003), slab(w * 0.42, 0.009, 0.014, 0xd8252a, w * 0.27, y + 0.004, z, 0.003), slab(w * 0.1, 0.009, 0.014, 0xf4f7fa, 0, y + 0.004, z, 0.002));
+// Its white is not quite LENS, or it would count as a headlight (lampsOf).
+const lightBar = (y: number, z: number, w: number) => group(slab(w, 0.007, 0.016, DARK, 0, y, z, 0.002), slab(w * 0.42, 0.009, 0.014, 0x2a62d8, -w * 0.27, y + 0.004, z, 0.003), slab(w * 0.42, 0.009, 0.014, 0xd8252a, w * 0.27, y + 0.004, z, 0.003), slab(w * 0.1, 0.009, 0.014, 0xf4f7f8, 0, y + 0.004, z, 0.002));
 
 function police(): THREE.Group {
   const g = car({ ...SEDAN, sunroof: false }, 0x202329), WHITE = 0xf0f1ef;

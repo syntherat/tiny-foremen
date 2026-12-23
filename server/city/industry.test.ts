@@ -19,7 +19,7 @@ test('the buildings it earns later keep every kerb bay too', () => {
   const town = crowded(), { plan, city: first } = rebuild(town), start = withBays(plan, support(plan, first).city, town);
   let city = withIndustry(plan, start, town).city;
   for (const more of [200, 600]) {
-    const { city: now, built } = keepingBays(plan, city, town, avoid => support(plan, city, city.work.total + more, false, avoid)), have = new Set(now.bays!.map(b => `${b.cell}/${b.side}/${b.use}`));
+    const { city: now, built } = keepingBays(plan, city, town, avoid => support(plan, city, city.work.total + more, undefined, avoid)), have = new Set(now.bays!.map(b => `${b.cell}/${b.side}/${b.use}`));
     assert.ok(built.length > 0);
     assert.deepEqual(city.bays!.filter(b => !have.has(`${b.cell}/${b.side}/${b.use}`)), []);
     city = now;

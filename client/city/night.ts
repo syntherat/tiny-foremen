@@ -126,6 +126,17 @@ export function lampGlow(scene: Phaser.Scene): string {
   return key;
 }
 
+// A soft white dot, to tint: flames, smoke, steam, drops, and the blue lights (emergency.ts, vehicle.ts).
+export function softDot(scene: Phaser.Scene): string {
+  const key = 'city-dot', R = 32;
+  if (scene.textures.exists(key)) return key;
+  const t = scene.textures.createCanvas(key, R * 2, R * 2)!, c = t.context, g = c.createRadialGradient(R, R, 0, R, R, R);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.8)'); g.addColorStop(0.7, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, R * 2, R * 2);
+  t.refresh();
+  return key;
+}
+
 // The light of one street lamp: round its head, and a pool on the road.
 export function lampLights(scene: Phaser.Scene, post: Phaser.GameObjects.Image, turn: number, curved: boolean, ground: number): Phaser.GameObjects.Image[] {
   const key = lampGlow(scene), dx = (turn === 0 || turn === 3 ? 1 : -1) * (curved ? 8 : 9), dy = turn < 2 ? -4 : 4;

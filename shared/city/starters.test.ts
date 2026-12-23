@@ -12,7 +12,7 @@ import { fitsDirt, modernAt, starterOf, STARTERS, stillOld } from './starters.ts
 const isOld = (s: { design: string }) => s.design.startsWith('starter-');
 
 test('every kind of modern building a new city can be given has an old look of its size', () => {
-  for (const d of catalogue.filter(d => d.minLevel === 0 && !fitsDirt({ design: d.id, kind: d.kind }) && !/arking/.test(d.kind)))
+  for (const d of catalogue.filter(d => d.minLevel === 0 && d.collection !== 'utilities' && !fitsDirt({ design: d.id, kind: d.kind }) && !/arking/.test(d.kind)))
     for (const luck of [0, 0.5, 0.999]) assert.ok(STARTERS.some(s => s.id === starterOf(d.kind, d.width, d.depth, luck)?.id && s.w === d.width && s.d === d.depth), d.id);
 });
 

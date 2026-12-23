@@ -5,6 +5,9 @@
 // anybody: it brakes for whatever stands in its way. Kept out of its way for too long, the agent gets out and runs.
 //
 //   coming -> waiting at the kerb -> going -> there (it gets out) -> empty, and gone
+//
+// A police car, fire engine or ambulance with its lights on drives the same way (rush), only less fast, and it waits
+// however long it takes (emergencies.ts).
 import type { Point } from '../town.ts';
 import { VEHICLES, type Paint, type VehicleKind } from '../vehicles.ts';
 import type { Barriers, Live } from './barriers.ts';
@@ -24,6 +27,7 @@ const STUCK = 3, WAIT = 2; //                seconds it stands before the agent 
 const EMPTY = 1, FADE = 0.3; //                seconds the empty car stands, and takes to come or go
 const BEFORE = 2.4, AFTER = 2, SWING = 2.6; // tiles before and after the middle of a car it goes round that it is all the way out, and tiles to get there
 const STEP = 0.4;
+const LIGHTS = { top: 7.5, pull: 5 }; //      with its lights on: tiles a second, and how fast it gets there
 const BACK = 2.2; //                           tiles it stops before a junction with somebody in it, so they can get out past it
 
 const KINDS = ['sedan', 'hatchback', 'suv', 'suv-large', 'sports'];
@@ -39,6 +43,7 @@ type Dot = { x: number; y: number; z: number; at: number; left: Point; mid: numb
 type Other = { at: Point; way: Point; long: number; wide: number; path?: Path; s?: number }; // path, s: where it is in its lane
 type Roads = { lanes: Lanes; trips: Trips; places: Map<number, object> };
 
+const EDGE = 0.17, WIDER = 0.14; // tiles
 export class Drive {
   readonly kind: VehicleKind; readonly paint: Paint; readonly long: number;
   stage: 'coming' | 'waiting' | 'going' | 'there' | 'empty' | 'gone' = 'coming';
@@ -53,6 +58,8 @@ export class Drive {
   private dots: Dot[] = []; private parts: { path: Path; from: number }[] = [];
   private began = 0; private end = 0; private top = SLOWEST;
   private roads: Roads;
+  rush?: { path: Path; at: number }; //   its lights are on: the lane it goes to, and how far along it stops, 0 to 1
+  private wide = WIDE;
 
   private constructor(roads: Roads, car: { kind: VehicleKind; paint: Paint }, long: number, cell: number) { this.roads = roads; this.kind = car.kind; this.paint = car.paint; this.long = long; this.cell = cell; }
 
@@ -66,8 +73,22 @@ export class Drive {
     return d;
   }
 
+  // A car that is on the street already, from where it is now.
+  static rush(roads: Roads, car: { kind: VehicleKind; paint: Paint; long: number; path: Path; s: number; v: number; before?: Path }, wide: number, to: { path: Path; at: number }): Drive | undefined {
+    const d = new Drive(roads, car, car.long, to.path.cell), { before } = car;
+    d.rush = to; d.wide = wide; d.stage = 'going';
+    if (!d.lay([...(before ? [before] : []), car.path], d.way(to.path.cell))) return undefined;
+    d.s = d.was = car.s + (before?.long ?? 0); d.v = car.v;
+    d.began = d.s - EASE; d.side = 0; // in its lane, not at the kerb
+    d.hurry();
+    return d.end > d.s + d.v * d.v / (2 * d.pull) ? d : undefined;
+  }
+  // Which lane it is on, and how far along.
+  get lane(): { path: Path; s: number; before?: Path } { const n = this.part(this.s), before = this.parts[n - 1]?.path; return { path: this.parts[n]!.path, s: this.s - this.parts[n]!.from, ...(before ? { before } : {}) }; }
+
   private way(to: number): Map<Path, number> {
     const { lanes, trips, places } = this.roads;
+    if (this.rush) { const path = lanes.paths.get(this.rush.path.key); return path ? trips.to(path, [path]) : new Map(); }
     let place = places.get(to);
     if (!place) places.set(to, place = {});
     return trips.to(place, [...lanes.paths.values()].filter(p => p.cell === to && stops(p)));
@@ -82,7 +103,7 @@ export class Drive {
       paths.push(last = next);
     }
     this.string(paths);
-    this.end = this.parts.at(-1)!.from + rest(last);
+    this.end = this.parts.at(-1)!.from + (this.rush ? this.rush.at * last.long : rest(last));
     return true;
   }
   private string(paths: Path[]): void {
@@ -105,8 +126,8 @@ export class Drive {
     const gate = a?.to ?? b?.from ?? '', [m, n] = gate.split('>'), gates = this.roads.lanes.gates, here = gates.get(gate)?.[0]?.line[0], there = gates.get(`${n}>${m}`)?.[0]?.line[0];
     return here && there ? Math.min(MIDDLE, Math.hypot(here.x - there.x, here.y - there.y) / 2) : 0;
   }
-  private hurry(): void { const far = this.end - this.s; this.top = Math.max(SLOWEST, far / Math.min(TIME[1], TIME[0] + far / 55)); }
-  private get pull(): number { return Math.max(14, this.top * 1.7); }
+  private hurry(): void { if (this.rush) { this.top = LIGHTS.top; return; } const far = this.end - this.s; this.top = Math.max(SLOWEST, far / Math.min(TIME[1], TIME[0] + far / 55)); }
+  private get pull(): number { return this.rush ? LIGHTS.pull : Math.max(14, this.top * 1.7); }
   private part(s: number): number { let lo = 0, hi = this.parts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.parts[m]!.from <= s) lo = m; else hi = m - 1; } return lo; }
 
   // ---------- what the agent does ----------
@@ -141,22 +162,23 @@ export class Drive {
   // ---------- what the others see ----------
 
   get here(): boolean { return this.stage !== 'coming' && this.stage !== 'gone'; }
-  get body(): Other { return { ...this.pose(), long: this.long, wide: WIDE }; }
+  get body(): Other { return { ...this.pose(), long: this.long, wide: this.wide }; }
   // Is it about to come by here?
   comesBy(path: Path): boolean {
     if (!this.here || (this.stage !== 'going' && this.stage !== 'waiting' && this.side < 0.1)) return false;
     for (let n = this.part(Math.max(0, this.s - 3)); n < this.parts.length; n++) { const p = this.parts[n]!; if (p.from > this.s + Math.max(this.v, SLOWEST) * WARN + 5) return false; if (p.path.cell === path.cell || (path.kind === 'over' && p.path.kind === 'over' && p.path.from === back(path.to))) {
-      if (p.path === path || p.path.from === path.from || p.path.to === path.to) return !this.narrow(n); // in front of it, in its lane
+      if (p.path === path || p.path.from === path.from || p.path.to === path.to) return !this.narrow(n) || (!!this.rush && this.side > 0.1); // in front of it, in its lane, or right beside it
       if (this.side > 0.1 || this.rounds.some(at => at > p.from - 14 && at < p.from + p.path.long + 14)) return true; // the other way, where it goes round somebody
     } }
     return false;
   }
-  // No room to go round anybody: a roundabout or the end of the street comes right after.
-  private narrow(n: number): boolean { return this.parts.slice(n, n + 3).some(p => p.path.kind === 'round' || p.path.kind === 'back'); }
+  // No room to go round anybody: a roundabout or the end of the street comes right after. With its lights on it can't
+  // get out and run, so it also stays behind them before a bend or a turn, where it could get wedged in beside them.
+  private narrow(n: number): boolean { return this.parts.slice(n, n + 3).some(({ path: { kind, turn } }) => kind === 'round' || kind === 'back' || (!!this.rush && (kind === 'bend' || (kind === 'junction' && !!turn)))); }
   // In front of it, where it can't go round them: they go first.
   behind(path: Path): boolean { const n = this.part(this.s); return this.parts.slice(n, n + 6).some((p, i) => p.path === path && this.narrow(n + i)); }
   wants(j: Junction): boolean {
-    if (!this.here) return false;
+    if (!this.here || (this.rush && this.still > 2 && this.still % 6 > 2)) return false; // held up: by turns the others go, who may be what is in its way
     const ahead = this.stage === 'waiting' || (this.stage === 'going' && this.still < 1.2) ? Math.max(this.v, this.top * 0.6) * CLEAR : this.long / 2 + (this.stage === 'going' ? BACK + 1 : 0.3);
     for (let n = this.part(Math.max(0, this.s - this.long)); n < this.parts.length; n++) { const p = this.parts[n]!; if (p.from > this.s + ahead) return false; if (p.path.kind !== 'over' && this.roads.lanes.junctions.get(p.path.cell) === j) return true; }
     return false;
@@ -193,7 +215,9 @@ export class Drive {
     return most;
   }
   // How far left of its lane it wants to be: at the kerb where it starts and stops, out towards the middle to go round somebody.
-  private aim(s: number, mid: number): number { const k = Math.max(0, Math.min(1, (s - this.began) / EASE, (this.end - s) / EASE)); return KERB + (mid * this.keep * this.round(s) - KERB) * k * k * (3 - 2 * k); }
+  private edge = 0; // with its lights on and held up: closer to the kerb, to get by somebody who comes the other way; or, less than 0, further out round somebody who stands
+  private stuck = 0; // seconds it still swings out further for that
+  private aim(s: number, mid: number): number { const k = Math.max(0, Math.min(1, (s - this.began) / EASE, (this.end - s) / EASE)); return KERB + (mid * this.keep * this.round(s) - this.edge - KERB) * k * k * (3 - 2 * k); }
   private poseAt(s: number, side: number, lean = 0): Pose {
     const half = this.long * 0.3, f = this.dot(s + half, side + lean * half), b = this.dot(s - half, side - lean * half), d = Math.hypot(f.x - b.x, f.y - b.y) || 1;
     return { at: { x: (f.x + b.x) / 2, y: (f.y + b.y) / 2 }, way: { x: (f.x - b.x) / d, y: (f.y - b.y) / d }, z: (f.z + b.z) / 2, climb: (f.z - b.z) / d };
@@ -226,6 +250,8 @@ export class Drive {
     // Another agent's car that comes the other way: both keep to their lanes.
     const meets = rest.some(d => d !== this && d.stage === 'going' && near(d.pose(), me.at, (this.v + d.v) * 0.9 + 6) && this.against(d));
     this.shy -= dt;
+    this.stuck -= dt;
+    if (this.rush) { const to = this.shy > 0 && (this.edge > 0 || this.still > 1) ? EDGE : this.stuck > 0 ? -WIDER : 0; this.edge += Math.max(-dt * 0.2, Math.min(dt * 0.2, to - this.edge)); }
     this.rounds = [];
     for (let n = this.part(Math.max(0, this.s - 4)); n < this.parts.length; n++) {
       const { path, from } = this.parts[n]!;
@@ -233,7 +259,7 @@ export class Drive {
       if (!this.narrow(n)) for (const o of others) if (o.path === path) this.rounds.push(from + o.s!);
     }
     this.keep = Math.max(0, Math.min(1, this.keep + (meets || this.shy > 0 ? -1 : 1) * dt * 4));
-    const close = [...others, ...rest.filter(d => d !== this && d.here).map(d => d.body)].filter(o => near(o, me.at, reach + 3)), size = { long: this.long, wide: WIDE + ROOM };
+    const close = [...others, ...rest.filter(d => d !== this && d.here).map(d => d.body)].filter(o => near(o, me.at, reach + 3)), size = { long: this.long, wide: this.wide + ROOM };
     let top = Math.min(this.top, Math.sqrt(2 * pull * Math.max(0, this.end - this.s)) + 0.05);
     for (let n = this.part(this.s) + 1; n < this.parts.length; n++) {
       const { path, from } = this.parts[n]!, j = this.roads.lanes.junctions.get(path.cell), d = from - this.s - this.long / 2 - BACK;
@@ -255,7 +281,7 @@ export class Drive {
       if (!close.length) continue;
       const mine = this.poseAt(at, side);
       const met = close.find(o => near(o, mine.at, 2.6) && touching(mine, size, o, o));
-      if (met) { if (this.still > 0.3 && met.way.x * mine.way.x + met.way.y * mine.way.y < -0.3) this.shy = 1.5; top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d - STEP - 0.25))); break; }
+      if (met) { if (this.still > 0.3 && met.way.x * mine.way.x + met.way.y * mine.way.y < -0.3) this.shy = 1.5; else if (this.still > 1 && this.rounds.length) this.stuck = 2; top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d - STEP - 0.25))); break; }
     }
     const v = Math.max(0, Math.min(top, this.v + pull * dt));
     this.brake = v < this.v - 0.01 || v < 0.05;
@@ -264,12 +290,12 @@ export class Drive {
     let over = Math.max(-0.28 * step, Math.min(0.28 * step, to - this.side));
     if (over && !free(this.side + over, over / step) && free(this.side)) over = 0; // somebody is right beside it
     if (this.still > 0.2) { // stands behind somebody who has pulled over: out to the middle, if there is room
-      const side = this.side + Math.max(-dt, Math.min(dt, (this.rounds.some(at => at > this.s - AFTER && at < this.s + 5) ? this.dot(this.s, 0).mid * this.keep : 0) - this.side)) * 0.8;
+      const side = this.side + Math.max(-dt, Math.min(dt, (this.rounds.some(at => at > this.s - AFTER && at < this.s + 5) ? this.dot(this.s, 0).mid * this.keep : 0) - this.edge - this.side)) * 0.8;
       if (free(side)) this.side = side;
     }
     this.side += over; this.lean = step > 0.001 ? over / step : 0;
     this.still = v < 0.1 && !this.barred ? this.still + dt : 0;
-    if (this.end - this.s < 0.06 || (this.end - this.s < 5 && this.still > 0.3)) { this.v = 0; this.turn('there'); }
+    if (this.end - this.s < 0.06 || (!this.rush && this.end - this.s < 5 && this.still > 0.3)) { this.v = 0; this.turn('there'); }
   }
 }
 
@@ -287,6 +313,12 @@ export class Drivers {
   // A car for this agent, from one street cell to another.
   call(key: string, colour: number, from: number, to: number): Drive | undefined {
     const car = carFor(key, colour), d = Drive.make(this.roads, car, this.length(car.kind.id, car.paint), from, to);
+    if (d) this.all.push(d);
+    return d;
+  }
+  // One with its lights on, from where it is on the street.
+  rush(car: Parameters<typeof Drive.rush>[1], wide: number, to: { path: Path; at: number }): Drive | undefined {
+    const d = Drive.rush(this.roads, car, wide, to);
     if (d) this.all.push(d);
     return d;
   }

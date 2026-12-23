@@ -17,6 +17,7 @@ export type Choice = {
 };
 const reserved: Record<string, [string, Zone]> = {
   hospital: ['Hospital', 'civic'], university: ['University', 'education'], stadium: ['Stadium', 'entertainment'],
+  powerPlant: ['Power station', 'industrial'], waterTreatment: ['Water works', 'industrial'], recycling: ['Recycling centre', 'industrial'],
 };
 
 export function sizePreference(files: number, design: Pick<Design, 'width' | 'depth'>) {
@@ -238,6 +239,7 @@ export class Placement {
 
   private free(l: Lot) { return !l.reservedFor && !cells(l.rect, this.plan.cols).some(i => this.held.has(i) || this.occupied.has(i)); }
   freeLots(wanted: (lot: CityPlot) => boolean) { return this.lots.filter(l => wanted(l) && this.free(l)).length; }
+  isFree(i: number) { return !this.held.has(i) && !this.occupied.has(i) && !this.protectedCells.has(i); }
   freePlots(zone: Zone) { return this.lots.filter(l => l.zone === zone && this.free(l)).map(l => l.rect); }
 
   // Cells these zones may still build on, by their share.

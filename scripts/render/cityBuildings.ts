@@ -1,4 +1,5 @@
 // Approved step 8.6C geometry for the city gallery. One unit is a road cell.
+import { utilityBuilders } from './utilityModels.ts';
 import './compactModels.ts';
 import './parkingModels.ts';
 import './parkingPaved.ts';
@@ -356,7 +357,7 @@ const foodPlant: Builder = (g, v) => {
   }
 };
 
-const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel, foodPlant };
+const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel, foodPlant, ...utilityBuilders };
 for (const [sheet, , rows] of [...additions, ...works]) for (const [key, , , ...variants] of rows) {
   variants.forEach(([, w, d, v]) => {
     const model = key + v;

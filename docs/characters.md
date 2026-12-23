@@ -50,7 +50,7 @@ to match. Softer colours than the twelve and no ring or label, so the agents sta
 | Children | 4 | two thirds as tall, bigger heads |
 | Crew | 3 | bright yellow vests, white or blue hard hats (yellow with orange is Rook's), a hammer, a shovel, a plank |
 
-Two porters in work clothes load and unload lorries ([goods.md](goods.md)): they walk, stand and carry a crate. The crew also hammers and digs. The sheets keep 64 shades of each colour (`shrink.py --fine`): 256 colours are too few
+Two porters in work clothes load and unload trucks ([goods.md](goods.md)): they walk, stand and carry a crate. The crew also hammers and digs. The sheets keep 64 shades of each colour (`shrink.py --fine`): 256 colours are too few
 for so many people.
 
 To add somebody, add a line to `FOLK` and one to `TOWNSPEOPLE` in `shared/city/folk.ts`, in the same place, and draw again.

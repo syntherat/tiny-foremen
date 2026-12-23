@@ -27,9 +27,9 @@ test('slivers are left out', () => {
   assert.equal(findWindows(picture(10, 10, (x, y) => x === 4 && y > 6)).length, 0);
 });
 
-test('of the made models, dark panes are windows and teal roofs are not', () => {
+test('of the made models, dark panes are windows; teal roofs and blue paint are not', () => {
   assert.ok(isPane(0x23364b) && isPane(0x6295b8) && isPane(0x365772));
-  assert.ok(!isPane(0x267879) && !isPane(0x364657) && !isPane(0xf3eedf));
+  assert.ok(!isPane(0x267879) && !isPane(0x345587) && !isPane(0x364657) && !isPane(0xf3eedf));
 });
 
 test('a thin frame is no window when windows must fill their outline', () => {

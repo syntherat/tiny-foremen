@@ -88,15 +88,16 @@ There's more to find:
 In a project with a new city (`tiny-foremen city`, see [installation](docs/installation.md)) townspeople walk the streets by
 the time of day: busy mornings, quiet nights ([more](docs/townspeople.md)). Trains run round the railway and stop at every
 station, from steam engines in a young city to modern ones. Where they cross a street the lights flash, the barriers
-come down and everybody waits ([more](docs/trains.md)). Buses go from homes by Central to work and back, and yellow
-ones take the children to school ([more](docs/buses.md)). Lorries bring goods from farms and
+come down and everybody waits ([more](docs/trains.md)). Now and then a car breaks down, somebody
+feels ill or a litter bin burns, and the police, an ambulance or a fire engine comes to help ([more](docs/emergency.md#small-emergencies)). Buses go from homes by Central to work and back, and yellow
+ones take the children to school ([more](docs/buses.md)). Trucks bring goods from farms and
 workshops to warehouses and on to the shops: click one to see what it carries ([more](docs/goods.md)). Townspeople wait at the stops and on the platforms, get on, and
 get off somewhere else ([more](docs/riders.md)). At the top right are its savings, which grow with every edit: click them
 for the day's income and costs ([more](docs/money.md)). The keys are:
 
 | Key | Does | Key | Does |
 |---|---|---|---|
-| `Q`, `E` | turn the city | `M`, `/` | its map, find a folder |
+| `Q`, `E` | turn the city | `M`, `/` | its map (with a Services view), find a folder |
 | `F`, `V` | whole city, see the streets | `C` | all your cities |
 | `N`, `W` | light, follow an agent | `G` | go to who needs you |
 | `T` | the old town, where replays play | `B` | the city's savings |

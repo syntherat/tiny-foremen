@@ -5,12 +5,12 @@ import { gallery } from '../render/gallery.ts';
 import { exhibit, exhibition } from './layout.ts';
 
 test('all approved designs have unique IDs and matching render plots', () => {
-  const approved = catalogue.slice(0, 138); // the food plants of step 12 come after them (docs/goods.md)
-  assert.ok(approved.every(d => d.collection !== 'goods'));
-  assert.deepEqual(catalogue.slice(138).map(d => d.id), ['foodPlant0', 'foodPlant1', 'foodPlant2']);
-  assert.equal(new Set(catalogue.map(d => d.id)).size, 141);
+  const approved = catalogue.slice(0, 138); // what steps 12 and 13 added comes after them (docs/goods.md, docs/utilities.md)
+  assert.ok(approved.every(d => d.collection !== 'goods' && d.collection !== 'utilities'));
+  assert.deepEqual(catalogue.slice(138).map(d => d.id), ['foodPlant', 'power', 'waterworks', 'recycling', 'substation'].flatMap(k => [0, 1, 2].map(n => k + n)));
+  assert.equal(new Set(catalogue.map(d => d.id)).size, 153);
   assert.equal(new Set(approved.map(d => d.kind)).size, 40);
-  assert.equal(new Set(catalogue.map(d => d.name)).size, 141);
+  assert.equal(new Set(catalogue.map(d => d.name)).size, 153);
   for (const kind of new Set(catalogue.map(d => d.kind))) {
     assert.equal(catalogue.filter(d => d.kind === kind).length, ({ Office: 7, 'Workshop or garage': 7, 'Mixed use': 4, 'Surface parking': 6, 'Parking garage': 6, 'Shopping mall': 6 } as Record<string, number>)[kind] ?? 3, kind);
   }

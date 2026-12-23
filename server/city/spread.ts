@@ -4,8 +4,10 @@
 import { BUILT_SHARE, CELL, OPEN, ROAD, ZONES, type CityPlan, type CityPlot, type Zone } from '../../shared/city/cityPlan.ts';
 import { drawnTrack } from '../../shared/city/drawnTrack.ts';
 import type { Placement } from '../../shared/city/placement.ts';
-import { Grid, STEPS } from '../../shared/city/planGrid.ts';
+import { Grid, Heap, STEPS } from '../../shared/city/planGrid.ts';
 import { cells, frontage } from '../../shared/city/siteFit.ts';
+import type { Dir } from '../../shared/masterPlan.ts';
+import type { Rect } from '../../shared/town.ts';
 import type { Terrain } from '../../shared/terrain.ts';
 import { clearance } from '../../shared/city/clearance.ts';
 import { noise } from '../../shared/noise.ts';
@@ -109,6 +111,65 @@ export function suburbsOf(p: Placement): Suburb[] {
   return out;
 }
 
+// How many cells of a zone may still become street.
+const slackOf = (p: Placement, z: Zone) => Math.floor((p.land.get(z) ?? 0) - (p.used.get(z) ?? 0) / BUILT_SHARE[z][1]);
+
+// Where a street may cross the track.
+function crossings90(p: Placement, g: Grid, road: ArrayLike<number>, track: Set<number>) {
+  const { cols } = p.plan, stations = p.plan.sites.filter(s => s.kind === 'station').map(s => s.rect);
+  const nearStation = (i: number) => stations.some(r => Math.max(r.x - i % cols, i % cols - r.x - r.w + 1, r.y - Math.floor(i / cols), Math.floor(i / cols) - r.y - r.h + 1) <= CLEAR);
+  return (i: number, ahead: number, beside: number) => !!p.plan.laid && !road[i] && !!g.buildable[i] && !p.occupied.has(i) && p.plan.open[i] !== OPEN.reserved && !nearStation(i) &&
+    [-2, -1, 0, 1, 2].every(k => track.has(i + beside * k) && !track.has(i + beside * k + ahead) && !track.has(i + beside * k - ahead) && (!k || !road[i + beside * k]));
+}
+
+// The street a building needs that stands where none in reach comes (docs/utilities.md): from its own
+// side to the nearest street in reach, with as few bends as can be, along streets the railway cut off
+// where there are any, and rather round a plot than over it. It runs along the whole front of the land, so
+// that lorries can stop at the door; touching: where no front is free for that, it only ends at one. Nothing where no way is free.
+export type Access = { way: number[]; front?: Dir };
+const BEND = 2, OVER_PLOT = 3, BESIDE = 2, CROSSES = 10, OLD = 0.4; // what each counts for, beside a cell of new street
+export function wayTo(p: Placement, terrain: Terrain, rect: Rect, touching = false): Access | undefined {
+  // Never over land a zone can't spare: then round that zone.
+  for (const full = new Set(ZONES.filter(z => slackOf(p, z) <= 0));;) {
+    const found = wayRound(p, terrain, rect, full, touching), over = found && ZONES.filter(z => found.way.filter(i => ZONES[p.plan.zone[i]!] === z).length > slackOf(p, z));
+    if (!over?.length) return found;
+    for (const z of over) full.add(z);
+  }
+}
+
+function wayRound(p: Placement, terrain: Terrain, rect: Rect, full: Set<Zone>, touching: boolean): Access | undefined {
+  const { plan } = p, { cols, road } = plan, g = new Grid(terrain, terrain.world), track = drawnTrack(plan), planned = plotted(p), crossable = crossings90(p, g, road, track), own = new Set(cells(rect, cols));
+  const free = (i: number) => !!g.buildable[i] && !full.has(ZONES[plan.zone[i]!]!) && !road[i] && !plan.rail[i] && !track.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && (plan.open[i] === OPEN.none || plan.open[i] === OPEN.buffer) && !own.has(i);
+  const joins = (i: number) => !!road[i] && !p.noDoors.has(i), there = (i: number) => joins(i) && p.distance[i]! >= 0;
+  type Step = { i: number; way: number; cost: number; from?: Step; front?: Dir; done?: boolean };
+  const best = new Map<string, number>(), open = new Heap(), steps: Step[] = [], put = (s: Step) => open.push(s.cost, steps.push(s) - 1);
+  const reach = (i: number, way: number, cost: number, from?: Step) => { const k = i + '/' + way; if (cost < (best.get(k) ?? Infinity)) { best.set(k, cost); put({ i, way, cost, ...(from ? { from, ...(from.front ? { front: from.front } : {}) } : {}) }); } };
+  const price = (i: number, beside: number) => road[i] ? OLD : 1 + (planned.has(i) ? OVER_PLOT : 0) + (road[i + beside] || road[i - beside] ? BESIDE : 0);
+  if (!touching) for (const [front, dx, dy] of STEPS) {
+    const line = cells(frontage(rect, front), cols), along = Math.abs(dy) + Math.abs(dx) * cols;
+    if (!line.every(i => free(i) || joins(i))) continue;
+    for (const [list, by] of [[line, along], [line.toReversed(), -along]] as const) {
+      const way = STEPS.findIndex(([, ax, ay]) => ax + ay * cols === by);
+      const last = list.reduce<Step | undefined>((from, i) => ({ i, way, front, cost: (from?.cost ?? 0) + price(i, along === 1 ? cols : 1), ...(from ? { from } : {}) }), undefined)!;
+      put({ ...last, done: line.some(there) });
+    }
+  } else for (const [front, dx, dy] of STEPS) for (const i of cells(frontage(rect, front), cols)) if (free(i) || joins(i)) for (const [n, [, ax, ay]] of STEPS.entries()) if (ax !== -dx || ay !== -dy) reach(i, n, price(i, ay + ax * cols));
+  while (open.size) {
+    const now = steps[open.pop()[1]]!;
+    if (now.cost > (best.get(now.i + '/' + now.way) ?? Infinity)) continue;
+    if (now.done || there(now.i)) { const out: number[] = []; for (let s: Step | undefined = now; s; s = s.from) if (!road[s.i]) out.push(s.i); return { way: out, ...(now.front ? { front: now.front } : {}) }; }
+    for (const [n, [, dx, dy]] of STEPS.entries()) {
+      const [, wx, wy] = STEPS[now.way]!, ahead = dx + dy * cols, beside = dy + dx * cols, i = now.i + ahead;
+      if (dx === -wx && dy === -wy) continue;
+      const cost = now.cost + (n === now.way ? 0 : BEND);
+      if (free(i) || joins(i)) reach(i, n, cost + price(i, beside), now);
+      // Straight over a track, and on.
+      else if (!p.noDoors.has(now.i) && crossable(i, ahead, beside) && free(i + ahead)) reach(i + ahead, n, cost + CROSSES, { i, way: n, cost, from: now });
+    }
+  }
+  return undefined;
+}
+
 // Side streets into city land no street comes near: dead straight, a block apart, each off a street
 // in reach and best of all through to another. Only over free land, never over a plot. A track is
 // crossed only where it runs dead straight, squarely, and well clear of stations and other tracks.
@@ -123,11 +184,8 @@ export function sideStreets(p: Placement, terrain: Terrain): number[] {
   const passes = (i: number) => free(i) || (!!g.buildable[i] && !road[i] && !planned.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && p.plan.open[i] === OPEN.none && p.plan.zone[i] === ZONES.indexOf('farmland'));
   const fronts = (i: number) => STEPS.some(([, dx, dy]) => road[i + dx + dy * cols]);
   // Streets use up building land too: never so much that what stands would be over its zone's share.
-  const slack = new Map(FILLED.map(z => [z, Math.floor((p.land.get(z) ?? 0) - (p.used.get(z) ?? 0) / BUILT_SHARE[z][1])]));
-  const track = drawnTrack(p.plan), stations = p.plan.sites.filter(s => s.kind === 'station').map(s => s.rect);
-  const nearStation = (i: number) => stations.some(r => Math.max(r.x - i % cols, i % cols - r.x - r.w + 1, r.y - Math.floor(i / cols), Math.floor(i / cols) - r.y - r.h + 1) <= CLEAR);
-  const crossable = (i: number, ahead: number, beside: number) => !!p.plan.laid && !road[i] && !!g.buildable[i] && !p.occupied.has(i) && p.plan.open[i] !== OPEN.reserved && !nearStation(i) &&
-    [-2, -1, 0, 1, 2].every(k => track.has(i + beside * k) && !track.has(i + beside * k + ahead) && !track.has(i + beside * k - ahead) && (!k || !road[i + beside * k]));
+  const slack = new Map(FILLED.map(z => [z, slackOf(p, z)]));
+  const track = drawnTrack(p.plan), crossable = crossings90(p, g, road, track);
   const joins = (i: number) => !!road[i] && !p.noDoors.has(i);
   const starts = [...road.keys()].filter(i => road[i] && p.distance[i]! >= 0 && joins(i));
   for (;;) {

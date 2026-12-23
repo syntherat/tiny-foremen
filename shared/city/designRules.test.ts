@@ -36,7 +36,7 @@ test('plot fit respects street frontage on all four sides without shrinking the 
 
 test('all assignments match a model, with downtown towers and the approved thresholds', () => {
   assert.deepEqual(Object.values(assignments).flatMap(k => Object.keys(k.models)).sort(), catalogue.map(d => d.id).sort());
-  assert.deepEqual([0, 1, 2, 3, 4].map(n => catalogue.filter(d => d.collection !== 'goods' && d.minLevel === n).length), [53, 35, 27, 18, 5]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(n => catalogue.filter(d => !['goods', 'utilities'].includes(d.collection) && d.minLevel === n).length), [53, 35, 27, 18, 5]);
   for (const d of catalogue) {
     assert.ok(d.preferred.length && !d.neighbours.some(z => d.preferred.includes(z)));
     assert.ok(!d.secondary.includes(d.primary));

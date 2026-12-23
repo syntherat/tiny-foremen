@@ -27,7 +27,10 @@ export type Way = {
   sweep: Stretch[][]; //                 for each leg, every STEP along it: what it still needs of the lane from there on
 };
 export type Space = { id: string; place: Place; at: Point; way: Point; truck: boolean; in?: Way; out?: Way }; // without ways nobody can get there
-export type Place = { id: string; kerb: boolean; spaces: Space[] };
+export type Place = { id: string; kerb: boolean; spaces: Space[]; own?: Yard };
+// In front of a station or a hospital: only its own cars stand there. plot: all of its land, behind: without the forecourt, in tiles.
+export type Yard = { kind: OwnCar; plot: Rect; behind: Rect };
+export type OwnCar = 'police' | 'ambulance' | 'fire-engine';
 
 export const BODY = { car: { long: 1.36, wide: 0.6 }, truck: { long: 2.02, wide: 0.66 } }; // the biggest that park, in tiles
 const SLIDE = { car: 2.5, truck: 3 };   //  how far along the kerb a car slides in or out
@@ -165,6 +168,19 @@ export function gateOf(design: string, rect: Rect, turn: number, cols: number): 
   const { d, stalls } = STALLS[design]!, at = spin({ x: design.endsWith('pocket') ? 0 : stalls[0]!.drive / CELL, y: d / 2 + 0.5 }, turn);
   return Math.floor((rect.y + rect.h / 2) / CELL + at.y) * cols + Math.floor((rect.x + rect.w / 2) / CELL + at.x);
 }
+
+// Where they stand, along the front of each design from its middle, in cells, nose to the left as you face it: clear
+// of its doors, its canopy and its sign.
+const YARDS: Record<string, { kind: OwnCar; at: number[] }> = {
+  police0: { kind: 'police', at: [-0.48] }, police1: { kind: 'police', at: [-0.96] }, police2: { kind: 'police', at: [-1.2, -0.63] },
+  fire0: { kind: 'fire-engine', at: [-0.72] }, fire1: { kind: 'fire-engine', at: [-0.96] }, fire2: { kind: 'fire-engine', at: [-1.35, -0.45] },
+  hospital0: { kind: 'ambulance', at: [-0.96] }, hospital1: { kind: 'ambulance', at: [-1.2] }, hospital2: { kind: 'ambulance', at: [-1.44, -0.87] },
+};
+const DEEP = 1.5, BACK = 0.78; //         tiles: a forecourt, and from its front edge to the middle of who stands there
+const SIDLE = 0.45; // tiles between two places tried along a front
+const SHUNT = 0.3; //  and between two lengths of backing up there
+const driven = (s: Space) => [...s.in!.legs, ...s.out!.legs].reduce((n, l) => n + l.long, 0);
+export const hasYard = (design: string) => design in YARDS;
 
 // Where a drive comes out at a bend or at a street's end, the street opens towards it, as at a junction. Only
 // how it looks: its links, and with them the traffic, stay.
@@ -321,6 +337,65 @@ export function placesOf(view: Pick<CityView, 'cols' | 'bays' | 'sites'>, scener
       };
       const way = make(stall.in, true), back = make(stall.out, false);
       if (way && back) { space.in = way; space.out = back; }
+    });
+    places.push(place);
+  }
+
+  // Over from the street to a forecourt beside it, or back: the smoothest way there is from the lanes near by, never
+  // across another. `room`: how far it may go along the forecourt past where it stands (ahead) and behind it (behind), for
+  // where the street ends at the front or a junction lies there. Then it drives past and backs into its place, or backs
+  // up first and then drives off; or it stops in the street just past its place and backs in, as into a kerb bay.
+  const swing = (at: Point, way: Point, truck: boolean, cell: number, first: boolean, room?: { ahead: number; behind: number }): Way | undefined => {
+    let best: Way | undefined, least = Infinity;
+    const shunts = [0], most = room ? first ? room.ahead : room.behind : 0;
+    for (let d = SHUNT; d <= most; d += SHUNT) shunts.push(d);
+    for (const c of streets.has(cell) ? new Set([cell, cell + 1, cell - 1, cell + cols, cell - cols, cell + 2 * way.x + 2 * way.y * cols, cell - 2 * way.x - 2 * way.y * cols]) : []) for (const path of through.get(c) ?? []) for (let s = 0.1; s < path.long; s += 0.3) {
+      const p = along(path, s), t = tangent({ path, s }), same = t.x * way.x + t.y * way.y;
+      if (same < (room && path.kind === 'back' ? -0.9 : -0.1)) continue; // at a street's end it may turn right round
+      const consider = (legs: Leg[], curve: Leg | undefined, on: number, more: number): void => {
+        const r = curve ? tightest(curve) : 0, cost = Math.max(0, 1.6 - r) * 3 + Math.abs(on - 3) + (path.kind === 'back' ? 1 : 0) + more;
+        if (!curve || r < NARROW || cost >= least || crosses(curve, { path, s })) return;
+        if (!first) curve.waits = true;
+        const made = wayOf(legs, { path, s }, t, truck, !first);
+        if (made) { best = made; least = cost; }
+      };
+      for (const d of shunts) {
+        if (d >= least) break;
+        const to = first ? d : -d, x = at.x + way.x * to, y = at.y + way.y * to, on = ((x - p.x) * way.x + (y - p.y) * way.y) * (first ? 1 : -1);
+        if (on < (room ? 0.8 : 1.8) || on > 5) continue;
+        const legs = (first ? new Pen(p, t).over({ x, y }, way).gear(true).go(d) : new Pen(at, way).gear(true).go(d).gear(false).over(p, t)).done();
+        if (legs.length === (d ? 2 : 1)) consider(legs, legs[first ? 0 : legs.length - 1], on, d);
+      }
+      const past = (p.x - at.x) * way.x + (p.y - at.y) * way.y;
+      if (room && first && same > 0.9 && past >= 1.8 && past <= 4) { const legs = new Pen(p, t).gear(true).over(at, way).done(); if (legs.length === 1) consider(legs, legs[0], past, 1); }
+    }
+    return best;
+  };
+  for (const s of view.sites) {
+    const yard = YARDS[s.design];
+    if (!yard) continue;
+    const turn = TURN_OF[s.front], side = TO[s.front], plot = { x: s.rect.x * CELL, y: s.rect.y * CELL, w: s.rect.w * CELL, h: s.rect.h * CELL }, mid = { x: plot.x + plot.w / 2, y: plot.y + plot.h / 2 }, half = (side.x ? plot.w : plot.h) / 2;
+    const behind = { x: plot.x - Math.min(0, side.x) * DEEP, y: plot.y - Math.min(0, side.y) * DEEP, w: plot.w - Math.abs(side.x) * DEEP, h: plot.h - Math.abs(side.y) * DEEP };
+    const out = (x: number, y: number) => { const q = spin({ x, y }, turn); return { x: mid.x + q.x, y: mid.y + q.y }; }, way = spin(W, turn), truck = yard.kind === 'fire-engine';
+    const place: Place = { id: s.id, kerb: false, spaces: [], own: { kind: yard.kind, plot, behind } }, long = side.x ? plot.h : plot.w;
+    yard.at.forEach((first, n) => {
+      // The place it is drawn for, or else the nearest to it along the front that a car can drive into and out of.
+      const free = (x: number) => place.spaces.every(o => Math.abs(o.at.x - out(x, 0).x) * Math.abs(way.x) + Math.abs(o.at.y - out(x, 0).y) * Math.abs(way.y) > (truck ? 2.3 : 1.65));
+      const tries = [first * CELL, ...Array.from({ length: Math.floor((long - 3.3) / SIDLE) + 1 }, (_, k) => -long / 2 + 1.25 + k * SIDLE).sort((a, b) => Math.abs(a - first * CELL) - Math.abs(b - first * CELL))].filter(free);
+      // `shunts`: only where nothing simpler works. Then the one that is nearest and has the least backing up.
+      const find = (x: number, shunts: boolean): Space | undefined => {
+        const at = out(x, half - BACK), kerb = out(x, half + HALF), cell = Math.floor(kerb.y / CELL) * cols + Math.floor(kerb.x / CELL), end = long / 2 - (truck ? 1.1 : 0.7), room = shunts ? { ahead: end + x, behind: end - x } : undefined; // its nose is to the left
+        const go = swing(at, way, truck, cell, true, room), back = go && swing(at, way, truck, cell, false, room);
+        return go && back && { id: `${s.id}/${n}`, place, at, way, truck, in: go, out: back };
+      };
+      let space: Space | undefined;
+      for (const x of tries) if (space = find(x, false)) break;
+      if (!space) {
+        let least = Infinity;
+        for (const x of tries) { const one = find(x, true), cost = one ? driven(one) + Math.abs(x - first * CELL) * 0.5 : Infinity; if (cost < least) { least = cost; space = one; } }
+      }
+      space ??= tries.length ? { id: `${s.id}/${n}`, place, at: out(tries[0]!, half - BACK), way, truck } : undefined;
+      if (space) place.spaces.push(space); // without a way it just stands there
     });
     places.push(place);
   }

@@ -1,6 +1,7 @@
 // What the page needs to draw a new city, and how it travels: made by the server from the saved
 // plan and city (server/city/view.ts), read by client/city. Nothing is decided here or there.
 import type { Bay } from './bays.ts';
+import type { Hydrant } from './hydrants.ts';
 import type { HarbourDesign } from '../harbourDesign.ts';
 import type { Dir } from '../masterPlan.ts';
 import type { World } from '../terrain.ts';
@@ -13,6 +14,7 @@ export type ViewStation = { name: string; rect: Rect; stage?: Stage; house?: Hou
 export type ViewFolder = { path: string; level: number; edits: number; files: number };
 export type ViewSite = {
   id: string; use: string; design: string; name: string; kind: string; rect: Rect; front: Dir; door: number; level: number; // door: the street cell it opens onto
+  district?: number; //       which it counts with; -1: land of its own
   folders?: ViewFolder[]; //  whose building it is first, then the ones sharing it
   people?: { residents: number; jobs: number; serves: number; need?: string }; // how many it has room for (capacity.ts)
 };
@@ -40,11 +42,13 @@ export type CityView = Grids & {
   ferries: Ferry[];
   streets: { built: number[]; upgrades: Record<string, RoadUpgrade> };
   bays?: Bay[]; //                                parking and loading at the kerb
+  hydrants?: Hydrant[]; //                        none before its first fire station
   crossings: { cells: number[]; verdict: string; way?: number[]; climb?: [number, number] }[]; // way: a flyover's cells in order, ramps too
   sites: ViewSite[]; // what stands: no reserved land
   harbour?: { landing: Point; out: Point; design: HarbourDesign; level: number };
   townLevel: number;
   savings: number; //   coins (money.ts)
+  utilities?: true; //  it builds power, water and recycling when it needs them (utilities.ts)
   guessed?: true; //    the savings are what it would start with: they aren't kept yet
 };
 export type Packed = Omit<CityView, keyof Grids> & Record<keyof Grids, string>;

@@ -85,17 +85,17 @@ export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' |
     road: plan.road, rail: plan.rail, open: plan.open, zone: plan.zone, district: plan.district, isle: plan.isle,
     zones: plan.districts.map(d => d.zone), levels: plan.districts.map(d => districts.get(d.id) ?? 0),
     ...railway,
-    outside: plan.outside, bridges: city.bridges, streets: city.streets, ...(city.bays?.length ? { bays: city.bays } : {}),
+    outside: plan.outside, bridges: city.bridges, streets: city.streets, ...(city.bays?.length ? { bays: city.bays } : {}), ...(city.hydrants?.length ? { hydrants: city.hydrants } : {}),
     ferries: city.ferries.map(({ from, to, approach, water, exit }) => ({ from, to, approach, water, exit })),
     crossings: [...city.crossings.map(({ cells, verdict }) => ({ cells, verdict })), ...bridges],
-    sites: city.sites.filter(s => !s.reserved).map(s => ({ s, ...lookOf(s) })).map(({ design, name, s: { id, use, rect, front, door, ...s }, kind = s.kind }) => ({
-      id, use, design, name, kind, rect, front, door, level: level.get(id) ?? 0,
+    sites: city.sites.filter(s => !s.reserved).map(s => ({ s, ...lookOf(s) })).map(({ design, name, s: { id, use, rect, front, door, district, ...s }, kind = s.kind }) => ({
+      id, use, design, name, kind, rect, front, door, district, level: level.get(id) ?? 0,
       ...(folders.has(id) ? { folders: folders.get(id)!.map(({ folder, level, edits, files }) => ({ path: folder, level, edits, files })) } : {}),
       ...(CAPACITY[kind] ? { people: room(kind, rect.w * rect.h, level.get(id) ?? 0) } : {}),
     })),
     ...(city.harbour && town.harbour ? { harbour: { ...city.harbour, design: town.harbour, level: town.levels?.harbour ?? 1 } } : {}),
     townLevel: town.levels?.town ?? 0, savings: city.savings ?? 0,
-    ...(city.savings === undefined ? { guessed: true as const } : {}),
+    ...(city.savings === undefined ? { guessed: true as const } : {}), ...(city.utilities ? { utilities: true as const } : {}),
   };
   if (view.guessed) view.savings = opening(booksOf(view), city.work.total);
   return view;

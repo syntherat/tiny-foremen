@@ -36,7 +36,7 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | Downtown | sedan, hatchback, sports car, SUV, large SUV, van, taxi, delivery truck, rubbish truck |
 | Industry | van, work pickup, delivery truck, flatbed truck, tanker, container truck |
 | Buses | city bus, school bus: on their own lines ([buses.md](buses.md)) |
-| Later | police car, ambulance, fire engine (step 13) |
+| Stations and hospitals | police car, fire engine, ambulance: each from its own place ([emergency.md](emergency.md#their-cars)); with its lights on the others pull over ([small emergencies](emergency.md#small-emergencies)) |
 
 - 22 vehicles, 50 with their colours, in real proportions: smooth bodies, glass and pillars, lamps, grilles, door
   lines, mirrors, spoked wheels. A car is a curve along its length (roof, bonnet, sides), so a new one is a few numbers.
@@ -49,8 +49,8 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 
 ## Parked vehicles
 
-In the kerb bays and most car parks they are real cars that can drive off (see Parking). Garages, taxi ranks, bus stands, farm fields, the depot, and the yards of hospitals, police
-and fire stations, factories and warehouses have the same vehicles as part of their pictures. The designs still name the Car Kit's cars;
+In the kerb bays and most car parks they are real cars that can drive off (see Parking). Garages, taxi ranks, bus stands, farm fields, the depot, and the yards of factories
+and warehouses have the same vehicles as part of their pictures. The designs still name the Car Kit's cars;
 `ourCars()` in `carModels.ts` puts ours in their places. The older towns keep the Car Kit's.
 
 ## Lanes
@@ -96,10 +96,10 @@ The city goes by the page's clock, as its light does. Nothing is saved. The `N` 
 | Weekend | no rush hours: 0.2 in the morning, 0.65 in the afternoon | shops, parks, evenings out |
 
 - A quarter fewer drive while no agent is working.
-- Every trip goes somewhere: to a space where people want to be at that hour, with goods from one door to another (lorries, [goods.md](goods.md#goods-on-the-road)), or out
+- Every trip goes somewhere: to a space where people want to be at that hour, with goods from one door to another (trucks, [goods.md](goods.md#goods-on-the-road)), or out
   of town (1 in 20). Then the car parks, stays, and leaves for somewhere else. So homes fill up at night and
   offices by day.
-- Fewer trucks at rush hour, more at night. Rubbish trucks only on weekday mornings, tractors only by day, more taxis late.
+- Fewer trucks at rush hour, more at night. Rubbish trucks only on weekday mornings (their rounds: [utilities.md](utilities.md#rubbish-trucks)), tractors only by day, more taxis late.
 - The number changes slowly. Most cars come out of a space and go into one. The rest come and go by the road out of
   town, or on a street nobody is looking at: never on the screen.
 - A car that has stood still for a minute is taken away, also only out of sight. In the simulated days nobody stood longer than 33 seconds.
@@ -210,3 +210,7 @@ Worked out from the streets, never saved.
 | parked in a design | `node scripts/render-city-art.ts <design ...>`, then `node scripts/city-app-art.ts` |
 
 They need Chrome, and all but the first the kits ([art.md](art.md)). Check: `node --test shared/vehicles.test.ts shared/city/day.test.ts shared/city/drivers.test.ts shared/city/lanes.test.ts shared/city/parking.test.ts`.
+
+## Sizes
+
+No vehicle stands taller than the people beside it, the smallest child included: the tallest, the delivery truck, is 15 pixels, a child 18, a grown-up 22 to 26. A test keeps it so (`scripts/render/vehicleSizes.test.ts`).

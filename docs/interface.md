@@ -15,7 +15,7 @@ a new city; so do the review pages of [city-view.md](city-view.md).
 | Job sheet | a picked building: a storey for each level, edits to the next one, who is there now | `client/city/card.ts` |
 | Alerts | see below | `ui/alertBook.ts` (what), `desk.ts` (how) |
 | Small map | what's on screen, everybody, click or drag to go there | `desk.ts` |
-| Map | the whole city as a blueprint, search, line key, layers | `ui/mapSheet.ts`, `ui/map.ts`, `ui/search.ts` |
+| Map | the whole city as a blueprint, search, line key, layers, services | `ui/mapSheet.ts`, `ui/map.ts`, `ui/search.ts`, `ui/services.ts` |
 | Plan drawer | every city as its own sheet; below them the projects not started yet, to start one | `ui/drawer.ts` |
 | Bell | off, chime, or chime and a notification when somebody needs your OK | `client/bell.ts` |
 | Old town | the town as it was, where replays play; its panel has a button back | `client/city/view.ts` |
@@ -31,7 +31,7 @@ Styles are all in `client/city/city.css`. Names and commands go in as text, neve
 | F | whole city | / | find |
 | V | see streets | C | cities |
 | N | real time, day, night | G | go to who needs you |
-| Click a lorry | follow it, with its card (Esc lets go) | B | the city's savings ([money](money.md)) |
+| Click a truck | follow it, with its card (Esc lets go) | B | the city's savings ([money](money.md)) |
 | W | follow the next agent | + and - | zoom |
 | Esc | close | T | the old town |
 
@@ -57,6 +57,9 @@ It lies the way the city is turned, so left on the map is left on screen. It sho
 only lines that are open. Hover for a name, click to go there. Railway, Folders and Agents can be
 switched off; Districts colours the land by its use. Names never overlap each other; the ones that find
 no room are left out.
+
+**Services** shows power, water, recycling, fire, police and health by district instead
+([utilities.md](utilities.md#on-the-map)).
 
 Lines have their name, colour and number of stops from the saved plan (`routes` in `shared/city/view.ts`).
 

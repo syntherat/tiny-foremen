@@ -72,7 +72,7 @@ export function checkComparison(review: Draft, result: ReturnType<typeof compare
 }
 
 // Land the plan keeps for one kind of building, which may stand there.
-const keptFor: Record<string, string> = { hospital: 'Hospital', university: 'University', stadium: 'Stadium' };
+const keptFor: Record<string, string> = { hospital: 'Hospital', university: 'University', stadium: 'Stadium', powerPlant: 'Power station', waterTreatment: 'Water works', recycling: 'Recycling centre' };
 
 // The finished city, after everything is carried over. Also run on a city read back from the database.
 export function checkCity(saved: CityPlan, city: City, { folders, edits }: { folders: Set<string>; edits: Record<string, number> }) {

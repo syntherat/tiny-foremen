@@ -39,7 +39,7 @@ The town is moving to a modern look. Its new art comes from Kenney's 3D kits, al
 | City Kit (Suburban) | `kenney_city-kit-suburban` | houses, driveways, fences, gardens |
 | City Kit (Commercial) | `kenney_city-kit-commercial` | shops, offices, towers |
 | City Kit (Industrial) | `kenney_city-kit-industrial` | factories, warehouses, chimneys, tanks, containers, turbines |
-| Car Kit | `kenney_car-kit` | cars, vans, lorries and tractors of the older towns; the new cities have [our own](traffic.md) |
+| Car Kit | `kenney_car-kit` | cars, vans, trucks and tractors of the older towns; the new cities have [our own](traffic.md) |
 | Watercraft Kit | `kenney_watercraft-kit` | ships and boats, buoys, cargo |
 | Mini Characters | `kenney_mini-characters` | the workers: 21 characters on one 7-joint skeleton, 32 animations |
 

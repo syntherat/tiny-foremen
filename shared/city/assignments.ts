@@ -173,6 +173,24 @@ export const assignments: Record<string, KindRules & { models: Record<string, Va
     family: 'Agriculture', preferred: ['farmland'], neighbours: ['industrial'],
     models: { 'foodPlant0': variant('traditional', 0), 'foodPlant1': variant('contemporary', 1), 'foodPlant2': variant('industrial', 2) },
   },
+  // One of each to a city, by its style (utilities.ts).
+  'Power station': {
+    family: 'Utilities', preferred: ['industrial', 'farmland'], neighbours: [],
+    models: { 'power0': variant('traditional', 0, 'metropolitan'), 'power1': variant('green', 0, 'coastal', 'contemporary'), 'power2': variant('industrial', 0, 'experimental') },
+  },
+  'Water works': {
+    family: 'Utilities', preferred: ['industrial', 'farmland'], neighbours: [],
+    models: { 'waterworks0': variant('traditional', 0, 'metropolitan'), 'waterworks1': variant('industrial', 0, 'contemporary', 'experimental'), 'waterworks2': variant('green', 0, 'coastal') },
+  },
+  'Recycling centre': {
+    family: 'Utilities', preferred: ['industrial', 'farmland'], neighbours: [],
+    models: { 'recycling0': variant('industrial', 0, 'traditional'), 'recycling1': variant('contemporary', 0, 'metropolitan'), 'recycling2': variant('green', 0, 'coastal', 'experimental') },
+  },
+  'Substation': {
+    family: 'Utilities', neighbours: [],
+    preferred: ['industrial', 'commercial', 'downtown', 'civic', 'education', 'entertainment', 'urbanResidential', 'residential', 'waterfront', 'village', 'farmland'],
+    models: { 'substation0': variant('industrial', 0, 'experimental'), 'substation1': variant('traditional', 0, 'metropolitan'), 'substation2': variant('green', 0, 'coastal', 'contemporary') },
+  },
   'Greenhouse': {
     family: 'Agriculture', preferred: ['farmland'], neighbours: [],
     models: { 'greenhouse0': variant('green', 0), 'greenhouse1': variant('industrial', 0), 'greenhouse2': variant('green', 2, 'traditional') },

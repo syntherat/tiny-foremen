@@ -7,6 +7,7 @@ import type { Job, Kit, Piece } from './scene.ts';
 import { BAY_PICTURES } from '../../shared/city/bays.ts';
 import { CROSSING_POSTS } from '../../shared/city/barriers.ts';
 import { BUS_PICTURES } from '../../shared/city/buses.ts';
+import { HYDRANT_PICTURES } from '../../shared/city/hydrants.ts';
 import { RULE_PICTURES } from '../../shared/city/junctions.ts';
 import { AVENUE_PICTURES } from '../../shared/modernRoads.ts';
 import { allModernPictures, CITY_TRACTOR } from '../../shared/modernLooks.ts';
@@ -160,6 +161,12 @@ export const SECTIONS: Section[] = [
     items: BUS_PICTURES.flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
   },
   {
+    key: 'hydrant',
+    title: 'The fire hydrant (step 13.3)',
+    note: 'Made for us (scripts/render/hydrantModels.ts). At turn 0 its big cap faces south, to the road.',
+    items: HYDRANT_PICTURES.flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
+  },
+  {
     key: 'barriers',
     title: 'The posts of a level crossing, on a street and on a dirt road (step 11.3)',
     note: 'Made for us (scripts/render/crossingModels.ts). At turn 0 they face south. The page lights the lamps and draws the arm.',
@@ -258,7 +265,7 @@ export const SECTIONS: Section[] = [
   {
     key: 'cars',
     title: 'Vehicles',
-    note: 'Car Kit: cars, vans, lorries, services and tractors, each from 4 sides. The kit has no bus, so the two buses at the end are made in its style.',
+    note: 'Car Kit: cars, vans, trucks, services and tractors, each from 4 sides. The kit has no bus, so the two buses at the end are made in its style.',
     items: [
       ...VEHICLES.flatMap((m) => [0, 1, 2, 3].map((t) => one('cars', m, t ? '' : m, {}, t))),
       ...['bus', 'bus-blue'].flatMap((m) => [0, 1, 2, 3].map((t) => one('made', m, t ? '' : m, {}, t))),

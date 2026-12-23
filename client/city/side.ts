@@ -4,6 +4,7 @@ import * as Phaser from 'phaser';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { carriedLook, type Scenery } from '../../shared/city/scenery.ts';
 import { Turn, TurnedTerrain, TURN_OF } from '../../shared/city/turned.ts';
+import { HYDRANT_PICTURES } from '../../shared/city/hydrants.ts';
 import { LAMP_UP, signalPiece } from '../../shared/city/signals.ts';
 import { pieceKey } from '../../shared/city/stations.ts';
 import type { CityView, ViewSite } from '../../shared/city/view.ts';
@@ -166,6 +167,8 @@ export class Side {
       for (const o of this.laid.now.get(cell) ?? []) o.setVisible(done);
       for (const o of this.laid.before.get(cell) ?? []) o.setVisible(!done);
     });
+    // Each stands once the crew has been at it for a while.
+    else if (w.id === 'hydrants') w.cells!.forEach((cell, i) => this.hydrants.get(cell)?.setVisible(p >= 1 || p * w.cells!.length > i + 0.7));
     else if (w.id === 'harbour') this.port?.build(p, this.before);
     else if (w.id.startsWith('bridge:')) this.spans.get(w.id)?.build(this.span(w.id), p);
     else if (w.id.startsWith('sea:')) {
@@ -189,6 +192,10 @@ export class Side {
   job(w: Work, p: number): CrewJob | null {
     const { cols, sites } = this.world.view;
     if (w.id === 'streets') { const i = w.cells![Math.min(w.cells!.length - 1, Math.floor(p * w.cells!.length))]!; return { ...this.by.tile({ x: i % cols * CELL + 1, y: Math.floor(i / cols) * CELL + 1 }), task: 'lay' }; }
+    if (w.id === 'hydrants') {
+      const post = this.world.scenery.streets.find(s => s.cy * cols + s.cx === w.cells![Math.min(w.cells!.length - 1, Math.floor(p * w.cells!.length))]!)?.props.find(q => q.id === HYDRANT_PICTURES[0]);
+      return post ? { ...this.by.tile({ x: Math.floor(post.x), y: Math.floor(post.y) }), task: 'build' } : null;
+    }
     if (w.id === 'harbour') return this.port?.crewJob(p, this.before) ?? null;
     if (w.id.startsWith('bridge:')) return this.spans.get(w.id)?.crewAt(this.span(w.id), p) ?? null;
     if (w.span) { const { line } = w.span.now, q = this.by.point(line[Math.min(line.length - 1, Math.max(0, Math.floor(p * line.length)))]!); return { x: Math.floor(q.x), y: Math.floor(q.y), task: 'lay' }; }
@@ -241,6 +248,9 @@ export class Side {
     return this.world.view.sites.find(s => { const r = tilesOf(s.rect); return isCarried(s) && p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h; })?.id;
   }
 
+  // Is somebody who stands there out of sight, behind a building?
+  hides(p: { x: number; y: number }): boolean { const q = this.by.point(p); return this.structures.covers(q, 2) || this.structures.covers(q, 14); }
+
   // Outline these pieces of land, and see through what stands in front of them. `streets`: past every tall building too.
   look(picked: { ids: string[]; rect: Rect } | undefined, streets: boolean): void {
     this.mark.clear();
@@ -286,6 +296,7 @@ export class Side {
       if (kind === 'flyover') this.raised(x, y, 1 - turn % 2);
       for (const p of s.props) {
         const post = this.picture(p.id, p.turn, p.x, p.y, p.id === 'made-stop-line' ? FLAT + 0.35 : depth(p.x, p.y) + 0.2);
+        if (p.id === HYDRANT_PICTURES[0] && !only) this.hydrants.set(cell, post);
         if (p.id.startsWith('roads-light') && !only) this.lamps.push(...lampLights(this.scene, post, this.by.picture(p.turn), p.id === 'roads-light-curved', FLAT + 0.9));
       }
       if (part?.cells.has(cell)) part.into.set(cell, this.objects.slice(from) as Phaser.GameObjects.Image[]);
@@ -303,6 +314,7 @@ export class Side {
       this.showing.push(s.light);
     });
   }
+  private readonly hydrants = new Map<number, Phaser.GameObjects.Image>(); // by their cell
   private readonly showing: ('red' | 'green')[] = [];
   private readonly signalLamps = new Map<string, Phaser.GameObjects.Image>();
 

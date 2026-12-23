@@ -22,6 +22,7 @@ import { dense } from './drawnTrack.ts';
 import { junctionsOf, postJunctions, RULE_PICTURES, type Junction } from './junctions.ts';
 import { crossingsOf as barriersOf, CROSSING_POSTS, postCrossings, type Crossing as LevelCrossing } from './barriers.ts';
 import { BUS_PICTURES, freeFor, planBuses, postStops, type BusPlan } from './buses.ts';
+import { HYDRANT_PICTURES, layHydrants } from './hydrants.ts';
 import { Lanes } from './lanes.ts';
 import { levelCrossings } from './levelCrossings.ts';
 import { signalsOf, type Signal } from './signals.ts';
@@ -305,6 +306,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   postCrossings(barriers, streets, v.cols);
   const buses = planBuses(v, { streets, railCells }, new Lanes(v, { streets, ways, bridges, flyovers, junctions }), freeFor(v, [built, taken, over, track, new Set(stations.flatMap(s => cellsIn(s.rect, v.cols)))], (x, y) => terrain.isWater(x, y) || terrain.isHill(x, y)));
   postStops(buses, streets, v.cols);
+  layHydrants(v, { streets, railCells, flyovers });
 
   // Each ferry's two landings: a pier straight out from the shore, a boat at the home one.
   const landings: Scenery['landings'] = [];
@@ -428,7 +430,7 @@ export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLoo
 export const kindOf = (id: string) => id.slice(0, id.indexOf('-'));
 
 export function pieceIds(view: CityView, scenery: Scenery): string[] {
-  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES, ...CROSSING_POSTS, ...BUS_PICTURES]);
+  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES, ...CROSSING_POSTS, ...BUS_PICTURES, ...HYDRANT_PICTURES]);
   const add = (look?: ModernLook) => { if (look) for (const p of [look.main, ...look.extras]) ids.add(p.id); };
   for (const s of view.sites) add(carriedLook(s));
   if (scenery.harbour) for (const look of Object.values(DOCK_LOOKS)) add(look);

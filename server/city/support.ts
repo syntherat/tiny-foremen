@@ -6,26 +6,32 @@
 import { CITY_GROW, type CityPlan, type Zone } from '../../shared/city/cityPlan.ts';
 import { CAPACITY, capacityOf, type Need } from '../../shared/city/capacity.ts';
 import { catalogue } from '../../shared/city/catalogue.ts';
-import { FEEDS, outOfTown, supplyOf, type Supply } from '../../shared/city/goods.ts';
+import { FEEDS as SUPPLIES, outOfTown, supplyOf, type Supply } from '../../shared/city/goods.ts';
 import type { DevelopmentLevel } from '../../shared/city/designRules.ts';
 import type { Choice, Placement } from '../../shared/city/placement.ts';
 import { populationOf, type Place, type Population } from '../../shared/city/population.ts';
 import { noise } from '../../shared/noise.ts';
 import { terrainOf } from '../../shared/terrain.ts';
+import { CARE } from '../../shared/city/services.ts';
+import { utilitiesOf, utilityNeeds, type UtilityNeed } from '../../shared/city/utilities.ts';
 import { levelFor, TOWN_STEPS } from '../../shared/work.ts';
 import { modernWorld } from '../../shared/worldShape.ts';
 import { clearOfTrack, levelCrossingsOf, placementOf } from './grow.ts';
 import { streetsTo } from './rebuild/carry.ts';
 import { travel } from './rebuild/ferries.ts';
+import { anywhere, Emergency, isEmergency, stationLots, type EmergencyNeed } from './emergency.ts';
 import { siteOf, type City } from './rebuild/rebuild.ts';
 import { optionsFor, type Option } from './supply.ts';
 import { hallOf, joinFerries, sideStreets, streetPlots, suburbsOf, withStreets } from './spread.ts';
+import { isUtility, isWorks, utilityOptions, worksSite } from './utilities.ts';
 
 export const EDITS_EACH = 10;
 const FILLS = 2, FLATS = 3, SPREADS = 4, ROUNDS = 40; // the city's level from which it fills the land along its streets, builds flats round its centres, and spreads over farmland, ring by ring while there is land (ROUNDS only stops a runaway)
 const KEPT_ROOM = 20; // cells of room to build that a grown city's working districts keep for folders
+const STATION_WAYS = 8; // new streets at most, in one go, that lead to a police or fire station
 const NEARBY = 12; // cells: about how far people go for a school or a shop
-export type Built = { site: string; kind: string; need: Need | Supply; reason: string };
+type Wanted = Need | Supply | UtilityNeed['need'] | EmergencyNeed;
+export type Built = { site: string; kind: string; need: Wanted; reason: string };
 
 // What answers each need, the first that fits and is wanted enough. Transport waits for step 11.
 const ANSWERS: Partial<Record<Need, string[]>> = {
@@ -59,22 +65,34 @@ export function keptForFolders(city: City, level: number = levelOf(city.work.tot
 }
 
 const supports = (city: City) => city.sites.filter(s => s.use === 'support').length;
-export const earnedBy = (city: City, edits = city.work.total) => Math.floor(edits / EDITS_EACH) + (city.goods?.given ?? 0);
+export const earnedBy = (city: City, edits = city.work.total) => Math.floor(edits / EDITS_EACH) + (city.goods?.given ?? 0) + (city.utilities?.given ?? 0);
 
 // A city's first farms and industry (docs/goods.md): what its people need by now, at once. What its
 // work has earned and not used pays for it first; the rest is given, and written down, so that
 // the next edits go on earning as before.
 export function withGoods(plan: CityPlan, was: City, avoid?: Set<number>): { city: City; built: Built[] } {
-  const { city, built } = support(plan, { ...was, goods: was.goods ?? { given: 0 } }, was.work.total, true, avoid);
-  return { city: { ...city, goods: { given: Math.max(was.goods?.given ?? 0, supports(city) - Math.floor(was.work.total / EDITS_EACH)) } }, built };
+  return firstOf('goods', plan, was, avoid);
+}
+// And its first power, water and recycling (docs/utilities.md), police and fire stations (docs/emergency.md), in the same way.
+export const withUtilities = (plan: CityPlan, was: City, avoid?: Set<number>) => firstOf('utilities', plan, was, avoid);
+
+function firstOf(what: 'goods' | 'utilities', plan: CityPlan, was: City, avoid?: Set<number>): { city: City; built: Built[] } {
+  const had = was[what]?.given ?? 0, { city, built } = support(plan, { ...was, [what]: { given: had } }, was.work.total, what, avoid);
+  return { city: { ...city, [what]: { given: had + Math.max(0, supports(city) - earnedBy(was)) } }, built };
 }
 
-// `edits`: the work to build for, normally all of it. first: only farms and industry, whatever was earned. avoid: street cells no new door may open onto.
-export function support(saved: CityPlan, was: City, edits = was.work.total, first = false, avoid = new Set<number>()): { city: City; built: Built[] } {
+// Every building as its power, water and recycling see it, and each district's use of them.
+export function usesOf(city: City, places = placesOf(city), sites = city.sites, level = levelOf(city.work.total)) {
+  const at = new Map(sites.map(s => [s.id, { x: s.rect.x + s.rect.w / 2, y: s.rect.y + s.rect.h / 2 }])), hall = city.sites.find(s => s.id === city.addresses.find(a => !a.folder)?.id) ?? city.sites.find(s => s.reserved)!;
+  return utilitiesOf(places.map(p => ({ ...p, at: at.get(p.id)! })), new Map(city.districts.map(d => [d.id, d.level])), level, at.get(hall.id)!);
+}
+
+// `edits`: the work to build for, normally all of it. first: only farms and industry, or only power, water, recycling and stations, whatever was earned. avoid: street cells no new door may open onto.
+export function support(saved: CityPlan, was: City, edits = was.work.total, first?: 'goods' | 'utilities', avoid = new Set<number>()): { city: City; built: Built[] } {
   let plan = withStreets(saved, was);
   const terrain = terrainOf(modernWorld(plan.seed, CITY_GROW)), city = joinFerries(plan, was, terrain);
   const built: Built[] = [];
-  const goods = !!was.goods;
+  const goods = !!was.goods && first !== 'utilities', utilities = !!was.utilities && first !== 'goods';
   let count = supports(city);
   const earned = first ? Infinity : earnedBy(was, edits);
   if (count >= earned) return { city, built };
@@ -86,36 +104,61 @@ export function support(saved: CityPlan, was: City, edits = was.work.total, firs
     clearOfTrack(p, plan);
     for (const i of avoid) p.noDoors.add(i);
     p.distance = travel(plan, hall, city.ferries);
-    if (level >= FILLS) p.lots = [...p.lots, ...streetPlots(p, terrain, level >= FLATS, goods)];
+    if (level >= FILLS) p.lots = [...p.lots, ...streetPlots(p, terrain, level >= FLATS, goods || utilities)];
     if (goods) p.designs = p.designs.map(outOfTown);
+    if (utilities) p.designs = p.designs.map(anywhere);
     spare = level >= FILLS ? p.roomIn(WORK) : p.freeLots(l => WORK.includes(l.zone));
   };
   ready();
   const kept = keptForFolders(city, level), full = new Set<string>(), sites = [...city.sites];
-  const sizeOf = (c: Choice) => level >= FILLS ? c.rect.w * c.rect.h : 1;
+  const widen = (ways: number[]) => {
+    added = [...new Set([...added, ...ways])].sort((a, b) => a - b);
+    const so = { ...city, sites, streets: { ...city.streets, added, suburbs } };
+    plan = withStreets(saved, so);
+    p = placementOf(plan, so);
+    ready();
+  };
+  // Land of its own isn't taken from the working districts.
+  const sizeOf = (c: Choice) => c.lot.reservedFor || !WORK.includes(c.lot.zone) ? 0 : level >= FILLS ? c.rect.w * c.rect.h : 1;
   const where = new Map(sites.map(s => [s.id, s.rect]));
   const at = (id: string) => { const r = where.get(id)!; return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; };
 
+  const streets = new Set(city.streets.built);
+  let laid = 0; // new streets laid for stations
   let last = -1;
   for (let round = level < FILLS ? Infinity : 0; count < earned;) {
     const people = populationOf(places);
-    const wants: { need: Need | Supply; wanted: number; have: number; score: number; reason: string }[] = [
-      ...(goods ? supplyOf(places, people) : []), ...(first ? [] : people.demand.filter(d => ANSWERS[d.need]))].filter(d => d.score > 0).sort((a, b) => b.score - a.score);
+    const uses = utilities ? usesOf(city, places, sites, level) : [], help = utilities && new Emergency(plan, streets, places, sites);
+    const wants: { need: Wanted; wanted: number; have: number; score: number; reason: string }[] = [
+      ...(utilities ? utilityNeeds(uses, places, level) : []), ...(help ? help.needs() : []), ...(goods ? supplyOf(places, people) : []), ...(first ? [] : people.demand.filter(d => ANSWERS[d.need]))].filter(d => d.score > 0).sort((a, b) => b.score - a.score);
     // A grown city goes on growing when nobody is short of homes: people move in, and the rest follows them.
     if (!first && level >= FLATS && !wants.some(w => w.need === 'homes')) wants.push({ need: 'homes', have: people.residents, wanted: people.residents + 150, score: 0, reason: 'more people want to live here' });
     let done = false;
     for (const { need, wanted, have, reason } of wants) {
       const homes = places.filter(x => capacityOf(x.kind, x.area, x.level).residents > 0).map(x => ({ ...at(x.id), people: capacityOf(x.kind, x.area, x.level).residents }));
-      const options: Option[] = isSupply(need) ? optionsFor(need, sites.filter(s => !s.reserved), () => p.freePlots('farmland')) :
+      if (isWorks(need) && !full.has(need)) {
+        full.add(need); // looked for once
+        const site = worksSite(need, p, terrain, hall);
+        if (site?.way.length) widen(site.way);
+        for (const i of site?.edge ?? []) p.protectedCells.delete(i);
+        if (site) p.lots = [...p.lots.filter(l => l.reservedFor !== site.lots[0]!.reservedFor), ...site.lots];
+      }
+      if (isEmergency(need) && !full.has(CARE[need])) p.lots = [...p.lots.filter(l => l.reservedFor !== CARE[need]), ...stationLots(need, p, terrain, level)];
+      const options: Option[] = isUtility(need) ? utilityOptions(need, p, uses, sites) : isEmergency(need) ? help ? help.options(need, p) : [] : isSupply(need) ? optionsFor(need, sites.filter(s => !s.reserved), () => p.freePlots('farmland')) :
         (need === 'homes' ? homeKinds(plan.seed, count, wanted - have) : ANSWERS[need]!).filter(k => enough(k, need, wanted - have, level)).map(kind => {
           const alike = places.filter(x => x.kind === kind).map(x => at(x.id));
           return { key: kind, kind, rank: c => rank(c, need, homes, alike) };
         });
       for (const { key, kind, rank } of options) {
         if (full.has(key)) continue;
-        const id = 'support-' + (count + 1), c = p.support(id, kind, level, c => WORK.includes(c.lot.zone) && spare - sizeOf(c) < kept ? undefined : rank(c));
-        if (!c) { full.add(key); continue; } // nothing is freed while building, so it stays full
-        if (WORK.includes(c.lot.zone)) spare -= sizeOf(c);
+        const id = 'support-' + (count + 1), c = p.support(id, kind, level, c => sizeOf(c) && spare - sizeOf(c) < kept ? undefined : rank(c));
+        if (!c) {
+          const way = isEmergency(need) && help && laid < STATION_WAYS ? help.street(need, p, terrain) : undefined;
+          if (way) { laid++; widen(way); done = true; break; } // once more, now that a street leads there
+          full.add(key); // nothing is freed while building, so it stays full
+          continue;
+        }
+        spare -= sizeOf(c);
         sites.push(siteOf(id, c, 'support', c.design.name, false));
         where.set(id, c.rect);
         places.push({ id, kind, area: c.rect.w * c.rect.h, level, district: c.lot.district });
@@ -143,22 +186,18 @@ export function support(saved: CityPlan, was: City, edits = was.work.total, firs
       full.clear();
       continue;
     }
-    added = [...new Set([...added, ...ways])].sort((a, b) => a - b);
-    const so = { ...city, sites, streets: { ...city.streets, added, suburbs } };
-    plan = withStreets(saved, so);
-    p = placementOf(plan, so);
-    ready();
+    widen(ways);
     full.clear();
   }
   if (!built.length) return { city, built };
   // Their streets come with them.
-  const streets = streetsTo(plan, [hall, ...city.ferries.map(f => f.to)], sites.slice(city.sites.length).map(s => s.door), city.streets.built);
-  const next: City = { ...city, sites, streets: { ...city.streets, ...(added.length ? { added } : {}), ...(suburbs.length ? { suburbs } : {}), built: [...new Set([...city.streets.built, ...streets])].sort((a, b) => a - b) } };
+  const more = streetsTo(plan, [hall, ...city.ferries.map(f => f.to)], sites.slice(city.sites.length).map(s => s.door), city.streets.built);
+  const next: City = { ...city, sites, streets: { ...city.streets, ...(added.length ? { added } : {}), ...(suburbs.length ? { suburbs } : {}), built: [...new Set([...city.streets.built, ...more])].sort((a, b) => a - b) } };
   if (plan.laid) next.crossings = levelCrossingsOf(plan, next);
   return { city: next, built };
 }
 
-const isSupply = (need: Need | Supply): need is Supply => need in FEEDS;
+const isSupply = (need: Wanted): need is Supply => need in SUPPLIES;
 
 // Flats while many workers are missing, then a mix with houses and villas.
 function homeKinds(seed: number, n: number, missing: number) {

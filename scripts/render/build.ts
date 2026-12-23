@@ -9,6 +9,7 @@ import './bayModels.ts';
 import './ruleModels.ts';
 import './crossingModels.ts';
 import './busStopModels.ts';
+import './hydrantModels.ts';
 import './carModels.ts';
 import { KITS, type Piece } from './scene.ts';
 

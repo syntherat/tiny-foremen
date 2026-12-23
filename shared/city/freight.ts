@@ -15,9 +15,10 @@ import { CELL } from './planGrid.ts';
 import type { Scenery } from './scenery.ts';
 import type { Car } from './traffic.ts';
 import type { Trips } from './trips.ts';
+import { WORKS } from './utilities.ts';
 import type { CityView, ViewSite } from './view.ts';
 
-type Step = 'farm' | 'food' | 'makers' | 'trade' | 'shops';
+type Step = 'farm' | 'food' | 'makers' | 'trade' | 'shops' | 'round';
 type Ware = { goods: string; by: string[] }; // by: the lorries that carry it (the flatbed always has pipes on it: only for makers and builders)
 export type End = { id: string; name: string; at: Point; door: number }; // door: a street cell; -1: out of town
 export type Job = Ware & { step: Step; from: End; to: End };
@@ -25,7 +26,8 @@ export type Job = Ware & { step: Step; from: End; to: End };
 export const OUT: End = { id: 'out', name: 'Out of town', at: { x: 0, y: 0 }, door: -1 };
 const HARBOUR = 'harbour', LANDING = 'landing-';
 const SMALL = 'delivery', FLAT = 'flatbed', TANK = 'tanker', LONG = 'container', VAN = 'van';
-const LORRIES = new Set([SMALL, FLAT, TANK, LONG]);
+const RUBBISH = 'rubbish', ROUND = 4; // houses and shops a rubbish truck calls at before it drives to the recycling centre
+const LORRIES = new Set([SMALL, FLAT, TANK, LONG, RUBBISH]);
 export const carries = (c: Pick<Car, 'id' | 'kind'>): boolean => LORRIES.has(c.kind.id) || (c.kind.id === VAN && c.id % 2 === 0); // every other van
 
 const ware = (goods: string, ...by: string[]): Ware => ({ goods, by });
@@ -44,6 +46,7 @@ const SOLD: Record<string, Ware> = { // what a warehouse sends to each kind
   Shop: ware('Groceries', SMALL, VAN), 'Shopping mall': ware('Goods for the shops', SMALL, LONG), 'Mixed use': ware('Goods for the shops', SMALL, VAN),
   Restaurant: ware('Food and drink', SMALL, VAN), Hotel: ware('Food and drink', SMALL, VAN), Motel: ware('Food and drink', SMALL, VAN), Hospital: ware('Medical supplies', SMALL, VAN),
 };
+const COLLECTED = ware('Paper, glass and tins', RUBBISH);
 const MAKERS = new Set(['Factory', 'Industrial campus']);
 
 const between = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -56,7 +59,7 @@ export function trade(v: Pick<CityView, 'sites' | 'harbour' | 'cols'> & Partial<
   const spot = (i: number): Point => ({ x: (i % v.cols + 0.5) * CELL, y: (Math.floor(i / v.cols) + 0.5) * CELL });
   const jobs: Job[] = [], of = (s: ViewSite): End => ({ id: s.id, name: s.name, at: { x: (s.rect.x + s.rect.w / 2) * CELL, y: (s.rect.y + s.rect.h / 2) * CELL }, door: s.door });
   const ends = new Map(v.sites.map(s => [s, of(s)])), all = (kind: string) => v.sites.filter(s => s.kind === kind).map(s => ends.get(s)!);
-  const stores = all('Warehouse'), plants = all('Food plant'), depots = all('Depot');
+  const stores = all('Warehouse'), plants = all('Food plant'), depots = all('Depot'), sorting = all(WORKS.recycling);
   const harbour: End | undefined = v.harbour && { id: HARBOUR, name: 'The harbour', at: v.harbour.landing, door: -2 };
   const add = (step: Step, w: Ware, from: End, to: End) => { if (from.id !== to.id && net(from) !== undefined && net(from) === net(to)) jobs.push({ step, goods: w.goods, by: w.by, from, to }); };
   const landings = (v.ferries ?? []).map((f, n) => [f.from, f.to].map((door, k): End => ({ id: LANDING + n + '-' + k, name: 'The ferry landing', at: spot(door), door })));
@@ -71,6 +74,8 @@ export function trade(v: Pick<CityView, 'sites' | 'harbour' | 'cols'> & Partial<
     else if (MAKERS.has(s.kind)) { const w = MADE[s.name] ?? PARTS; add('makers', w, e, store(e)); add('trade', w, e, port(e)); }
     else if (s.kind === 'Workshop or garage') add(turn++ % 3 ? 'makers' : 'trade', turn % 3 === 1 ? ware('Fuel', TANK) : PARTS, turn % 3 === 1 ? beyond(e) : e, turn % 3 === 1 ? e : store(e));
     else if (sold) add('shops', sold, store(e), e);
+    const centre = s.people?.residents || sold ? nearest(e, sorting) : undefined;
+    if (centre) add('round', COLLECTED, e, centre);
   }
   for (const s of stores) { const from = beyond(s); add('trade', ware(from === OUT ? 'Goods from out of town' : 'Goods from the other islands', LONG, SMALL), from, s); if (harbour) add('trade', ware('Goods from overseas', LONG), harbour, s); }
   for (const pair of landings) for (const l of pair) if (net(l) === net(OUT)) { add('trade', ware('Goods for the islands', LONG, SMALL), store(l), l); add('trade', ware('Goods from the islands', LONG, SMALL), l, store(l)); }
@@ -92,13 +97,14 @@ export function tradeOf(id: string, jobs: Job[]): [string, string][] {
 // ---------- on the road ----------
 
 // A lorry's errand. halt: seconds it still stands at the door; of: how long that takes; kerb: the lane it stops
-// in; left: the one it stopped in last; bay: it heads for a loading bay; done: it has been there.
-export type Haul = { job: Job; leg: 'get' | 'bring'; halt: number; of: number; done: boolean; since: number; kerb?: Path | undefined; walk?: Walk; left?: Path | undefined; bay?: boolean };
+// in; left: the one it stopped in last; bay: it heads for a loading bay; done: it has been there;
+// calls: how many places a rubbish truck has been to on this round.
+export type Haul = { job: Job; leg: 'get' | 'bring'; halt: number; of: number; done: boolean; since: number; kerb?: Path | undefined; walk?: Walk; left?: Path | undefined; bay?: boolean; calls?: number };
 // points: from the back of the lorry to the door; open: to a boat, and nobody goes in anywhere; plot: the building's land, in tiles.
 export type Walk = { points: Point[]; long: number; rest: number; face: Point; open: boolean; tank: boolean; plot?: Rect };
 export type Doing = { goods: string; from: string; to: string; now: string };
 
-const SHARE: Record<Step, number> = { farm: 0.25, food: 0.18, makers: 0.15, trade: 0.17, shops: 0.25 }; // of the errands
+const SHARE: Record<Step, number> = { farm: 0.25, food: 0.18, makers: 0.15, trade: 0.17, shops: 0.25, round: 1 }; // of the errands
 const NEAR = 90;  //          tiles: errands much further off than this are rarer
 const PACE = 1.5, STRIDE = 0.62; // tiles a second the worker walks, and for one step of the picture's walk
 const REST = 0.7, HOSE = 5, INSIDE = 0.8, TWICE = 4.5; // seconds at the lorry, with a tanker's hose, and indoors; tiles to the door for a second crate
@@ -195,6 +201,11 @@ export class Freight {
     if (!carries(car) || !this.road.when || !this.jobs.length) return false;
     const h = car.haul;
     if (h && !h.done && this.aim(car, h)) return true;
+    // A rubbish truck calls at a few places near each other first.
+    if (h?.done && h.leg === 'get' && h.job.step === 'round' && (h.calls ?? 1) < ROUND) {
+      const job = this.pick(car, false, h.left ?? h.kerb);
+      if (job && job.to.id === h.job.to.id) { const next: Haul = { job, leg: 'get', halt: 0, of: 1, done: false, since: this.road.clock, left: h.left ?? h.kerb, calls: (h.calls ?? 1) + 1 }; if (this.aim(car, next)) { car.haul = next; return true; } }
+    }
     if (h?.done && h.leg === 'get') { h.leg = 'bring'; h.done = false; h.since = this.road.clock; if (this.aim(car, h)) return true; }
     const left = h?.left ?? h?.kerb;
     delete car.haul;

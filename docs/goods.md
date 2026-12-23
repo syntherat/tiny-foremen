@@ -9,10 +9,10 @@ Steps 12.1 and 12.2, built 2026-12-23. Who makes, stores and sells what a city u
 | What a city needs: farms, food plants, warehouses, factories | `shared/city/goods.ts` |
 | What is built next, and which place is best | `server/city/supply.ts` |
 | Building it, with everything else a city needs | `server/city/support.ts` |
-| Who trades with whom, and each lorry's errand | `shared/city/freight.ts` |
+| Who trades with whom, and each truck's errand | `shared/city/freight.ts` |
 | Where the way into each building is, measured on its 3D model | `shared/city/doorways.ts`, made by `scripts/render-doorways.ts` |
 | The worker who carries, and the crates by a boat | `client/city/porters.ts` |
-| The lorry's card | `client/city/traffic.ts`, `client/city/scene.ts` |
+| The truck's card | `client/city/traffic.ts`, `client/city/scene.ts` |
 | The three food plants, drawn like the farm buildings | `scripts/render/cityBuildings.ts` |
 
 ## What a city needs
@@ -49,7 +49,7 @@ A project started later gets none until the command is run again.
 
 ## Goods on the road
 
-Every lorry has a sender, a load and a receiver. It drives there empty, loads, drives on, unloads, and takes the next errand near by. Worked out in the page, never saved; it changes no building.
+Every truck has a sender, a load and a receiver. It drives there empty, loads, drives on, unloads, and takes the next errand near by. Worked out in the page, never saved; it changes no building.
 
 | From | What | To |
 |---|---|---|
@@ -62,15 +62,15 @@ Every lorry has a sender, a load and a receiver. It drives there empty, loads, d
 - **Partners:** always the nearest that fits, on the same island. What a city hasn't got comes from out of town.
 - **Islands without a road link:** goods change hands at the ferry landing. The boats are not drawn with goods.
 - **Stopping:** at the building itself: in line with its door or at most 2 cells along, always on its own side of the street, or in a loading bay there. Where a street ends in front of the building, just before its end. Beside parked cars it stays in its lane.
-- **Loading:** a worker comes out of the building's door, carries a crate to the back of the lorry and goes in again; unloading, the other way round. Twice where the way is short. The lorry stays until they are done, 6 to 17 seconds. Nobody carries anything across a street. For a tanker they stand by the hose.
+- **Loading:** a worker comes out of the building's door, carries a crate to the back of the truck and goes in again; unloading, the other way round. Twice where the way is short. The truck stays until they are done, 6 to 17 seconds. Nobody carries anything across a street. For a tanker they stand by the hose.
 - **By a boat** there is no door: the crates stand beside the way to it.
-- **To see it:** click a lorry: the view follows it, and its card says what it has, from whom, to whom and what it does now. A building's card says what it gets and sends.
+- **To see it:** click a truck: the view follows it, and its card says what it has, from whom, to whom and what it does now. A building's card says what it gets and sends.
 - **Who drives:** delivery trucks, flatbeds, tankers, container trucks and every other van. The flatbed's picture has pipes on it, so it only works for makers and builders.
-- There are twice as many lorries by day as before (`outNow` in `day.ts`).
+- There are twice as many trucks by day as before (`outNow` in `day.ts`).
 
 ## Known
 
-- Nothing is counted: a shop never runs out, and a lorry may load at a mill that got no grain today.
-- About one shop in five gets no lorry: there is no proper place to stop at its door (a bend, a junction or a bus stop in front of it). On copies of four cities 169 of 211 get one.
+- Nothing is counted: a shop never runs out, and a truck may load at a mill that got no grain today.
+- About one shop in five gets no truck: there is no proper place to stop at its door (a bend, a junction or a bus stop in front of it). On copies of four cities 169 of 211 get one.
 - After changing a building's model, run `node scripts/render-doorways.ts`. 14 designs, mostly car parks, have no clear way in: there the worker goes in at the edge of the plot.
 - A city with unused earned buildings may add homes at its next work, on the lanes' new plots or because farmhouses bring people.

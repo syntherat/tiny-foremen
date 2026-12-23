@@ -7,13 +7,14 @@ import type { Bay } from '../../shared/city/bays.ts';
 import type { CityPlan } from '../../shared/city/cityPlan.ts';
 import type { TownMap } from '../../shared/town.ts';
 import { withBays } from './bays.ts';
+import { hydrantsFor, withHydrants } from './hydrants.ts';
 import { linesOf, peopleOn } from './people.ts';
 import { backupStore } from './persistence/backup.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
 import { backupDir, inTransaction, openStore, storeFile } from './persistence/store.ts';
 import { allWorlds, eventsOf, loadPlan } from './persistence/worlds.ts';
 import type { City } from './rebuild/rebuild.ts';
-import { withGoods, type Built } from './support.ts';
+import { withGoods, withUtilities, type Built } from './support.ts';
 
 const TRIES = 8;
 const key = (b: Bay) => `${b.cell}/${b.side}/${b.use}`;
@@ -31,12 +32,19 @@ export function keepingBays(plan: CityPlan, was: City, town: TownMap, build: (av
     if (!gone(was.bays).length || n === TRIES) return { city: now, built };
     const lost = gone(stay ??= withBays(plan, was, town).bays!.filter(b => was.bays!.some(x => key(x) === key(b))));
     if (!lost.length) return { city: now, built };
-    const doors = city.sites.slice(was.sites.length).map(s => s.door);
+    // What took it: a new door, or where a new street joins an old one.
+    const old = new Set(was.streets.built), joins = city.streets.built.filter(i => !old.has(i)).flatMap(i => [i - 1, i + 1, i - plan.cols, i + plan.cols].filter(j => old.has(j)));
+    const doors = [...city.sites.slice(was.sites.length).map(s => s.door), ...joins].filter(i => !avoid.has(i));
     for (const b of lost) { const [nearest] = doors.toSorted((x, y) => far(x, b.cell) - far(y, b.cell)); if (nearest !== undefined) avoid.add(nearest); }
   }
 }
 
 export const withIndustry = (plan: CityPlan, was: City, town: TownMap): Grown => keepingBays(plan, was, town, avoid => withGoods(plan, was, avoid));
+// And their first hydrants.
+export function withServices(plan: CityPlan, was: City, town: TownMap): Grown {
+  const { city, built } = keepingBays(plan, was, town, avoid => withUtilities(plan, was, avoid));
+  return { city: withHydrants(plan, city, town, hydrantsFor(was, city)), built };
+}
 
 const ON = 'goods-on', OFF = 'goods-off';
 const LAND = ['streets', 'crossings', 'bays', 'ferries', 'bridges'] as const; // what comes with the buildings

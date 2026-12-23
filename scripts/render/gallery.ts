@@ -1,3 +1,4 @@
+import { hasYard } from '../../shared/city/parking.ts';
 import { parkingStudy } from '../../shared/city/parkingDesigns.ts';
 import { compact } from '../../shared/city/compact.ts';
 import { sheets, allDistricts, works } from '../../shared/city/designs.ts';
@@ -16,7 +17,7 @@ export const gallery: Page[] = [
   }))]),
   ...allDistricts.map(([id, title, rows]): Page => [id, title, rows.map(([key, kind, zoom, ...variants]) => ({
     kind, zoom, options: variants.map(([name, w, d, i]) => ({
-      name, plot: `${w} × ${d}`, pieces: [{ kit: 'made', model: key + i }, ...vehicles(key, i, w, d)],
+      name, plot: `${w} × ${d}`, pieces: [{ kit: 'made', model: key + i }, ...(hasYard(key + i) ? [] : vehicles(key, i, w, d))],
     })),
   }))]),
   ['compact', 'Compact workplaces and mixed use', compact.map(([kind, variants]) => ({

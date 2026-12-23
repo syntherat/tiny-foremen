@@ -20,7 +20,7 @@ Step 8.7, started 2026-12-22. [Approved details](city-details.md#residents-and-j
 - **The biggest need is met first.** A large building waits until at least half of the smallest one would be used.
 - **Supporting buildings are at the city's level**, from the project's total edits.
 - **Homes** are flats while more than 200 workers are missing, then a mix with houses and villas, near the centre.
-- **Services** go where most people live within 12 cells and none of the same kind is near.
+- **Services** go where most people live within 12 cells and none of the same kind is near. Police and fire stations go by how long help takes, in cities with step 13 turned on ([emergency.md](emergency.md)).
 - **Folders come first.** At least 5 workplace plots, or 15% of the number of folders, stay free for new ones. While any folder still shares a building, none is taken.
 - **Farms and industry** have needs of their own once they are turned on ([goods.md](goods.md)).
 - Every placing rule for folder buildings applies: zones, spacing, open land, the railway, crossings.
@@ -105,6 +105,9 @@ Each supporting building is a dated line in the world's history, with the need i
 | Silo | 0 | 1 to 3 |  | Proposed |
 | Greenhouse | 0 | 2 to 12 |  | Proposed |
 | Food plant | 0 | 15 to 120 |  | Proposed |
+| Power station | 0 | 20 to 120 |  | Proposed |
+| Water works, recycling centre | 0 | 10 to 60 |  | Proposed |
+| Substation | 0 | 1 to 3 |  | Proposed |
 | Parking garage | 0 | 1 to 6 |  | Proposed |
 | Surface parking | 0 | 0 |  | Proposed |
 
