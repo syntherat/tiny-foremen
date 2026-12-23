@@ -33,6 +33,7 @@
     "start": "node cli/main.ts",
     "test": "node --test",
     "check": "tsc",
+    "check:page": "node scripts/check-page.ts",
     "demo": "node scripts/demo.ts",
     "build": "node scripts/build.ts",
     "prepack": "npm run check && npm test && npm run build",

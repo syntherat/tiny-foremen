@@ -11,7 +11,7 @@ import { createServer, type ViteDevServer } from 'vite';
 export type Session = { browser: Browser; server: ViteDevServer; url: (page: string) => string; close: () => Promise<void> };
 
 // Google Chrome if it's there, else the newest Chrome for Testing that Playwright downloaded.
-async function launch(): Promise<Browser> {
+export async function launch(): Promise<Browser> {
   const args = ['--use-gl=angle', '--enable-unsafe-swiftshader'];
   try {
     return await chromium.launch({ channel: 'chrome', args });

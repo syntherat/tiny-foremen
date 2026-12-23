@@ -27,6 +27,7 @@ Nobody outside the project can push to `main`. Every contribution goes through a
    ```bash
    npm test
    npm run check
+   npm run check:page   # for changes to the page: a made-up city grows in a real browser (needs Chrome, under a minute)
    ```
 
 4. Commit, push to your fork, and open a pull request against `main`.

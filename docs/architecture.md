@@ -164,6 +164,9 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 - `tiny-foremen hooks`: only the hooks step. `PORT` changes the port (and the hook URL),
   `NO_OPEN=1` skips the browser. `npm install -g tiny-foremen` puts the command on the PATH.
 - `npm test` (node's test runner), `npm run check` (TypeScript), `npm run demo`.
+- `npm run check:page` (`scripts/check-page.ts`): opens a made-up city in two headless Chrome pages, one of them turned a
+  quarter, sends made-up edits so it grows, and fails if a page throws, misses a file, stands still or loses its sky.
+  It uses a throwaway folder and its own port. CI runs it as a job of its own (`page`).
 - Hook changes apply to new Claude Code sessions.
 - Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).
 - The npm package holds only `dist/` (`npm run build`): the command and the server as plain JavaScript, since

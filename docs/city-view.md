@@ -221,7 +221,7 @@ Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still 
 - `scene.tell(event)` is an event, `scene.setView(view)` the city after it grew. The new picture is made a
   little per frame and swapped in whole.
 - The old picture takes everything on it away. So whatever is not part of one side (agents, cars, trains, people, sky,
-  smoke) moves to the side in view first: `side.take()`.
+  smoke) moves to the side in view first: `side.take()`. `npm run check:page` checks this for the sky.
 - Growing costs one or two frames of 70 to 100 ms; the rest stays at 60 fps.
 - **Where somebody works** (`Structures.work`): a warm light at the door, and one lit floor in anything that rises more than
   45 pixels above the far corner of its plot. The lit floor is in the same slices as the building, each just over its own,
