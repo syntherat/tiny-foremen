@@ -5,6 +5,7 @@ import type { Point } from '../../shared/town.ts';
 import { HEADINGS, rowId, SHARP, type Lamp, type Paint, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
 import { iso } from '../iso.ts';
 import { lampGlow } from './night.ts';
+import type { Card } from './turn.ts';
 
 const SHEET = 'vehicles', UP = 19.6; // pixels up for a tile of height, in this projection
 const WHITE = 0xfff1c4, RED = 0xff3a2a, AMBER = 0xffa21f;
@@ -113,7 +114,22 @@ export class Vehicle {
   get objects(): Phaser.GameObjects.Image[] { return [this.beam, this.body, ...this.lamps]; }
   get visible(): boolean { return this.body.visible; }
   show(on: boolean): void { if (on !== this.body.visible) for (const o of on ? [this.body] : this.objects) o.setVisible(on); }
-  get card() { const { frame, scaleX, originX, originY } = this.body; return { frame, scale: scaleX, originX, originY }; }
+  // For the live turn: `way` it heads, as the plan has it.
+  cards(at: Point, way: Point, up: number, glow: number): Card[] {
+    const { x: sin, y: cos } = way, { head, tail, long } = this.row, all: Card[] = [{ at, up, ...this.card(way) }];
+    if (glow <= 0.02) return all;
+    const [lamp] = this.lamps as [Phaser.GameObjects.Image], ahead = long / 2 - 0.1, { frame, texture } = this.beam;
+    this.lamps.forEach((_, i) => {
+      const front = i < 2, [side, high, on] = front ? head : tail, s = i % 2 ? -side : side, out = front ? 1 : -1;
+      all.push({ at: { x: at.x + on * sin + s * cos, y: at.y + on * cos - s * sin }, up: up + high * UP, frame: lamp.frame, originX: 0.5, originY: 0.5, scale: (front ? 13 : 10) / lamp.frame.width, glow: { colour: front ? WHITE : RED, alpha: glow * (front ? 0.9 : 0.55), faces: { x: sin * out, y: cos * out } } });
+    });
+    all.push({ at: { x: at.x + ahead * sin, y: at.y + ahead * cos }, up, frame, originX: 0.5, originY: 0.5, scale: 1, glow: { colour: 0xffffff, alpha: glow * 0.5 }, heads: { way, of: HEADINGS, long: REACH * 2, shot: k => ({ frame: texture.get(k), originX: 0.5, originY: 0.5 }) } });
+    return all;
+  }
+  private card(way: Point): Omit<Card, 'at' | 'up'> {
+    const { frame, scaleX, originX, originY, texture } = this.body;
+    return { frame, scale: scaleX, originX, originY, heads: { way, of: HEADINGS, long: this.row.long, shot: k => ({ frame: texture.get(this.id + k), originX, originY }) } };
+  }
 
   // Partly there, 0 to 1: its lamps too.
   fade(k: number): void { this.body.setAlpha(k); if (k < 1) for (const o of [this.beam, ...this.lamps]) o.setAlpha(o.alpha * k); }

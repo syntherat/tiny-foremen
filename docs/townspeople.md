@@ -10,6 +10,7 @@ To try something else, add to the page's address: `?people=0` for nobody, `?peop
 |---|---|
 | `shared/city/folk.ts` | who there is, what each does all day, and what is on the picture sheets |
 | `shared/city/strollers.ts` | who walks where: out of a door, along the pavement, in at another |
+| `shared/city/riders.ts` | those who go by bus or train: [riders.md](riders.md) |
 | `shared/city/day.ts` | how many are out each hour (`afootAt`), who is about (`aboutNow`), where people want to be (`pull`) |
 | `client/city/townspeople.ts` | shows those near the camera, and plays the building crew |
 | `shared/city/strollers.test.ts` | the rules below, on test cities |
@@ -30,9 +31,9 @@ Weekends start late and are busiest in the afternoon.
 ## The rules
 
 - People start where people were two hours ago and go where they want to be now, 5 to 26 street cells away, on the same
-  island. Never by ferry.
+  island. Never by ferry. By bus or train they get further, to other islands too ([riders.md](riders.md)).
 - How many: by the street's level, `PER` in `strollers.ts`, at most 600 in a city.
-- One in five walks with somebody. A child always comes with a grown-up. Old people walk slower, runners faster.
+- One in five walks with somebody. A child always comes with a grown-up, but for those the school bus takes. Old people walk slower, runners faster.
 - Some stop on the way for 4 to 13 seconds, to look around or to talk.
 - They walk on the pavement. At a road they wait until no car is coming (`Traffic.comes()`), 9 seconds at most; then they
   go, and cars brake for them. They don't look at the traffic lights.

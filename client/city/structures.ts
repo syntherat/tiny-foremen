@@ -5,6 +5,7 @@ import type * as Phaser from 'phaser';
 import type { Turn } from '../../shared/city/turned.ts';
 import type { Rect } from '../../shared/town.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
+import { slicesOf } from '../../shared/city/slices.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
 import type { Pictures } from './pictures.ts';
 import { lampGlow, type Windows } from './night.ts';
@@ -104,6 +105,9 @@ export class Structures {
     const { x, y, w, h } = footprint(s), round = w + h, shift = Math.floor(p * 5) * 0.23;
     return { middle: { x: x + w / 2 - 0.5, y: y + h / 2 - 0.5 }, spots: [0.18, 0.52, 0.86].map(k => { const d = (k + shift) % 1 * round; return d < w ? { x: x + d, y: y + h + 0.35 } : { x: x + w + 0.35, y: y + h - (d - w) }; }) };
   }
+
+  // There, or not at all.
+  have(id: string, on: boolean): void { const s = this.shown.find(s => s.id === id); if (s) s.share = on ? 1 : 0; }
 
   private partsOf(id: string): Shown[] { return this.shown.filter(s => s.id.startsWith(id + '#')); }
 
@@ -263,15 +267,13 @@ export class Structures {
   }
 
   private cut(s: Shown, key: string): void {
-    const { x, y, w, h } = s.rect, info = this.pictures.art.manifest[s.picture]!, texture = this.scene.textures.get(key), half = TILE_W / 2;
+    const info = this.pictures.art.manifest[s.picture]!, texture = this.scene.textures.get(key), half = TILE_W / 2;
     s.slices = [];
     for (const i of s.lit) i.destroy();
     s.lit = [];
-    const slices: { x0: number; depth: number }[] = [];
-    for (let k = 0; k < w; k += CELL) slices.push({ x0: (x + k - (y + h)) * half, depth: x + k + y + h });
-    for (let k = h - CELL; k >= 0; k -= CELL) slices.push({ x0: (x + w - (y + k + CELL)) * half, depth: x + w + y + k });
-    slices.forEach(({ x0, depth: front }, n) => {
-      const depth = s.ground ?? front - 0.5 + s.lift;
+    const slices = slicesOf(s.rect, s.lift);
+    slices.forEach(({ from: across, depth: stands }, n) => {
+      const x0 = across * half, depth = s.ground ?? stands;
       const cutAt = (sx: number) => Math.round((info.originX + (sx - s.at.x) * SHARP) / 2) * 2;
       const from = n ? cutAt(x0) : 0, to = n < slices.length - 1 ? cutAt(x0 + CELL * half) : info.width;
       const name = `${from}-${to}`;

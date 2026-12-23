@@ -10,7 +10,7 @@ export type Paint = 'white' | 'silver' | 'graphite' | 'black' | 'blue' | 'red' |
 export type VehicleKind = {
   id: string; name: string; areas: Area[];
   paints: Paint[];
-  later?: number; // drives only from this step of the plan
+  later?: number; // not among the everyday cars: buses (step 11) have their lines, the rest come in this step of the plan
 };
 
 export const HEADINGS = 16;

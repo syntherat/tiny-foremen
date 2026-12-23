@@ -8,11 +8,14 @@ import type { RailAge } from '../../../shared/city/railAge.ts';
 import type { Point, Rect } from '../../../shared/town.ts';
 
 export type Piece = { curve: Point[]; tracks: 1 | 2; line?: number }; // line: the first open one on it, or for what's to come, the first that will be
-export type Reach = { open: Piece[]; later: Piece[]; ends: { at: Point; to: Point }[] }; // ends: buffer stops; to: which way the track would go on
+export type Way = { points: Point[]; closed: boolean }; // a line's route on the finished track, HALF a cell between points; closed: all the way round
+export type Reach = { open: Piece[]; later: Piece[]; ends: { at: Point; to: Point }[]; ways: (Way | undefined)[] }; // ends: buffer stops; to: which way the track would go on; ways: each line's, for its trains
 
 const SERVES = 0.55; // cells from a station's land to the middle of a track that serves it
 const TAIL = 6; //      points (a tenth of a cell each) the track runs on past its last platform
+const HALF = 0.5; //  cells between the points of a way
 const JOIN = 6; //      points: ends this near a piece's own end reach it, so no gap shows at a junction
+const ASIDE = 80; //    points
 const HOP = 30; //      points
 const STAY = 0.03; //   cells: keep to the same piece while no other is nearer than this
 
@@ -30,9 +33,9 @@ export function reachOf(plan: CityPlan, age: RailAge): Reach {
     for (let i = from; i <= to; i++) { on.tracks[i] = Math.max(on.tracks[i]!, Math.min(tracks, most)); if (on.line[i]! < 0) on.line[i] = line; }
   };
   // From one piece to the next: where one stops on the other, the bit between counts too.
-  const joined = (a: number, i: number, b: number, j: number, line: number, tracks: number) => {
+  const joined = (a: number, i: number, b: number, j: number, line: number, tracks: number): [number, number] => {
     const A = pieces[a]!.curve, B = pieces[b]!.curve, near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
-    if (near(A[i]!, B[j]!) < 0.2) return;
+    if (near(A[i]!, B[j]!) < 0.2) return [i, j];
     let best: [number, number, number] | undefined; // how much more track, and where they meet
     const meet = (from: Point[], end: number, to: Point[], flip: boolean) => to.forEach((q, k) => {
       if (near(from[end]!, q) >= 0.2) return;
@@ -41,9 +44,11 @@ export function reachOf(plan: CityPlan, age: RailAge): Reach {
     });
     for (const end of [0, A.length - 1]) meet(A, end, B, false);
     for (const end of [0, B.length - 1]) meet(B, end, A, true);
-    if (best) { mark(a, i, best[1], line, tracks); mark(b, j, best[2], line, tracks); }
+    if (!best) return [i, j];
+    mark(a, i, best[1], line, tracks); mark(b, j, best[2], line, tracks);
+    return [best[1], best[2]];
   };
-  const ends: Point[][] = [];
+  const ends: Point[][] = [], ways: Reach['ways'] = plan.lines.map(() => undefined);
   plan.lines.forEach((l, n) => {
     const tracks = age.line[n]!;
     if (!tracks) return;
@@ -67,11 +72,15 @@ export function reachOf(plan: CityPlan, age: RailAge): Reach {
       if (before && part && before.piece === best.piece && Math.abs(before.last - best.i) < HOP && Math.abs(part.last - part.first) < HOP) { parts.pop(); part = before; part.last = best.i; continue; }
       parts.push(part = { piece: best.piece, first: best.i, last: best.i });
     }
+    const closed = !route && l.kind === 'loop', legs = parts.map(({ piece, first, last }) => ({ piece, from: first, to: last, way: Math.sign(last - first) }));
     parts.forEach((a, k) => {
       mark(a.piece, a.first, a.last, n, tracks);
-      const b = parts[k + 1];
-      if (b) joined(a.piece, a.last, b.piece, b.first, n, tracks);
+      const b = parts[k + 1] ?? (closed && parts.length > 1 ? parts[0] : undefined);
+      if (!b) return;
+      const [out, into] = parts[k + 1] ? joined(a.piece, a.last, b.piece, b.first, n, tracks) : [a.last, b.first];
+      legs[k]!.to = out; legs[(k + 1) % parts.length]!.from = into;
     });
+    if (l.kind === 'loop') ways[n] = wayOf(legs, pieces, closed);
   });
   // The pieces, cut where the open part of them starts and ends.
   const open: Piece[] = [], later: Piece[] = [];
@@ -91,7 +100,32 @@ export function reachOf(plan: CityPlan, age: RailAge): Reach {
     const long = Math.hypot(at!.x - back!.x, at!.y - back!.y) || 1, to = { x: (at!.x - back!.x) / long, y: (at!.y - back!.y) / long }, past = { x: at!.x + to.x, y: at!.y + to.y };
     return open.some(p => p.curve.some(q => Math.hypot(q.x - past.x, q.y - past.y) < 0.4)) ? [] : [{ at: at!, to }];
   });
-  return { open, later, ends: loose };
+  return { open, later, ends: loose, ways };
+}
+
+// Along these stretches of the pieces, one after the other, as points half a cell apart.
+function wayOf(legs: { piece: number; from: number; to: number; way: number }[], pieces: { curve: Point[] }[], closed: boolean): Way | undefined {
+  const fine: Point[] = [], steady: typeof legs = [];
+  // Off along a track close by and back again: a train stays on the first.
+  for (let k = 0; k < legs.length; k++) {
+    const a = steady.at(-1), b = legs[k]!, c = legs[k + 1];
+    if (a && c && a.piece === c.piece && a.way === c.way && Math.abs(b.to - b.from) < ASIDE && (c.to - a.to) * a.way >= 0 && Math.abs(c.from - a.to) < ASIDE) { a.to = c.to; k++; } else steady.push({ ...b });
+  }
+  for (const { piece, from, to, way } of steady) {
+    if ((to - from) * way < 0) continue; // passed over at the junction
+    for (let i = from; ; i += way || 1) { const p = pieces[piece]!.curve[i]!, q = fine.at(-1); if (!q || Math.hypot(p.x - q.x, p.y - q.y) > 0.02) fine.push(p); if (i === to || !way) break; }
+  }
+  if (fine.length < 20) return undefined;
+  const ring = closed ? [...fine, fine[0]!] : fine, at = [0];
+  for (let i = 1; i < ring.length; i++) at.push(at[i - 1]! + Math.hypot(ring[i]!.x - ring[i - 1]!.x, ring[i]!.y - ring[i - 1]!.y));
+  const long = at.at(-1)!, n = Math.round(long / HALF), points: Point[] = [], short = (v: number) => Math.round(v * 1000) / 1000;
+  for (let k = 0, i = 0; k < n + (closed ? 0 : 1); k++) {
+    const s = long * k / n;
+    while (i < ring.length - 2 && at[i + 1]! < s) i++;
+    const a = ring[i]!, b = ring[i + 1]!, t = Math.min(1, (s - at[i]!) / (at[i + 1]! - at[i]! || 1));
+    points.push({ x: short(a.x + (b.x - a.x) * t), y: short(a.y + (b.y - a.y) * t) });
+  }
+  return { points, closed };
 }
 
 // The part of a line's route that is there: from the far end of Central to just past its last stop

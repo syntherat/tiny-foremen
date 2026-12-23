@@ -183,6 +183,9 @@ Run `npm run render -- --only bays` to draw the kerb parking and loading bays ([
 
 Run `npm run render -- --only rules` to draw the stop signs, stop lines and traffic lights ([traffic.md](traffic.md)), then `node scripts/copy-rendered.ts`.
 
+Run `npm run render -- --only barriers` to draw the posts of the level crossings ([trains.md](trains.md)), or `--only bus-stops`
+for the bus stops ([buses.md](buses.md)), then `node scripts/copy-rendered.ts`.
+
 Run `node scripts/render-compact.ts` with Chrome and the development dependencies. Open `assets/rendered/compact/index.html` for the [two sheets](capacity.md#compact-buildings). The script reads `shared/city/compact.ts`, loads `compactModels.ts` in a separate render page and checks all nine model bounds against their plots. The masonry helper in `styles.ts` defaults to including a street entry. Pass false for the last argument when stacking a windowed upper section. Existing models keep their original entrances.
 
 ## Live quarter turn (prototype)

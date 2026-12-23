@@ -44,7 +44,8 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
     const scene: CityScene = new CityScene({
       view: city.view, painters, page, art: { manifest, url: id => `/art/city/${id}.webp` },
       // As much as belongs to the hour (docs/traffic.md); ?traffic=0.5 is half of it, 0 only parked cars.
-      traffic: Number(new URLSearchParams(location.search).get('traffic') ?? 1) || 0, people: Number(new URLSearchParams(location.search).get('people') ?? 1) || 0, now: clockOf(location.search),
+      traffic: Number(new URLSearchParams(location.search).get('traffic') ?? 1) || 0, people: Number(new URLSearchParams(location.search).get('people') ?? 1) || 0, trains: new URLSearchParams(location.search).get('trains') !== '0', // ?trains=0: none
+      now: clockOf(location.search),
       // The 3D models weigh more than the rest together: fetched once the city is there.
       live: async () => {
         const [{ LiveTurn }, { files }] = await Promise.all([import('./turn.ts'), import('../../scripts/render/build.ts')]);

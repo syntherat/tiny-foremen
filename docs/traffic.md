@@ -21,6 +21,7 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | `shared/city/day.ts` | the day: how busy each hour is, where people want to be, what drives |
 | `shared/city/trips.ts` | the way to a place from everywhere |
 | `shared/city/drivers.ts` | the agents' own cars |
+| `shared/city/buses.ts` | the buses' lines and stops ([buses.md](buses.md)) |
 | `client/city/traffic.ts` | shows the cars near the camera |
 | `scripts/render-vehicles.ts` | draws the sheet, then the review pictures |
 | `scripts/render/vehicles.{html,ts}` | the review page |
@@ -34,7 +35,8 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | Homes and suburbs | sedan, hatchback, sports car, SUV, large SUV, van, pickup, rubbish truck |
 | Downtown | sedan, hatchback, sports car, SUV, large SUV, van, taxi, delivery truck, rubbish truck |
 | Industry | van, work pickup, delivery truck, flatbed truck, tanker, container truck |
-| Later | city bus, school bus (step 11); police car, ambulance, fire engine (step 13) |
+| Buses | city bus, school bus: on their own lines ([buses.md](buses.md)) |
+| Later | police car, ambulance, fire engine (step 13) |
 
 - 22 vehicles, 50 with their colours, in real proportions: smooth bodies, glass and pillars, lamps, grilles, door
   lines, mirrors, spoked wheels. A car is a curve along its length (roof, bonnet, sides), so a new one is a few numbers.
@@ -139,7 +141,7 @@ Worked out from the streets, never saved. Junctions that touch count as one, and
 | Busier ones (street level 2 and up) | traffic lights, at least 3 cells apart |
 | The biggest (level 3 and 4) | lights lying sideways on an arm over the road, red to the driver's left |
 | Roundabout | wait for a gap, then go. Cars see each other all round it, also those bound for another exit |
-| Level crossing | nobody waits on the track (barriers come with the trains) |
+| Level crossing | nobody waits on the track; when a train comes, everybody waits at the barriers ([trains.md](trains.md)) |
 
 - The two directions take turns: green 8 seconds, yellow 1.8, then red for everybody 1.4.
 - A car drives in only with leave: its light is green or it has stopped at the sign, nobody is in its way, and there
@@ -147,7 +149,7 @@ Worked out from the streets, never saved. Junctions that touch count as one, and
 - Oncoming cars go before those turning left. After 9 seconds at a line a car gets the next turn; after 6 with no room
   ahead it picks another way.
 - Every sign and light faces the drivers it is for, with a stop line on their lane. From behind you see its back.
-- Known: in the half second of a live turn the lamps are out.
+- Known: in the 0.2 s of a live turn the traffic lights and indicators are out. Head and tail lamps stay on.
 
 ## Parking
 

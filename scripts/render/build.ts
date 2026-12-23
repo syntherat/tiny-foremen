@@ -7,6 +7,8 @@ import { MADE } from './made.ts';
 import { MOVE_BASE, pose, setFace } from './people.ts';
 import './bayModels.ts';
 import './ruleModels.ts';
+import './crossingModels.ts';
+import './busStopModels.ts';
 import './carModels.ts';
 import { KITS, type Piece } from './scene.ts';
 

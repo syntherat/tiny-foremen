@@ -75,3 +75,21 @@ export function aboutNow(life: Life, { hour: h, weekend }: When): number {
     case 'child': return between(h, 7.3, 20) ? weekend || between(h, 7.3, 9) || between(h, 14.5, 18) ? 1 : 0.15 : 0;
   }
 }
+
+// ---------- the buses ----------
+
+// Of the buses there are at rush hour, how many run now.
+const BUSES: Key[] = [[0, 0.12], [1, 0], [4.8, 0], [6.5, 0.8], [7.5, 1], [9, 1], [10, 0.65], [15.5, 0.65], [16.5, 1], [18.5, 1], [20, 0.5], [22.5, 0.3], [24, 0.12]];
+const BUSES_FREE: Key[] = [[0, 0.2], [2, 0.1], [4, 0], [7, 0.2], [10, 0.6], [19, 0.6], [22, 0.35], [24, 0.2]];
+export const busesAt = (w: When): number => at(w.weekend ? BUSES_FREE : BUSES, w.hour)[0]!;
+// The school buses: there in the morning, home in the afternoon.
+export const schoolRuns = ({ hour: h, weekend }: When): boolean => !weekend && (between(h, 7, 8.8) || between(h, 14.5, 16.3));
+
+// ---------- the trains ----------
+
+// Of the trains there are at rush hour, how many run now. A few run all night (trains.ts).
+const RAILS: Key[] = [[0, 0.1], [4.5, 0], [6.5, 1], [9.5, 0.75], [15.5, 0.75], [17, 1], [19, 0.75], [21.5, 0.5], [24, 0.1]];
+const RAILS_FREE: Key[] = [[0, 0.25], [2.5, 0], [6, 0.1], [9, 0.6], [11, 0.75], [20, 0.75], [24, 0.25]];
+export const trainsAt = (w: When): number => at(w.weekend ? RAILS_FREE : RAILS, w.hour)[0]!;
+// The goods train goes when there is room: in the middle of the day, and at night.
+export const goodsRuns = ({ hour: h }: When): boolean => between(h, 10, 15.5) || h >= 21.5 || h < 5.5;

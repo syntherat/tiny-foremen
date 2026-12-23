@@ -18,6 +18,9 @@ export type ViewSite = {
 };
 export type Ferry = { from: number; to: number; approach: number[]; water: number[]; exit: number[] }; // from, to: street cells; the rest: tiles
 
+// Where a line's trains run: half a cell between points, in cells. closed: all the way round, or there and back.
+export type Way = { points: Point[]; closed: boolean; tracks: 1 | 2 };
+
 const GRIDS = { road: Uint8Array, rail: Uint8Array, open: Uint8Array, zone: Int8Array, district: Int16Array, isle: Int16Array } as const;
 type Grids = { road: Uint8Array; rail: Uint8Array; open: Uint8Array; zone: Int8Array; district: Int16Array; isle: Int16Array };
 
@@ -29,7 +32,7 @@ export type CityView = Grids & {
   levels: number[]; //                            and its level
   lines: { curve: Point[]; tracks: 1 | 2; path: Point[]; exact?: boolean; laid?: boolean; route?: number }[]; // the railway, in cells (exact, laid: laidTrack.ts; route: whose track it is)
   ends?: { at: Point; to: Point }[]; //         buffer stops, where a line ends for now: in cells, and which way it will go on
-  routes?: { name: string; colour: string; stops: number }[]; // its lines, by number; no stops: not open yet
+  routes?: { name: string; colour: string; stops: number; way?: Way }[]; // its lines, by number; no stops: not open yet; way: for its trains
   stations: ViewStation[]; //                     in the order they open
   later?: { lines: CityView['lines']; stations: ViewStation[]; crossings: CityView['crossings'] }; // of the railway: not there yet (railAge.ts). Its land is kept
   outside: Point[]; // the outside road's cells

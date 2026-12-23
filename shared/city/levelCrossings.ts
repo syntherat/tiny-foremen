@@ -17,6 +17,20 @@ const LANE = [0.12, 1.12]; //  tiles from the middle of the street: the lane's e
 const ROOM = 2.4; //           with less than this before the next track, nobody stops in between
 const FAR = 7; //              tiles: a line further away than this isn't this crossing's
 
+// Is there a track's bed within `more` tiles of a point?
+export function bedsOf(track: Scenery['track']): (q: Point, more: number) => boolean {
+  const near = new Map<string, { p: Point; half: number }[]>();
+  for (const { points, double } of track) for (const p of points) {
+    const key = Math.floor(p.x / CELL) + ',' + Math.floor(p.y / CELL), one = { p, half: HALF[double ? 1 : 0]! }, list = near.get(key);
+    if (list) list.push(one); else near.set(key, [one]);
+  }
+  return (q, more) => {
+    const x = Math.floor(q.x / CELL), y = Math.floor(q.y / CELL);
+    for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (near.get(i + ',' + j)?.some(({ p, half }) => Math.hypot(p.x - q.x, p.y - q.y) < half + more)) return true;
+    return false;
+  };
+}
+
 export function levelCrossings(v: Pick<CityView, 'cols' | 'crossings'>, s: Pick<Scenery, 'streets' | 'railCells' | 'track'>): { cells: LevelCell[]; stops: StopLine[] } {
   const beside = new Set(v.crossings.filter(c => c.verdict === 'fence').flatMap(c => c.cells)), streets = new Map(s.streets.map(x => [x.cy * v.cols + x.cx, x]));
   const straight = (i: number): boolean | undefined => {
@@ -31,17 +45,7 @@ export function levelCrossings(v: Pick<CityView, 'cols' | 'crossings'>, s: Pick<
     return { cell, kind, ...(alongX === undefined ? {} : { alongX }) };
   });
 
-  // Is there a bed within `more` tiles of a point?
-  const near = new Map<string, { p: Point; half: number }[]>();
-  for (const { points, double } of s.track) for (const p of points) {
-    const key = Math.floor(p.x / CELL) + ',' + Math.floor(p.y / CELL), one = { p, half: HALF[double ? 1 : 0]! }, list = near.get(key);
-    if (list) list.push(one); else near.set(key, [one]);
-  }
-  const blocked = (q: Point, more: number) => {
-    const x = Math.floor(q.x / CELL), y = Math.floor(q.y / CELL);
-    for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) if (near.get(i + ',' + j)?.some(({ p, half }) => Math.hypot(p.x - q.x, p.y - q.y) < half + more)) return true;
-    return false;
-  };
+  const blocked = bedsOf(s.track);
   const stops = new Map<string, StopLine>();
   for (const { cell, kind, alongX } of cells) {
     if (kind !== 'paved' || alongX === undefined) continue;

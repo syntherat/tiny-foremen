@@ -7,6 +7,7 @@
 //   install, research       the harbour's quay, or the depot while there is no harbour
 //   run, ask, done, idle    where it stands
 import { heightOn, HIGH } from '../../shared/city/flyover.ts';
+import type { Barriers, Live } from '../../shared/city/barriers.ts';
 import type * as Phaser from 'phaser';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { whoPlays, type Name } from '../../shared/city/people.ts';
@@ -45,6 +46,7 @@ export class Agents {
   private readonly raised = new Map<number, { ramp: boolean; turn: number }>();
   private readonly wet = new Set<number>();
   private readonly sessions: string[] = [];
+  bars?: Barriers; //    the level crossings: whoever is on foot waits there
   traffic?: Traffic; // the streets, with the cars the agents call (shared/city/drivers.ts)
   private readonly played = new Map<string, string>(playedBefore()); // who played which agent
   private stuck = new StuckWatch();
@@ -159,6 +161,7 @@ export class Agents {
     if (!this.sessions.includes(event.sessionId)) this.sessions.push(event.sessionId);
     const colour = lead ? LEAD_COLORS[this.sessions.indexOf(event.sessionId) % LEAD_COLORS.length]! : HELPER_TYPE_COLORS[event.agentType] ?? HELPER_COLORS[this.helpers++ % HELPER_COLORS.length]!;
     const a = new Agent(this.scene, this.walking, { key, name: lead ? 'lead' : event.agentType, colour, who: this.cast(key), small: !lead }, this.home);
+    a.bars = this.bars;
     a.light(this.tint);
     a.call = (from, to) => this.traffic?.drivers.call(key, colour, from, to);
     this.all.set(key, a);
@@ -217,6 +220,9 @@ export class Agents {
     for (const a of list) if (a.working && a.site && this.view.sites.some(s => s.id === a.site)) busy.set(a.site, { door: this.step(a), luck: luckOf(a.look.key + a.site) });
     side.busy = busy;
   }
+  // For the level crossings (shared/city/barriers.ts).
+  holds(c: Live): boolean { return [...this.all.values()].some(a => a.isOver(c)); }
+  comes(c: Live, _: Barriers, seconds: number): boolean { return [...this.all.values()].some(a => a.comesOver(c, seconds)); }
   private pierAt(p: Point): boolean { return this.scenery.landings.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 2.7); }
   // Half way from where it stands to the building: its doorstep.
   private step(a: Agent): Point { const { at, face } = a.place, d = face ? Math.hypot(face.x - at.x, face.y - at.y) || 1 : 1; return face ? { x: at.x + (face.x - at.x) / d * 0.5, y: at.y + (face.y - at.y) / d * 0.5 } : at; }

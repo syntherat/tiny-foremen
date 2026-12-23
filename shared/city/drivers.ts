@@ -7,12 +7,14 @@
 //   coming -> waiting at the kerb -> going -> there (it gets out) -> empty, and gone
 import type { Point } from '../town.ts';
 import { VEHICLES, type Paint, type VehicleKind } from '../vehicles.ts';
+import type { Barriers, Live } from './barriers.ts';
 import type { Junction } from './junctions.ts';
 import type { Lanes, Path } from './lanes.ts';
 import { touching } from './parking.ts';
 import type { Pose } from './traffic.ts';
 import type { Trips } from './trips.ts';
 
+const QUEUE = 10; //        tiles before a closed level crossing where it isn't stuck, only waiting
 export const FAR = 36; //                      tiles: nearer than this it walks
 const MIDDLE = 0.5, KERB = -0.2, EASE = 4; //  how far left of its lane it goes at most, at the kerb, and tiles from one to the other
 const SLOWEST = 7, TIME = [1.2, 4.6] as const; // tiles a second; seconds for the shortest trip and the longest, at full speed
@@ -132,6 +134,7 @@ export class Drive {
     this.s -= from; this.was -= from; this.began -= from;
     return true;
   }
+  private barred = false; // it stands at a level crossing
   get lost(): boolean { return this.stage === 'coming' ? this.since > WAIT : this.stage === 'going' && this.still > STUCK; }
   private turn(stage: Drive['stage']): void { this.stage = stage; this.since = 0; this.still = 0; }
 
@@ -157,6 +160,21 @@ export class Drive {
     const ahead = this.stage === 'waiting' || (this.stage === 'going' && this.still < 1.2) ? Math.max(this.v, this.top * 0.6) * CLEAR : this.long / 2 + (this.stage === 'going' ? BACK + 1 : 0.3);
     for (let n = this.part(Math.max(0, this.s - this.long)); n < this.parts.length; n++) { const p = this.parts[n]!; if (p.from > this.s + ahead) return false; if (p.path.kind !== 'over' && this.roads.lanes.junctions.get(p.path.cell) === j) return true; }
     return false;
+  }
+
+  // Can it not stop before this level crossing any more?
+  bound(c: Live, bars: Barriers): boolean {
+    if (this.stage !== 'going' || this.v < 0.5) return false;
+    const to = this.s + this.long / 2 + this.v * this.v / (2 * this.pull) + BACK + 0.2;
+    for (let n = this.part(this.s); n < this.parts.length; n++) { const { path, from } = this.parts[n]!; if (from > to + 5) return false; if (path.kind !== 'over' && bars.on(path.cell) === c && from < to + bars.back(path.from)) return true; }
+    return false;
+  }
+  // The street cells it will be on within so many seconds.
+  soon(seconds: number): number[] {
+    if (this.stage !== 'going' && this.stage !== 'waiting') return [];
+    const to = this.s + this.long / 2 + Math.max(this.v, this.top * 0.6) * seconds, out: number[] = [];
+    for (let n = this.part(Math.max(0, this.s - this.long / 2)); n < this.parts.length && this.parts[n]!.from < to; n++) if (this.parts[n]!.path.kind !== 'over') out.push(this.parts[n]!.path.cell);
+    return out;
   }
 
   // ---------- driving ----------
@@ -194,7 +212,7 @@ export class Drive {
     return soon(this, 2).some(g => theirs.has(back(g)));
   }
 
-  tick(dt: number, others: Other[], rest: Drive[], busy: (j: Junction, paths: Path[]) => boolean): void {
+  tick(dt: number, others: Other[], rest: Drive[], busy: (j: Junction, paths: Path[]) => boolean, bars?: Barriers): void {
     this.since += dt;
     this.was = this.s;
     if (this.stage === 'empty' && this.since > EMPTY) { this.turn('gone'); return; }
@@ -222,6 +240,15 @@ export class Drive {
       if (d > reach) break;
       if (d > -BACK && j && path.kind !== 'over' && this.roads.lanes.junctions.get(this.parts[n - 1]!.path.cell) !== j && busy(j, this.inside(n, j))) { top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d))); break; }
     }
+    // A level crossing that closes: it stops there if it still can.
+    this.barred = false;
+    if (bars) for (let n = this.part(this.s) + 1; n < this.parts.length; n++) {
+      const { path, from } = this.parts[n]!, d = from - this.s - this.long / 2 - BACK - bars.back(path.from);
+      if (d > Math.max(reach, QUEUE)) break;
+      if (path.kind === 'over' || !bars.bars(path.cell) || bars.on(this.parts[n - 1]!.path.cell) === bars.on(path.cell) || (this.v < 1 ? from < this.s + this.long / 2 : d < this.v * this.v / (2 * pull) - this.v * dt - 0.3)) continue;
+      top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d)), Math.max(0, d) / dt); this.barred = d < QUEUE;
+      break;
+    }
     for (let d = STEP; d < reach && this.s + d < this.end + STEP; d += STEP) {
       const at = Math.min(this.s + d, this.end), p = this.dot(at, 0), side = this.side + Math.max(-0.28 * d, Math.min(0.28 * d, this.aim(at, p.mid) - this.side));
       if (p.path.tight < 9 || p.path.kind === 'round' || p.path.kind === 'back') top = Math.min(top, Math.sqrt(Math.max(p.path.kind === 'round' ? 4 : p.path.kind === 'back' ? 3 : 5.5, this.top * 0.4) ** 2 + 2 * pull * d));
@@ -241,7 +268,7 @@ export class Drive {
       if (free(side)) this.side = side;
     }
     this.side += over; this.lean = step > 0.001 ? over / step : 0;
-    this.still = v < 0.1 ? this.still + dt : 0;
+    this.still = v < 0.1 && !this.barred ? this.still + dt : 0;
     if (this.end - this.s < 0.06 || (this.end - this.s < 5 && this.still > 0.3)) { this.v = 0; this.turn('there'); }
   }
 }
@@ -267,10 +294,10 @@ export class Drivers {
     this.roads = { lanes, trips, places: new Map() };
     for (const d of this.all) if (!d.onto(this.roads)) d.stage = 'gone';
   }
-  tick(dt: number, others: () => Other[], busy: (j: Junction, paths: Path[]) => boolean): void {
+  tick(dt: number, others: () => Other[], busy: (j: Junction, paths: Path[]) => boolean, bars?: Barriers): void {
     if (!this.all.length) return;
     const list = others();
-    for (const d of this.all) d.tick(dt, list, this.all, busy);
+    for (const d of this.all) d.tick(dt, list, this.all, busy, bars);
     for (let i = this.all.length; i--;) if (this.all[i]!.stage === 'gone') this.all.splice(i, 1);
   }
   comeBy(path: Path): boolean { return this.all.some(d => d.comesBy(path)); }

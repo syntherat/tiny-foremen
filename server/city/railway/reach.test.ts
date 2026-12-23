@@ -42,3 +42,11 @@ test('a line never ends out on a street', () => {
   const street = 12 * cols + 38, end = (p: CityPlan) => at(0, p).ends[1]!.at;
   assert.ok(end(plan([street])).y < 12 && end(plan([street])).y <= end(plan()).y);
 });
+
+test('each open line has a way for its trains: there and back while it is young, then all the way round', () => {
+  const young = at(0).ways[0]!, grown = at(3).ways[0]!, gaps = (points: Point[]) => points.slice(1).map((q, i) => Math.hypot(q.x - points[i]!.x, q.y - points[i]!.y));
+  assert.deepEqual([young.closed, grown.closed], [false, true]);
+  assert.ok(young.points.length < grown.points.length / 2);
+  for (const w of [young, grown]) assert.ok(gaps(w.points).every(g => g > 0.3 && g < 0.6), 'half a cell between points');
+  assert.ok(gaps([grown.points.at(-1)!, grown.points[0]!])[0]! < 0.6, 'and it joins up');
+});

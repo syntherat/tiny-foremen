@@ -60,7 +60,7 @@ export class Foreman {
     const { sheet } = this;
     if (!sheet) return;
     const i = frameAt(sheet, this.move, dir, this.time), [, , w, h, left, top] = sheet.frames[i]!;
-    this.sprite.setFrame(i, false, false).setOrigin(-left / w, -top / h);
+    this.sprite.setFrame(i, true, false).setOrigin(-left / w, -top / h);
     const { sign, seconds } = sheet.shows[this.move], look = FEELS.has(this.move) && sign ? SIGNS[sign] : undefined;
     this.sign.setVisible(!!look);
     if (!look) return;

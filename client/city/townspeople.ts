@@ -1,5 +1,6 @@
 // The townspeople on the screen (docs/townspeople.md): a picture for each one near the camera, of all there are
 // (shared/city/strollers.ts), and the building crew. Their two sheets are fetched when first needed.
+import type { Barriers } from '../../shared/city/barriers.ts';
 import type * as Phaser from 'phaser';
 import type { MoveName } from '../../shared/cast.ts';
 import type { When } from '../../shared/city/day.ts';
@@ -8,15 +9,16 @@ import { Strollers, type Member } from '../../shared/city/strollers.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import type { Walking } from '../../shared/city/walking.ts';
 import type { Light } from '../../shared/daylight.ts';
-import type { Point } from '../../shared/town.ts';
+import type { Point, Rect } from '../../shared/town.ts';
 import { facingOf } from '../../shared/walk.ts';
 import type { Player } from '../crew.ts';
 import { iso } from '../iso.ts';
 import { ART, UNIT } from './foreman.ts';
-import type { Side } from './side.ts';
+import { UP, type Side } from './side.ts';
 
 const SIZE = 0.84; //    next to an agent, who should stand out
 const ROUND = 30; //     pixels round the screen where they are drawn already
+const PLATFORM = 0.13 * UP; // pixels a platform is high (scripts/render/stationModels.ts)
 const FROM = 0.3; //     zoomed out further than this they are too small to see
 const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<string, Promise<FolkSheet>>>();
 
@@ -37,7 +39,12 @@ function sheetOf(scene: Phaser.Scene, name: SheetName): Promise<FolkSheet> {
   }
   return sheet;
 }
-const put = (image: Phaser.GameObjects.Image, sheet: FolkSheet, i: number) => { const [, , w, h, left, top] = sheet.frames[i]!; image.setFrame(i, false, false).setOrigin(-left / w, -top / h); };
+const put = (image: Phaser.GameObjects.Image, sheet: FolkSheet, i: number) => { const [, , w, h, left, top] = sheet.frames[i]!; image.setFrame(i, true, false).setOrigin(-left / w, -top / h); };
+
+// Just before the piece of a station they stand on, and behind a train that is before it (slices.ts).
+const onFloor = (r: Rect) => r.x + r.y + (r.w + r.h) / 2 + 0.005;
+// Before a bus shelter, or behind it: its picture is at a depth of its own (side.ts).
+const byRoof = (side: Side, { at, road }: { at: Point; road: Point }) => { const p = side.by.point(at), to = side.by.step(road); return Math.floor(p.x) + Math.floor(p.y) + (to.x + to.y > 0 ? 0.45 : 0.1); };
 
 export class Townspeople {
   readonly strollers: Strollers;
@@ -49,9 +56,9 @@ export class Townspeople {
   private readonly scene: Phaser.Scene;
 
   // `ground`: the streets, and how high they are.
-  constructor(scene: Phaser.Scene, view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }, share: number, when: When) {
+  constructor(scene: Phaser.Scene, view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }, share: number, when: When, bars?: Barriers) {
     this.scene = scene; this.up = ground.up;
-    this.strollers = new Strollers(view, ground.walking, when, share);
+    this.strollers = new Strollers(view, ground.walking, when, share, bars);
     if (share) sheetOf(scene, 'townspeople').then(s => { this.sheet = s; }, () => { /* said already */ });
   }
   setCity(view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }): void { this.up = ground.up; this.strollers.setCity(view, ground.walking); }
@@ -65,11 +72,12 @@ export class Townspeople {
     if (side !== this.side) { this.side = side; side.take([...[...this.shown.values()].map(s => s.image), ...this.spare]); } // the spare ones too: the old side takes what it still has with it
     const { left, right, top, bottom } = camera.worldView, seen = new Set<Member>();
     if (camera.zoom > FROM) for (const party of this.strollers.parties) {
+      if (party.away) continue;
       // Quickly past those far away: the first one says where they all are.
       const first = side.by.point(this.strollers.stand(party, party.members[0]!).at), q = iso(first.x, first.y);
       if (q.x < left - ROUND || q.x > right + ROUND || q.y < top - ROUND || q.y > bottom + ROUND * 2) continue;
       for (const m of party.members) {
-        const s = this.strollers.stand(party, m), way = side.by.step(s.way), at = side.by.point(s.at), p = iso(at.x, at.y), up = this.up(s.at, s.way);
+        const s = this.strollers.stand(party, m), way = side.by.step(s.way), at = side.by.point(s.at), p = iso(at.x, at.y), up = s.floor ? s.floor.up * PLATFORM : this.up(s.at, s.way);
         let o = this.shown.get(m);
         if (!o) {
           const image = this.spare.pop() ?? this.scene.add.image(0, 0, 'townspeople', 0).setScale(UNIT * SIZE / sheet.tall);
@@ -78,7 +86,7 @@ export class Townspeople {
         }
         o.dir = facingOf(way.x, way.y, o.dir); o.at = s.at; o.up = up;
         put(o.image, sheet, folkFrame(sheet, FOLK_SHOWS, m.who, s.walking ? 'walk' : 'stand', o.dir, s.step));
-        o.image.setPosition(p.x, p.y - up).setDepth(Math.floor(at.x) + Math.floor(at.y) + 0.45 + (at.x + at.y) % 1 * 0.04).setAlpha(s.seen).setTint(light.tint);
+        o.image.setPosition(p.x, p.y - up).setDepth(s.floor ? onFloor(side.by.rect(s.floor.rect)) + (at.x + at.y - s.floor.rect.x - s.floor.rect.y) % 1 * 0.004 : s.roof ? byRoof(side, s.roof) + (at.x + at.y) % 1 * 0.04 : Math.floor(at.x) + Math.floor(at.y) + 0.45 + (at.x + at.y) % 1 * 0.04).setAlpha(s.seen).setTint(light.tint);
         seen.add(m);
       }
     }

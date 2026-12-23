@@ -53,7 +53,7 @@ export class TrafficLights {
   }
 }
 
-function dotTexture(scene: Phaser.Scene): string {
+export function dotTexture(scene: Phaser.Scene): string {
   const key = 'traffic-lamp';
   if (scene.textures.exists(key)) return key;
   const t = scene.textures.createCanvas(key, 8, 8)!;

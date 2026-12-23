@@ -40,6 +40,7 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 prepared after the first. The last picture of a turn stays until the land under it is there, so a
 turn right after opening a big city takes longer, but never shows bare sea. A turn is a live 3D quarter turn of 0.2 s (`client/city/turn.ts`), standing
 on a coarse picture of the whole land with the sharp squares on top; then the new side's pictures take over.
+Cars and trains turn with their road or track, and the turn goes by the screen's own clock, so every step is even.
 
 Each painter has one square at a time and takes what is on screen first, sharp before coarse.
 
@@ -80,7 +81,7 @@ The track is painted on top of the street, on its own gravel, with a deck level 
 | Dirt | timber boards, no markings |
 | Only runs beside the track | plain track, no way over |
 
-Barriers and flashing lights come with the trains.
+Barriers with flashing lights stand on both sides: [trains.md](trains.md).
 
 ### Signals (`shared/city/signals.ts`, `scripts/render/signalModels.ts`)
 
@@ -94,8 +95,8 @@ A post with three lamps stands beside the track for each way trains run, on thei
 
 It stands on open ground only: never on a street, building, platform, water, another track, or under a
 flyover. Where there is no room it stands up to 12 tiles further back, or is left out. At night the lit
-lamp glows in its own colour, seen only from the side it faces. The lights don't change until trains run.
-Signals are worked out when the city is drawn, not saved.
+lamp glows in its own colour, seen only from the side it faces. The table is how they start;
+then they change with the trains ([trains.md](trains.md)). Signals are worked out when the city is drawn, not saved.
 
 ## Stations (`shared/city/stations.ts`, `scripts/render/stationModels.ts`)
 
@@ -199,7 +200,7 @@ Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still 
 
 ## Not here yet
 
-The app itself: live updates come from a made-up session so far. Ships and trucks for installs. At night, yards, the depot and harbour buildings have no lit windows yet. Trains, barriers and
-signals that change come in a later step. In the live turn itself, harbours, road bridges and hills are simple stand-ins; the railway's sea bridges are whole (docs/growing-up.md).
+The app itself: live updates come from a made-up session so far. Ships and trucks for installs. At night, yards, the depot and harbour buildings have no lit windows yet.
+In the live turn itself, harbours, road bridges and hills are simple stand-ins; the railway's sea bridges are whole (docs/growing-up.md).
 The saved track curves run under the corners of up to 24 plots in a big test city (the double track is wider
 than the gap where two plots meet at a corner): to be settled before trains run.

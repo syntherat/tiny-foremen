@@ -86,7 +86,11 @@ There's more to find:
 | hover | file and folder names |
 
 In a project with a new city (`tiny-foremen city`, see [installation](docs/installation.md)) townspeople walk the streets by
-the time of day: busy mornings, quiet nights ([more](docs/townspeople.md)). The keys are:
+the time of day: busy mornings, quiet nights ([more](docs/townspeople.md)). Trains run round the railway and stop at every
+station, from steam engines in a young city to modern ones. Where they cross a street the lights flash, the barriers
+come down and everybody waits ([more](docs/trains.md)). Buses go from homes by Central to work and back, and yellow
+ones take the children to school ([more](docs/buses.md)). Townspeople wait at the stops and on the platforms, get on, and
+get off somewhere else ([more](docs/riders.md)). The keys are:
 
 | Key | Does | Key | Does |
 |---|---|---|---|

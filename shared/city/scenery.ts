@@ -20,6 +20,9 @@ import { closeUp, forecourtOf, type Ground, type HouseSpot } from './forecourt.t
 import { laidTrack, loop, type Run } from './laidTrack.ts';
 import { dense } from './drawnTrack.ts';
 import { junctionsOf, postJunctions, RULE_PICTURES, type Junction } from './junctions.ts';
+import { crossingsOf as barriersOf, CROSSING_POSTS, postCrossings, type Crossing as LevelCrossing } from './barriers.ts';
+import { BUS_PICTURES, freeFor, planBuses, postStops, type BusPlan } from './buses.ts';
+import { Lanes } from './lanes.ts';
 import { levelCrossings } from './levelCrossings.ts';
 import { signalsOf, type Signal } from './signals.ts';
 import { fitsDirt } from './starters.ts';
@@ -45,6 +48,8 @@ export type Scenery = {
   harbour?: Harbour;
   flyovers: Flyover[]; //        roads over the railway
   railCells: number[]; // street cells the railway crosses on the level
+  barriers: LevelCrossing[]; // and where their barriers stand
+  buses: BusPlan; //      the bus lines and their stops
   track: Run[]; //        the railway, in tiles
   ends: { at: Point; to: Point }[]; // its buffer stops, in tiles
   stations: StationPiece[];
@@ -296,6 +301,10 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   openGates([...v.sites.map(s => ({ design: s.design, rect: tiles(s.rect), turn: TURN_OF[s.front] })), ...stations.map(s => ({ design: s.id, rect: s.rect, turn: s.turn }))], streets, v.cols);
   const junctions = junctionsOf(v.cols, streets, ways, over, levelCrossings(v, { streets, railCells, track: laid }).cells.filter(c => c.kind !== 'beside').map(c => c.cell));
   postJunctions(junctions, streets, v.cols);
+  const barriers = barriersOf(v, { streets, railCells, track: laid, ways });
+  postCrossings(barriers, streets, v.cols);
+  const buses = planBuses(v, { streets, railCells }, new Lanes(v, { streets, ways, bridges, flyovers, junctions }), freeFor(v, [built, taken, over, track, new Set(stations.flatMap(s => cellsIn(s.rect, v.cols)))], (x, y) => terrain.isWater(x, y) || terrain.isHill(x, y)));
+  postStops(buses, streets, v.cols);
 
   // Each ferry's two landings: a pier straight out from the shore, a boat at the home one.
   const landings: Scenery['landings'] = [];
@@ -323,7 +332,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   } });
 
   // Signals stand on open ground: off every street, building, station, landing and flyover.
-  const busy = new Set([...built, ...taken, ...over]), used = [...stations.map(s => s.rect), ...(harbour ? [harbour.area] : []), ...landings.map(l => ({ x: l.x - 2, y: l.y - 2, w: 4, h: 4 }))];
+  const busy = new Set([...built, ...taken, ...over]), used = [...buses.stops.flatMap(s => s.shelter ? [{ x: s.shelter.x - 1, y: s.shelter.y - 1, w: 2, h: 2 }] : []), ...stations.map(s => s.rect), ...(harbour ? [harbour.area] : []), ...landings.map(l => ({ x: l.x - 2, y: l.y - 2, w: 4, h: 4 }))];
   for (const s of streets) if (s.upgrade) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) busy.add(cell(s.cx + a, s.cy + b));
   // One train on one track needs none.
   const signals = v.stations.length && v.stations.every(s => s.stage === 0) ? [] : signalsOf(laid, v.stations.map(s => tiles(s.rect)), (x, y) => {
@@ -342,6 +351,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   for (const i of [...built, ...running]) clear(tiles({ ...at(i), w: 1, h: 1 }));
   for (const l of laid) for (const q of l.points) clear({ x: Math.floor(q.x - 1.5), y: Math.floor(q.y - 1.5), w: 4, h: 4 });
   for (const s of streets) if (s.upgrade) clear({ x: s.cx * CELL - 3, y: s.cy * CELL - 3, w: 9, h: 9 });
+  for (const { shelter } of buses.stops) if (shelter) clear({ x: Math.floor(shelter.x - 0.9), y: Math.floor(shelter.y - 0.9), w: 3, h: 3 });
   for (const l of landings) for (const p of l.path) bare[Math.floor(p.y) * v.width + Math.floor(p.x)] = 1;
   for (const l of landings) clear({ x: Math.floor(l.x) - 2, y: Math.floor(l.y) - 2, w: 5, h: 5 });
   for (const b of bridges) for (const p of deckTiles(b)) clear({ x: p.x - 1, y: p.y - 1, w: 3, h: 3 });
@@ -371,7 +381,14 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     fields.push({ rect, crop: Math.floor(noise(x, y, v.world.seed + 304) * 4), alongX: noise(x, y, v.world.seed + 305) < 0.5 });
     clear(rect);
   }
-  return { streets, ways, junctions, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, houses, seaBridges: v.lines.some(l => l.laid) ? seaBridgesOf(laid, terrain, v.townLevel, v.world.seed) : [], signals, landings, fields, stone, bare };
+  return { streets, ways, junctions, barriers, buses, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, houses, seaBridges: v.lines.some(l => l.laid) ? seaBridgesOf(laid, terrain, v.townLevel, v.world.seed) : [], signals, landings, fields, stone, bare };
+}
+
+// The plan's cells a place in tiles covers.
+function cellsIn(r: Rect, cols: number): number[] {
+  const out: number[] = [];
+  for (let y = Math.floor(r.y / CELL); y < (r.y + r.h) / CELL; y++) for (let x = Math.floor(r.x / CELL); x < (r.x + r.w) / CELL; x++) out.push(y * cols + x);
+  return out;
 }
 
 // A path of tiles evened out: each place moved to the middle of its neighbours'.
@@ -409,7 +426,7 @@ export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLoo
 export const kindOf = (id: string) => id.slice(0, id.indexOf('-'));
 
 export function pieceIds(view: CityView, scenery: Scenery): string[] {
-  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES]);
+  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES, ...CROSSING_POSTS, ...BUS_PICTURES]);
   const add = (look?: ModernLook) => { if (look) for (const p of [look.main, ...look.extras]) ids.add(p.id); };
   for (const s of view.sites) add(carriedLook(s));
   if (scenery.harbour) for (const look of Object.values(DOCK_LOOKS)) add(look);

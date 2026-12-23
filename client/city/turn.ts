@@ -8,7 +8,7 @@ import { CELL } from '../../shared/city/planGrid.ts';
 import { built as bridgeParts, type Spot } from './seaBridge.ts';
 import { banks, country, HIGH, sideways, SOLID, spread, STONE, wideOf } from '../../shared/city/flyover.ts';
 import { carriedLook } from '../../shared/city/scenery.ts';
-import { LAMP_UP } from '../../shared/city/signals.ts';
+import { LAMP_UP, signalPiece, type Signal } from '../../shared/city/signals.ts';
 import { TURN_OF, Turn } from '../../shared/city/turned.ts';
 import { deckTiles } from '../../shared/modernBridges.ts';
 import { DOCK_LOOKS } from '../../shared/modernLooks.ts';
@@ -26,11 +26,11 @@ import { light, place } from '../../scripts/render/build.ts';
 import { isPane } from '../../scripts/render/windows.ts';
 import { cityModels } from '../../scripts/render/cityModels.ts';
 import type { Kit, Piece } from '../../scripts/render/scene.ts';
-import { tileAt, TILE_W } from '../iso.ts';
+import { iso, tileAt, TILE_W } from '../iso.ts';
 import { SIGNAL_GLOW, through } from './night.ts';
 import { PALETTES } from '../palette.ts';
 import type { Light } from '../../shared/daylight.ts';
-import { tilesOf, isCarried, standingOf, type World } from './side.ts';
+import { tilesOf, isCarried, standingOf, type Decks, type World } from './side.ts';
 
 const PX = TILE_W * CELL / Math.SQRT2; // screen pixels a road unit, at zoom 1
 const UP_PX = PX * Math.cos(Math.PI / 6); // and a unit of height
@@ -43,8 +43,24 @@ type Placed = { model: string; x: number; z: number; y?: number; turn: number; s
 export type Floor = { canvas: HTMLCanvasElement; x: number; y: number; size: number }; // a painted square: where it lies, in one side's pixels
 // The lower edge of a card comes towards you, or the ground would cut off what is drawn below its foot: a car's wheels.
 const inFront = (shader: { vertexShader: string }) => { shader.vertexShader = shader.vertexShader.replace('mvPosition.xy += rotatedPosition;', 'mvPosition.xy += rotatedPosition; mvPosition.z += max(0.0, -rotatedPosition.y) * 1.8;'); };
-type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; cards: Card[]; hidden: Set<string> }; // hidden: x,z of buildings still going up
-type Card = { at: { x: number; y: number }; up: number; frame: Phaser.Textures.Frame; scale: number; originX: number; originY: number }; // people and boats, as the pictures they are
+// Between two headings the nearer picture is fitted to the real one: its length, width and height go where a box's
+// would, as near as a flat picture can (least squares). A plain turn of the picture would tilt its walls.
+const WIDE = 0.45, HIGH_PX = 16; // half its width in tiles, and its height
+function fitOf(from: number, to: number, long: number): [number, number, number, number] {
+  const box = (a: number) => { const on = iso(Math.sin(a), Math.cos(a)), side = iso(Math.cos(a), -Math.sin(a)); return [[on.x * long / 2, -on.y * long / 2], [side.x * WIDE, -side.y * WIDE], [0, HIGH_PX]]; };
+  const s = box(from), t = box(to), sum = (a: number[][], i: number, j: number) => a.reduce((n, v, q) => n + v[i]! * s[q]![j]!, 0);
+  const xx = sum(s, 0, 0), xy = sum(s, 0, 1), yy = sum(s, 1, 1), d = xx * yy - xy * xy, row = (i: number): [number, number] => { const a = sum(t, i, 0), b = sum(t, i, 1); return [(a * yy - b * xy) / d, (b * xx - a * xy) / d]; };
+  return [...row(0), ...row(1)];
+}
+type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
+// People, boats, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
+// of so many headings all round (0 is +y, a quarter is +x); it shows the one for how it is seen now. lit: windows that shine.
+export type Shot = { frame: Phaser.Textures.Frame; originX: number; originY: number };
+export type Heads = { way: { x: number; y: number }; of: number; long: number; leans?: boolean; shot: (k: number) => Shot }; // long: in tiles. leans: at rest it is turned to its exact heading
+// The arm of a level crossing: from its post over the road, in tiles; high: where it turns, in cells; angle: up from lying flat.
+export type Bar = { at: { x: number; y: number }; over: { x: number; y: number }; long: number; behind: number; high: number; angle: number; stripes: number };
+export type Card = Shot & { at: { x: number; y: number }; up: number; scale: number; heads?: Heads; lit?: boolean; glow?: Glow };
+export type Glow = { colour: number; alpha: number; faces?: { x: number; y: number } }; // a light, added to what is under it. faces: only seen from that side
 
 // Night in 3D, as the pictures have it (night.ts): the finished colour darkened, glass lit, over it.
 const night = { tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: 0 }, zoom: { value: 1 } };
@@ -66,6 +82,7 @@ function dim(material: THREE.Material): THREE.Material {
   return material;
 }
 
+const placeOf = (p: { x: number; y: number }) => p.x.toFixed(1) + ',' + p.y.toFixed(1);
 const piecesOf = (id: string): Piece[] => cityModels[id] ?? [{ kit: id.slice(0, id.indexOf('-')) as Kit, model: id.slice(id.indexOf('-') + 1) }];
 
 // Which models a city needs: the page fetches these.
@@ -103,7 +120,7 @@ export class LiveTurn {
   private readonly scene = new THREE.Scene();
   private readonly city = new THREE.Group();
   private readonly baseOf: (key: string) => Base;
-  private slots: { mesh: THREE.InstancedMesh; at: Float32Array; matrices: Float32Array }[] = [];
+  private slots: { model: string; mesh: THREE.InstancedMesh; at: Float32Array; matrices: Float32Array }[] = [];
 
   constructor(parent: HTMLElement, baseOf: (key: string) => Base) {
     this.baseOf = baseOf;
@@ -150,7 +167,7 @@ export class LiveTurn {
           at.set([p.x, p.z], i * 2);
         });
         mesh.frustumCulled = false;
-        slots.push({ mesh, at, matrices: Float32Array.from(mesh.instanceMatrix.array) });
+        slots.push({ model, mesh, at, matrices: Float32Array.from(mesh.instanceMatrix.array) });
       }
       await new Promise(r => setTimeout(r));
     }
@@ -189,6 +206,7 @@ export class LiveTurn {
         const z = line[i]!.z, y = line[i + 1]!.z, low = (h: number) => z < SOLID ? 0 : h - 0.24;
         quad([spot(i, -half, z), spot(i, half, z), spot(i + 1, half, y), spot(i + 1, -half, y)], 0xc2c6e4);
         quad([spot(i, -half + 0.36, z + 0.01), spot(i, half - 0.36, z + 0.01), spot(i + 1, half - 0.36, y + 0.01), spot(i + 1, -half + 0.36, y + 0.01)], 0x6a6c7b);
+        if (i % 8 < 4) quad([spot(i, -0.04, z + 0.03), spot(i, 0.04, z + 0.03), spot(i + 1, 0.04, y + 0.03), spot(i + 1, -0.04, y + 0.03)], 0xd5d8ea);
         for (const w of [-half, half]) { quad([spot(i, w, z), spot(i + 1, w, y), spot(i + 1, w, low(y)), spot(i, w, low(z))], 0x7b7f97); const wall = 0.17; quad([spot(i, w, z + wall * Math.min(1, z * 5)), spot(i + 1, w, y + wall * Math.min(1, y * 5)), spot(i + 1, w, y), spot(i, w, z)], 0xb6bada); }
       }
       for (const i of piers) for (let k = 0; k < 8; k++) { const p = line[i]!, a = k / 8 * Math.PI * 2, b = (k + 1) / 8 * Math.PI * 2, r = rural ? 0.18 : 0.32, d = (t: number, z: number) => [p.x + Math.cos(t) * r, p.y + Math.sin(t) * r, z]; quad([d(a, 0), d(b, 0), d(b, p.z - 0.2), d(a, p.z - 0.2)], rural ? 0x74563a : 0x8a8ea6); }
@@ -292,7 +310,15 @@ export class LiveTurn {
     }));
     points.frustumCulled = false;
     points.renderOrder = 10;
+    this.glows = { g, first: at.length / 3 - scenery.signals.length, at: scenery.signals.map(placeOf) };
     return points;
+  }
+  // The signals' lamps among those points, as they shine now.
+  private glows?: { g: THREE.BufferGeometry; first: number; at: string[] };
+  private shine(signals: Signal[]): void {
+    const { g, first, at } = this.glows!, now = new Map(signals.map(s => [placeOf(s), s.light])), place = g.getAttribute('position'), hue = g.getAttribute('hue'), c = new THREE.Color();
+    at.forEach((key, i) => { const light = now.get(key); if (!light) return; c.setHex(SIGNAL_GLOW[light], THREE.LinearSRGBColorSpace); place.setY(first + i, LAMP_UP[light]); hue.setXYZ(first + i, c.r, c.g, c.b); });
+    place.needsUpdate = hue.needsUpdate = true;
   }
   private sea = new THREE.Color();
 
@@ -314,7 +340,7 @@ export class LiveTurn {
     const { cutX, cutY, cutWidth: w, cutHeight: h } = frame, canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
     canvas.getContext('2d')!.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
-    const map = new THREE.CanvasTexture(canvas), sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: new THREE.Color().setHex(tint, THREE.LinearSRGBColorSpace), alphaTest: 0.4 }));
+    const map = new THREE.CanvasTexture(canvas), sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: tint, alphaTest: 0.4 }));
     map.colorSpace = THREE.SRGBColorSpace;
     sprite.material.onBeforeCompile = inFront;
     sprite.center.set(originX, 1 - originY);
@@ -324,6 +350,83 @@ export class LiveTurn {
     return sprite;
   }
 
+  // The railway on the streets, over the roads' models.
+  private decks({ decks: { canvas, cuts }, by }: Run): THREE.Mesh | undefined {
+    if (!canvas || !cuts.length) return undefined;
+    const at: number[] = [], uv: number[] = [], index: number[] = [];
+    cuts.forEach(({ x, y, w, h, at: [X, Y, W, H] }, i) => {
+      for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) { const p = by.back(tileAt(x + w * a, y + h * b)); at.push(p.x / CELL, 0.026, p.y / CELL); uv.push((X + W * a) / canvas.width, (Y + H * b) / canvas.height); }
+      index.push(...[0, 1, 2, 0, 2, 3].map(k => i * 4 + k));
+    });
+    const g = new THREE.BufferGeometry(), map = new THREE.CanvasTexture(canvas);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index);
+    map.flipY = false; map.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(g, dim(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, transparent: true, depthWrite: false })));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1;
+    return mesh;
+  }
+  // The arms of the level crossings, as they are now.
+  private arms(bars: Bar[], tint: number): THREE.Group {
+    const all = new THREE.Group();
+    for (const { at, over, long, behind, high, angle, stripes } of bars) {
+      const arm = new THREE.Group(), piece = (from: number, to: number, wide: number, colour: number) => {
+        const g = new THREE.BoxGeometry((to - from) / CELL, wide, wide).translate((from + to) / 2 / CELL, 0, 0), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: through(colour, tint) }));
+        arm.add(m);
+      };
+      piece(-behind, 0, 0.032, 0x2b3038);
+      for (let i = 0; i < stripes; i++) piece(long * i / stripes, long * (i + 1) / stripes, 0.024, i % 2 ? 0xfaf6ec : 0xd4322c);
+      arm.rotation.order = 'YZX';
+      arm.rotation.set(0, Math.atan2(-over.y, over.x), angle);
+      arm.position.set(at.x / CELL, high, at.y / CELL);
+      all.add(arm);
+    }
+    return all;
+  }
+
+  // What heads a way: its pictures are all on one sheet, which goes to the graphics card once for all of them.
+  private readonly heading: { sprite: THREE.Sprite; card: Card; heads?: Heads; shown: number; fit: THREE.Vector4 }[] = [];
+  private readonly sheets = new Map<unknown, THREE.Texture>();
+  private headed(card: Card, tint: number, glow: number): THREE.Sprite {
+    const { image } = card.frame.source, { heads, glow: light } = card;
+    let sheet = this.sheets.get(image);
+    if (!sheet) { this.sheets.set(image, sheet = new THREE.Texture(image as HTMLImageElement)); sheet.colorSpace = THREE.SRGBColorSpace; sheet.needsUpdate = true; this.renderer.initTexture(sheet); }
+    const map = sheet.clone(), sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, ...(light ? { color: light.colour, opacity: light.alpha, depthWrite: false, blending: THREE.AdditiveBlending } : card.lit ? { opacity: glow, alphaTest: 0.02, depthWrite: false } : { color: tint, alphaTest: 0.4 }) }));
+    map.needsUpdate = true;
+    const fit = new THREE.Vector4(1, 0, 0, 1);
+    sprite.material.onBeforeCompile = shader => {
+      shader.uniforms.fit = { value: fit };
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform vec4 fit;\nvoid main() {').replace('mvPosition.xy += rotatedPosition;', 'rotatedPosition = vec2(dot(fit.xy, rotatedPosition), dot(fit.zw, rotatedPosition));\nmvPosition.xy += rotatedPosition;');
+      inFront(shader);
+    };
+    sprite.position.set(card.at.x / CELL, card.up / UP_PX + 0.03, card.at.y / CELL);
+    if (card.lit || light) sprite.renderOrder = light ? 2 : 1;
+    this.heading.push({ sprite, card, heads, shown: -1, fit });
+    this.cards.push(sprite);
+    return sprite;
+  }
+  // The picture for the way each one heads as the city stands now, fitted to it. `along`: how far the turn is. At both
+  // ends they are as the still city shows them.
+  private head(angle: number, along: number): void {
+    const ramp = Math.max(0, Math.min(1, along / 0.25, (1 - along) / 0.25)), much = ramp * ramp * (3 - 2 * ramp), cos = Math.cos(angle), sin = Math.sin(angle);
+    for (const h of this.heading) {
+      const faces = h.card.glow?.faces;
+      if (faces) h.sprite.visible = faces.x * (cos - sin) + faces.y * (sin + cos) > -0.1;
+      const { way, of, long, leans, shot } = h.heads ?? { way: { x: 0, y: 1 }, of: 1, long: 1, leans: false, shot: () => h.card }, x = way.x * cos + way.y * sin, y = way.y * cos - way.x * sin, step = Math.PI * 2 / of, k = ((Math.round(Math.atan2(x, y) / step) % of) + of) % of, { material } = h.sprite;
+      if (k !== h.shown) {
+        h.shown = k;
+        const { frame: { cutX, cutY, cutWidth: w, cutHeight: high, source: { width: W, height: H } }, originX, originY } = shot(k);
+        material.map!.repeat.set(w / W, high / H); material.map!.offset.set(cutX / W, 1 - (cutY + high) / H);
+        h.sprite.center.set(originX, 1 - originY);
+        h.sprite.scale.set(w * h.card.scale / PX, high * h.card.scale / PX, 1);
+      }
+      if (!h.heads) continue;
+      const on = (a: number, b: number) => { const p = iso(a, b); return Math.atan2(p.y, p.x); }, rest = leans ? on(Math.sin(k * step), Math.cos(k * step)) - on(x, y) : 0;
+      const still = [Math.cos(rest), -Math.sin(rest), Math.sin(rest), Math.cos(rest)];
+      h.fit.fromArray(fitOf(k * step, Math.atan2(x, y), long).map((v, i) => still[i]! + (v - still[i]!) * much));
+    }
+  }
+
   // `arrived`: the next side is drawn underneath.
   async run(r: Run, arrived: Promise<void>): Promise<void> {
     const { tint, glow } = r.light;
@@ -331,14 +434,19 @@ export class LiveTurn {
     night.glow.value = glow;
     night.zoom.value = r.zoom;
     (this.scene.background as THREE.Color).setHex(through(this.sea.getHex(), tint));
-    const land = this.land(r);
-    this.city.add(land, ...r.cards.map(c => this.card(c, tint)));
+    const land = this.land(r), decks = this.decks(r);
+    if (decks) land.add(decks); // it goes when the land goes
+    const arms = this.arms(r.bars, tint);
+    this.city.add(land, arms, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
     // Only what can come into view in this turn.
     const reach = Math.hypot(r.width, r.height * 2) / (PX * r.zoom) / 2 + 6, cx = r.centre.x / CELL, cz = r.centre.y / CELL;
-    for (const { mesh, at, matrices } of this.slots) {
+    // Each signal stands there in both its lights: the other one is left out.
+    const dark = new Set(r.signals.map(s => signalPiece({ facing: s.facing, light: s.light === 'red' ? 'green' : 'red' }).id + placeOf(s)));
+    this.shine(r.signals);
+    for (const { model, mesh, at, matrices } of this.slots) {
       const to = mesh.instanceMatrix.array as Float32Array;
       let n = 0;
-      for (let i = 0; i < at.length / 2; i++) if (Math.hypot(at[i * 2]! - cx, at[i * 2 + 1]! - cz) < reach && !r.hidden.has(at[i * 2]!.toFixed(2) + ',' + at[i * 2 + 1]!.toFixed(2))) to.set(matrices.subarray(i * 16, i * 16 + 16), n++ * 16);
+      for (let i = 0; i < at.length / 2; i++) if (Math.hypot(at[i * 2]! - cx, at[i * 2 + 1]! - cz) < reach && !r.hidden.has(at[i * 2]!.toFixed(2) + ',' + at[i * 2 + 1]!.toFixed(2)) && !(dark.size && dark.has(model + placeOf({ x: at[i * 2]! * CELL, y: at[i * 2 + 1]! * CELL })))) to.set(matrices.subarray(i * 16, i * 16 + 16), n++ * 16);
       mesh.count = n;
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -349,25 +457,34 @@ export class LiveTurn {
       // Soft at both ends but already moving: 40% steady speed, 60% a sine ease.
       const e = 0.4 * k + 0.6 * (1 - Math.cos(Math.PI * k)) / 2;
       this.camera(r.zoom, r.width, r.height, r.centre, from + sweep * e);
+      this.head(from + sweep * e, k);
       this.renderer.render(this.scene, this.view);
     };
     frame(0);
     this.canvas.style.display = 'block';
     this.frames = 0;
-    const start = performance.now();
+    // By the screen's own clock, from the first frame it shows: every step is as long as the frame it is seen for.
+    const began = performance.now();
+    let start = 0;
     await new Promise<void>(done => {
-      const tick = () => {
-        const k = Math.min(1, (performance.now() - start) / MS);
+      const tick = (now: number) => {
+        start ||= now - 1000 / 60;
+        const k = Math.min(1, (now - start) / MS);
         frame(k);
         this.frames++;
         if (k < 1) requestAnimationFrame(tick); else done();
       };
       requestAnimationFrame(tick);
     });
-    this.took = performance.now() - start;
+    this.took = performance.now() - began;
     await arrived;
     this.canvas.style.display = 'none';
-    this.city.remove(land, ...this.cards);
+    this.city.remove(land, arms, ...this.cards);
+    arms.traverse(o => { const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; if (mesh.isMesh) { mesh.geometry.dispose(); mesh.material.dispose(); } });
+    this.heading.length = 0;
+    // The sheets stay on the graphics card for the next turn, but for those nothing here used.
+    const used = new Set<unknown>(r.cards.map(c => c.frame.source.image));
+    for (const [image, s] of this.sheets) if (!used.has(image)) { s.dispose(); this.sheets.delete(image); }
     for (const { material } of this.cards.splice(0)) { material.map!.dispose(); material.dispose(); }
     land.traverse(o => {
       const mesh = o as THREE.Mesh;

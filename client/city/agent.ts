@@ -8,6 +8,7 @@
 // New work comes faster than anybody walks, so a trip never takes much longer than LONGEST:
 // close by is a stroll, across the city a run.
 import type * as Phaser from 'phaser';
+import type { Barriers, Live } from '../../shared/city/barriers.ts';
 import { FAR, type Drive } from '../../shared/city/drivers.ts';
 import type { Leg, Place, Walking } from '../../shared/city/walking.ts';
 import { turnedTo, YOU, type Name, type Show } from '../../shared/city/people.ts';
@@ -49,6 +50,8 @@ export class Agent {
   call?: (from: number, to: number) => Drive | undefined; // a car, if one can go there
   gone = false;
   site?: string; //          the building it works at
+  bars?: Barriers | undefined; // the level crossings
+  private barred = false; //   it stands at one that is closed
   private legs: (Leg | { drive: Drive })[] = [];
   private line: Point[] = [];
   private next = 0;
@@ -181,8 +184,8 @@ export class Agent {
     this.pace();
   }
 
-  // The first and last points of a line that are on a street.
-  private streetsOf(line: Point[]): { first: number; last: number } { const on = (p: Point) => this.walking.cellAt(p) !== undefined; return { first: line.findIndex(on), last: line.findLastIndex(on) }; }
+  // The first and last points of a line that are on a street, where a car can stop: not on the railway.
+  private streetsOf(line: Point[]): { first: number; last: number } { const on = (p: Point) => { const cell = this.walking.cellAt(p); return cell !== undefined && !this.bars?.on(cell); }; return { first: line.findIndex(on), last: line.findLastIndex(on) }; }
 
   // A long way: to the car, by car, and on from where it stops.
   private byCar(): boolean {
@@ -246,8 +249,26 @@ export class Agent {
     this.speed = Math.max(STROLL * (this.look.small ? 1.1 : 1), far / (toCar ? 1.2 : LONGEST));
   }
 
+  // Where it will be within so many tiles, a step at a time. For the level crossings.
+  private *ahead(far: number): Generator<Point> {
+    let at = this.pos;
+    for (let i = this.next; i < this.line.length && far > 0; i++) {
+      const to = this.line[i]!, d = Math.hypot(to.x - at.x, to.y - at.y);
+      for (let s = 0.2; s < d && s < far; s += 0.2) yield { x: at.x + (to.x - at.x) * s / d, y: at.y + (to.y - at.y) * s / d };
+      if (d <= far) yield to;
+      far -= d; at = to;
+    }
+  }
+  private get onFoot(): boolean { return this.moving && !this.driving && !this.aboard && !this.ride; }
+  comesOver(c: Live, seconds: number): boolean { if (this.onFoot) for (const p of this.ahead(this.speed * seconds)) if (this.bars?.at(p) === c) return true; return false; }
+  isOver(c: Live): boolean { return this.onFoot && this.bars?.at(this.pos) === c; }
+
   private walk(dt: number): void {
     let left = this.speed * dt;
+    const was = this.barred;
+    this.barred = false;
+    if (this.bars) { let from = this.pos; for (const p of this.ahead(left + 0.25)) { if (this.bars.stops(from, p)) { this.barred = true; return; } from = p; } }
+    if (was) this.pace(); // no time lost: the rest goes quicker
     while (left > 0 && this.next < this.line.length) {
       const to = this.line[this.next]!, dx = to.x - this.pos.x, dy = to.y - this.pos.y, d = Math.hypot(dx, dy);
       if (d > 0.001) this.heading = { x: dx / d, y: dy / d };
@@ -301,9 +322,9 @@ export class Agent {
     if (this.gone) return;
     if (this.working && this.done && this.clock - this.since > WORK) { this.goal = 'resting'; if (this.tone === 'plain') this.tone = 'faint'; }
 
-    const stepping = this.moving && !this.ride, there = this.place.face;
-    const look = stepping || !there ? this.heading : { x: there.x - this.pos.x, y: there.y - this.pos.y }, seen = eyes.turn(this.ride ? { x: 1, y: 1 } : look);
-    this.facing = stepping ? facingOf(seen.x, seen.y, this.facing) : this.goal === 'resting' || this.ride ? YOU : directionOf(seen.x, seen.y);
+    const stepping = this.moving && !this.ride && !this.barred, there = this.place.face;
+    const look = stepping || this.barred || !there ? this.heading : { x: there.x - this.pos.x, y: there.y - this.pos.y }, seen = eyes.turn(this.ride ? { x: 1, y: 1 } : look);
+    this.facing = stepping || this.barred ? facingOf(seen.x, seen.y, this.facing) : this.goal === 'resting' || this.ride ? YOU : directionOf(seen.x, seen.y);
     const at = eyes.at(this.pos, this.heading);
     this.root.setPosition(at.x, at.y).setVisible(!this.driving);
     if (this.driving) return;
@@ -317,7 +338,7 @@ export class Agent {
 
   // What it does as it stands there: what it feels goes first.
   private feels(dt: number): Show {
-    if (this.ride) return 'stand';
+    if (this.ride || this.barred) return 'stand';
     if (this.isAsking) return 'ask';
     if (this.mood) {
       this.mood.left = (this.mood.left ?? this.person.lasts(this.mood.move, MOOD)) - dt;

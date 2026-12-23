@@ -54,6 +54,7 @@ export type World = { view: CityView; terrain: Terrain; scenery: Scenery; flats:
 type Ask = (square: { key: string; turn: number; scale: number; cx: number; cy: number; far: boolean }) => void;
 type Square = { image: Phaser.GameObjects.Image; used: number; far: boolean; scale: number };
 
+const LIGHTS = ['red', 'green'] as const;
 export const tilesOf = (r: Rect): Rect => ({ x: r.x * CELL, y: r.y * CELL, w: r.w * CELL, h: r.h * CELL });
 export const isCarried = (s: ViewSite) => s.use === 'yard' || s.use === 'structure' || s.use === 'depot';
 // A car park is dirt or paved like the road in front. Its ground lies flat, and what stands on it comes with it.
@@ -63,7 +64,8 @@ const standing = (s: ViewSite): Standing => ({ id: s.id, design: s.design, turn:
 export const standingOf = ({ view, scenery }: Pick<World, 'view' | 'scenery'>, look = surfaceOf(scenery.streets, view.cols)): Standing[] => [
   ...view.sites.filter(s => !isCarried(s)).flatMap(s => withParts(asRoad(standing(s), look))),
   ...scenery.stations.flatMap(s => withParts(asRoad({ id: pieceKey(s), design: s.id, turn: s.turn, rect: s.rect, over: !!s.over }, look))),
-  ...scenery.signals.map((s, i) => { const { id, turn } = signalPiece(s); return { id: 'signal-' + i, design: id, turn, rect: { x: s.x - 0.25, y: s.y - 0.25, w: 0.5, h: 0.5 } }; }),
+  // Each signal stands there in both its lights, one of them showing (signal()).
+  ...scenery.signals.flatMap((s, i) => LIGHTS.map(light => { const { id, turn } = signalPiece({ facing: s.facing, light }); return { id: `signal-${i}-${light}`, design: id, turn, rect: { x: s.x - 0.25, y: s.y - 0.25, w: 0.5, h: 0.5 } }; })),
 ];
 
 // The land from each side, worked out once: it stays when the city grows.
@@ -73,6 +75,9 @@ function turnedOnce(terrain: Terrain, by: Turn): TurnedTerrain {
   if (!four) turned.set(terrain, four = []);
   return four[by.turn] ??= new TurnedTerrain(terrain, by);
 }
+
+// The level crossings as painted: the canvas, and where each cell of it lies, in this side's pixels.
+export type Decks = { canvas?: HTMLCanvasElement; cuts: { x: number; y: number; w: number; h: number; at: [number, number, number, number] }[] };
 
 export class Side {
   readonly epoch: number; // which picture of the city this is: it's made anew as the city grows
@@ -289,10 +294,29 @@ export class Side {
 
   // The lit lamps of the signals that face you, for the night.
   private signals({ signals }: Scenery): void {
-    for (const s of signals) {
+    signals.forEach((s, i) => {
       const p = this.by.point(s), to = this.by.step(s.facing), at = iso(p.x, p.y);
-      if (to.x + to.y > 0.1) this.lamps.push(signalLight(this.scene, at.x, at.y - LAMP_UP[s.light] * UP, s.light, p.x + p.y + 0.3));
-    }
+      for (const light of LIGHTS) {
+        this.structures.have(`signal-${i}-${light}`, light === s.light);
+        if (to.x + to.y > 0.1) { const lamp = signalLight(this.scene, at.x, at.y - LAMP_UP[light] * UP, light, p.x + p.y + 0.3).setData('light', light === s.light ? 1 : 0); this.lamps.push(lamp); this.signalLamps.set(i + light, lamp); }
+      }
+      this.showing.push(s.light);
+    });
+  }
+  private readonly showing: ('red' | 'green')[] = [];
+  private readonly signalLamps = new Map<string, Phaser.GameObjects.Image>();
+
+  // What the signals show now.
+  signal(lights: readonly ('red' | 'green')[]): void {
+    lights.forEach((now, i) => {
+      if (this.showing[i] === undefined || this.showing[i] === now) return;
+      this.showing[i] = now;
+      for (const light of LIGHTS) {
+        this.structures.have(`signal-${i}-${light}`, light === now);
+        const lamp = this.signalLamps.get(i + light)?.setData('light', light === now ? 1 : 0);
+        if (lamp) lightLamps([lamp], this.light);
+      }
+    });
   }
 
   private flyovers(): void {
@@ -311,6 +335,7 @@ export class Side {
     this.picture('roads-road-straight', turn, x, y, FLAT + 0.6).y -= DECK_UP;
   }
 
+  readonly decks: Decks = { cuts: [] }; // for the live turn
   // The railway runs on over the street: painted on top of the street's picture, one cell each.
   private levelCrossings(): void {
     const { scenery, view, flats } = this.world, { cells: level, stops } = levelCrossings(view, scenery), how = new Map(level.map(l => [l.cell, l]));
@@ -334,7 +359,9 @@ export class Side {
       c.restore();
       texture.add(cell, 0, X, Y, W, H);
       this.objects.push(this.scene.add.image(left, top, key, cell).setOrigin(0).setScale(0.5).setDepth(FLAT + 0.45));
+      this.decks.cuts.push({ x: left, y: top, w: W / 2, h: H / 2, at: [X, Y, W, H] });
     });
+    this.decks.canvas = texture.getSourceImage() as HTMLCanvasElement;
     texture.refresh();
   }
 

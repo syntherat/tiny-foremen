@@ -10,12 +10,12 @@ import { box, group, MADE } from './made.ts';
 import type { Piece } from './scene.ts';
 
 type Spot = [x: number, y: number];
-type Section = (z: number) => Spot[]; // from the sill up to the middle of the top, for x >= 0
+export type Section = (z: number) => Spot[]; // from the sill up to the middle of the top, for x >= 0
 
-const GLASS = 0x26313d, SKY = 0x5f7486, SEAM = 0x15171a, TYRE = 0x1c1d20, RIM = 0xb9bec6, DARK = 0x202327, TRIM = 0x34383e, CHROME = 0xd5d9de, LENS = 0xf4f7fa, TAIL = 0xb3161d, AMBER = 0xe08a1e, PLATE = 0xeef0ee;
+export const GLASS = 0x26313d, SKY = 0x5f7486, SEAM = 0x15171a, TYRE = 0x1c1d20, RIM = 0xb9bec6, DARK = 0x202327, TRIM = 0x34383e, CHROME = 0xd5d9de, LENS = 0xf4f7fa, TAIL = 0xb3161d, AMBER = 0xe08a1e, PLATE = 0xeef0ee;
 const paint = (color: number, roughness = 0.38, metalness = 0.12) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
 const SHINE: Record<number, [number, number]> = { [GLASS]: [0.12, 0.35], [SKY]: [0.2, 0.2], [SEAM]: [0.9, 0], [TYRE]: [0.95, 0], [DARK]: [0.8, 0], [TRIM]: [0.7, 0], [RIM]: [0.35, 0.5], [CHROME]: [0.25, 0.6] };
-const materialOf = (color: number) => paint(color, ...(SHINE[color] ?? [0.38, 0.12]));
+export const materialOf = (color: number) => paint(color, ...(SHINE[color] ?? [0.38, 0.12]));
 
 // A smooth line through these numbers, at t from 0 to 1 along them.
 function along(points: number[], t: number): number {
@@ -24,7 +24,7 @@ function along(points: number[], t: number): number {
   return b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a)));
 }
 // A value that changes along the car: stops of [z, value], a smooth curve through them that never overshoots.
-const shape = (...stops: [number, number][]) => {
+export const shape = (...stops: [number, number][]) => {
   const slope = stops.slice(1).map(([z, v], i) => (v - stops[i]![1]) / (z - stops[i]![0]));
   const lean = stops.map((_, i) => { const a = slope[i - 1] ?? slope[0]!, b = slope[i] ?? a; return a * b <= 0 ? 0 : 2 * a * b / (a + b); });
   return (z: number) => {
@@ -38,7 +38,7 @@ const shape = (...stops: [number, number][]) => {
 };
 
 // The skin between z0 and z1, and v0 and v1 (0 at the sill, 1 at the middle of the top).
-function patch(section: Section, [z0, z1]: [number, number], [v0, v1]: [number, number], color: number, off = 0, zs = 10, vs = 5, lean = 0): THREE.Group {
+export function patch(section: Section, [z0, z1]: [number, number], [v0, v1]: [number, number], color: number, off = 0, zs = 10, vs = 5, lean = 0): THREE.Group {
   const g = new THREE.Group();
   for (const side of [1, -1]) {
     const at: number[] = [], index: number[] = [];
@@ -60,18 +60,18 @@ function patch(section: Section, [z0, z1]: [number, number], [v0, v1]: [number, 
 }
 
 // A flat end for a loft: its outline, filled.
-function cap(section: Section, z: number, color: number): THREE.Mesh {
+export function cap(section: Section, z: number, color: number): THREE.Mesh {
   const s = section(z), n = 24, right = Array.from({ length: n + 1 }, (_, i) => new THREE.Vector2(along(s.map(p => p[0]), i / n), along(s.map(p => p[1]), i / n)));
   const q = new THREE.ShapeGeometry(new THREE.Shape([...right, ...right.slice(0, -1).reverse().map(p => new THREE.Vector2(-p.x, p.y))]));
   q.translate(0, 0, z);
   return new THREE.Mesh(q, materialOf(color));
 }
 
-const slab = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, bevel = 0.002) => { const m = box(w, h, d, color, x, y, z, bevel); m.material = materialOf(color); return m; };
-const both = (make: (side: 1 | -1) => THREE.Object3D) => group(make(1), make(-1));
+export const slab = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, bevel = 0.002) => { const m = box(w, h, d, color, x, y, z, bevel); m.material = materialOf(color); return m; };
+export const both = (make: (side: 1 | -1) => THREE.Object3D) => group(make(1), make(-1));
 
 // A wheel with its dark arch: the tyre rounded, five spokes, a hub.
-function wheel(x: number, z: number, r: number, side: 1 | -1, rims: 'spokes' | 'steel' | 'plain' = 'spokes', color = RIM, w = r * 0.62): THREE.Group {
+export function wheel(x: number, z: number, r: number, side: 1 | -1, rims: 'spokes' | 'steel' | 'plain' = 'spokes', color = RIM, w = r * 0.62): THREE.Group {
   const g = new THREE.Group();
   const profile = [[r * 0.6, -w / 2], [r * 0.9, -w / 2], [r, -w * 0.3], [r, w * 0.3], [r * 0.9, w / 2], [r * 0.66, w / 2], [r * 0.62, w * 0.34]].map(([a, b]) => new THREE.Vector2(a, b));
   const tyre = new THREE.Mesh(new THREE.LatheGeometry(profile, 18), materialOf(TYRE)), dish = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.63, r * 0.63, w * 0.5, 14), materialOf(rims === 'steel' ? 0x7d828a : rims === 'plain' ? RIM : DARK));
@@ -343,7 +343,7 @@ function flatbed(color: number): THREE.Group {
   return g;
 }
 // A tube lying along z.
-function cylinderAlong(r: number, long: number, x: number, y: number, z: number, color: number, sides = 12): THREE.Mesh {
+export function cylinderAlong(r: number, long: number, x: number, y: number, z: number, color: number, sides = 12): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, long, sides), materialOf(color));
   m.rotation.x = Math.PI / 2; m.position.set(x, y, z);
   return m;
@@ -376,7 +376,7 @@ function tanker(color: number): THREE.Group {
   for (let i = 0; i < 5; i++) g.add(slab(0.04, 0.003, 0.004, CHROME, 0, FLOOR + 0.035 + i * 0.024, from + 0.004, 0.0008));
   return g;
 }
-const cylinderUp = (r: number, h: number, x: number, y: number, z: number, color: number, sides = 12) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, sides), materialOf(color)); m.position.set(x, y + h / 2, z); return m; };
+export const cylinderUp = (r: number, h: number, x: number, y: number, z: number, color: number, sides = 12) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, sides), materialOf(color)); m.position.set(x, y + h / 2, z); return m; };
 
 function containerTruck(color: number, box = 0xb5562f): THREE.Group {
   const { g, from, to } = truck(color, 0.66, [-0.24, -0.15]), long = to - from - 0.012, mid = (to + from) / 2 - 0.004, wide = 0.098, high = 0.185;

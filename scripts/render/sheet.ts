@@ -5,6 +5,8 @@
 import { EXPRESSIONS, MOVES as NEW_MOVES } from './people.ts';
 import type { Job, Kit, Piece } from './scene.ts';
 import { BAY_PICTURES } from '../../shared/city/bays.ts';
+import { CROSSING_POSTS } from '../../shared/city/barriers.ts';
+import { BUS_PICTURES } from '../../shared/city/buses.ts';
 import { RULE_PICTURES } from '../../shared/city/junctions.ts';
 import { AVENUE_PICTURES } from '../../shared/modernRoads.ts';
 import { allModernPictures, CITY_TRACTOR } from '../../shared/modernLooks.ts';
@@ -150,6 +152,18 @@ export const SECTIONS: Section[] = [
     title: 'Stop signs, stop lines and traffic lights (step 9.3)',
     note: 'Made for us (scripts/render/ruleModels.ts). At turn 0 they face south. The page lights the lamps.',
     items: RULE_PICTURES.flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
+  },
+  {
+    key: 'bus-stops',
+    title: 'The bus stops: signs, and roofs to wait under (step 11.4)',
+    note: 'Made for us (scripts/render/busStopModels.ts). At turn 0 they face south: a sign to those who drive up, a roof to the road.',
+    items: BUS_PICTURES.flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
+  },
+  {
+    key: 'barriers',
+    title: 'The posts of a level crossing, on a street and on a dirt road (step 11.3)',
+    note: 'Made for us (scripts/render/crossingModels.ts). At turn 0 they face south. The page lights the lamps and draws the arm.',
+    items: CROSSING_POSTS.flatMap(id => [0, 1, 2, 3].map(t => one('made', id.slice(5), t ? '' : id.slice(5), {}, t))),
   },
   {
     key: 'gravel',

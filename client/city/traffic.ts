@@ -59,6 +59,7 @@ export class Cars {
       const way = side.by.step(pose.way);
       v.show(true); v.far(far);
       v.place(at, Math.atan2(way.x, way.y), car.spot?.doing === 'parked' ? 0 : light.glow, time, { brake: car.brake, turn: this.traffic.signal(car) }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb);
+      if (car.bus) v.fade(Math.max(0, car.bus.seen));
     }
     this.drives(side, light, time, far);
   }
@@ -79,8 +80,8 @@ export class Cars {
   }
 
   // Those on the screen as they stand, for the live turn.
-  cards() {
-    const card = ({ at, z }: Pose, v: Vehicle) => ({ at, up: DECK * HIGH * z, ...v.card });
-    return [...[...this.shown].filter(([, v]) => v.visible).map(([car, v]) => card(this.traffic.pose(car), v)), ...[...this.agents].filter(([, v]) => v.visible).map(([d, v]) => card(d.now, v))];
+  cards(glow: number) {
+    const cards = ({ at, way, z }: Pose, v: Vehicle, on = glow) => v.cards(at, way, DECK * HIGH * z, on);
+    return [...[...this.shown].filter(([, v]) => v.visible).flatMap(([car, v]) => cards(this.traffic.pose(car), v, car.spot?.doing === 'parked' ? 0 : glow)), ...[...this.agents].filter(([, v]) => v.visible).flatMap(([d, v]) => cards(d.now, v))];
   }
 }

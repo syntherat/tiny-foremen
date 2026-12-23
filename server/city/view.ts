@@ -41,7 +41,7 @@ function railwayOf(plan: CityPlan, city: City, level: number, whole: boolean): P
   const reached = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => lines.some(l => l.curve.some(p => Math.max(x - p.x, p.x - x - w, y - p.y, p.y - y - h) < REACH));
   const sorted = stations.map(({ i, ...s }) => { const a = age.station.get(i)!; return { s, opened: a.opened, stage: s.name === 'Central' || level >= 3 || reached(s.rect) ? a.stage : undefined }; }).sort((a, b) => a.opened - b.opened), crossed = (c: { cells: number[] }) => c.cells.some(i => met.has(i));
   const there = new Set(sorted.flatMap(({ s, stage }) => stage === undefined ? [] : [s.rect]));
-  return { lines, ends: reach.ends, routes: plan.lines.map(({ name, colour, stops }, n) => ({ name, colour, stops: tracksOf(n) ? new Set(stops.filter(s => there.has(plan.sites[s]!.rect))).size : 0 })), bridges: bridges.filter(crossed), stations: sorted.flatMap(({ s, stage }) => stage === undefined ? [] : [{ ...s, stage }]),
+  return { lines, ends: reach.ends, routes: plan.lines.map(({ name, colour, stops }, n) => ({ name, colour, stops: tracksOf(n) ? new Set(stops.filter(s => there.has(plan.sites[s]!.rect))).size : 0, ...(reach.ways[n] ? { way: { ...reach.ways[n]!, tracks: tracksOf(n) as 1 | 2 } } : {}) })), bridges: bridges.filter(crossed), stations: sorted.flatMap(({ s, stage }) => stage === undefined ? [] : [{ ...s, stage }]),
     later: { lines: reach.later.map(line), crossings: bridges.filter(c => !crossed(c)), stations: sorted.flatMap(({ s, stage }) => stage === undefined ? [s] : []) } };
 }
 
