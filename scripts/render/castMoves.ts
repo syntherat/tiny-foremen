@@ -1,11 +1,11 @@
 // How our own characters move and feel (docs/characters.md): each has their own way of doing everything.
 // A move is a loop over t, 0 to 1.
-import { MOODS, setMood, type Joints, type Mood, type Person } from './castModels.ts';
+import { drape, MOODS, setMood, type Joints, type Mood, type Person } from './castModels.ts';
 
 type Arm = [forward: number, out?: number, twist?: number];
 // Radians. Limbs and elbows forward, knees back; torso and head nod, turn and tilt. up: off the ground;
 // flip: the whole body over its hips, forwards; roll: sideways; spin: round.
-type Pose = { armL?: Arm; armR?: Arm; foreL?: Arm; foreR?: Arm; legL?: Arm; legR?: Arm; shinL?: number; shinR?: number; torso?: number[]; head?: number[]; up?: number; flip?: number; roll?: number; spin?: number };
+export type Pose = { armL?: Arm; armR?: Arm; foreL?: Arm; foreR?: Arm; legL?: Arm; legR?: Arm; shinL?: number; shinR?: number; torso?: number[]; head?: number[]; up?: number; flip?: number; roll?: number; spin?: number };
 export type Act = { seconds: number; hold?: boolean; sign?: string; seat?: boolean; at: (t: number) => [Pose, Mood] }; // hold: with what they carry; sign: drawn over their head; seat: on a box
 export const ACTS = ['Walks', 'Works', 'Celebrates', 'Gets upset', 'Rests', 'Own emote'] as const;
 
@@ -15,7 +15,8 @@ const ease = (x: number) => { const k = max(0, min(1, x)); return k * k * (3 - 2
 const part = (t: number, a: number, b: number) => ease((t - a) / (b - a)); // 0 before a, 1 after b
 const hop = (t: number, a: number, b: number) => t > a && t < b ? sin((t - a) / (b - a) * PI) : 0;
 
-export function pose({ joints: j }: Person, p: Pose): void {
+export function pose(person: Person, p: Pose): void {
+  const { joints: j } = person;
   const limb = (n: keyof Joints, [f, out = 0, twist = 0]: Arm = [0], s: number) => j[n].rotation.set(-f, twist * s, out * s);
   limb('armL', p.armL ?? [0, 0.1], 1); limb('armR', p.armR ?? [0, 0.1], -1); limb('foreL', p.foreL, 1); limb('foreR', p.foreR, -1); limb('legL', p.legL, 1); limb('legR', p.legR, -1);
   j.shinL.rotation.x = p.shinL ?? 0; j.shinR.rotation.x = p.shinR ?? 0;
@@ -23,6 +24,7 @@ export function pose({ joints: j }: Person, p: Pose): void {
   j.head.rotation.set(p.head?.[0] ?? 0, p.head?.[1] ?? 0, p.head?.[2] ?? 0);
   j.root.position.y = HIP + (p.up ?? 0);
   j.root.rotation.set(p.flip ?? 0, p.spin ?? 0, p.roll ?? 0);
+  drape(person);
 }
 
 // A step: how far the legs swing, how high the knees come.

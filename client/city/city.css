@@ -44,9 +44,11 @@
 .city-agents > div { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 26px; padding-right: 10px; border-radius: 13px; background: #fff; box-shadow: 0 2px 0 rgb(31 29 24 / .45); font-size: 14px; line-height: 26px; white-space: nowrap; will-change: transform; }
 .city-agents i { width: 26px; height: 26px; margin-right: 7px; border-radius: 13px; border: 2px solid #fff; line-height: 22px; text-align: center; font-style: normal; font-weight: 700; }
 .city-agents b { font-weight: 700; }
+.city-agents em { margin-left: 5px; font-style: normal; opacity: .65; }
 .city-agents p { max-width: 230px; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
 .city-agents .hand { background: var(--yellow); box-shadow: 0 0 0 3px var(--ink); }
 .city-agents .failed { background: #bd2a2a; color: #fff; }
+.city-agents strong { margin-left: 8px; padding: 0 7px; border-radius: 9px; background: #e8862a; color: #1f1d18; font-size: 12.5px; line-height: 18px; }
 .city-agents .faint p { color: var(--quiet); }
 
 /* ---------- the name plate and the tools ---------- */

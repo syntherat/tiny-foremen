@@ -22,7 +22,7 @@ import { Flats } from './flats.ts';
 import { Pictures, type Art } from './pictures.ts';
 import { COARSEST, Side, standingOf, tilesOf, UP, type World } from './side.ts';
 import { Structures } from './structures.ts';
-import { Agents, colourOf } from './agents.ts';
+import { Agents, colourOf, kindOf } from './agents.ts';
 import { whenOf, type When } from '../../shared/city/day.ts';
 import { Cars } from './traffic.ts';
 import { TrafficLights } from './trafficLights.ts';
@@ -30,6 +30,7 @@ import { loadVehicles } from './vehicle.ts';
 import { nameOf } from './ui/alertBook.ts';
 import type { Agent } from './agent.ts';
 import { Growth, looksOf, type Work } from './growth.ts';
+import { BUILDER } from '../../shared/cast.ts';
 import { Crew } from '../crew.ts';
 import { puff } from '../construction.ts';
 import { makePeopleAnimations } from '../people.ts';
@@ -151,7 +152,7 @@ export class CityScene extends Phaser.Scene {
       here: site => { const a = [...this.agents.all.values()].find(a => a.site === site && !a.isLeaving); return a && { key: a.look.key, name: this.calls(a) }; },
     });
     prepareNature(this, this.terrain.biome);
-    makePeopleAnimations(this);
+    makePeopleAnimations(this, [BUILDER]);
     const plants = this.plantsOf(await this.wilds);
     this.mark('land');
     this.options.onPlanned?.();
@@ -621,11 +622,13 @@ export class CityScene extends Phaser.Scene {
   get isTurning(): boolean { return this.turning; }
   get seesStreets(): boolean { return this.streets; }
   get followedName(): string | undefined { return this.followed && this.calls(this.followed); }
-  private calls(a: Agent): string { return nameOf(a.look.name === 'lead' ? 'main' : a.look.name); }
+  private calls(a: Agent): string { return a.look.who; }
+  // What the one who plays this agent is called, or else what kind it is.
+  callOf(key: string, type: string): string { return this.agents?.all.get(key)?.look.who ?? nameOf(type); }
 
   // Everybody here: where, in tiles, and what they say.
-  people(): { key: string; name: string; colour: string; at: { x: number; y: number }; tone: Agent['tone']; text: string }[] {
-    return [...this.agents.all.values()].filter(a => !a.isLeaving).map(a => ({ key: a.look.key, name: this.calls(a), colour: colourOf(a), at: a.pos, tone: a.tone, text: a.bubble.replace(/^✋ /, '') }));
+  people(): { key: string; name: string; kind: string; colour: string; at: { x: number; y: number }; tone: Agent['tone']; text: string }[] {
+    return [...this.agents.all.values()].filter(a => !a.isLeaving).map(a => ({ key: a.look.key, name: this.calls(a), kind: kindOf(a), colour: colourOf(a), at: a.pos, tone: a.tone, text: a.bubble.replace(/^✋ /, '') + (a.note && `, ${a.note}`) }));
   }
   // What's on screen, in the pixels of this side's picture.
   window(): { left: number; right: number; top: number; bottom: number } {

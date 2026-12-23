@@ -186,6 +186,7 @@ Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still 
 |---|---|---|
 | Ways | `shared/city/walking.ts` | routes on pavements, footpaths, bridges and ferries, to every door |
 | Agents | `client/city/agents.ts`, `agent.ts` | each event sends its agent to the right place: a file's building, a yard, the harbour or depot. They come and go by Central |
+| Who they are | `client/city/foreman.ts` | the twelve characters ([characters.md](characters.md)) |
 | Ferries | `client/city/boats.ts` | carry agents between islands, about 6 s |
 | What to build | `client/city/growth.ts` | compares the last city with the new one; never decides what is earned |
 | Crews | `client/city/scaffold.ts`, `structures.ts`, `side.ts` | scaffold and builders: about 18 s for a new building, 11 s for a level |

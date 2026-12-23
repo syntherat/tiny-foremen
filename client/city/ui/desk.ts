@@ -22,7 +22,7 @@ export class Desk {
   private readonly scene: CityScene;
   private readonly page: HTMLElement;
   private readonly options: DeskOptions;
-  private readonly book = new AlertBook();
+  private readonly book: AlertBook;
   private readonly title = el('b');
   private readonly size = el('small');
   private facts = '';
@@ -43,6 +43,7 @@ export class Desk {
   private before?: Element | null;
 
   constructor(scene: CityScene, page: HTMLElement, options: DeskOptions) {
+    this.book = new AlertBook((agent, type) => scene.callOf(agent, type));
     this.scene = scene; this.page = page; this.options = options;
     this.light = options.light ?? 'auto';
     this.title.textContent = options.name;

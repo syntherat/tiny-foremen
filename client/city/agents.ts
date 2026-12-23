@@ -8,18 +8,18 @@
 //   run, ask, done, idle    where it stands
 import { heightOn, HIGH } from '../../shared/city/flyover.ts';
 import type * as Phaser from 'phaser';
-import { castFor } from '../../shared/cast.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
+import { whoPlays, type Name } from '../../shared/city/people.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
 import type { CityView, ViewSite } from '../../shared/city/view.ts';
 import type { Traffic } from '../../shared/city/traffic.ts';
 import { Walking, type Place } from '../../shared/city/walking.ts';
 import type { WorldEvent } from '../../shared/events.ts';
+import { StuckWatch } from '../../shared/stuck.ts';
 import { waitingSpots } from '../../shared/harbour.ts';
 import { folderOf } from '../../shared/work.ts';
 import type { Point } from '../../shared/town.ts';
 import { ACTIVITY, askLabel, HELPER_COLORS, HELPER_TYPE_COLORS, labelFor, LEAD_COLORS } from '../agentLooks.ts';
-import { hatFor } from '../hats.ts';
 import type { Goal } from '../worker.ts';
 import { Agent } from './agent.ts';
 import { nameOf } from './ui/alertBook.ts';
@@ -35,7 +35,7 @@ export class Agents {
   readonly all = new Map<string, Agent>();
   private readonly scene: Phaser.Scene;
   private readonly tags = document.createElement('div');
-  private readonly made = new Map<Agent, { root: HTMLElement; bubble: HTMLElement; was: string }>();
+  private readonly made = new Map<Agent, { root: HTMLElement; bubble: HTMLElement; note: HTMLElement; was: string }>();
   private view!: CityView;
   private scenery!: Scenery;
   private walking!: Walking;
@@ -46,6 +46,9 @@ export class Agents {
   private readonly wet = new Set<number>();
   private readonly sessions: string[] = [];
   traffic?: Traffic; // the streets, with the cars the agents call (shared/city/drivers.ts)
+  private readonly played = new Map<string, string>(playedBefore()); // who played which agent
+  private stuck = new StuckWatch();
+  private readonly listed = new Set<string>(); // agents whose to-do list is all done
   private helpers = 0;
   private looked = 0;
   private tint = 0xffffff;
@@ -95,20 +98,23 @@ export class Agents {
 
   // `instant`: it was already there when the page opened.
   tell(event: WorldEvent, instant = false): void {
-    const key = `${event.sessionId}:${event.agentId}`, lead = event.agentId === 'main', known = this.all.get(key);
+    const key = `${event.sessionId}:${event.agentId}`, lead = event.agentId === 'main', known = this.all.get(key), failing = this.stuck.reason(key, 0) === 'failing';
+    this.stuck.record(key, event);
+    if (event.kind === 'plan' && event.todos?.length && event.todos.every(t => t.status === 'completed')) this.listed.add(key); else if (event.kind !== 'done') this.listed.delete(key);
     switch (event.kind) {
       case 'enter': {
         const a = this.agentFor(event), boss = this.all.get(`${event.sessionId}:main`);
         const root = this.byFolder.get(''), to = !lead && boss && boss !== a ? this.beside(boss) : root ? this.walking.door(root, this.at(root, a)) : this.home;
         a.goTo(to, 'resting', lead ? 'arrived' : 'joining to help', undefined, instant);
+        if (!instant) a.greet();
         return;
       }
       case 'leave':
         for (const [k, a] of this.all) if (k === key || (lead && k.startsWith(`${event.sessionId}:`))) a.leave(this.home);
         return;
-      case 'done': known?.finish(event.ok !== false); return;
+      case 'done': known?.finish(event.ok !== false, failing, this.listed.delete(key)); return;
       case 'ask': this.agentFor(event).ask(`needs your OK: ${askLabel(event)}`); return;
-      case 'idle': known?.sleep('💤 your turn'); return;
+      case 'idle': known?.sleep('💤 your turn', instant); return;
     }
     const goal = ACTIVITY[event.kind];
     if (!goal) return;
@@ -152,17 +158,27 @@ export class Agents {
     have?.destroy();
     if (!this.sessions.includes(event.sessionId)) this.sessions.push(event.sessionId);
     const colour = lead ? LEAD_COLORS[this.sessions.indexOf(event.sessionId) % LEAD_COLORS.length]! : HELPER_TYPE_COLORS[event.agentType] ?? HELPER_COLORS[this.helpers++ % HELPER_COLORS.length]!;
-    const a = new Agent(this.scene, this.walking, { key, name: lead ? 'lead' : event.agentType, colour, hat: hatFor(lead, event.agentType), character: castFor(key), small: !lead }, this.home);
+    const a = new Agent(this.scene, this.walking, { key, name: lead ? 'lead' : event.agentType, colour, who: this.cast(key), small: !lead }, this.home);
     a.light(this.tint);
     a.call = (from, to) => this.traffic?.drivers.call(key, colour, from, to);
     this.all.set(key, a);
     return a;
   }
 
+  // Whoever it was the last time this agent was here, also after the page is opened again.
+  private cast(key: string): Name {
+    const who = whoPlays(key, [...this.all.values()].filter(a => a.look.key !== key).map(a => a.look.who), this.played.get(key));
+    this.played.delete(key);
+    this.played.set(key, who);
+    try { localStorage.setItem(PLAYED, JSON.stringify([...this.played].slice(-200))); } catch { /* then only while the page is open */ }
+    return who;
+  }
+
   // The page connected: exactly these are here, where they are.
   restore(events: WorldEvent[]): void {
     const here = new Set(events.map(e => `${e.sessionId}:${e.agentId}`));
     for (const [k, a] of this.all) if (!here.has(k)) a.destroy();
+    this.stuck = new StuckWatch(); // some of it may have been missed
     for (const e of events) this.tell(e, true);
   }
 
@@ -195,6 +211,7 @@ export class Agents {
     this.name(list, cam);
     if (now - this.looked < 90) return;
     this.looked = now;
+    for (const [k, a] of this.all) a.trouble = this.stuck.reason(k, Date.now());
     if (cam.zoom > 0.3) side.structures.reveal(list.map(a => ({ ...side.by.point(a.pos), high: a.head })), now);
     const busy = new Map<string, { door: Point; luck: number }>();
     for (const a of list) if (a.working && a.site && this.view.sites.some(s => s.id === a.site)) busy.set(a.site, { door: this.step(a), luck: luckOf(a.look.key + a.site) });
@@ -210,13 +227,13 @@ export class Agents {
     for (const a of list) {
       let t = this.made.get(a);
       if (!t) {
-        const name = nameOf(a.look.name === 'lead' ? 'main' : a.look.name), colour = colourOf(a), dot = el('i', '', name[0]!), bubble = el('p'), root = el('div', '', dot, el('b', '', name), bubble);
+        const name = a.look.who, colour = colourOf(a), dot = el('i', '', name[0]!), bubble = el('p'), note = el('strong'), root = el('div', '', dot, el('b', '', name), el('em', '', kindOf(a)), bubble, note);
         dot.style.background = colour; dot.style.color = inkOn(colour);
         this.tags.appendChild(root);
-        this.made.set(a, t = { root, bubble, was: '' });
+        this.made.set(a, t = { root, bubble, note, was: '' });
       }
-      const say = a.tone + a.bubble;
-      if (say !== t.was) { t.was = say; t.bubble.textContent = a.bubble.replace(/^✋ /, ''); t.root.className = a.tone; t.bubble.hidden = !a.bubble; }
+      const say = a.tone + a.note + a.bubble;
+      if (say !== t.was) { t.was = say; t.bubble.textContent = a.bubble.replace(/^✋ /, ''); t.root.className = a.note ? a.tone + ' stuck' : a.tone; t.bubble.hidden = !a.bubble; t.note.textContent = a.note; t.note.hidden = !a.note; }
       const x = (a.root.x - m.x) * zoom + width / 2, y = (a.root.y - a.head - m.y) * zoom + height / 2 - 6;
       t.root.style.visibility = x < -100 || x > width + 100 || y < -20 || y > height + 60 ? 'hidden' : 'visible';
       t.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
@@ -233,12 +250,15 @@ export class Agents {
 
   // Flat pictures of them all, for the live turn: feet in tiles, pixels up.
   cards(): { at: Point; up: number; frame: Phaser.Textures.Frame; scale: number; originX: number; originY: number }[] {
-    return [...this.all.values()].filter(a => !a.driving).map(a => ({ at: a.pos, up: this.boats.deckOf(a)?.up ?? this.up(a.pos, { x: 0, y: 0 }), ...a.card() }))
+    return [...this.all.values()].filter(a => a.drawn).map(a => ({ at: a.pos, up: this.boats.deckOf(a)?.up ?? this.up(a.pos, { x: 0, y: 0 }), ...a.card() }))
       .concat(this.boats.images.map((o, i) => ({ at: this.boats.placed[i]!, up: 0, frame: o.frame, scale: o.scaleX, originX: o.originX, originY: o.originY })));
   }
 }
 
+export const kindOf = (a: Agent) => nameOf(a.look.name === 'lead' ? 'main' : a.look.name);
 export const colourOf = (a: Agent) => '#' + a.look.colour.toString(16).padStart(6, '0');
+const PLAYED = 'tiny-foremen-played';
+function playedBefore(): [string, string][] { try { const all: unknown = JSON.parse(localStorage.getItem(PLAYED) ?? '[]'); return Array.isArray(all) ? all as [string, string][] : []; } catch { return []; } }
 const near = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) < 0.6;
 // The same number, 0 to 1, for the same words.
 function luckOf(text: string): number { let n = 7; for (const c of text) n = (n * 31 + c.charCodeAt(0)) % 9973; return n / 9973; }

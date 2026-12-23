@@ -1,12 +1,17 @@
 # Characters
 
-Our own people for the cities, to take the place of the Mini Characters. **Designs only so far: the app still
-shows the old ones** (`shared/cast.ts`, [workers.md](workers.md)).
+Our own people for the cities, in place of the Mini Characters. **They play the agents in the new cities.** The old
+towns and the building crews still have the old ones (`shared/cast.ts`, [workers.md](workers.md)).
 
 | File | Does |
 |---|---|
 | `scripts/render/castModels.ts` | the body, its skeleton, what each one wears and holds, how they walk |
 | `scripts/render/castMoves.ts` | feelings and moves, each character's own |
+| `scripts/render/castBasics.ts` | the moves the app needs that nobody has of their own: stand (each in their own way), carry, read, type, ask, be stuck |
+| `scripts/render-people.ts`, `render/castSheet.{html,ts}` | draws the sheets into `client/public/art/cast/`, then the review pictures |
+| `scripts/render/castReview.{html,ts}` | the finished sheets, every move and all 8 ways round; add `?play` to watch |
+| `shared/city/people.ts` | who there is, the moves on a sheet, which frame to show when, who plays which agent |
+| `client/city/foreman.ts` | one of them on screen: fetches the sheet, plays its moves |
 | `scripts/render/castMoves.html`, `castMovesPage.ts` | the moves side by side; add `?play` to watch, `?who=Juno,Moss` for some |
 | `scripts/render/cast.{html,ts}` | the review sheet: close by, walking, and as small as the city shows them |
 
@@ -44,6 +49,47 @@ in their own way.
 | Otis | rolling, as at sea | scans with the spyglass | a salute, then a jig | tugs the beard, grumbling | rocks on their heels, humming | turns the ship's wheel |
 | Wren | light, nose in a book | turns pages | hugs the story, twirls | snaps the book shut, looks away | nods off over the page, wakes with a start | balances on one leg |
 | Flint | heavy, eyes on the rails | swings the lantern | pulls an unseen whistle | throws down an unseen cap, stamps | leans, arms folded, boots crossed | a train, arms as its rods |
+
+## In the city
+
+| | |
+|---|---|
+| Who | picked by the agent's id, so always the same. Nobody is out there twice until all twelve are. The page remembers who played whom, also after a reload |
+| Name | the label says it, then what kind of agent it is: "Juno, Lead". So do alerts, the map and the search, which finds both |
+| Kind | no small hats as in the old towns: these wear their own. The ring under the feet has the agent's colour |
+| Moves | editing, planting and builds: their own work; reading and tests: read; a command: type |
+| At a door | they turn a little from it, or you would only see their backs |
+| Loading | a sheet is fetched when somebody first plays that character |
+
+### What they feel
+
+| When | They | For |
+|---|---|---|
+| a test run or a build passed, or anything worked after 3 failures in a row | cheer | 1.6 s or more, in whole rounds of the move |
+| anything failed | upset | the same |
+| 3 failures in a row, or 3 minutes on one thing | stuck, and the label says "keeps failing" or "stuck a while" | 4 s, then 6 s at work, over and over until something works |
+| it just arrived, its to-do list is all done, or its turn ended well | their own emote | the same as cheering |
+| it needs an answer | ask, above all else | until it's answered |
+| its turn is over | rest | until the next one |
+
+- A feeling waits until they stand still: nobody cheers in a car.
+- A small sign floats up beside the head (♥ ♪ ✦ !! ! ? • • • z): each has their own for each feeling. Their sheet says which. None for work or ask, as the label says that.
+- A page that opens or reconnects shows what's so (stuck, resting, asking), not what they felt before.
+- Rules: `shared/stuck.ts` (the old towns' too) and `feels()` in `client/city/agent.ts`; signs: `client/city/foreman.ts`.
+
+## The sheets
+
+`node scripts/render-people.ts [name ...]` draws them in about 15 seconds; `--review` only makes the review pictures (`assets/rendered/cast/`).
+
+| | |
+|---|---|
+| Moves | 8 ways round: stand, walk, carry, work (their own tool), read, type. Towards you only, for the face: ask, cheer, upset, stuck, rest, emote |
+| Frames | about 480 each, cut to what is on them and packed; every sheet is 2048 by 1024, because only sides that are powers of two shrink smoothly from afar |
+| Size | drawn at 88 pixels to a person's height, against 57 before; about 0.25 MB each, 3 MB for all twelve |
+| With them | `<name>.json`: each frame's place, where its corner and the top of the head are from the feet, how long a move takes, and the sign that may float over it |
+| Colours | 256 a sheet, as PNG. Lossy WebP left pale edges round them |
+
+Wren's reading and Pixel's typing are their own work. A knee doesn't go through aprons, coats and dresses: `drape()` in `castModels.ts` moves the cloth.
 
 ## How they are built
 

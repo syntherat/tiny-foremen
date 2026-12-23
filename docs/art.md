@@ -175,6 +175,8 @@ the credit to `README.md` and this doc.
 
 ## Compact comparison sheets
 
+Run `node scripts/render-people.ts` to draw the twelve characters' sheets ([characters.md](characters.md)).
+
 Run `node scripts/render-vehicles.ts` to draw the vehicles that will drive in the new cities ([traffic.md](traffic.md)).
 
 Run `npm run render -- --only bays` to draw the kerb parking and loading bays ([bays.md](bays.md)).

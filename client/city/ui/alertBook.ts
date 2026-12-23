@@ -11,6 +11,8 @@ export const nameOf = (type: string) => type === 'main' ? 'Lead' : type === 'gen
 
 export class AlertBook {
   private alerts: Alert[] = [];
+  private readonly call: (agent: string, type: string) => string;
+  constructor(call: (agent: string, type: string) => string = (_, type) => nameOf(type)) { this.call = call; }
   private readonly last = new Map<string, WorldEvent>(); // each agent's last job
   private readonly edited = new Map<string, Set<string>>(); // each session's files
 
@@ -20,7 +22,7 @@ export class AlertBook {
   clear(): void { this.alerts = []; this.last.clear(); this.edited.clear(); }
 
   tell(e: WorldEvent, now: number): void {
-    const agent = `${e.sessionId}:${e.agentId}`, name = nameOf(e.agentType), lead = e.agentId === 'main';
+    const agent = `${e.sessionId}:${e.agentId}`, name = this.call(agent, e.agentType), lead = e.agentId === 'main';
     const put = (kind: Alert['kind'], title: string, detail: string) => { const id = `${kind}/${agent}`; this.putAway(id); this.alerts.push({ id, kind, agent, title, detail, at: now }); };
     if (e.kind !== 'ask') this.putAway('asks/' + agent); // it goes on, so it was answered
     if (e.kind === 'ask') {

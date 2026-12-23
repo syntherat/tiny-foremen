@@ -10,22 +10,25 @@
 import type * as Phaser from 'phaser';
 import { FAR, type Drive } from '../../shared/city/drivers.ts';
 import type { Leg, Place, Walking } from '../../shared/city/walking.ts';
-import type { MoveName } from '../../shared/cast.ts';
+import { turnedTo, YOU, type Name, type Show } from '../../shared/city/people.ts';
 import type { Point } from '../../shared/town.ts';
 import { facingOf } from '../../shared/walk.ts';
-import { directionOf, TOWARDS_YOU } from '../art.ts';
-import { drawHat, type HatKind } from '../hats.ts';
-import { Person } from '../people.ts';
-import { ICON, MOVE, SHOWS_RESULT, type Activity, type Goal } from '../worker.ts';
+import { directionOf } from '../art.ts';
+import { ICON, SHOWS_RESULT, type Activity, type Goal } from '../worker.ts';
+import type { StuckReason } from '../../shared/stuck.ts';
+import { Foreman } from './foreman.ts';
 import { inkable, shade } from './night.ts';
 
 const STROLL = 5; //      tiles a second
 const LONGEST = 5; //     seconds on foot, about, for the longest trip
 const WORK = 0.8; //      seconds anything it does shows for, at least
-const MOOD = 1.6; //      seconds it cheers or slumps
+const MOOD = 1.6; //      seconds it shows a feeling, at least
+const PUZZLED = 4, AT_IT = 6; // seconds a stuck one stops to think, and goes on with it
+const RUNS = 11; //       tiles a second: faster, and nobody's legs keep up
+const MOVE: Record<Goal, Show> = { reading: 'read', testing: 'read', editing: 'work', running: 'type', docking: 'stand', planting: 'work', tending: 'work', resting: 'stand' };
 const BOARDING = 0.7; //  seconds from the pier's end to the deck
 
-export type Look = { key: string; name: string; colour: number; hat: HatKind; character: string; small: boolean };
+export type Look = { key: string; name: string; colour: number; who: Name; small: boolean }; // who: plays it
 // How the side of the city now shown sees a place: on screen, and a direction turned with it.
 export type Eyes = { at: (p: Point, heading: Point) => { x: number; y: number; depth: number }; turn: (d: Point) => Point };
 const DOOR = 0.55, INCAR = 15; // tiles from the car's middle to beside it, and pixels up to its roof
@@ -54,25 +57,25 @@ export class Agent {
   private leaving = false;
   private done = false;
   private asleep = false;
-  private mood?: { move: MoveName; until: number };
+  private mood?: { move: Show; left?: number } | undefined; // left: seconds, once it's seen
+  trouble: StuckReason | null = null; // shared/stuck.ts
+  private failed = false; // the last thing it did
   private clock = 0;
   private since = 0;
   private label = '';
   private heading: Point = { x: 1, y: 1 };
-  private facing = TOWARDS_YOU;
+  private facing = YOU;
   private carrying = false;
-  private readonly person: Person;
-  private readonly hat: Phaser.GameObjects.Graphics;
+  private readonly person: Foreman;
   walking: Walking; // the streets as they are now
 
   constructor(scene: Phaser.Scene, walking: Walking, look: Look, start: Place) {
     this.look = look; this.walking = walking; this.place = start; this.pos = { ...start.at };
     const done = inkable(scene), ring = scene.add.graphics().setData('light', 1)
       .fillStyle(look.colour, 0.55).fillEllipse(0, 0, 16, 8).lineStyle(1.5, look.colour, 1).strokeEllipse(0, 0, 16, 8);
-    this.person = new Person(scene, look.character);
-    this.hat = drawHat(scene, look.hat, look.colour);
+    this.person = new Foreman(scene, look.who);
     done();
-    this.root = scene.add.container(0, 0, [ring, this.person.sprite, this.hat]).setData('light', 1);
+    this.root = scene.add.container(0, 0, [ring, this.person.sprite, this.person.sign]).setData('light', 1);
     if (look.small) this.root.setScale(0.85);
   }
 
@@ -82,7 +85,7 @@ export class Agent {
   get waiting(): boolean { return !!this.ride && !this.aboard && this.next >= this.line.length; } // on the pier
   get working(): Activity | undefined { return this.state === 'there' && this.goal !== 'resting' && !this.asleep ? this.goal : undefined; }
   // Where the camera should look: a ride goes on the boat's deck.
-  get head(): number { return this.driving ? INCAR : -this.person.head()[1] * this.root.scale; }
+  get head(): number { return this.driving ? INCAR : this.person.tall * this.root.scale; }
 
   goTo(to: Place, goal: Goal, label: string, icon?: string, instant = false): void {
     if (this.leaving) return;
@@ -94,21 +97,27 @@ export class Agent {
     if (instant) this.put(to); else this.setOut(to);
   }
 
-  finish(ok: boolean): void {
+  // `relief`: at last, after failing again and again. `proud`: that was the last thing on its list.
+  finish(ok: boolean, relief = false, proud = false): void {
     this.done = true;
+    this.failed = !ok;
     if (!ok) this.say(`❌ ${this.label}`, 'failed');
     else if (SHOWS_RESULT.has(this.goal)) this.say(`✅ ${this.label}`);
     else if (this.tone === 'hand') this.say(this.label);
-    if (!ok) this.mood = { move: 'upset', until: this.clock + MOOD };
-    else if (this.goal === 'testing' || this.goal === 'tending') this.mood = { move: 'cheer', until: this.clock + MOOD };
+    if (!ok) this.mood = { move: 'upset' };
+    else if (relief || this.goal === 'testing' || this.goal === 'tending') this.mood = { move: 'cheer' };
+    else if (proud) this.mood = { move: 'emote' };
     if (ok && this.goal === 'docking') this.carrying = true;
   }
 
+  greet(): void { this.mood = { move: 'emote' }; } // once it's there
+
   ask(label: string): void { if (this.leaving) return; this.asleep = false; this.say(`✋ ${label}`, 'hand'); }
 
-  sleep(label: string): void {
+  sleep(label: string, instant = false): void {
     if (this.leaving) return;
     this.goal = 'resting';
+    if (!this.asleep && !this.failed && !instant) this.mood ??= { move: 'emote' }; // that went well
     this.asleep = true;
     this.say(label, 'faint');
   }
@@ -291,27 +300,39 @@ export class Agent {
     if (this.moving && !this.aboard && !this.driving) this.walk(dt);
     if (this.gone) return;
     if (this.working && this.done && this.clock - this.since > WORK) { this.goal = 'resting'; if (this.tone === 'plain') this.tone = 'faint'; }
-    if (this.mood && this.clock > this.mood.until) this.mood = undefined;
 
     const stepping = this.moving && !this.ride, there = this.place.face;
     const look = stepping || !there ? this.heading : { x: there.x - this.pos.x, y: there.y - this.pos.y }, seen = eyes.turn(this.ride ? { x: 1, y: 1 } : look);
-    this.facing = stepping ? facingOf(seen.x, seen.y, this.facing) : this.goal === 'resting' || this.ride ? TOWARDS_YOU : directionOf(seen.x, seen.y);
+    this.facing = stepping ? facingOf(seen.x, seen.y, this.facing) : this.goal === 'resting' || this.ride ? YOU : directionOf(seen.x, seen.y);
     const at = eyes.at(this.pos, this.heading);
     this.root.setPosition(at.x, at.y).setVisible(!this.driving);
     if (this.driving) return;
     if (this.root.depth !== at.depth) this.root.setDepth(at.depth);
 
-    if (stepping) this.person.show(this.carrying ? 'carry' : 'walk', this.facing);
-    else if (this.ride) this.person.show(this.carrying ? 'carry' : 'stand', TOWARDS_YOU);
-    else if (this.isAsking) this.person.show('ask', TOWARDS_YOU);
-    else if (this.mood) this.person.show(this.mood.move, TOWARDS_YOU);
-    else if (this.asleep) this.person.show('sleep', TOWARDS_YOU);
-    else this.person.show(MOVE[this.goal], this.facing);
-    const [hx, hy] = this.person.head();
-    this.hat.setPosition(hx, hy);
+    // Walking keeps up with the ground as well as it can: a step is quicker the faster it goes.
+    const quick = Math.min(this.speed, RUNS) / STROLL * 1.3;
+    if (stepping) this.person.show(this.carrying ? 'carry' : 'walk', this.facing, dt * quick);
+    else this.person.show(this.feels(dt), turnedTo(this.facing, this.goal === 'editing' ? 1 : 2), dt);
   }
 
+  // What it does as it stands there: what it feels goes first.
+  private feels(dt: number): Show {
+    if (this.ride) return 'stand';
+    if (this.isAsking) return 'ask';
+    if (this.mood) {
+      this.mood.left = (this.mood.left ?? this.person.lasts(this.mood.move, MOOD)) - dt;
+      if (this.mood.left > 0) return this.mood.move;
+      this.mood = undefined;
+    }
+    if (this.asleep) return 'rest';
+    if (this.trouble && (this.goal === 'resting' || this.clock % (PUZZLED + AT_IT) < PUZZLED)) return 'stuck';
+    return MOVE[this.goal];
+  }
+  // What's wrong, for its label.
+  get note(): string { return !this.trouble || this.asleep || this.isAsking || this.leaving ? '' : this.trouble === 'failing' ? 'keeps failing' : 'stuck a while'; }
+
   // The picture of it now, for the live turn.
+  get drawn(): boolean { return this.person.ready && !this.driving; }
   card() { const { frame, originX, originY, scaleX } = this.person.sprite; return { frame, originX, originY, scale: scaleX * this.root.scale }; }
 
   light(tint: number): void { for (const o of this.root.list) shade(o, tint); }

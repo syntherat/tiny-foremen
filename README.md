@@ -49,8 +49,8 @@ uninstalling and troubleshooting.
 
 | In Claude Code | In the town |
 |---|---|
-| a session starts | the lead walks in, wearing a crown |
-| a subagent starts | a helper joins it, with a hat for its type |
+| a session starts | the lead walks in: one of twelve characters, each with a name and their own way of doing everything |
+| a subagent starts | a helper joins it, another of the twelve; the label says its type |
 | read or edit a file | walk to its building's door, and read 📖 or build 🔨 |
 | run tests | the testing ground, which flashes green or red 🧪 |
 | run a build | the pasture, tending the animals 🐑 |
@@ -136,7 +136,7 @@ The code is [MIT](LICENSE). The art keeps its own licences:
 | [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [Watercraft Kit](https://kenney.nl/assets/watercraft-kit) (a modern harbour's ships; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
-| [Mini Characters](https://kenney.nl/assets/mini-characters) (the workers and the crew; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
+| [Mini Characters](https://kenney.nl/assets/mini-characters) (the building crews, and the workers of the old towns; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
 | [Free isometric plants-pack](https://opengameart.org/content/free-isometric-plants-pack) | rubberduck | CC0 |
 | [Isometric Trees](https://opengameart.org/content/isometric-trees) | Jaqueline Martin - www.jaqmarti.de (Chibizilla) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 

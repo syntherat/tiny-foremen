@@ -41,13 +41,20 @@ test('a finished turn says what changed, and goes when work goes on; what waits 
   assert.equal(book.list.length, 0);
 });
 
+test('alerts call an agent by the name of who plays it', () => {
+  const book = new AlertBook((agent, type) => agent.endsWith(':main') ? 'Juno' : type);
+  book.tell(event('ask', { tool: 'Edit', file: 'a.ts' }), 1);
+  assert.equal(book.list[0]!.title, 'Juno needs your OK');
+});
+
 test('search finds folders by name before path, stations and agents', () => {
   const site = (id: string, path: string) => ({ id, folders: [{ path, level: 1, edits: 1, files: 1 }] }) as unknown as ViewSite;
   const view = { name: 'demo', sites: [site('a', 'services/api'), site('b', 'server/src/services'), site('c', ''), site('d', 'src/other')], stations: [{ name: 'Central', rect: { x: 0, y: 0, w: 1, h: 1 } }] };
   assert.deepEqual(search(view, [], 'services').map(f => f.site), ['b', 'a']);
   assert.equal(search(view, [], 'server/src/services')[0]!.site, 'b');
   assert.equal(search(view, [], 'CENT')[0]!.station, 0);
-  assert.equal(search(view, [{ key: 's:main', name: 'Lead', text: 'reading' }], 'le')[0]!.agent, 's:main');
+  const juno = [{ key: 's:main', name: 'Juno', kind: 'Lead', text: 'reading' }];
+  for (const q of ['ju', 'lead']) assert.equal(search(view, juno, q)[0]!.agent, 's:main');
   assert.equal(search(view, [], 'demo')[0]!.site, 'c');
   assert.deepEqual([search(view, [], '  '), search(view, [], 'zzz')], [[], []]);
 });

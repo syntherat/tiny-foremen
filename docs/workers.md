@@ -228,6 +228,8 @@ still being laid is closed: workers go round it, or wait at its edge until it's 
 
 ## Looks (`client/worker.ts`)
 
+In the old towns. The new cities have twelve characters of their own: [characters.md](characters.md).
+
 - A character of the cast (`shared/cast.ts`: 13 of Kenney's Mini Characters), picked from the session and agent
   ids, so the same agent always looks the same. No tint: a coloured ring under its feet says the team.
 - Its move and face follow what it does (`client/people.ts` plays them):

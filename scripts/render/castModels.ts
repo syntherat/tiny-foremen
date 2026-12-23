@@ -324,7 +324,7 @@ export const DESIGNS: Design[] = [
         const hide = 0x8c5a34;
         j.torso.add(wrap(TORSO, { from: -0.02, to: a => 0.245 - 0.12 * Math.max(0, Math.abs(a) - 0.6), a0: -1.25, a1: 1.25, color: hide, grow: 0.012 }), wrap(TORSO, { from: 0.045, to: 0.062, color: 0x5e3a20, grow: 0.0145 }));
         const skirt: Ring[] = [[-0.17, 0.118, 0.092], [-0.02, 0.108, 0.082]];
-        j.torso.add(wrap(skirt, { from: -0.16, to: -0.015, a0: -1.2, a1: 1.2, color: hide, grow: 0.002 }));
+        j.torso.add(hangs(wrap(skirt, { from: -0.16, to: -0.015, a0: -1.2, a1: 1.2, color: hide, grow: 0.002 })));
         for (const s of [1, -1]) j.torso.add(tube([[s * 0.062, 0.24, 0.088], [s * 0.05, 0.3, 0.03], [s * 0.045, 0.296, -0.045]], 0.009, 0x5e3a20));
         j.torso.add(wrap(TORSO, { from: 0.09, to: 0.15, a0: -0.42, a1: 0.42, color: 0x9d6a40, grow: 0.0155 }), block(-0.02, 0.158, 0.092, 0.01, 0.045, 0.008, 0xc9ccd6, [0, 0, 0], 0.35), block(0.085, -0.03, 0.085, 0.045, 0.07, 0.01, 0xc8433a, [0, 0.5, 0.1]));
       },
@@ -349,7 +349,7 @@ export const DESIGNS: Design[] = [
         j.head.add(tube([[-0.018, 0.114, 0.121], [0, 0.118, 0.125], [0.018, 0.114, 0.121]], 0.0036, 0xf2784b));
         // A long lab coat, open, with a pocket of pens and a badge.
         const coat = 0xf4f6f8, tails: Ring[] = [[-0.21, 0.135, 0.105], [-0.08, 0.12, 0.092], [0.02, 0.108, 0.08]];
-        j.torso.add(wrap(TORSO, { from: 0, to: 0.294, a0: 0.3, a1: Math.PI * 2 - 0.3, color: coat, grow: 0.012 }), wrap(tails, { from: -0.2, to: 0.012, a0: 0.42, a1: Math.PI * 2 - 0.42, color: coat, grow: 0.006 }));
+        j.torso.add(wrap(TORSO, { from: 0, to: 0.294, a0: 0.3, a1: Math.PI * 2 - 0.3, color: coat, grow: 0.012 }), hangs(wrap(tails, { from: -0.2, to: 0.012, a0: 0.42, a1: Math.PI * 2 - 0.42, color: coat, grow: 0.006 })));
         for (const s of [1, -1]) j.torso.add(wrap(TORSO, { from: a => 0.14 + 0.1 * Math.abs(Math.abs(a) - 0.3), to: 0.288, a0: s * 0.27, a1: s * 0.66, color: 0xdde4ec, grow: 0.018 }), block(s * 0.105, -0.05, 0.075, 0.05, 0.05, 0.008, 0xe3e9f0, [0, s * 0.75, 0]));
         j.torso.add(block(0.075, 0.175, 0.085, 0.042, 0.04, 0.007, 0xe3e9f0, [0, 0.4, 0]), block(0.068, 0.2, 0.088, 0.007, 0.03, 0.007, 0x2f6fb5), block(0.081, 0.2, 0.083, 0.007, 0.03, 0.007, 0xd84a3a), block(-0.072, 0.18, 0.087, 0.03, 0.038, 0.006, 0xf2b134, [0, -0.4, 0]));
       },
@@ -399,7 +399,7 @@ export const DESIGNS: Design[] = [
         j.torso.add(tube([[0, 0.276, 0.083], [0.082, 0.296, 0.045], [0.098, 0.305, -0.03], [0, 0.295, -0.082], [-0.098, 0.305, -0.03], [-0.082, 0.296, 0.045]], 0.03, scarf, true), wrap(TORSO, { from: a => 0.17 + 0.16 * Math.abs(a + 0.1), to: 0.29, a0: -0.75, a1: 0.6, color: fold, grow: 0.018 }), put(ball(0, 0, 0, 0.01, 0.01, 0.006, 0x3fc0b0, 0.2), 0.045, 0.262, 0.108));
         // A long cardigan over a dress.
         const knit = 0x3f7d78, dress: Ring[] = [[-0.26, 0.155, 0.13], [-0.12, 0.128, 0.105], [0.02, 0.106, 0.077]], long: Ring[] = [[-0.2, 0.158, 0.13], [-0.08, 0.13, 0.102], [0.02, 0.112, 0.082]];
-        j.torso.add(wrap(dress, { from: -0.25, to: 0.015, color: 0x7d3550 }), wrap(TORSO, { from: 0, to: 0.29, a0: 0.42, a1: Math.PI * 2 - 0.42, color: knit, grow: 0.011 }), wrap(long, { from: -0.19, to: 0.012, a0: 0.5, a1: Math.PI * 2 - 0.5, color: knit, grow: 0.005 }));
+        j.torso.add(hangs(wrap(dress, { from: -0.25, to: 0.015, color: 0x7d3550 })), wrap(TORSO, { from: 0, to: 0.29, a0: 0.42, a1: Math.PI * 2 - 0.42, color: knit, grow: 0.011 }), hangs(wrap(long, { from: -0.19, to: 0.012, a0: 0.5, a1: Math.PI * 2 - 0.5, color: knit, grow: 0.005 }), 0.008));
         for (const a of ['armL', 'armR', 'foreL', 'foreR'] as const) j[a].add(wrap(a.startsWith('arm') ? UPPER : FORE, { from: a.startsWith('arm') ? -ARM - 0.015 : -0.115, to: a.startsWith('arm') ? 0.036 : 0.031, color: knit, grow: 0.004 }));
       },
     }),
@@ -451,7 +451,7 @@ export const DESIGNS: Design[] = [
         const on = (o: THREE.Mesh) => { o.scale.x = 1.06; j.torso.add(o); }, apron = 0x7a9a4a, skirt: Ring[] = [[-0.19, 0.13, 0.1], [0.02, 0.112, 0.082]];
         for (const s of [1, -1]) for (const y of [0.13, 0.175, 0.22]) j.torso.add(ball(s * 0.03, y, 0.078, 0.0075, 0.0075, 0.005, 0x3a3f4c));
         on(wrap(TORSO, { from: 0.268, to: 0.315, color: 0xd1403a, grow: 0.013 })); on(wrap(TORSO, { from: 0.01, to: 0.1, color: apron, grow: 0.011 })); on(wrap(TORSO, { from: 0.075, to: 0.095, color: 0x5d7a34, grow: 0.0145 }));
-        on(wrap(skirt, { from: -0.18, to: 0.015, a0: -1.9, a1: 1.9, color: apron, grow: 0.004 }));
+        on(hangs(wrap(skirt, { from: -0.18, to: 0.015, a0: -1.9, a1: 1.9, color: apron, grow: 0.004 })));
         j.torso.add(block(0.06, -0.055, 0.1, 0.07, 0.06, 0.008, 0x8fb05a, [0, 0.35, 0]), block(-0.07, 0.03, 0.1, 0.04, 0.09, 0.008, 0xffffff, [0, -0.45, 0]));
       },
     }),
@@ -488,6 +488,36 @@ export const DESIGNS: Design[] = [
 ];
 
 // ---------- moves ----------
+
+// Cloth that hangs from the waist: drape() moves it out of the legs' way. over: this much outside what is under it.
+function hangs(cloth: THREE.Mesh, over = 0): THREE.Mesh {
+  cloth.userData.hangs = { still: (cloth.geometry.getAttribute('position').array as Float32Array).slice(), over };
+  return cloth;
+}
+export function drape({ joints: j }: Person): void {
+  for (const cloth of j.torso.children as THREE.Mesh[]) {
+    const how = cloth.userData.hangs as { still: Float32Array; over: number } | undefined;
+    if (!how) continue;
+    const spots = cloth.geometry.getAttribute('position') as THREE.BufferAttribute, to = spots.array as Float32Array, lean = j.torso.rotation.x;
+    for (let i = 0; i < to.length; i += 3) {
+      const x = how.still[i]!, y = how.still[i + 1]!, z = how.still[i + 2]!;
+      let out = z;
+      for (const [leg, shin] of [[j.legL, j.shinL], [j.legR, j.shinR]] as const) {
+        const swing = -leg.rotation.x, down = -y * Math.cos(lean) + z * Math.sin(lean), knee = THIGH * Math.cos(swing); // forward above 0
+        if (down <= 0) continue;
+        const sits = Math.max(0, Math.min(1, (1.25 - Math.abs(swing)) / 0.3)); // sitting down, it stays on the lap
+        const at = down < knee ? down * Math.tan(swing) : THIGH * Math.sin(swing) + (down - knee) * Math.tan(Math.max(-1.1, Math.min(1.1, swing - shin.rotation.x)));
+        const near = Math.max(0, 1 - Math.max(0, Math.abs(x - leg.position.x) - 0.045) / 0.075), soft = near * near * (3 - 2 * near) * sits * Math.min(1, down / 0.04);
+        const front = at + down * Math.sin(lean) + 0.074 + how.over, behind = at + down * Math.sin(lean) - 0.07 - how.over;
+        if (z > 0.01) out = Math.max(out, z + Math.max(0, front - z) * soft);
+        else if (z < -0.01) out = Math.min(out, z - Math.max(0, z - behind) * soft);
+      }
+      to[i + 2] = out;
+    }
+    spots.needsUpdate = true;
+    cloth.geometry.computeVertexNormals();
+  }
+}
 
 // How far each joint bends, in radians: limbs forward, elbows forward, knees back.
 export type Bend = Partial<Record<keyof Joints, number>> & { out?: number; lift?: number; look?: number };

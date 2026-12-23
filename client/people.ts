@@ -17,18 +17,19 @@ const sheetKey = (id: string) => `people-${id}`;
 const animKey = (id: string, move: MoveName, dir: number) =>
   CAST_MOVES[move].turns === 8 ? `${id}:${move}:${dir}` : `${id}:${move}`;
 
-export function loadPeople(scene: Phaser.Scene, base: string): void {
+// `ids`: only these (the new cities have their own people, and only the crew from here).
+export function loadPeople(scene: Phaser.Scene, base: string, ids: readonly string[] = [...CAST, BUILDER]): void {
   scene.load.json(INFO, `${base}${FOLDER}cast.json`);
-  for (const id of [...CAST, BUILDER]) {
+  for (const id of ids) {
     scene.load.spritesheet(sheetKey(id), `${base}${FOLDER}${id}.png`, { frameWidth: CELL.width, frameHeight: CELL.height });
   }
 }
 
 // Once loaded: every move of every character, each way round. They belong to the game, so the
 // next town finds them made.
-export function makePeopleAnimations(scene: Phaser.Scene): void {
+export function makePeopleAnimations(scene: Phaser.Scene, ids: readonly string[] = [...CAST, BUILDER]): void {
   if (scene.anims.exists(animKey(BUILDER, 'walk', 0))) return;
-  for (const id of [...CAST, BUILDER]) {
+  for (const id of ids) {
     for (const [name, move] of Object.entries(CAST_MOVES) as [MoveName, (typeof CAST_MOVES)[MoveName]][]) {
       const dirs = move.turns === 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : [TOWARDS_YOU];
       for (const dir of dirs) {
