@@ -80,7 +80,8 @@ station, from steam engines in a young city to modern ones. Where they cross a s
 come down and everybody waits ([more](docs/trains.md)). Now and then a car breaks down, somebody
 feels ill or a litter bin burns, and the police, an ambulance or a fire engine comes to help ([more](docs/emergency.md#small-emergencies)). Buses go from homes by Central to work and back, and yellow
 ones take the children to school ([more](docs/buses.md)). Trucks bring goods from farms and
-workshops to warehouses and on to the shops: click one to see what it carries ([more](docs/goods.md)). Townspeople wait at the stops and on the platforms, get on, and
+workshops to warehouses and on to the shops: click one to see what it carries ([more](docs/goods.md)). Tippers, mixers and
+flatbeds drive to the big building sites ([more](docs/building-works.md)). Townspeople wait at the stops and on the platforms, get on, and
 get off somewhere else ([more](docs/riders.md)). At the top right are its savings, which grow with every edit: click them
 for the day's income and costs ([more](docs/money.md)). The keys are:
 

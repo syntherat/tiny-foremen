@@ -66,6 +66,7 @@ Every truck has a sender, a load and a receiver. It drives there empty, loads, d
 - **By a boat** there is no door: the crates stand beside the way to it.
 - **To see it:** click a truck: the view follows it, and its card says what it has, from whom, to whom and what it does now. A building's card says what it gets and sends.
 - **Who drives:** delivery trucks, flatbeds, tankers, container trucks and every other van. The flatbed's picture has pipes on it, so it only works for makers and builders.
+- **Large building sites** have trucks of their own ([building-works.md](building-works.md#lorries)).
 - There are twice as many trucks by day as before (`outNow` in `day.ts`).
 
 ## Known

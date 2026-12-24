@@ -8,6 +8,7 @@ import { vehicleModel, VEHICLES, type Paint } from '../../shared/vehicles.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, group, MADE } from './made.ts';
 import type { Piece } from './scene.ts';
+import { mixer, tipper } from './siteModels.ts';
 
 type Spot = [x: number, y: number];
 export type Section = (z: number) => Spot[]; // from the sill up to the middle of the top, for x >= 0
@@ -333,10 +334,11 @@ function deliveryTruck(color: number, load = 0xeceeec): THREE.Group {
   return g;
 }
 
-function flatbed(color: number): THREE.Group {
+function flatbed(color: number, loaded = true): THREE.Group {
   const { g, from, to } = truck(color, 0.57, [-0.17]), long = to - from, mid = (to + from) / 2, WOOD = 0x9b7a55;
   g.add(slab(0.2, 0.009, long, TRIM, 0, FLOOR, mid, 0.002), slab(0.2, 0.09, 0.006, TRIM, 0, FLOOR + 0.009, to - 0.004, 0.002));
   for (let i = 0; i < 9; i++) g.add(slab(0.02, 0.003, long - 0.012, i % 2 ? WOOD : 0x8d6e4b, -0.088 + i * 0.022, FLOOR + 0.0085, mid - 0.004, 0.0004));
+  if (!loaded) return g;
   for (const [x, y] of [[-0.05, 0], [0.005, 0], [0.058, 0], [-0.022, 1], [0.032, 1]] as const) { // pipes, strapped down
     const pipe = cylinderAlong(0.024, long * 0.82, x, FLOOR + 0.036 + y * 0.042, mid - 0.01, 0xb4b9bd); g.add(pipe);
   }
@@ -533,9 +535,10 @@ function harvester(color: number): THREE.Group {
 const COLOURS: Record<Paint, number> = { white: 0xf0f1ef, silver: 0xa9b0b8, graphite: 0x474d55, black: 0x24272c, blue: 0x2a5489, red: 0xa62a2a, green: 0x365c47, sand: 0xb7a88c, yellow: 0xf2b41f, orange: 0xd9722a };
 const MAKE: Record<string, (color: number, paint: Paint) => THREE.Group> = {
   sedan, hatchback: c => car(HATCHBACK, c), sports: sportsCar, suv, 'suv-large': c => car(LARGE_SUV, c), van, pickup: c => pickup(c), 'pickup-work': c => pickup(c, true), taxi,
-  delivery: c => deliveryTruck(c), flatbed, rubbish: rubbishTruck, tanker, container: (c, p) => containerTruck(c, p === 'blue' ? 0xb5562f : p === 'red' ? 0x2f6d7d : 0x4c7a4f),
+  delivery: c => deliveryTruck(c), flatbed: c => flatbed(c), 'flatbed-empty': c => flatbed(c, false), rubbish: rubbishTruck, tanker, container: (c, p) => containerTruck(c, p === 'blue' ? 0xb5562f : p === 'red' ? 0x2f6d7d : 0x4c7a4f),
   tractor: c => tractor(c), 'tractor-shovel': c => tractor(c, true), harvester,
   bus: c => bus(0xf0f1ef, c), 'bus-school': schoolBus, police, ambulance, 'fire-engine': fireEngine, snowplough,
+  tipper: () => tipper('empty'), 'tipper-full': () => tipper('full'), mixer: () => mixer(),
 };
 
 // Where a vehicle's lamps are, in road units: beside its middle, up, and at its end.

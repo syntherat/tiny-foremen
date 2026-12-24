@@ -22,6 +22,7 @@ import { spotAt, type Lanes, type Path } from './lanes.ts';
 import { Parkers, type Goal, type Spot } from './parkers.ts';
 import { touching, type OwnCar, type Place, type Way } from './parking.ts';
 import type { Scenery } from './scenery.ts';
+import { SiteTrucks } from './siteTrucks.ts';
 import { Ploughs } from './ploughs.ts';
 import { nextOn, overdue, setOut, type Round } from './patrols.ts';
 import { Trips } from './trips.ts';
@@ -48,9 +49,9 @@ const AREA: Record<Zone, Area> = {
   farmland: 'farm', village: 'village', residential: 'homes', urbanResidential: 'homes', industrial: 'industry',
   downtown: 'city', commercial: 'city', civic: 'city', entertainment: 'city', education: 'city', waterfront: 'city',
 };
-const BIG = new Set(['delivery', 'flatbed', 'rubbish', 'tanker', 'container', 'bus', 'bus-school', 'fire-engine', 'harvester', 'snowplough']);
+const BIG = new Set(['delivery', 'flatbed', 'rubbish', 'tanker', 'container', 'bus', 'bus-school', 'fire-engine', 'harvester', 'snowplough', 'tipper', 'mixer']);
 const RARE = new Set(['tractor', 'tractor-shovel', 'harvester', 'rubbish', 'sports']); // a quarter as many as the rest
-const PACE: Record<string, number> = { tractor: 0.55, 'tractor-shovel': 0.55, harvester: 0.45, rubbish: 0.75, snowplough: 0.7, container: 0.82, tanker: 0.82, flatbed: 0.85, delivery: 0.9, sports: 1.12 };
+const PACE: Record<string, number> = { tractor: 0.55, 'tractor-shovel': 0.55, harvester: 0.45, rubbish: 0.75, snowplough: 0.7, container: 0.82, tanker: 0.82, tipper: 0.82, mixer: 0.8, flatbed: 0.85, delivery: 0.9, sports: 1.12 };
 
 export type Car = {
   id: number; kind: VehicleKind; paint: Paint; long: number; pace: number; big: boolean;
@@ -72,6 +73,7 @@ export type Car = {
   haul?: Haul; //                       it is on an errand (freight.ts)
   home?: string; //                     its space at its station (patrols.ts): only its own
   plough?: { to?: number; at?: Point; seen: number; home?: boolean }; // it clears snow (ploughs.ts): the cell it heads for, and where that is; 0 to 1, as it comes and goes
+  works?: { site: string; home?: boolean }; // it drives for a building site (siteTrucks.ts); home: it is done there
   round?: Round; //                     what is left of its round
   aside: number; //                     1: pulled over, for an agent's car to pass, or one with its lights on
   lights?: boolean; //                  its blue lights flash (emergencies.ts)
@@ -110,6 +112,7 @@ export class Traffic {
   readonly freight: Freight; //         who brings what to whom
   readonly emergencies: Emergencies;
   readonly ploughs: Ploughs;
+  readonly trucks: SiteTrucks;
   people: Point[] = []; //              agents on their way on foot
   crossing: Point[] = []; //            townspeople on the road just now (strollers.ts)
   private stops: { path: Path; goods: number }[] = []; // where goods can go
@@ -140,6 +143,7 @@ export class Traffic {
     this.buses.set(scenery.buses, lanes);
     this.emergencies = new Emergencies(this, seed);
     this.emergencies.set(view);
+    this.trucks = new SiteTrucks(this);
     this.ploughs = new Ploughs(this);
     this.ploughs.set(view);
   }
@@ -178,6 +182,14 @@ export class Traffic {
   plough(path: Path): void {
     const kind = VEHICLES.find(k => k.id === 'snowplough')!, paint = kind.paints[0]!, car = this.add({ kind, paint, long: this.length(kind.id, paint) }, path, path.long / 2);
     car.plough = { seen: 0 }; car.due = Infinity;
+    this.enter(car, path);
+    this.send(car);
+    this.plan(car);
+  }
+  // One for a building site.
+  lorry(id: string, path: Path, site: string, haul: Haul): void {
+    const kind = VEHICLES.find(k => k.id === id)!, paint = kind.paints[Math.floor(this.luck() * kind.paints.length)]!, car = this.add({ kind, paint, long: this.length(id, paint) }, path, path.long / 2);
+    car.works = { site }; car.haul = haul; car.due = Infinity;
     this.enter(car, path);
     this.send(car);
     this.plan(car);
@@ -227,6 +239,7 @@ export class Traffic {
   send(car: Car): void {
     delete car.to;
     if (car.plough) { this.ploughs.send(car); return; }
+    if (car.works) { this.trucks.send(car); return; }
     const { when } = this;
     if (!when || !this.full) return;
     if (car.home) { car.astray = 0; const to = nextOn(car, this.parkers.spaceOf(car), this.stops, this.trips, () => this.luck()); if (to) car.to = to; return; }
@@ -273,9 +286,9 @@ export class Traffic {
     const { when, parkers } = this;
     if (!when || !this.full) return;
     parkers.want = this.now();
-    const about = this.cars.filter(c => !c.bus && !c.plough && (!c.spot || c.spot.doing === 'out')).length, over = about - parkers.want;
+    const about = this.cars.filter(c => !c.bus && !c.plough && !c.works && (!c.spot || c.spot.doing === 'out')).length, over = about - parkers.want;
     for (const c of this.cars) if (!off(c) && !c.bus) this.arrive(c);
-    const plain = (c: Car) => !off(c) && !this.halts(c) && !c.goal && !c.bus && !c.plough && !c.home && !c.stand && !this.tied(c) && this.unseen(spotAt(c.path, c.s));
+    const plain = (c: Car) => !off(c) && !this.halts(c) && !c.goal && !c.bus && !c.plough && !c.works && !c.home && !c.stand && !this.tied(c) && this.unseen(spotAt(c.path, c.s));
     // One that finds no way home, or stands still for good, is back at its station the next time nobody looks.
     for (const c of this.cars) if (c.home && !off(c) && !c.goal && !c.lights && (c.still > STUCK || overdue(c, this.clock)) && !this.tied(c) && this.unseen(spotAt(c.path, c.s))) {
       const space = this.parkers.spaceOf(c);
@@ -283,7 +296,7 @@ export class Traffic {
     }
     const parks = (c: Car) => Parkers.fits(c, false) || Parkers.fits(c, true), slack = Math.max(1, parkers.want * 0.08);
     const drop = this.cars.find(c => c.still > STUCK && plain(c)) ?? this.cars.find(c => !c.bus && !outNow(c.kind.id, when) && (c.away > 0 || plain(c)))
-      ?? (over > 0 ? this.cars.find(c => c.away > 0) : undefined) ?? (over > slack ? this.cars.find(c => !parks(c) && !c.haul && plain(c)) ?? (over > slack * 3 ? this.cars.find(plain) : undefined) : undefined);
+      ?? (over > 0 ? this.cars.find(c => c.away > 0 && !c.works) : undefined) ?? (over > slack ? this.cars.find(c => !parks(c) && !c.haul && plain(c)) ?? (over > slack * 3 ? this.cars.find(plain) : undefined) : undefined);
     if (drop) { this.remove(drop); return; }
     if (over >= -slack) return;
     const [way] = this.lanes.entries;
@@ -435,6 +448,7 @@ export class Traffic {
     this.freight.tick(dt);
     this.emergencies.tick();
     this.ploughs.tick(dt);
+    this.trucks.tick();
     if (this.clock > this.looked + TURNOVER) { this.looked = this.clock; this.turnover(); this.buses.turnover(); }
     this.parkers.opened(this.view.cols);
   }

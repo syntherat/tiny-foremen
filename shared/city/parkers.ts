@@ -121,9 +121,9 @@ export class Parkers {
   look(): void {
     const { cars, clock } = this.streets;
     let about = 0;
-    for (const c of cars) if (!c.bus && !c.plough && (!c.spot || c.spot.doing === 'out')) about++;
+    for (const c of cars) if (!c.bus && !c.plough && !c.works && (!c.spot || c.spot.doing === 'out')) about++;
     for (const c of cars) {
-      if (c.spot || c.bus || c.plough || c.rush || c.stand || c.away > 0) continue;
+      if (c.spot || c.bus || c.plough || c.works || c.rush || c.stand || c.away > 0) continue;
       if (c.goal) {
         const d = this.far(c, c.goal.space.in!);
         c.goal.d = d ?? 0;

@@ -45,7 +45,7 @@ function roller(): THREE.Group {
   return group(drum(0.11), drum(-0.11), slab(0.15, 0.05, 0.2, YELLOW, 0, 0.085, 0, 0.01), slab(0.19, 0.02, 0.06, YELLOW, 0, 0.12, 0.11, 0.004), slab(0.19, 0.02, 0.06, YELLOW, 0, 0.12, -0.11, 0.004),
     both(s => group(slab(0.008, 0.11, 0.008, DARK, s * 0.065, 0.135, 0.06, 0.001), slab(0.008, 0.11, 0.008, DARK, s * 0.065, 0.135, -0.06, 0.001))), slab(0.16, 0.01, 0.16, YELLOW, 0, 0.245, 0, 0.004), slab(0.05, 0.05, 0.04, DARK, 0, 0.13, -0.02, 0.006));
 }
-function tipper(show: 'full' | 'empty' | 'tipping' = 'full'): THREE.Group {
+export function tipper(show: 'full' | 'empty' | 'tipping' = 'full'): THREE.Group {
   const { g: whole, from, to } = truck(YELLOW, 0.57, [-0.21, -0.12]), long = to - from, mid = (to + from) / 2, g = group(), bed = group(g);
   g.position.set(0, -FLOOR, -from); bed.position.set(0, FLOOR, from); // it tips over its back edge
   if (show === 'tipping') bed.rotation.x = -0.75;
@@ -56,7 +56,7 @@ function tipper(show: 'full' | 'empty' | 'tipping' = 'full'): THREE.Group {
   if (show === 'full') g.add(load, slab(0.18, 0.07, long - 0.02, SOIL, 0, FLOOR + 0.02, mid, 0.004));
   return whole;
 }
-function mixer(): THREE.Group {
+export function mixer(): THREE.Group {
   const { g, from, to } = truck(0x3f7fc4, 0.6, [-0.22, -0.13]), long = to - from, mid = (to + from) / 2;
   const drum = new THREE.Group(), tube = (r0: number, r1: number, l: number, z: number, color: number) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, l, 20), new THREE.MeshStandardMaterial({ color, roughness: 0.5 })); m.rotation.x = Math.PI / 2; m.position.z = z + l / 2; drum.add(m); };
   tube(0.042, 0.095, 0.12, -0.17, WHITE); tube(0.095, 0.1, 0.045, -0.05, RED); tube(0.1, 0.1, 0.07, -0.005, WHITE); tube(0.1, 0.092, 0.035, 0.065, RED); tube(0.092, 0.05, 0.05, 0.1, WHITE);

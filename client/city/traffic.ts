@@ -6,6 +6,7 @@ import { HIGH } from '../../shared/city/flyover.ts';
 import { doing } from '../../shared/city/freight.ts';
 import { Lanes } from '../../shared/city/lanes.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
+import { lookOf } from '../../shared/city/siteTrucks.ts';
 import type { Drive } from '../../shared/city/drivers.ts';
 import { Traffic, type Car, type Pose } from '../../shared/city/traffic.ts';
 import { blockOf, depthOf } from '../../shared/city/slices.ts';
@@ -63,14 +64,16 @@ export class Cars {
       let v = this.shown.get(car);
       const pose = this.traffic.pose(car), at = side.by.point(pose.at), p = iso(at.x, at.y);
       if (car.away > 0 || p.x < left - ROUND || p.x > right + ROUND || p.y < top - ROUND || p.y > bottom + ROUND * 2) { v?.show(false); continue; }
+      const look = lookOf(car);
+      if (v && v.kind !== look) { v.destroy(); v = undefined; } // loaded, or empty again
       if (!v) {
-        this.shown.set(car, v = new Vehicle(this.scene, car.kind.id, car.paint));
+        this.shown.set(car, v = new Vehicle(this.scene, look, car.paint));
         v.tint(light.tint);
         side.take(v.objects);
       } else if (dark) v.tint(light.tint);
       const way = side.by.step(pose.way);
       v.show(true); v.far(far);
-      v.place(at, Math.atan2(way.x, way.y), car.spot?.doing === 'parked' ? 0 : light.glow, time, { brake: car.brake, turn: this.traffic.signal(car), hazard: !!car.plough || (car === trouble?.broken && car.stand?.now !== 'off'), flash: !!car.lights && trouble?.stage !== 'over' }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb, this.deep(car, at, way, side));
+      v.place(at, Math.atan2(way.x, way.y), car.spot?.doing === 'parked' ? 0 : light.glow, time, { brake: car.brake, turn: this.traffic.signal(car), hazard: !!car.plough || (!!car.works && !!car.haul?.halt) || (car === trouble?.broken && car.stand?.now !== 'off'), flash: !!car.lights && trouble?.stage !== 'over' }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb, this.deep(car, at, way, side));
       if (car.bus ?? car.plough) v.fade(Math.max(0, (car.bus ?? car.plough)!.seen));
     }
     this.drives(side, light, time, far);

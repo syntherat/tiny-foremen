@@ -68,7 +68,7 @@ export class Vehicle {
   readonly row: VehicleRow; // as big as it is drawn
   private readonly size: number;
   private readonly id: string;
-  private readonly kind: string;
+  readonly kind: string;
   private readonly body: Phaser.GameObjects.Image;
   private readonly lamps: Phaser.GameObjects.Image[]; // front left, front right, back left, back right
   private readonly beam: Phaser.GameObjects.Image;

@@ -36,13 +36,14 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | Downtown | sedan, hatchback, sports car, SUV, large SUV, van, taxi, delivery truck, rubbish truck |
 | Industry | van, work pickup, delivery truck, flatbed truck, tanker, container truck |
 | Buses | city bus, school bus: on their own lines ([buses.md](buses.md)) |
+| Building sites | tipper, concrete mixer, also flatbeds and delivery trucks of their own, while a large project goes up ([building-works.md](building-works.md#lorries)) |
 | Snowplough | only while snow lies ([weather.md](weather.md)) |
 | Stations and hospitals | police car, fire engine, ambulance: each from its own place ([emergency.md](emergency.md#their-cars)); with its lights on the others pull over ([small emergencies](emergency.md#small-emergencies)) |
 
-- 23 vehicles, 51 with their colours, in real proportions: smooth bodies, glass and pillars, lamps, grilles, door
+- 25 vehicles, 53 with their colours (the tipper and the flatbed also with and without a load), in real proportions: smooth bodies, glass and pillars, lamps, grilles, door
   lines, mirrors, spoked wheels. A car is a curve along its length (roof, bonnet, sides), so a new one is a few numbers.
 - Each is drawn in 16 headings, 22.5 degrees apart, so it turns smoothly through a bend. All are on one sheet
-  (about 1.4 MB), twice as sharp as the buildings, so many cars are drawn at once and stay crisp close up.
+  (about 1.6 MB), twice as sharp as the buildings, so many cars are drawn at once and stay crisp close up.
 - Headlights and tail lights come on as it gets dark, with a beam on the road. Brake lights and indicators
   show by day too. The model's own lamps say where each light goes.
 - A model is baked into a few meshes with its colours in the corners: quick to draw in the live quarter turn, and

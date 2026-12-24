@@ -45,6 +45,11 @@ export const VEHICLES: VehicleKind[] = [
   v('ambulance', 'Ambulance', ['services'], ['white'], 13),
   v('fire-engine', 'Fire engine', ['services'], ['red'], 13),
   v('snowplough', 'Snowplough', ['services'], ['orange'], 14),
+  // Only for building sites (shared/city/siteTrucks.ts), and how two of them look with a load or without.
+  v('tipper', 'Tipper truck', ['services'], ['yellow'], 16),
+  v('tipper-full', 'Tipper truck, loaded', ['services'], ['yellow'], 16),
+  v('mixer', 'Concrete mixer', ['services'], ['blue'], 16),
+  v('flatbed-empty', 'Flatbed truck, empty', ['services'], ['red', 'graphite'], 16),
 ];
 
 export const rowId = (id: string, paint: Paint) => `${id}/${paint}`;

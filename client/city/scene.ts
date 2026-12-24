@@ -202,6 +202,7 @@ export class CityScene extends Phaser.Scene {
       this.agents = new Agents(this, this.options.page, view, this.scenery);
       this.cars = new Cars(this, view, this.scenery, this.options.traffic ?? 0, this.when());
       this.agents.traffic = this.cars.traffic;
+      this.cars.traffic.trucks.works = () => [...this.growth.works.values()].flatMap(w => { const s = w.since && this.view.sites.find(s => s.id === w.id); return s ? [{ id: s.id, design: s.design, p: this.growth.progress(w, this.time.now) }] : []; });
       if (this.options.traffic) this.snow.onLanes = cell => this.cars!.traffic.ploughs.on(cell);
       if (this.options.emergency) { this.cars.traffic.emergencies.ask = this.options.emergency; this.cars.traffic.emergencies.next = 5; }
       this.bars = new Barriers(view.cols, this.scenery.barriers, this.scenery.track);
@@ -632,7 +633,7 @@ export class CityScene extends Phaser.Scene {
   pick(id: string | undefined): void {
     const { view } = this, site = view.sites.find(s => s.id === id);
     this.picked = undefined; this.lorry = undefined; this.lorryCard = '';
-    if (site) this.picked = { ids: [site.id], rect: tilesOf(site.rect), details: detailsOf(site, view.name, tradeOf(site.id, this.cars?.traffic.freight.jobs ?? [])) };
+    if (site) this.picked = { ids: [site.id], rect: tilesOf(site.rect), details: detailsOf(site, view.name, tradeOf(site.id, this.cars?.traffic.trucks.jobsOf(site.id) ?? this.cars?.traffic.freight.jobs ?? [])) };
     else if (id?.startsWith('station-')) {
       const { stations } = this.scenery, i = stations.findIndex(p => pieceKey(p) === id);
       if (i < 0) return this.pick(undefined);
