@@ -2,7 +2,6 @@
 // (shared/city/strollers.ts), and the building crew. Their two sheets are fetched when first needed.
 import type { Barriers } from '../../shared/city/barriers.ts';
 import type * as Phaser from 'phaser';
-import type { MoveName } from '../../shared/cast.ts';
 import type { When } from '../../shared/city/day.ts';
 import { CREW_IDS, CREW_SHOWS, folkFrame, FOLK_SHOWS, type FolkSheet } from '../../shared/city/folk.ts';
 import { Strollers, type Member } from '../../shared/city/strollers.ts';
@@ -11,7 +10,7 @@ import type { Walking } from '../../shared/city/walking.ts';
 import type { Light } from '../../shared/daylight.ts';
 import type { Point, Rect } from '../../shared/town.ts';
 import { facingOf } from '../../shared/walk.ts';
-import type { Player } from '../crew.ts';
+import type { MoveName, Player } from '../crew.ts';
 import { iso } from '../iso.ts';
 import { ART, UNIT } from './foreman.ts';
 import { UP, type Side } from './side.ts';

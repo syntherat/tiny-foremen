@@ -218,4 +218,4 @@ They need Chrome, and all but the first the kits ([art.md](art.md)). Check: `nod
 
 ## Sizes
 
-No vehicle stands taller than the people beside it, the smallest child included: the tallest, the delivery truck, is 15 pixels, a child 18, a grown-up 22 to 26. A test keeps it so (`scripts/render/vehicleSizes.test.ts`).
+Vehicles are drawn 15% bigger than on their sheet, but no wider than 0.8 tile, their half of a street (`drawnAt` in `shared/vehicles.ts`; `shared/vehicleSizes.test.ts`). Where they drive and park goes by the sheet's own size. A person is about 22 pixels tall at most (`UNIT` in `client/city/foreman.ts`), a townsperson 18, so a car is clearly bigger than whoever walks by.

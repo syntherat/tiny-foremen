@@ -22,15 +22,19 @@ function tracks(long: number, wide: number): THREE.Group {
 function cabin(x: number, y: number, z: number, wide = 0.085, long = 0.1, high = 0.12): THREE.Group {
   return group(slab(wide, high, long, YELLOW, x, y, z, 0.008), slab(wide + 0.003, high * 0.5, long * 0.78, GLASS, x, y + high * 0.42, z, 0.003), slab(wide * 0.8, high * 0.5, long + 0.003, GLASS, x, y + high * 0.42, z, 0.003), slab(wide + 0.008, 0.008, long + 0.008, DARK, x, y + high, z, 0.004));
 }
-function excavator(down = true): THREE.Group {
-  const g = group(tracks(0.32, 0.09), slab(0.13, 0.03, 0.18, TRIM, 0, 0.04, 0, 0.006), cylinder(0.06, 0.02, DARK, 0, 0.066, 0));
+const excavatorTracks = (): THREE.Group => group(tracks(0.32, 0.09), slab(0.13, 0.03, 0.18, TRIM, 0, 0.04, 0, 0.006), cylinder(0.06, 0.02, DARK, 0, 0.066, 0));
+// What turns on them: the cab and the arm, its bucket down or up, with soil in it or without.
+function excavatorTop(down = true, soil = true): THREE.Group {
+  const g = group();
   g.add(slab(0.2, 0.07, 0.2, YELLOW, 0, 0.084, -0.05, 0.014), slab(0.2, 0.085, 0.05, DARK, 0, 0.084, -0.155, 0.014), cabin(-0.055, 0.084, 0.035), slab(0.09, 0.004, 0.1, DARK, 0.04, 0.154, -0.06, 0.004));
   const knee: P = [0.03, 0.36, 0.24], hand: P = down ? [0.03, 0.1, 0.4] : [0.03, 0.27, 0.45];
   g.add(beam([0.03, 0.12, 0.03], knee, 0.04, YELLOW), beam([knee[0], knee[1] + 0.02, knee[2] - 0.02], hand, 0.03, YELLOW), beam([0.03, 0.13, 0.09], [0.03, 0.27, 0.17], 0.014, STEEL), beam([0.03, 0.38, 0.16], [0.03, 0.33, 0.29], 0.014, STEEL));
-  g.add(slab(0.1, 0.065, 0.075, DARK, 0.03, hand[1] - 0.06, hand[2] - 0.02, 0.014), slab(0.085, 0.012, 0.055, SOIL_DARK, 0.03, hand[1] + 0.001, hand[2] - 0.02, 0.006));
+  g.add(slab(0.1, 0.065, 0.075, DARK, 0.03, hand[1] - 0.06, hand[2] - 0.02, 0.014));
+  if (soil) g.add(slab(0.085, 0.012, 0.055, SOIL_DARK, 0.03, hand[1] + 0.001, hand[2] - 0.02, 0.006));
   for (let i = 0; i < 4; i++) g.add(slab(0.01, 0.025, 0.012, STEEL, -0.007 + i * 0.025, hand[1] - 0.075, hand[2] - 0.045, 0.001));
   return g;
 }
+const excavator = (down = true): THREE.Group => group(excavatorTracks(), excavatorTop(down));
 function bulldozer(): THREE.Group {
   const g = group(tracks(0.28, 0.085), slab(0.12, 0.06, 0.26, YELLOW, 0, 0.05, 0.02, 0.012), slab(0.1, 0.055, 0.11, YELLOW, 0, 0.105, 0.085, 0.012), cabin(0, 0.105, -0.035, 0.115, 0.1, 0.1), cylinder(0.008, 0.05, DARK, 0.03, 0.16, 0.09, 8));
   g.add(slab(0.26, 0.085, 0.014, YELLOW, 0, 0.008, 0.205, 0.003), slab(0.26, 0.016, 0.02, STEEL, 0, 0.002, 0.21, 0.002), both(s => beam([s * 0.09, 0.04, 0.03], [s * 0.09, 0.04, 0.2], 0.016, TRIM)));
@@ -41,12 +45,16 @@ function roller(): THREE.Group {
   return group(drum(0.11), drum(-0.11), slab(0.15, 0.05, 0.2, YELLOW, 0, 0.085, 0, 0.01), slab(0.19, 0.02, 0.06, YELLOW, 0, 0.12, 0.11, 0.004), slab(0.19, 0.02, 0.06, YELLOW, 0, 0.12, -0.11, 0.004),
     both(s => group(slab(0.008, 0.11, 0.008, DARK, s * 0.065, 0.135, 0.06, 0.001), slab(0.008, 0.11, 0.008, DARK, s * 0.065, 0.135, -0.06, 0.001))), slab(0.16, 0.01, 0.16, YELLOW, 0, 0.245, 0, 0.004), slab(0.05, 0.05, 0.04, DARK, 0, 0.13, -0.02, 0.006));
 }
-function tipper(): THREE.Group {
-  const { g, from, to } = truck(YELLOW, 0.57, [-0.21, -0.12]), long = to - from, mid = (to + from) / 2;
+function tipper(show: 'full' | 'empty' | 'tipping' = 'full'): THREE.Group {
+  const { g: whole, from, to } = truck(YELLOW, 0.57, [-0.21, -0.12]), long = to - from, mid = (to + from) / 2, g = group(), bed = group(g);
+  g.position.set(0, -FLOOR, -from); bed.position.set(0, FLOOR, from); // it tips over its back edge
+  if (show === 'tipping') bed.rotation.x = -0.75;
+  whole.add(bed);
   g.add(slab(0.2, 0.01, long, TRIM, 0, FLOOR, mid, 0.002), both(s => slab(0.01, 0.1, long, YELLOW, s * 0.096, FLOOR + 0.01, mid, 0.002)), slab(0.2, 0.13, 0.01, YELLOW, 0, FLOOR + 0.01, to - 0.004, 0.002), slab(0.2, 0.09, 0.01, YELLOW, 0, FLOOR + 0.01, from + 0.005, 0.002));
   for (let i = 0; i < 5; i++) g.add(both(s => slab(0.008, 0.1, 0.01, DARK, s * 0.103, FLOOR + 0.01, from + (i + 0.5) * long / 5, 0.001)));
-  const load = heap(0.13, 0.09, SOIL, 0, mid); load.scale.set(0.72, 1, 1.3); load.position.y = FLOOR + 0.12; g.add(load, slab(0.18, 0.07, long - 0.02, SOIL, 0, FLOOR + 0.02, mid, 0.004));
-  return g;
+  const load = heap(0.13, 0.09, SOIL, 0, mid); load.scale.set(0.72, 1, 1.3); load.position.y = FLOOR + 0.12;
+  if (show === 'full') g.add(load, slab(0.18, 0.07, long - 0.02, SOIL, 0, FLOOR + 0.02, mid, 0.004));
+  return whole;
 }
 function mixer(): THREE.Group {
   const { g, from, to } = truck(0x3f7fc4, 0.6, [-0.22, -0.13]), long = to - from, mid = (to + from) / 2;
@@ -56,15 +64,22 @@ function mixer(): THREE.Group {
   g.add(slab(0.16, 0.014, long, TRIM, 0, FLOOR, mid, 0.002), drum, both(s => beam([s * 0.06, FLOOR, from + 0.05], [s * 0.05, FLOOR + 0.13, from + 0.05], 0.014, TRIM)), beam([0, FLOOR + 0.13, from + 0.01], [0, 0.06, from - 0.06], 0.03, STEEL), slab(0.09, 0.05, 0.02, STEEL, 0, FLOOR + 0.17, from + 0.02, 0.004));
   return g;
 }
-// The pump's arm reaches up and over; `reach`: the points its hose goes through, from the turntable.
-function pump(reach: P[] = [[0, 0.62, -0.1], [0, 0.78, 0.36], [0, 0.5, 0.62], [0, 0.2, 0.64]]): THREE.Group {
+// Where the pump's arm turns, ahead of its middle.
+export const PUMP_ARM = 0.075;
+function pumpTruck(): THREE.Group {
   const { g, from, to } = truck(RED, 0.64, [-0.24, -0.15]), long = to - from, mid = (to + from) / 2;
   g.add(slab(0.19, 0.05, long, WHITE, 0, FLOOR, mid, 0.006), slab(0.15, 0.06, 0.09, STEEL, 0, FLOOR + 0.02, from + 0.03, 0.01), cylinder(0.04, 0.07, TRIM, 0, FLOOR + 0.05, to - 0.06));
   g.add(both(s => group(beam([s * 0.09, 0.07, to - 0.05], [s * 0.2, 0.07, to - 0.01], 0.018, STEEL), beam([s * 0.2, 0, to - 0.01], [s * 0.2, 0.09, to - 0.01], 0.014, STEEL), beam([s * 0.09, 0.07, from + 0.08], [s * 0.18, 0.07, from + 0.04], 0.018, STEEL), beam([s * 0.18, 0, from + 0.04], [s * 0.18, 0.09, from + 0.04], 0.014, STEEL))));
-  let at: P = [0, FLOOR + 0.12, to - 0.06];
+  return g;
+}
+// Its arm reaches up and over: the points it goes through, from where it turns.
+function pumpArm(reach: P[] = [[0, 0.62, -0.16], [0, 0.78, 0.3], [0, 0.5, 0.6], [0, 0.16, 0.62]]): THREE.Group {
+  const g = group();
+  let at: P = [0, FLOOR + 0.12, 0];
   reach.forEach((next, i) => { g.add(beam(at, next, 0.032 - i * 0.006, i === reach.length - 1 ? DARK : RED)); at = next; });
   return g;
 }
+const pump = (): THREE.Group => { const arm = pumpArm(); arm.position.z = PUMP_ARM; return group(pumpTruck(), arm); };
 function mobileCrane(): THREE.Group {
   const { g, from, to } = truck(YELLOW, 0.62, [-0.23, -0.14]), long = to - from, mid = (to + from) / 2;
   g.add(slab(0.19, 0.03, long, YELLOW, 0, FLOOR, mid, 0.004), cylinder(0.06, 0.025, DARK, 0, FLOOR + 0.03, mid), slab(0.15, 0.06, 0.16, YELLOW, 0, FLOOR + 0.055, mid - 0.03, 0.01), slab(0.16, 0.07, 0.05, DARK, 0, FLOOR + 0.055, mid - 0.12, 0.008), cabin(0.075, FLOOR + 0.04, mid + 0.06, 0.06, 0.07, 0.09));
@@ -160,11 +175,19 @@ export function scaffolding(w: number, d: number, from: number, to: number): THR
   }
   return g;
 }
-// The hoist up a wall: a mast and its cage.
-export function hoist(high: number, at: number): THREE.Group {
-  const mast = lattice(high, 0.07, RED, 0.009);
-  return group(mast, box(0.13, 0.17, 0.11, YELLOW, 0.1, at, 0), box(0.132, 0.09, 0.08, DARK, 0.1, at + 0.05, 0));
-}
+// The hoist up a wall: a mast, and the cage beside it that goes up and down.
+export const hoist = (high: number): THREE.Group => lattice(high, 0.07, RED, 0.009);
+const cage = (): THREE.Group => group(box(0.13, 0.17, 0.11, YELLOW, 0.1, 0, 0), box(0.132, 0.09, 0.08, DARK, 0.1, 0.05, 0));
+
+// What moves about a site, each part by itself (client/city/siteLife.ts). Those that never leave it are drawn bigger than the
+// ones that must fit a lane too.
+export const HEAVY = 1.4, ROAD = 1.15;
+export const MOVING = {
+  tracks: [excavatorTracks, HEAVY], down: [() => excavatorTop(), HEAVY], full: [() => excavatorTop(false), HEAVY], empty: [() => excavatorTop(false, false), HEAVY],
+  bulldozer: [bulldozer, HEAVY], roller: [roller, HEAVY],
+  'tipper-full': [() => tipper('full'), ROAD], 'tipper-empty': [() => tipper('empty'), ROAD], 'tipper-tipping': [() => tipper('tipping'), ROAD],
+  mixer: [mixer, ROAD], pump: [pumpTruck, ROAD], arm: [pumpArm, ROAD], cage: [cage, 1],
+} satisfies Record<string, [make: () => THREE.Group, size: number]>;
 
 // ---- The ground
 // A hoarding round a plot, w by d, open for `gate` in the middle of the front.
@@ -194,7 +217,7 @@ const planks = (): THREE.Group => { const g = group(); for (let i = 0; i < 5; i+
 const rods = (): THREE.Group => { const g = group(); for (let i = 0; i < 7; i++) g.add(box(0.42, 0.014, 0.012, RUST, (i % 3) * 0.012, i % 2 * 0.013, (i - 3) * 0.018, 0)); return g; };
 
 Object.assign(MADE, {
-  'site-excavator': () => excavator(), 'site-excavator-up': () => excavator(false), 'site-bulldozer': bulldozer, 'site-roller': roller, 'site-tipper': tipper, 'site-mixer': mixer, 'site-pump': () => pump(), 'site-crane': mobileCrane,
+  'site-excavator': () => excavator(), 'site-excavator-up': () => excavator(false), 'site-bulldozer': bulldozer, 'site-roller': roller, 'site-tipper': () => tipper(), 'site-mixer': mixer, 'site-pump': () => pump(), 'site-crane': mobileCrane,
   'site-tower-crane': () => towerCrane(2, 1.5, -0.6, 1.1, 0.8), 'site-hut': () => hut(0x3f7fc4), 'site-pipes': pipes, 'site-planks': planks, 'site-rods': rods,
   'site-soil': () => group(heap(0.24, 0.2, SOIL), heap(0.16, 0.13, SOIL_DARK, 0.2, 0.05)), 'site-sand': () => heap(0.17, 0.12, 0xe3c98e), 'site-footing': () => footing(2.44, 2.28),
 });

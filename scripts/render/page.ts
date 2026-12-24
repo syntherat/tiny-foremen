@@ -7,7 +7,7 @@ import { packRoof, roofOf } from '../../shared/city/roofs.ts';
 import { findWindows, isPane } from './windows.ts';
 import { grassOf, packSeen, seatsOf } from '../../shared/city/stands.ts';
 import { light, load, place, urlOf } from './build.ts';
-import type { CastInfo } from '../../shared/cast.ts';
+import './crewModel.ts';
 import { HEADINGS, rowId, SHARP as SHARPER, vehicleModel, type Lamp, type VehicleKind, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
 import { KITS, SHARP, TILES_PER_UNIT, TILE_W, type Job, type Piece, type Rendered } from './scene.ts';
 
@@ -162,54 +162,6 @@ function windowsIn(scene: THREE.Scene, camera: THREE.Camera, panes = false): num
   return findWindows(pen.getImageData(0, 0, width, height), panes ? 0.5 : 0);
 }
 
-// A sheet of frames of one character (scripts/render-cast.ts): each in a cell of the same size,
-// its feet at the same place in it. Returns the sheet and the top of the head in each frame.
-type SheetJob = { frames: { piece: Piece; eighth: number }[]; columns: number } & Omit<CastInfo, 'heads'>;
-async function renderSheet(job: SheetJob): Promise<{ png: string; heads: [number, number][] }> {
-  const { width, height, feetX, feetY, columns } = job;
-  const sheet = document.createElement('canvas');
-  sheet.width = columns * width;
-  sheet.height = Math.ceil(job.frames.length / columns) * height;
-  const pen = sheet.getContext('2d')!;
-  const heads: [number, number][] = [];
-  const camera = new THREE.OrthographicCamera(-feetX / PX, (width - feetX) / PX, feetY / PX, (feetY - height) / PX, 0.1, 1000);
-  camera.position.copy(VIEW).multiplyScalar(100);
-  camera.lookAt(0, 0, 0);
-  camera.updateMatrixWorld(true);
-  renderer.setSize(width, height, false);
-  for (const [i, { piece, eighth }] of job.frames.entries()) {
-    const scene = new THREE.Scene();
-    light(scene);
-    const group = new THREE.Group();
-    await place(piece, group as unknown as THREE.Scene);
-    group.rotation.y = (eighth * Math.PI) / 4;
-    scene.add(group);
-    scene.updateMatrixWorld(true);
-    renderer.render(scene, camera);
-    pen.drawImage(renderer.domElement, (i % columns) * width, Math.floor(i / columns) * height);
-    heads.push(topOfHead(group, camera));
-  }
-  return { png: sheet.toDataURL('image/png'), heads };
-}
-
-// From the feet, in pixels: over the middle of the head, as high as it goes.
-function topOfHead(group: THREE.Object3D, camera: THREE.Camera): [number, number] {
-  const mesh = group.getObjectByName('head-mesh') as THREE.SkinnedMesh;
-  const pos = mesh.geometry.attributes.position!, p = new THREE.Vector3(), box = new THREE.Box3();
-  for (let i = 0; i < pos.count; i++) {
-    p.fromBufferAttribute(pos, i);
-    if (mesh.isSkinnedMesh) mesh.applyBoneTransform(i, p);
-    box.expandByPoint(p.applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse));
-  }
-  const round = (n: number) => Math.round(n * PX * 10) / 10;
-  return [round((box.min.x + box.max.x) / 2), round(-box.max.y)];
-}
-
-async function animationsOf(kit: keyof typeof KITS, model: string): Promise<string[]> {
-  const gltf = await load(urlOf({ kit, model }));
-  return gltf.animations.map((a) => a.name);
-}
-
 // Every vehicle in every colour and heading on one sheet (scripts/render-vehicles.ts), sharper than the
 // rest. Each has a frame just big enough for all its headings; the frames flow along the sheet in lines.
 const WIDE = 4096; // no graphics card's limit is under this
@@ -263,4 +215,4 @@ async function renderVehicles(kinds: VehicleKind[]): Promise<{ png: string; rows
 }
 const tiles = (n: number) => Math.round(n * TILES_PER_UNIT * 100) / 100;
 
-Object.assign(window, { renderJob, renderSheet, renderVehicles, animationsOf, renderReady: true });
+Object.assign(window, { renderJob, renderVehicles, renderReady: true });

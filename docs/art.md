@@ -27,7 +27,6 @@ The town is moving to a modern look. Its new art comes from Kenney's 3D kits, al
 | City Kit (Industrial) | `kenney_city-kit-industrial` | factories, warehouses, chimneys, tanks, containers, turbines |
 | Car Kit | `kenney_car-kit` | cars, vans and tractors that stand at depots and farms; the ones that drive are [our own](traffic.md) |
 | Watercraft Kit | `kenney_watercraft-kit` | ships and boats, buoys, cargo |
-| Mini Characters | `kenney_mini-characters` | the comparison pages and the demonstration city: 21 characters on one 7-joint skeleton, 32 animations |
 
 Download them from kenney.nl and unzip each into `assets/` under the folder name above.
 
@@ -56,7 +55,7 @@ It writes `assets/rendered/parts/<id>.png`, each picture's size and ground origi
 
 Run `node scripts/render-scale.ts` to draw `assets/rendered/scale.html` and `scale.png`.
 The two rows share the town projection and scale. Only the street detail is magnified.
-The proposed worker is 80% of the current display size. The vehicle and road stay unchanged.
+The builders, vehicles and road are as big as the cities show them.
 The 40 and 80 floor towers show 18 and 30 storeys. Dimensions label the plots in road cells.
 The preview loads `scripts/render/scale.ts` into a separate render page, reusing the shape
 helpers from `made.ts`. It leaves the town artwork, saved layouts and parts manifest untouched.
@@ -84,8 +83,6 @@ What no kit has is made in the same style:
 |---|---|
 | `scripts/render/made.ts` | farm buildings (barns, silos, grain silos, greenhouses, a livestock shed, hay bales, fields at four stages), buses, the sports pitch, a container crane (portal and boom; its moving parts are drawn in code), and the structures and landmarks no kit has (bus stop, playground, fountain, monument, radio mast, stadium, TV tower, botanic garden), gravel streets in the City Kit's road shapes (straight, bend, T, crossroads, rounded end) and a join piece where gravel meets the kit's asphalt (a worn edge, ramped pavements; turned round it goes the other way), from simple shapes in the kits' colours; used as kit `made` |
 | `scripts/render/siteModels.ts` | big building sites ([building-works.md](building-works.md)): excavator, bulldozer, roller, tipper, concrete mixer and pump, mobile and tower crane, the bare concrete frame, scaffolding, hoist, hoarding, site hut. A piece's `cut` (`scene.ts`) draws only part of a model: a building half up |
-| `scripts/render/people.ts` | faces: the kit's eyes and mouth are small dark shapes in front of the head; `setFace()` takes them off and puts on one of 8 expressions (neutral, focused, determined, happy, frustrated, worried, expectant, sleepy), on the head's bone. Characters with a visor or no such shapes keep their own face |
-| `scripts/render/people.ts` | moves the kit lacks (read, type, hand up, cheer, sleep): a kit animation as the base (`MOVE_BASE`), then some of the 7 joints set by hand (`pose()`), with props such as the book | `--only <section>` renders one section again. Nothing it makes is in git yet.
 
 On the parts sheet, the flyover in "Junctions, avenues and flyovers" uses `road-slant-high`.
 Its high end faces east at turn 0. For a north-south deck, turn the north ramp 3 times and the
@@ -142,14 +139,8 @@ panel, is dropped.
 
 ### Characters
 
-`node scripts/render-cast.ts` draws the Mini Characters as sheets of frames into
-`client/public/art/kenney/people/`: one per character, with every move in `CAST_MOVES` (`shared/cast.ts`),
-8 ways round or only towards you, each with its face. `cast.json` has a frame's size, where the feet are and the top of the
-head in every frame (for hats). Two moves were added to `scripts/render/people.ts`: `carry` (a crate) and
-`hammer` (both checked: the crate and hammer fit inside their cells).
-
-Only scripts use these sheets now (the comparison pages and the [demonstration city](showcase.md)). The agents and
-builders on the page are our own twelve characters ([characters.md](characters.md)).
+Everybody is our own design ([characters.md](characters.md)). A picture that needs somebody for scale takes one of the building
+crew: `person-hammer`, `person-shovel` or `person-plank` (`scripts/render/crewModel.ts`), as big as in the cities.
 
 ## Adding art
 

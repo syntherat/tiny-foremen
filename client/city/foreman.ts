@@ -5,7 +5,7 @@
 import type * as Phaser from 'phaser';
 import { frameAt, type Name, type Sheet, type Show } from '../../shared/city/people.ts';
 
-export const UNIT = 29.5; // pixels to a person's height, about
+export const UNIT = 22; // pixels to a person's height, about
 export const ART = { from: 'art/' }; // where the page keeps its art (art.ts)
 // What floats up beside them as they feel something (their sheet says what), and in what colour.
 const SIGNS: Record<string, [text: string, colour: string]> = { '♥': ['♥\uFE0E', '#e2453c'], '♪': ['♪', '#5a4fa8'], '✦': ['✦', '#e09a12'], '#': ['!!', '#c8433a'], '!': ['!', '#e07a12'], '?': ['?', '#3a6ea8'], '...': ['• • •', '#3c4250'], z: ['z', '#3a6ea8'] };
@@ -66,12 +66,12 @@ export class Foreman {
     if (!look) return;
     if (this.sign.text !== look[0]) this.sign.setText(look[0]).setColor(look[1]).setFontSize(look[0].length > 3 ? 7 : 11).setStroke('#ffffff', look[0].length > 3 ? 2 : 3);
     const round = Math.max(seconds, 1.4), t = this.time % round / round; // it rises beside the head, and is gone
-    this.sign.setPosition(12 + t * 2, 11 - this.tall - t * 9).setAlpha(Math.min(1, Math.sin(t * Math.PI) * 1.8));
+    this.sign.setPosition(10 + t * 2, 8 - this.tall - t * 8).setAlpha(Math.min(1, Math.sin(t * Math.PI) * 1.8));
   }
 
   // Pixels from the feet to the top of the hat: the same all through a move, so what's over it stays still.
   get tall(): number {
-    if (!this.sheet) return 27;
+    if (!this.sheet) return 20;
     const { sheet, move } = this, { first } = sheet.shows[move === 'rest' ? 'rest' : 'stand'];
     return -sheet.frames[first]![5] * UNIT / sheet.tall;
   }

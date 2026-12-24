@@ -10,6 +10,7 @@ import { light, place } from '../render/build.ts';
 import { SHARP, TILE_W, TILES_PER_UNIT } from '../render/scene.ts';
 import { models } from './models.ts';
 import type { Site } from './layout.ts';
+import '../render/crewModel.ts';
 
 // Picture pixels per road unit (page.ts). The viewer draws pictures at half size.
 const PX = (TILE_W * TILES_PER_UNIT * SHARP) / Math.SQRT2;

@@ -132,7 +132,6 @@ The code is [MIT](LICENSE). The art keeps its own licences:
 | [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [Watercraft Kit](https://kenney.nl/assets/watercraft-kit) (a modern harbour's ships; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
-| [Mini Characters](https://kenney.nl/assets/mini-characters) (the demonstration city's people; rendered to sheets of frames) | [Kenney](https://kenney.nl) | CC0 |
 
 Inspired by [pixel-agents](https://github.com/pablodelucca/pixel-agents).
 

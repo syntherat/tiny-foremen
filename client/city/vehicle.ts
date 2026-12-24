@@ -2,12 +2,14 @@
 // decided elsewhere; this only shows it.
 import * as Phaser from 'phaser';
 import type { Point } from '../../shared/town.ts';
-import { HEADINGS, rowId, SHARP, type Lamp, type Paint, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
+import { drawnAt, HEADINGS, rowId, SHARP, type Lamp, type Paint, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
 import { iso } from '../iso.ts';
 import { lampGlow, softDot } from './night.ts';
 import type { Card } from './turn.ts';
 
 const SHEET = 'vehicles', UP = 19.6; // pixels up for a tile of height, in this projection
+// As big as it is drawn (shared/vehicles.ts).
+const grown = (r: VehicleRow): VehicleRow => { const k = drawnAt(r.wide), lamp = (l: Lamp) => l.map(n => n * k) as Lamp; return { ...r, long: r.long * k, wide: r.wide * k, head: lamp(r.head), tail: lamp(r.tail) }; };
 const WHITE = 0xfff1c4, RED = 0xff3a2a, AMBER = 0xffa21f;
 const BLINK = 360; // ms on, and as long off
 // The blue and red lights on the roof of those that hurry (scripts/render/carModels.ts, lightBar): as a lamp of the sheet.
@@ -63,7 +65,8 @@ function lean(sin: number, cos: number, climb: number): number {
 }
 
 export class Vehicle {
-  readonly row: VehicleRow;
+  readonly row: VehicleRow; // as big as it is drawn
+  private readonly size: number;
   private readonly id: string;
   private readonly kind: string;
   private readonly body: Phaser.GameObjects.Image;
@@ -73,13 +76,14 @@ export class Vehicle {
 
   constructor(scene: Phaser.Scene, kind: string, paint: Paint) {
     this.id = rowId(kind, paint); this.kind = kind;
-    this.row = (scene.cache.json.get(SHEET) as VehicleSheet)[this.id]!;
+    const row = (scene.cache.json.get(SHEET) as VehicleSheet)[this.id]!;
+    this.row = grown(row); this.size = drawnAt(row.wide);
     const { at, width, height, midX, midY } = this.row, sheet = scene.textures.get(SHEET), small = scene.textures.get(farSheet(scene));
     for (let k = 0; k < HEADINGS; k++) if (!sheet.has(this.id + k)) {
       sheet.add(this.id + k, 0, ...at[k]!, width, height);
       small.add(this.id + k, 0, at[k]![0] / LESS, at[k]![1] / LESS, width / LESS, height / LESS);
     }
-    this.body = scene.add.image(0, 0, SHEET, this.id + 0).setOrigin(midX / width, midY / height).setScale(1 / SHARP);
+    this.body = scene.add.image(0, 0, SHEET, this.id + 0).setOrigin(midX / width, midY / height).setScale(this.size / SHARP);
     const glow = () => scene.add.image(0, 0, lampGlow(scene)).setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setData('light', 1);
     this.lamps = [glow(), glow(), glow(), glow()];
     this.beam = scene.add.image(0, 0, beams(scene), 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setData('light', 1);
@@ -93,7 +97,7 @@ export class Vehicle {
       const pool = i === 4, mine = pool || red === i < 2;
       o.setVisible(on && lit && mine);
       if (!o.visible) return;
-      const left = pool ? red : i < 2, p = pool ? spot([0, 0, ROOF[this.kind]![2]], true) : spot(ROOF[this.kind]!, left), shine = i % 2 === 1, size = pool ? 96 : shine ? 24 + 20 * glow : 7;
+      const left = pool ? red : i < 2, p = pool ? spot([0, 0, ROOF[this.kind]![2] * this.size], true) : spot(ROOF[this.kind]!.map(n => n * this.size) as Lamp, left), shine = i % 2 === 1, size = pool ? 96 : shine ? 24 + 20 * glow : 7;
       o.setPosition(p.x, p.y).setDisplaySize(size, pool ? size / 2 : size).setTint(left ? SCARLET : BLUE).setAlpha(pool ? 0.1 + 0.4 * glow : shine ? 0.75 : 1).setDepth(pool ? ground : depth + (shine ? 0.031 : 0.03));
     });
   }
@@ -129,7 +133,7 @@ export class Vehicle {
   // Seen from far away, or close by.
   far(on: boolean): void {
     if (on === (this.body.texture.key === FAR)) return;
-    this.body.setTexture(on ? FAR : SHEET, this.body.frame.name).setScale((on ? LESS : 1) / SHARP);
+    this.body.setTexture(on ? FAR : SHEET, this.body.frame.name).setScale((on ? LESS : 1) * this.size / SHARP);
   }
   get objects(): Phaser.GameObjects.Image[] { return [this.beam, this.body, ...this.lamps, ...this.roof]; }
   get at(): { x: number; y: number } { return this.body; }

@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MADE } from './made.ts';
-import { MOVE_BASE, pose, setFace } from './people.ts';
 import './bayModels.ts';
 import './ruleModels.ts';
 import './crossingModels.ts';
@@ -88,18 +87,6 @@ export async function place(piece: Piece, scene: THREE.Scene): Promise<void> {
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(reskin) : reskin(mesh.material);
     });
   }
-  const base = piece.move ? MOVE_BASE[piece.move] : piece.anim ? { anim: piece.anim, t: piece.t ?? 0 } : undefined;
-  if (base) {
-    const clip = gltf.animations.find((a) => a.name === base.anim);
-    if (!clip) throw new Error(`${piece.model} has no animation ${base.anim}`);
-    const mixer = new THREE.AnimationMixer(model);
-    mixer.clipAction(clip).play();
-    mixer.setTime((base.t ?? piece.t ?? 0) * clip.duration * 0.9999); // at its very end it would start again
-  }
-  if (piece.move) {
-    for (const prop of pose(model, piece.move, piece.t ?? 0)) model.getObjectByName(prop.userData.joint as string)?.add(prop);
-  }
-  if (piece.face) setFace(model, piece.face);
   scene.add(model);
 }
 

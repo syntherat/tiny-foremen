@@ -14,6 +14,10 @@ export type VehicleKind = {
 };
 
 export const HEADINGS = 16;
+// Drawn this much bigger than on the sheet, to look right beside the people, but no wider than its half of the street.
+// Where it drives and parks goes by the sheet's own size.
+const BIGGER = 1.15, WIDEST = 0.8; // WIDEST: tiles
+export const drawnAt = (wide: number): number => Math.max(1, Math.min(BIGGER, WIDEST / wide));
 export const SHARP = 4; // the sheet's pixels for each of the town's: twice as sharp as the buildings
 const v = (id: string, name: string, areas: Area[], paints: Paint[], later?: number): VehicleKind => ({ id, name, areas, paints, ...(later ? { later } : {}) });
 

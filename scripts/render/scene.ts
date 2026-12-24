@@ -1,8 +1,8 @@
 // What the render page draws: shared by the page (scripts/render/page.ts) and the
 // runner (scripts/render-models.ts). One job is one picture: one model, or a few
-// placed together (a vignette), seen from one side, perhaps at one moment of an animation.
+// placed together (a vignette), seen from one side.
 
-// The kits' own units differ: a road tile is 1, a car is 2.5 long, a person 0.67 tall.
+// The kits' own units differ: a road tile is 1, a car is 2.5 long.
 // SCALE turns each kit's units into road units, so things come out in proportion
 // (a road tile is about 7.5 metres: a car fits a lane, a house is two storeys).
 export const KITS = {
@@ -12,7 +12,6 @@ export const KITS = {
   industrial: { folder: 'kenney_city-kit-industrial', scale: 1 },
   cars: { folder: 'kenney_car-kit', scale: 0.16 },
   ships: { folder: 'kenney_watercraft-kit', scale: 0.3 },
-  people: { folder: 'kenney_mini-characters', scale: 0.35 },
   made: { folder: '', scale: 1 }, // pieces no kit has, made in scripts/render/made.ts
 } as const;
 export type Kit = keyof typeof KITS;
@@ -31,12 +30,8 @@ export type Piece = {
   y?: number; //    up
   turn?: number; // quarter turns, anticlockwise seen from above
   skin?: string; // another texture of the kit's (Models/Textures/<skin>.png), e.g. variation-a
-  anim?: string; // an animation of the model's, at time t (0 to 1 of its length)
-  t?: number;
   size?: number; // extra scale, 1 by default
   cut?: [x: number, y: number, z: number, keep: number][]; // only the part where x, y and z times these stay under `keep` (a building going up)
-  face?: Expression; // people only: an expression (scripts/render/people.ts)
-  move?: Move; //       people only: a move the kit lacks, at time t
 };
 
 export type Job = {
@@ -51,7 +46,6 @@ export type Job = {
   panes?: boolean; // windows of the made models by their material: upright panes, light or dark, and clear glass (the new cities)
 };
 
-import type { Expression, Move } from './people.ts';
 
 // What the page reports for each picture: its size, where the ground origin (0,0,0) is in it, the
 // ground it stands on ([x0, y0, x1, y1] in town tiles from that origin), and its windows (windows.ts).

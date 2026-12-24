@@ -11,7 +11,7 @@ export const models: Record<string, Piece[]> = {
   sedan: [{ kit: 'cars', model: 'sedan' }],
   van: [{ kit: 'cars', model: 'van' }],
   sail: [{ kit: 'ships', model: 'boat-sail-a' }],
-  worker: [{ kit: 'people', model: 'character-worker', anim: 'idle', size: 1.75 * 2 * 0.44 * 0.8 }],
+  worker: [{ kit: 'made', model: 'person-hammer' }],
 };
 for (const model of ['straight', 'bend', 'intersection-path', 'crossroad-path']) {
   models[model] = [{ kit: 'roads', model: 'road-' + model }];

@@ -2,7 +2,6 @@
 // before any layout work (see docs/art.md, "The modern kits"). Single pieces first, then a few
 // small scenes that show how they fit together.
 
-import { EXPRESSIONS, MOVES as NEW_MOVES } from './people.ts';
 import type { Job, Kit, Piece } from './scene.ts';
 import { BAY_PICTURES } from '../../shared/city/bays.ts';
 import { CROSSING_POSTS } from '../../shared/city/barriers.ts';
@@ -20,7 +19,7 @@ const one = (kit: Kit, model: string, label = model, more: Partial<Piece> = {}, 
   label,
 });
 function idOf(kit: Kit, model: string, more: Partial<Piece>, turn: number): string {
-  const parts = [kit, model, more.skin, more.anim ?? more.move, more.anim || more.move ? Math.round((more.t ?? 0) * 100) : undefined, more.face, turn ? `t${turn}` : undefined];
+  const parts = [kit, model, more.skin, turn ? `t${turn}` : undefined];
   return parts.filter((p) => p !== undefined && p !== '').join('-');
 }
 const many = (kit: Kit, models: string[]) => models.map((m) => one(kit, m));
@@ -59,13 +58,6 @@ const SHIPS = [
   'boat-speed-j', 'boat-sail-a', 'boat-sail-b', 'boat-house-a', 'boat-house-c', 'boat-row-small', 'buoy', 'buoy-flag',
   'cargo-container-a', 'cargo-pile-a', 'cargo-pile-b', 'ramp-wide',
 ];
-const PEOPLE = [
-  ...letters('a', 'g').map((l) => `character-male-${l}`), ...letters('a', 'f').map((l) => `character-female-${l}`),
-  'character-worker', 'character-soldier', 'character-knight', 'character-raider', 'character-robot', 'character-alien', 'character-zombie',
-];
-// Animations the town would use, from the pack's 32.
-const CLOSE = 4; // characters are shown this much bigger too, as they're small at true size
-const MOVES = ['idle', 'walk', 'sprint', 'holding-both', 'interact-right', 'pick-up', 'crouch', 'sit', 'drive', 'emote-yes', 'emote-no'];
 
 // A picture id as copy-rendered and the town use it (<kit>-<model>[-<skin>]) back as a piece.
 function pieceOf(id: string): { kit: Kit; model: string; skin?: string } {
@@ -276,47 +268,5 @@ export const SECTIONS: Section[] = [
     title: 'Ships and the harbour',
     note: 'Watercraft Kit: cargo ships, tugs, workboats, fishing boats, yachts, houseboats, buoys and cargo. Its old sailing ships and steam liners are left out.',
     items: many('ships', SHIPS),
-  },
-  {
-    key: 'people',
-    title: 'Characters',
-    note: 'Mini Characters: first at true size, then 21 characters close up (4 times bigger), standing. All share one skeleton, so any of them can do every move and wear every face below.',
-    items: [
-      scene('people-scale', 'true size, beside a house and a car', [
-        at('suburban', 'building-type-h', 0, 0), at('cars', 'sedan', 0.9, 0.5, 1, { y: 0.05 }),
-        at('people', 'character-male-a', 0.6, 0.9, 0, { anim: 'idle' }), at('people', 'character-female-c', 0.4, 1, 0, { anim: 'walk', t: 0.3 }),
-      ]),
-      ...PEOPLE.map((m) => one('people', m, m.replace('character-', ''), { anim: 'idle', t: 0, size: CLOSE })),
-    ],
-  },
-  {
-    key: 'moves',
-    title: 'Moves (for tasks)',
-    note: 'The kit\'s animations the town would use, close up, each at three moments: walk, run, carry, build, pick up, crouch (harvest), sit (rest), drive, yes (tests pass), no (tests fail).',
-    items: MOVES.flatMap((anim) => [0, 0.33, 0.66].map((t) => one('people', 'character-female-b', t === 0 ? anim : '', { anim, t, size: CLOSE }))),
-  },
-  {
-    key: 'faces',
-    title: 'Faces',
-    note: 'The kit has one face per character; these are made, and swap in for any character: neutral (the kit\'s own), focused (reading, thinking), determined (editing, building), happy (tests pass), frustrated (a failure), worried (stuck), expectant (hand up, asking), sleepy (resting). Shown 6 times bigger. The robot, alien and knight keep their own faces.',
-    items: ['character-female-b', 'character-male-a', 'character-male-f', 'character-worker'].flatMap((m) =>
-      EXPRESSIONS.map((face) => one('people', m, `${m.replace('character-', '')}: ${face}`, { anim: 'idle', t: 0, face, size: 6 }))),
-  },
-  {
-    key: 'new-moves',
-    title: 'Moves made for us',
-    note: 'Moves the kit lacks, made on the same skeleton, close up, each at three moments: reading, typing, hand up (asking), cheering, sleeping. With faces to match.',
-    items: NEW_MOVES.flatMap((move) => [0, 0.33, 0.66].map((t) => one('people', 'character-male-e', t === 0 ? move : '', {
-      move, t, size: CLOSE, face: ({ read: 'focused', type: 'determined', 'hand-up': 'expectant', cheer: 'happy', sleep: 'sleepy', carry: 'neutral', hammer: 'determined' } as const)[move],
-    }))),
-  },
-  {
-    key: 'directions',
-    title: 'Walking in 8 directions',
-    note: 'Close up: one character walking, turned to each of the 8 directions the town uses.',
-    items: [0, 1, 2, 3, 4, 5, 6, 7].map((e) => ({
-      job: { id: `people-walk-dir${e}`, pieces: [{ kit: 'people', model: 'character-male-c', anim: 'walk', t: 0.25, size: CLOSE }], eighth: e },
-      label: ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'][e]!,
-    })),
   },
 ];

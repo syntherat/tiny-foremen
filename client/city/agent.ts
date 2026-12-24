@@ -32,7 +32,7 @@ const BOARDING = 0.7; //  seconds from the pier's end to the deck
 export type Look = { key: string; name: string; colour: number; who: Name; small: boolean }; // who: plays it
 // How the side of the city now shown sees a place: on screen, and a direction turned with it.
 export type Eyes = { at: (p: Point, heading: Point) => { x: number; y: number; depth: number }; turn: (d: Point) => Point };
-const DOOR = 0.55, INCAR = 15; // tiles from the car's middle to beside it, and pixels up to its roof
+const DOOR = 0.55, INCAR = 17; // tiles from the car's middle to beside it, and pixels up to its roof
 type Ride = { ferry: number; from: 0 | 1 };
 
 export class Agent {
@@ -75,7 +75,7 @@ export class Agent {
   constructor(scene: Phaser.Scene, walking: Walking, look: Look, start: Place) {
     this.look = look; this.walking = walking; this.place = start; this.pos = { ...start.at };
     const done = inkable(scene), ring = scene.add.graphics().setData('light', 1)
-      .fillStyle(look.colour, 0.55).fillEllipse(0, 0, 16, 8).lineStyle(1.5, look.colour, 1).strokeEllipse(0, 0, 16, 8);
+      .fillStyle(look.colour, 0.55).fillEllipse(0, 0, 14, 7).lineStyle(1.3, look.colour, 1).strokeEllipse(0, 0, 14, 7);
     this.person = new Foreman(scene, look.who);
     done();
     this.root = scene.add.container(0, 0, [ring, this.person.sprite, this.person.sign]).setData('light', 1);

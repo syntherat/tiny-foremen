@@ -1,7 +1,6 @@
 # Characters
 
-Our own people for the cities, in place of the Mini Characters. **They play the agents in the new cities.** The old
-towns and their building crews still have the old ones (`shared/cast.ts`, [workers.md](workers.md)).
+Our own people for the cities. They play the agents, and the townspeople and crews are built the same way.
 
 | File | Does |
 |---|---|

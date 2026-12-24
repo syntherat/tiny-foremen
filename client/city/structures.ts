@@ -96,7 +96,7 @@ export class Structures {
     if (site.big && p < 1) { // its own pictures, till it stands; what was there first makes way
       site.shown.share = 0;
       if (site.was) site.was.there = Math.max(0, 1 - p * 80);
-      site.big.update(p, time, tint);
+      site.big.update(p, tint);
       return;
     }
     const { shown: s, was, fresh, scaffold } = site, k = Math.max(0, Math.min(1, (p - RISE[0]) / (RISE[1] - RISE[0])));
@@ -122,7 +122,7 @@ export class Structures {
   spots(id: string, p: number): { middle: { x: number; y: number }; spots: { x: number; y: number }[] } | undefined {
     const s = this.shown.find(s => s.id === id);
     if (!s) return undefined;
-    const big = this.sites.get(id)?.big, { x, y, w, h } = big ? s.rect : footprint(s), round = w + h, shift = Math.floor(p * (big ? 60 : 5)) * 0.23, out = big ? -0.45 : 0.35; // on a large site: inside its fence
+    const { x, y, w, h } = footprint(s), round = w + h, shift = Math.floor(p * 5) * 0.23, out = 0.35;
     return { middle: { x: x + w / 2 - 0.5, y: y + h / 2 - 0.5 }, spots: [0.18, 0.52, 0.86].map(k => { const d = (k + shift) % 1 * round; return d < w ? { x: x + d, y: y + h + out } : { x: x + w + out, y: y + h - (d - w) }; }) };
   }
 

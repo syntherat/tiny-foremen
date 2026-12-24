@@ -101,7 +101,6 @@ const cities = shown.map(({ title, town, plan, city }) => {
 });
 for (const f of fs.readdirSync(root + 'client/public/art/kenney/nature')) if (f.endsWith('.png')) embed('art/kenney/nature/' + f, root + 'client/public/art/kenney/nature/' + f);
 
-for (const f of fs.readdirSync(root + 'client/public/art/kenney/people')) if (!f.endsWith('.txt')) embed('art/kenney/people/' + f, root + 'client/public/art/kenney/people/' + f);
 for (let half = 0; half < 4; half++) embed(`art/${pictureKey(BOAT, 0)}-h${half}.png`, `${root}client/public/art/${pictureKey(BOAT, 0)}-h${half}.png`);
 
 const code = async (entry: string) => {

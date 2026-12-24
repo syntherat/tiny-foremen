@@ -18,7 +18,7 @@ import { put, sheetOf, SIZE } from './townspeople.ts';
 
 const SHOWS = { townspeople: FOLK_SHOWS, crew: CREW_SHOWS, porters: PORTER_SHOWS };
 const AWAY = 90; //          pixels off the screen where nothing is drawn
-const HANDS = 13, BIN = 9; // pixels up: where the hose is held, and the rim of the bin
+const HANDS = 10, BIN = 7; // pixels up: where the hose is held, and the rim of the bin
 const HOSE = 0xb23a2c, WATER = 0xcfeaf7, GROUND = -1.05;
 const FINE = 4; //           the bin is drawn so much sharper
 
@@ -69,7 +69,7 @@ export class EmergencyArt {
     all.forEach((f, i) => this.person(`person-${i}`, f, side, light));
     if (e.kind === 'fire') {
       const deep = depth(at), bin = this.image('bin', litterBin(this.scene)), burns = Math.min(1, (clock - e.began) / 3) * (1 - done) * (e.stage === 'over' ? whole : 1);
-      bin.setOrigin(0.5, 0.85).setScale(1 / FINE).setPosition(p.x, p.y).setDepth(deep).setAlpha(whole).setTint(light.tint);
+      bin.setOrigin(0.5, 0.85).setScale(0.78 / FINE).setPosition(p.x, p.y).setDepth(deep).setAlpha(whole).setTint(light.tint);
       this.fire({ x: p.x, y: p.y - BIN }, deep, burns, clock, light);
       const smoke = Math.max(burns, done > 0 ? 0.55 * whole : 0);
       this.puffs('smoke', { x: p.x, y: p.y - BIN - 6 * burns }, deep + 0.03, clock, 9, 0.34, 64, smoke * 0.62, through(done > 0.3 ? 0xd9dcde : 0x5d5f63, light.tint));

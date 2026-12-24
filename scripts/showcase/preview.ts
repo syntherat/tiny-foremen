@@ -11,7 +11,8 @@ const dir = root + 'assets/rendered/showcase/';
 const manifest = JSON.parse(fs.readFileSync(dir + 'manifest.json', 'utf8'));
 const data = Object.fromEntries(Object.keys(manifest).map(id =>
   [id, 'data:image/png;base64,' + fs.readFileSync(dir + id + '.png').toString('base64')]));
-data.worker = 'data:image/png;base64,' + fs.readFileSync(root + 'client/public/art/kenney/people/worker.png').toString('base64');
+data.worker = 'data:image/png;base64,' + fs.readFileSync(root + 'client/public/art/cast/crew.png').toString('base64');
+const crew = JSON.parse(fs.readFileSync(root + 'client/public/art/cast/crew.json', 'utf8'));
 // The live quarter turn (turn.ts) loads the same 3D models: embed every file it asks for.
 const files: Record<string, string> = {};
 const embed = (path: string, type: string) => {
@@ -35,7 +36,7 @@ if (!Array.isArray(bundle)) throw Error('Expected a single library');
 const code = bundle[0]!.output[0].code;
 const html = fs.readFileSync(root + 'scripts/showcase/index.html', 'utf8').replace(
   '<script type="module" src="./viewer.ts"></script>',
-  () => '<script>window.preview=' + JSON.stringify({ manifest, data, files }) + '</script><script>' + code.replaceAll('</script', '<\\/script') + '</script>');
+  () => '<script>window.preview=' + JSON.stringify({ manifest, data, files, crew }) + '</script><script>' + code.replaceAll('</script', '<\\/script') + '</script>');
 fs.writeFileSync(dir + 'city.html', html);
 const session = await open(root);
 try {

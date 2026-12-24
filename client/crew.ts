@@ -10,13 +10,13 @@
 import * as Phaser from 'phaser';
 import { depthOf, iso } from './iso.ts';
 import { TOWARDS_YOU } from './art.ts';
-import { CAST_MOVES, type MoveName } from '../shared/cast.ts';
 import { puff } from './construction.ts';
 import type { Point } from '../shared/town.ts';
 
 // `spots`: where each of them stands, for something bigger than a tile (x, y: then its middle).
 export type CrewJob = { x: number; y: number; task: 'chop' | 'fill' | 'lay' | 'build'; spots?: Point[] };
 
+export type MoveName = 'walk' | 'stand' | 'hammer' | 'tend'; // tend: bent down with a shovel
 // Who plays them (client/city/townspeople.ts).
 export type Player = { sprite: Phaser.GameObjects.Sprite; show(move: MoveName, dir: number, start?: number): void; step: number; lands?: number; tools?: boolean }; // step: the frame it shows; lands: the one where the blow does; tools: in its hands
 const SPEED = 6; //          tiles per second, at least...
@@ -26,7 +26,7 @@ const LEAVE_SECONDS = 1.6;
 // The move for each job: a hammer (or axe) for trees and buildings, bent down with a shovel for the rest.
 const MOVE: Record<CrewJob['task'], MoveName> = { chop: 'hammer', build: 'hammer', fill: 'tend', lay: 'tend' };
 // The frame of each move where the blow lands (hammer: up slowly, down fast; tend: bent right down).
-const LANDS: Partial<Record<MoveName, number>> = { hammer: CAST_MOVES.hammer.frames - 1, tend: 2 };
+const LANDS: Partial<Record<MoveName, number>> = { hammer: 4, tend: 2 };
 
 const DUST: Record<CrewJob['task'], number> = { chop: 0xe0bd86, fill: 0x8a6440, lay: 0xcdbb9a, build: 0xcdbb9a };
 
@@ -195,7 +195,7 @@ export class Crew {
     const g = b.tool.clear();
     if (!this.job || b.move !== 'tend' || b.person.tools) return;
     const side = [1, 1, 1, 1, -1, -1, -1, -1][b.facing]!; // which side of it the job is on screen
-    const bend = Math.sin((b.person.step / (CAST_MOVES.tend.frames - 1)) * Math.PI); // 0 upright, 1 right down
+    const bend = Math.sin((b.person.step / 4) * Math.PI); // 0 upright, 1 right down
     const angle = -1.9 + bend * 2.1; // from over the shoulder to the ground
     const hand = { x: side * 4, y: -13 + bend * 4 };
     const end = { x: hand.x + side * Math.cos(angle) * 11, y: hand.y + Math.sin(angle) * 11 };

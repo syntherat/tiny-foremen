@@ -32,7 +32,7 @@ function crates(scene: Phaser.Scene): string {
   return CRATES;
 }
 
-const WIDE = 0.8; // tiles across the screen from their middle to their elbows, and a crate
+const WIDE = 0.6; // tiles across the screen from their middle to their elbows, and a crate
 const depth = (p: Point) => Math.floor(p.x) + Math.floor(p.y) + 0.45 + (p.x + p.y) % 1 * 0.04;
 // On a plot before the building: above every slice of its picture they overlap (shared/city/slices.ts).
 function onPlot(p: Point, from: Point, plot: Rect): number {
@@ -67,7 +67,7 @@ export class Porters {
       s.person.setPosition(p.x, p.y).setDepth(deep).setAlpha(hand.seen).setTint(light.tint);
       const heap = waiting(h);
       if (!heap) continue;
-      if (!s.pile) { s.pile = this.scene.add.image(0, 0, crates(this.scene)).setOrigin(0.5, 0.84).setScale(1 / FINE); side.take([s.pile]); }
+      if (!s.pile) { s.pile = this.scene.add.image(0, 0, crates(this.scene)).setOrigin(0.5, 0.84).setScale(0.76 / FINE); side.take([s.pile]); }
       s.where = heap.at;
       const q = side.by.point(heap.at), o = iso(q.x, q.y);
       s.pile.setFrame(heap.n - 1).setPosition(o.x, o.y).setDepth(q.x + q.y).setAlpha(heap.seen).setTint(light.tint);

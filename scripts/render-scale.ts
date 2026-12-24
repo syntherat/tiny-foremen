@@ -11,11 +11,8 @@ const out = path.join(root, 'assets/rendered');
 fs.mkdirSync(out, { recursive: true });
 const made = (model: string): Piece => ({ kit: 'made', model });
 const house = (type: string, size: number): Piece => ({ kit: 'suburban', model: 'building-type-' + type, size });
-const car = (x: number, z: number): Piece => ({ kit: 'cars', model: 'sedan', x, z, y: 0.02, turn: 1 });
-const person = (x: number, z: number, factor = 0.8): Piece => ({
-  kit: 'people', model: 'character-worker', anim: 'idle', x, z, y: 0.02,
-  size: 1.75 * SHARP * 0.44 * factor, // cast render size and Person's display scale
-});
+const car = (x: number, z: number): Piece => ({ kit: 'cars', model: 'sedan', x, z, y: 0.02, turn: 1, size: 1.15 });
+const person = (x: number, z: number, turn = 0): Piece => ({ kit: 'made', model: 'person-hammer', x, z, y: 0.02, turn });
 const street: Piece = { kit: 'roads', model: 'road-straight' };
 const cottage = [made('cottagePlot'), house('a', 0.72)];
 const lineup: [string, string, Piece[]][] = [
@@ -66,9 +63,8 @@ section{margin:44px 0 12px}footer{font-size:14px;margin-top:35px;color:#536960}s
 </style><main>
 <header><span>Tiny Foremen &nbsp; / &nbsp; Modern world</span><strong>08.5 &nbsp; / &nbsp; Scale study</strong></header>
 <article><h1>From house to skyline</h1><p>One scale across both rows. Plot sizes are in road cells.<br>Upper floors are compressed to keep the tallest towers in view.</p>
-<div class="inset">${await image(close, 2)}<div><b>Detail · 2×</b><p>The worker is 20% smaller. The sedan and road keep their current size.</p>
-<div style="display:flex;align-items:end;margin-top:15px">${await image([person(0,0,1)], 2)}${await image([person(0,0)], 2)}</div>
-<div style="display:flex;justify-content:space-around;font-size:14px;margin-top:6px"><span>Current</span><span>Proposed</span></div></div></div></article>
+<div class="inset">${await image(close, 2)}<div><b>Detail · 2×</b><p>The builder, the sedan and the road, as big as the cities show them.</p>
+<div style="display:flex;align-items:end;margin-top:15px">${await image([{ kit: 'made', model: 'person-shovel' }], 2)}${await image([{ kit: 'made', model: 'person-plank' }], 2)}</div></div></div></article>
 <div class="row" style="padding-top:20px">${figures.slice(0,7).join('')}</div>
 <section><span>Large sites</span><span>Studio &nbsp; / &nbsp; Sports &amp; entertainment</span></section>
 <div class="row">${figures.slice(7).join('')}</div>

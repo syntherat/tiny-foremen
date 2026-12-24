@@ -4,6 +4,8 @@ import { SiteShots, type Ask } from './siteShot.ts';
 
 files.url = path => path.replace(/^\/assets\//, '/art/models/');
 const shots = new SiteShots();
-self.onmessage = ({ data: { n, ask } }: MessageEvent<{ n: number; ask: Ask }>) => {
-  shots.draw(ask).then(shot => self.postMessage({ n, shot }, { transfer: [shot.picture] }), (err: unknown) => self.postMessage({ n, problem: String(err) }));
+const fail = (n: number) => (err: unknown) => self.postMessage({ n, problem: String(err) });
+self.onmessage = ({ data: { n, ask } }: MessageEvent<{ n: number; ask: Ask | { sheet: number } }>) => {
+  if ('sheet' in ask) shots.sheet(ask.sheet).then(got => self.postMessage({ n, got }, { transfer: [got.picture] }), fail(n));
+  else shots.draw(ask).then(got => self.postMessage({ n, got }, { transfer: [got.picture, ...(got.over ? [got.over.picture] : [])] }), fail(n));
 };

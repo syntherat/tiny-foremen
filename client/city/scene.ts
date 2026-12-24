@@ -566,7 +566,7 @@ export class CityScene extends Phaser.Scene {
       let c = this.crews.get(w.id);
       if (c && c.side !== side) { c.crew.destroy(); this.crews.delete(w.id); c = undefined; } // seen from another side now
       if (p <= 0) continue;
-      const job = side.job(w, p);
+      const job = w.since ? null : side.job(w, p); // a large site has builders of its own (siteLife.ts)
       if (!c && job) {
         const spot = job.spots?.[0];
         this.crews.set(w.id, c = { side, crew: new Crew(this, spot ? { x: Math.floor(spot.x), y: Math.floor(spot.y) } : job, 3, i => new CrewMember(this, i), 0.85) });

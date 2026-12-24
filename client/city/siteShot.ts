@@ -9,14 +9,21 @@ import '../../scripts/render/towerModels.ts';
 import { light, place } from '../../scripts/render/build.ts';
 import { cityModels } from '../../scripts/render/cityModels.ts';
 import { box, group, MADE } from '../../scripts/render/made.ts';
-import { columns, footing, hoarding, hoist, pit, scaffolding, slabOf } from '../../scripts/render/siteModels.ts';
+import { columns, footing, hoarding, hoist, MOVING, pit, scaffolding, slabOf } from '../../scripts/render/siteModels.ts';
 import { risen, secondsFor, stepAt, within } from '../../shared/city/bigWorks.ts';
+import { allOver, heapsOf, SWINGS, type Box, type Place } from '../../shared/city/siteWork.ts';
 import { BOWLS } from '../../shared/city/stands.ts';
 import { noise } from '../../shared/noise.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { TILE_W } from '../iso.ts';
 
-export type Shot = { picture: ImageBitmap; originX: number; originY: number }; // origin: the middle of its plot, in the picture's pixels
+// Where there is something to do, in cells from the middle of the plot as the model has it: the footing, the top floor of the frame.
+// hoist: as it is seen.
+export type Jobs = { base?: Box; deck?: { up: number; spots: Place[] }; hoist?: { x: number; z: number; high: number } };
+export type Picture = { picture: ImageBitmap; originX: number; originY: number }; // origin: the middle of its plot, in the picture's pixels
+export type Shot = Picture & { over?: Picture; jobs: Jobs }; // over: what stands before the people and machines: the fence towards us, a stadium's near side
+// The parts that move, side by side in one picture. A frame is `part:heading`: a quarter turn each, or for what swings, SWINGS to a round.
+export type Sheet = { picture: ImageBitmap; frames: Record<string, readonly [x: number, y: number, w: number, h: number, midX: number, midY: number]> };
 export type Ask = { design: string; turn: number; w: number; d: number; p: number; luck: number }; // turn: the picture's; w, d: its plot in cells, as the model has it
 
 const SHARP = 2, PX = TILE_W * CELL * SHARP / Math.SQRT2, PAD = 4, FLOOR = 0.37;
@@ -40,6 +47,60 @@ export class SiteShots {
     return shot;
   }
 
+  sheet(turn: number): Promise<Sheet> { const sheet = this.last.then(() => this.parts(turn)); this.last = sheet.catch(() => {}); return sheet; }
+
+  private parts(turn: number): Sheet {
+    const scene = new THREE.Scene(), frames: Record<string, [number, number, number, number, number, number]> = {}, list: { key: string; o: THREE.Group; way: number }[] = [], WIDE = 2048;
+    light(scene);
+    for (const [part, [make, size]] of Object.entries(MOVING)) {
+      const o = group(make()), swings = part === 'down' || part === 'full' || part === 'empty', n = swings || part === 'arm' ? SWINGS : part === 'cage' ? 1 : 4;
+      o.scale.setScalar(size);
+      for (let i = 0; i < n; i++) {
+        if (swings && (i < SWINGS / 4 - 1 || i > SWINGS / 2 + 7)) continue; // a digger turns between what it digs and the lorry beside it
+        if (part === 'arm' && i % 2) continue; // the pump's turns slowly
+        list.push({ key: `${part}:${i}`, o, way: part === 'cage' ? 0 : i * Math.PI * 2 / n + turn * Math.PI / 2 });
+      }
+    }
+    // As big as each can get, whichever way it turns.
+    const sizes = new Map<THREE.Group, { w: number; h: number; midX: number; midY: number }>(), v = new THREE.Vector3();
+    for (const { o } of list) if (!sizes.has(o)) {
+      let out = 0, high = 0;
+      o.updateMatrixWorld(true);
+      o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; const at = m.geometry.getAttribute('position'); for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld); out = Math.max(out, Math.hypot(v.x, v.z)); high = Math.max(high, v.y); } });
+      const w = Math.ceil(out * PX) * 2 + PAD, top = Math.ceil((out * Math.sin(UP) + high * Math.cos(UP)) * PX) + PAD / 2;
+      sizes.set(o, { w, h: top + Math.ceil(out * Math.sin(UP) * PX) + PAD / 2, midX: w / 2, midY: top });
+    }
+    let x = 0, y = 0, row = 0;
+    for (const { key, o } of list) {
+      const { w, h, midX, midY } = sizes.get(o)!;
+      if (x + w > WIDE) { x = 0; y += row; row = 0; }
+      frames[key] = [x, y, w, h, midX, midY];
+      x += w; row = Math.max(row, h);
+    }
+    const { renderer } = this, high = y + row, camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+    camera.position.copy(VIEW).multiplyScalar(100);
+    camera.lookAt(0, 0, 0);
+    renderer.setSize(WIDE, high, false);
+    renderer.clear();
+    renderer.autoClear = false;
+    renderer.setScissorTest(true);
+    for (const { key, o, way } of list) {
+      const [x, y, w, h, midX, midY] = frames[key]!;
+      Object.assign(camera, { left: -midX / PX, right: (w - midX) / PX, top: midY / PX, bottom: (midY - h) / PX });
+      camera.updateProjectionMatrix();
+      renderer.setViewport(x, high - y - h, w, h); renderer.setScissor(x, high - y - h, w, h);
+      o.rotation.y = way;
+      scene.add(o);
+      renderer.render(scene, camera);
+      o.removeFromParent();
+    }
+    renderer.setScissorTest(false);
+    renderer.autoClear = true;
+    const picture = this.canvas.transferToImageBitmap();
+    for (const o of sizes.keys()) tidy(o);
+    return { picture, frames };
+  }
+
   private model(design: string): Promise<Model> {
     let got = this.models.get(design);
     if (!got) this.models.set(design, got = load(design));
@@ -54,26 +115,21 @@ export class SiteShots {
     const put = (name: string, x: number, z: number, way = 0, y = 0) => { const o = MADE[name]!(); o.position.set(x, y, z); o.rotation.y = way; site.add(o); };
     const some = (n: number, salt: number) => noise(n, salt, Math.floor(luck * 1e6)), W = w / 2, D = d / 2;
     const stuff = () => { put('site-hut', W - 0.4, -D + 0.22); if (w * d >= 20) put('site-hut', W - 0.9, -D + 0.22); };
+    const [a, b] = turn % 2 ? [D, W] : [W, D], jobs: Jobs = {}; // a, b: as W and D, the way it is seen
+    const pile = () => { for (const [name, x] of [['site-rods', 0.32], ['site-planks', 0.75]] as const) { const o = MADE[name]!(); o.position.set(-a + x, 0.012, b - 0.24); seen.add(o); } }; // what the crane fetches
     let high = 0.3;
     if (step === 'digging' || step === 'footing') {
       site.add(pit(w - 0.1, d - 0.1), hoarding(w - 0.08, d - 0.08));
-      stuff();
-      const k = within(p, step), n = Math.max(1, Math.min(4, Math.round(w * d / 14)));
+      if (step === 'footing' || d >= 4) stuff();
+      const k = within(p, step);
       if (step === 'digging') {
-        // Each machine works its way over its own part of the pit.
-        for (let i = 0; i < n; i++) {
-          const x = ((i + 0.5) / n - 0.5) * (w - 1), move = (k * 3 + i * 0.37) % 1 - 0.5;
-          put('site-excavator', x - 0.1, move * (d - 1.6) * 0.5 - 0.2, some(i, 1) * 6.28);
-          if (i % 2 === 0) put('site-bulldozer', x + Math.min(0.5, w / 5), -move * (d - 1.4) * 0.6 + 0.2, move * Math.PI);
-          else put('site-tipper', x + 0.5, 0.3 * D, Math.PI);
-        }
-        put('site-soil', -W + 0.4, -D + 0.4);
-        if (w * d > 4) put('site-tipper', W * 0.3, D - 0.5, Math.PI / 2);
+        for (const [i, { x, z }] of heapsOf(w, d).entries()) { const o = MADE['site-soil']!(); o.position.set(x, 0, z); o.rotation.y = some(i, 1) * 6.28; o.scale.setScalar(0.45 + 0.45 * k); site.add(o); }
       } else if (!bowl) {
         const base = around(model, 0.1);
-        if (base) { const f = footing(base.max.x - base.min.x, base.max.z - base.min.z); f.position.set((base.max.x + base.min.x) / 2, 0, (base.max.z + base.min.z) / 2); f.scale.y = 0.2 + 0.8 * k; site.add(f); }
+        if (base) { const f = footing(base.max.x - base.min.x, base.max.z - base.min.z); f.position.set((base.max.x + base.min.x) / 2, 0, (base.max.z + base.min.z) / 2); f.scale.y = 0.2 + 0.8 * k; site.add(f); jobs.base = { x0: base.min.x, z0: base.min.z, x1: base.max.x, z1: base.max.z }; }
+        pile();
       }
-      if (bowl && step === 'footing') for (let i = 0; i < 3; i++) { put('site-rods', (i - 1) * 1.4, D - 0.5); put('site-excavator', (i - 1) * 2, 0.6 - i * 0.5, i * 2); }
+      if (bowl && step === 'footing') for (let i = 0; i < 3; i++) put('site-rods', (i - 1) * 1.4, D - 0.5);
     } else if (step === 'frame') {
       const up = risen(p), walls = up.walls * model.high, frame = up.frame * model.high;
       site.add(hoarding(w - 0.02, d - 0.02));
@@ -91,18 +147,23 @@ export class SiteShots {
         site.add(model.low);
         const { pitch } = BOWLS[design]!, y = pitch.up + 0.025, earth = box(pitch.w, 0.01, pitch.d, 0x9a7350, 0, y, 0, 0.6);
         site.add(earth, box(pitch.w * 0.8, 0.004, pitch.d * 0.8, 0x86623f, 0, y + 0.01, 0, 0.5));
-        put('site-excavator', pitch.w * 0.2, 0.2, 1 + across * 5, y); put('site-tipper', pitch.w * 0.3, 0.7, Math.PI, y); put('site-bulldozer', pitch.w * (0.3 - across * 0.6), -0.5, Math.PI / 2, y); put('site-soil', -pitch.w * 0.2, -0.3, 0, y);
         stuff();
         high = across > 0 ? model.high : 0.02 + low * 0.55;
       } else {
         for (const q of [planes.front, planes.back]) q.set(new THREE.Vector3(0, -1, 0), 99);
         planes.walls.set(new THREE.Vector3(0, -1, 0), Math.max(0.012, walls));
-        let under: Body[] | undefined; // a floor needs one below it: no frame round the top of a chimney
-        for (let n = Math.floor(walls / FLOOR); n * FLOOR <= frame; n++) for (const b of (under = standing(model, n * FLOOR + 0.1).filter(on(under)))) {
-          const y = n * FLOOR, last = (n + 1) * FLOOR > frame || b.box.max.y < y + FLOOR * 0.6 && !standing(model, y + FLOOR + 0.1).length;
+        pile();
+        let top: Body | undefined;
+        // Its floors: each needs one below it, so no frame round the top of a chimney; where two of its blocks meet there may be none.
+        const floors: { y: number; bodies: Body[] }[] = [];
+        for (let n = Math.floor(walls / FLOOR); n * FLOOR <= frame; n++) { const bodies = [0.1, 0.2, 0.02].map(up => standing(model, n * FLOOR + up).filter(on(floors.at(-1)?.bodies))).find(l => l.length); if (bodies) floors.push({ y: n * FLOOR, bodies }); }
+        for (const [i, { y, bodies }] of floors.entries()) for (const b of bodies) {
+          const next = floors[i + 1], last = !next;
           if (y < walls - FLOOR) continue;
-          site.add(slabOf(b.mesh, y), columns(b.mesh, y, last ? 0.17 : FLOOR, last));
+          site.add(slabOf(b.mesh, y), columns(b.mesh, y, last ? 0.17 : next.y - y, last));
+          if (last && (!top || b.area > top.area)) { top = b; jobs.deck = { up: y + 0.045, spots: [] }; }
         }
+        if (top && walls < jobs.deck!.up + 0.1) jobs.deck!.spots = spotsOn(top); else delete jobs.deck;
         const net = around(model, Math.max(0.1, walls - 0.05)) ?? around(model, Math.max(0.1, walls - 0.15));
         if (net && walls > FLOOR && up.walls < 1) {
           // Poles and nets on the two sides we see, whichever way the building is turned.
@@ -110,7 +171,7 @@ export class SiteShots {
           net.applyMatrix4(site.matrixWorld);
           const s = scaffolding(net.max.x - net.min.x, net.max.z - net.min.z, Math.max(0, walls - FLOOR * 4), walls + FLOOR * 0.8), x = (net.max.x + net.min.x) / 2, z = (net.max.z + net.min.z) / 2;
           s.position.set(x, 0, z); seen.add(s);
-          if (model.high > 2) { const h = hoist(Math.max(FLOOR, walls + 0.2), walls * (0.5 + 0.5 * Math.sin(p * 900))); h.position.set(x - (net.max.x - net.min.x) * 0.22, 0, net.max.z + 0.12); seen.add(h); }
+          if (model.high > 2) { const foot = around(model, 0.15)?.applyMatrix4(site.matrixWorld) ?? net, at = { x: x - (net.max.x - net.min.x) * 0.22, z: Math.min(b - 0.12, Math.max(foot.max.z, net.max.z) + 0.12), high: Math.max(FLOOR, walls + 0.2) }, h = hoist(at.high); h.position.set(at.x, 0, at.z); seen.add(h); jobs.hoist = at; }
         }
         high = Math.max(walls, frame) + 0.3;
       }
@@ -125,24 +186,46 @@ export class SiteShots {
     scene.updateMatrixWorld(true);
 
     // The camera of scripts/render/page.ts, fitted to the plot and what stands on it.
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000), corner = new THREE.Vector3(), fit = new THREE.Box3(), [a, b] = turn % 2 ? [D, W] : [W, D];
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000), corner = new THREE.Vector3();
     camera.position.copy(VIEW).multiplyScalar(100);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
-    for (const x of [-a, a]) for (const z of [-b, b]) for (const y of [-0.02, high + 0.45]) fit.expandByPoint(corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse));
-    Object.assign(camera, { left: fit.min.x - PAD / PX, right: fit.max.x + PAD / PX, bottom: fit.min.y - PAD / PX, top: fit.max.y + PAD / PX });
-    const width = Math.ceil((camera.right - camera.left) * PX), height = Math.ceil((camera.top - camera.bottom) * PX);
-    camera.right = camera.left + width / PX; camera.bottom = camera.top - height / PX;
-    camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height, false);
-    this.renderer.render(scene, camera);
-    const picture = this.canvas.transferToImageBitmap();
+    const take = (high: number, passes?: THREE.Plane[]): Picture => {
+      const fit = new THREE.Box3(), { renderer } = this;
+      for (const x of [-a, a]) for (const z of [-b, b]) for (const y of [-0.02, high]) fit.expandByPoint(corner.set(x, y, z).applyMatrix4(camera.matrixWorldInverse));
+      Object.assign(camera, { left: fit.min.x - PAD / PX, right: fit.max.x + PAD / PX, bottom: fit.min.y - PAD / PX, top: fit.max.y + PAD / PX });
+      const width = Math.ceil((camera.right - camera.left) * PX), height = Math.ceil((camera.top - camera.bottom) * PX);
+      camera.right = camera.left + width / PX; camera.bottom = camera.top - height / PX;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+      if (passes) { renderer.clear(); renderer.autoClear = false; for (const q of passes) { renderer.clippingPlanes = [q]; renderer.render(scene, camera); } renderer.clippingPlanes = []; renderer.autoClear = true; }
+      else renderer.render(scene, camera);
+      corner.set(0, 0, 0).applyMatrix4(camera.matrixWorldInverse);
+      return { picture: this.canvas.transferToImageBitmap(), originX: Math.round((corner.x - camera.left) * PX), originY: Math.round((camera.top - corner.y) * PX) };
+    };
+    const shot = take(high + 0.45), beyond = (x: number, z: number) => [new THREE.Plane(new THREE.Vector3(1, 0, 0), -x), new THREE.Plane(new THREE.Vector3(0, 0, 1), -z)];
+    const pitch = BOWLS[design]?.pitch, stands = bowl && step === 'frame' && pitch;
+    const over = step === 'clearing' ? undefined : stands ? take(high + 0.45, beyond((turn % 2 ? stands.d : stands.w) / 2 + 0.06, (turn % 2 ? stands.w : stands.d) / 2 + 0.06)) : take(0.26, beyond(a - 0.08, b - 0.08));
     // The building's own model stays for the next time, all else goes.
     model.whole.removeFromParent(); model.low.removeFromParent();
-    for (const g of temporary) g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const q of [m.material].flat()) q.dispose(); } });
-    corner.set(0, 0, 0).applyMatrix4(camera.matrixWorldInverse);
-    return { picture, originX: Math.round((corner.x - camera.left) * PX), originY: Math.round((camera.top - corner.y) * PX) };
+    for (const g of temporary) tidy(g);
+    return { ...shot, ...(over ? { over } : {}), jobs };
   }
+}
+const tidy = (g: THREE.Object3D): void => g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const q of [m.material].flat()) q.dispose(); } });
+
+// Where somebody can stand on top of this part, each a clear walk from the one before.
+function spotsOn({ mesh, box: { min, max } }: Body): Place[] {
+  mesh.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), over = (x: number, z: number) => { ray.set(new THREE.Vector3(x, max.y + 1, z), down); return ray.intersectObject(mesh, false).length > 0; };
+  let best: Place[] = [], run: Place[] = [];
+  for (const q of allOver({ x0: min.x + 0.06, z0: min.z + 0.06, x1: max.x - 0.06, z1: max.z - 0.06 })) {
+    const was = run.at(-1);
+    if (!over(q.x, q.z)) { run = []; continue; }
+    run = was && over((was.x + q.x) / 2, (was.z + q.z) / 2) ? [...run, q] : [q];
+    if (run.length > best.length) best = run;
+  }
+  return best;
 }
 
 async function load(design: string): Promise<Model> {

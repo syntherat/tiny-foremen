@@ -1,4 +1,4 @@
-import { CELL, COLUMNS, frameOf } from '../../shared/cast.ts';
+import { CREW_SHOWS, folkFrame, type FolkSheet } from '../../shared/city/folk.ts';
 import Phaser from 'phaser';
 import type { Rendered } from '../render/scene.ts';
 import { exhibit, exhibition, width, depth, type Site } from './layout.ts';
@@ -6,7 +6,7 @@ import { LiveTurn, warm, type Ground } from './turn.ts';
 import { files } from '../render/build.ts';
 
 type Sprite = Omit<Rendered, 'png'> & { image?: HTMLImageElement };
-type Pack = { manifest: Record<string, Sprite>; data: Record<string, string>; files?: Record<string, string> };
+type Pack = { manifest: Record<string, Sprite>; data: Record<string, string>; files?: Record<string, string>; crew?: FolkSheet };
 const base = '/assets/rendered/showcase/';
 const pack = (window as Window & { preview?: Pack }).preview;
 if (pack?.files) files.url = url => pack.files![decodeURI(url)] ?? url;
@@ -43,6 +43,7 @@ class Showcase extends Phaser.Scene {
   private pointer?: { x: number; y: number };
   private ready = false;
   private cast = new Image();
+  private crew?: FolkSheet;
   private walking = false;
   private step = 0;
   private live?: LiveTurn;
@@ -65,7 +66,7 @@ class Showcase extends Phaser.Scene {
     const t = (this.step % 840) / 420;
     const pos = project(20.8 + 8.4 * (1 - Math.abs(t - 1)), 16.4, this.turn);
     const dir = ((t < 1 ? 2 : 6) - this.turn * 2 + 8) % 8;
-    return { ...pos, frame: frameOf('walk', dir, this.step % 8) };
+    return { ...pos, frame: this.crew!.frames[folkFrame(this.crew!, CREW_SHOWS, 'hammer', 'walk', dir, this.step % 8 / 8)]! };
   }
 
   create() {
@@ -163,7 +164,8 @@ class Showcase extends Phaser.Scene {
   private pointerFocus?: { x: number; y: number };
   private async startPreview() {
     this.manifest = pack?.manifest ?? await (await fetch(base + 'manifest.json')).json();
-    this.cast.src = pack?.data.worker ?? '/client/public/art/kenney/people/worker.png';
+    this.cast.src = pack?.data.worker ?? '/client/public/art/cast/crew.png';
+    this.crew = pack?.crew ?? await (await fetch('/client/public/art/cast/crew.json')).json() as FolkSheet;
     await this.cast.decode();
     this.ready = true;
     this.visit(0);
@@ -332,9 +334,9 @@ class Showcase extends Phaser.Scene {
       ctx.beginPath();
       ctx.ellipse(0, 0, 12, 6, 0, 0, 2 * Math.PI);
       ctx.fill();
-      ctx.scale(0.44 * 0.8, 0.44 * 0.8);
-      ctx.drawImage(this.cast, frame % COLUMNS * CELL.width, Math.floor(frame / COLUMNS) * CELL.height,
-        CELL.width, CELL.height, -CELL.feetX, -CELL.feetY, CELL.width, CELL.height);
+      const [sx, sy, w, h, ox, oy] = frame, size = 25 / this.crew!.tall; // as tall as in the cities
+      ctx.scale(size, size);
+      ctx.drawImage(this.cast, sx, sy, w, h, ox, oy, w, h);
     }
     ctx.restore();
     this.surface.refresh();

@@ -29,7 +29,7 @@ const SCALE_SHOWN = 1.5; // the sheet shows pictures this much bigger than the t
 const { values: args } = parseArgs({ options: { only: { type: 'string' } } });
 const sections = SECTIONS.filter((s) => !args.only || s.key === args.only);
 
-for (const kit of ['kenney_city-kit-roads', 'kenney_car-kit', 'kenney_mini-characters']) {
+for (const kit of ['kenney_city-kit-roads', 'kenney_car-kit']) {
   if (!fs.existsSync(path.join(ROOT, 'assets', kit))) {
     console.error(`assets/${kit} is missing: download the kits first (docs/art.md, "The modern kits")`);
     process.exit(1);
