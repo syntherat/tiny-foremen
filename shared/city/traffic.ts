@@ -12,7 +12,7 @@ import { VEHICLES, type Area, type Paint, type VehicleKind } from '../vehicles.t
 import type { Barriers, Live } from './barriers.ts';
 import { Buses, type Ride } from './buses.ts';
 import type { Zone } from './cityPlan.ts';
-import { busier, parkPull } from './crowds.ts';
+import { busier, parkPull, venuePull } from './crowds.ts';
 import { busyAt, careful, goods, outNow, type When } from './day.ts';
 import { Drivers, type Drive } from './drivers.ts';
 import { Emergencies } from './emergencies.ts';
@@ -25,6 +25,7 @@ import type { Scenery } from './scenery.ts';
 import { SiteTrucks } from './siteTrucks.ts';
 import { Ploughs } from './ploughs.ts';
 import { nextOn, overdue, setOut, type Round } from './patrols.ts';
+import { ofStadium } from './stadiumGround.ts';
 import { Trips } from './trips.ts';
 import type { CityView } from './view.ts';
 
@@ -247,10 +248,11 @@ export class Traffic {
     car.due = this.clock + LATE; car.astray = 0;
     const park = Parkers.fits(car, false) || Parkers.fits(car, true), out = this.lanes.entries.length ? [...this.lanes.paths.values()].filter(p => p.kind === 'out') : [];
     const any = <T>(list: T[], weigh: (t: T) => number): T | undefined => { let r = this.luck() * list.reduce((n, t) => n + weigh(t), 0); return list.find(t => (r -= weigh(t)) < 0); };
+    const drawTo = (p: Place) => { const stadium = ofStadium(p.id), { at } = p.spaces[0]!; return stadium ? venuePull(stadium, when) : parkPull(this.zoneAt(at), at, when); };
     let best: { d: number; to: NonNullable<Car['to']> } | undefined;
     if (out.length && this.luck() < AWAY) { const far = this.trips.to(this.lanes, out); if (far.has(car.path)) { car.to = { far, near: false }; return; } }
     for (let n = 0, found = 0; n < 9 && found < 3; n++) {
-      const place = park ? any(this.parkers.goals, p => p.spaces.some(s => s.in && Parkers.fits(car, s.truck)) ? (car.big ? goods(this.zoneAt(p.spaces[0]!.at)) : parkPull(this.zoneAt(p.spaces[0]!.at), p.spaces[0]!.at, when)) * p.spaces.length ** 0.5 : 0) : undefined, stop = park ? undefined : any(this.stops, s => s.goods);
+      const place = park ? any(this.parkers.goals, p => p.spaces.some(s => s.in && Parkers.fits(car, s.truck)) ? (car.big ? goods(this.zoneAt(p.spaces[0]!.at)) : drawTo(p)) * p.spaces.length ** 0.5 : 0) : undefined, stop = park ? undefined : any(this.stops, s => s.goods);
       if (!place && !stop) return;
       const far = place ? this.trips.to(place, new Set(place.spaces.flatMap(s => s.in ? [s.in.lane.path] : []))) : this.trips.to(stop!.path, [stop!.path]), d = far.get(car.path);
       if (d === undefined) continue;
@@ -284,6 +286,7 @@ export class Traffic {
   // road out of town, or where nobody looks.
   private turnover(): void {
     const { when, parkers } = this;
+    parkers.settle(this.view.cols);
     if (!when || !this.full) return;
     parkers.want = this.now();
     const about = this.cars.filter(c => !c.bus && !c.plough && !c.works && (!c.spot || c.spot.doing === 'out')).length, over = about - parkers.want;

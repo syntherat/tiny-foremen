@@ -53,6 +53,10 @@ export function stayPull(zone: Zone | undefined, at: Point, w: When): number {
   for (const d of w.draws ?? []) { const by = Math.min(1, near(d, at) * 2); stay = (stay + (1 - stay) * by * Math.max(d.come, d.here)) * (1 - by * d.go); }
   return stay;
 }
+// A stadium's own car park is for who goes there: how much of it is full now, 0 to 1. With nothing on only a few of the staff are there.
+const STAFF = 0.07, SOLD = 0.92;
+export const venueFull = (stadium: string, w: When): number => STAFF + (SOLD - STAFF) * Math.max(0, ...(w.draws ?? []).filter(d => d.site === stadium).map(d => d.here));
+export const venuePull = (stadium: string, w: When): number => 0.02 + WANTED * Math.max(0, ...(w.draws ?? []).filter(d => d.site === stadium).map(d => d.come));
 export const busier = (w: When): number => 1 + BUSIER * Math.max(0, ...(w.draws ?? []).map(d => Math.max(d.come, d.go)));
 
 // The ways in: street cells right beside it, a few on every side that has a street.

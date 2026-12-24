@@ -176,6 +176,7 @@ Worked out from the streets, never saved.
 - In a kerb bay the front car can only leave or arrive past an empty space, so it sometimes waits for the other.
 - Cars leave only while the streets have fewer than belong to the hour. How many spaces start full goes by the hour and
   the district; with driving off about half are full.
+- A stadium's own car park goes by what is on there, not by the hour: nearly empty without a match or a concert ([events.md](events.md)).
 - Whoever waits for a gap stops nobody: the street behind it drives on.
 - A way in or out may begin beside a kerb bay, on a bend, at a dead end or just past a junction. It never goes through a
   junction or over the oncoming lane (only at a dead end). With little room before a junction a car comes out slowly.

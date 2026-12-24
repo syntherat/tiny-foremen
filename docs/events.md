@@ -58,6 +58,7 @@ From 90 minutes before a match (120 before a concert) until the last have left:
 | What | How | Where |
 |---|---|---|
 | **The streets** | fans walk from their homes to the gates, round the forecourt and in at the doors; some wait and talk. Cars look for a space near it, more of them drive, stops fill up after. At most 160 on foot at once: a sample | `shared/city/crowds.ts`, `strollers.ts`, `traffic.ts`, `parkers.ts` |
+| **Its car park** | with nothing on only about 7 in 100 spaces are taken (the staff); it fills as people come, to about 92 in 100, and empties as they go. Cars drive in and out where you look; where nobody looks up to 5 a second just come or go | `venueFull` in `crowds.ts`, `settle` in `parkers.ts` |
 | **The stands** | every seat that can be seen has somebody in it or not, by how many are there. Most sit; some clap, sing and dance, the visitors most of all. They stand up when it is close, jump at a goal of their side (the others stay sitting), and now and then a wave goes round. At a concert nearly all dance | `shared/city/audience.ts` |
 | **The match** | two teams of eleven, a referee and a ball, two halves with a break. A chance every 75 seconds, about four goals a match | the same |
 | **The baseball game** (Ballpark) | nine innings by the rules, see [Baseball](#baseball) | `shared/city/baseball.ts` |

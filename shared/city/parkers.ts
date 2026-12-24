@@ -5,12 +5,13 @@
 // till it is in, or gone past, nobody else moves in that bay or car park. It turns off only when nobody is
 // where it swings out, and it comes back out only into a gap. Spaces are limited: without a free one it
 // just drives on. As many come out as go in, so the streets stay as full as they were.
-import { stayPull } from './crowds.ts';
+import { stayPull, venueFull } from './crowds.ts';
 import type { When } from './day.ts';
 import type { Lanes, Path } from './lanes.ts';
 import { restOf } from './patrols.ts';
 import { placesOf, poseOn, STEP, type OwnCar, type Place, type Space, type Stretch, type Way } from './parking.ts';
 import type { Scenery } from './scenery.ts';
+import { ofStadium } from './stadiumGround.ts';
 import type { Zone } from './cityPlan.ts';
 import type { Point } from '../town.ts';
 import type { Car, Pose } from './traffic.ts';
@@ -25,9 +26,11 @@ const ON = 1.15, BACK = 0.75, PULL = 1.3; //  tiles a second in a car park, in r
 const EASE = 1.3; //                          how softly it brakes for its space
 const KIND = 14; //                           seconds it waits for a proper gap before it takes a small one
 const LONG = { car: 1.36, truck: 2.03 };
+const SLACK = 0.03, AT_ONCE = 5; //           a stadium's car park: how far from what it should be it may stray; cars a second that come or go unseen
+const OUTFLOW = 1.25; //                      how many more may be on the streets while one empties
 const FIELD = new Set(['tractor', 'tractor-shovel', 'harvester']);
 
-export type Streets = { drivers: { comeBy(path: Path): boolean }; cars: Car[]; lanes: Lanes; clock: number; on: Map<Path, Car[]>; luck(): number; when?: When | undefined; zoneAt(at: Point): Zone | undefined; service(kind: OwnCar, home: string): Car | undefined; leftTo(car: Car): number | undefined; make(cell: number, truck: boolean): Car | undefined; join(car: Car, way: Way, v: number): void; quit(car: Car): void };
+export type Streets = { drivers: { comeBy(path: Path): boolean }; cars: Car[]; lanes: Lanes; clock: number; on: Map<Path, Car[]>; luck(): number; when?: When | undefined; zoneAt(at: Point): Zone | undefined; service(kind: OwnCar, home: string): Car | undefined; leftTo(car: Car): number | undefined; make(cell: number, truck: boolean): Car | undefined; join(car: Car, way: Way, v: number): void; quit(car: Car): void; remove(car: Car): void; unseen(at: Point): boolean };
 
 export class Parkers {
   want = 0; //                                      cars on the streets, as at the start
@@ -40,6 +43,7 @@ export class Parkers {
   private doors = new Map<Path, Space[]>(); //      the spaces whose way in leaves each path
   private readonly who = new Map<Space, Car>(); //  who stands in a space, or has it kept
   private readonly mover = new Map<Place, Car>(); // the one that may move there
+  private venues = new Map<string, Space[]>(); //  a stadium's own spaces (docs/events.md)
   private readonly walls = new Map<Path, number[]>(); // where a car on its way in or out stops those behind it
 
   constructor(streets: Streets) { this.streets = streets; }
@@ -50,6 +54,8 @@ export class Parkers {
     this.places = placesOf(view, scenery, streets.lanes);
     this.goals = this.places.filter(p => !p.own && p.spaces.some(s => s.in));
     this.spaces = new Map(this.places.flatMap(p => p.spaces.map(s => [s.id, s])));
+    this.venues.clear();
+    for (const p of this.places) { const of = p.own ? undefined : ofStadium(p.id); if (of) this.venues.set(of, [...this.venues.get(of) ?? [], ...p.spaces.filter(s => !s.truck)]); }
     this.who.clear(); this.mover.clear(); this.doors.clear();
     for (const s of this.spaces.values()) if (s.in) { const list = this.doors.get(s.in.lane.path); if (list) list.push(s); else this.doors.set(s.in.lane.path, [s]); }
     const lost: Car[] = [];
@@ -83,12 +89,32 @@ export class Parkers {
       if (s.in) car.path = s.in.lane.path;
       this.stand(car, s);
     }
-    for (const s of spaces) if (!s.place.own && !this.who.has(s) && streets.luck() < (this.want && streets.when && !s.truck ? 0.25 + 0.5 * stayPull(streets.zoneAt(s.at), s.at, streets.when) : FULL[s.truck ? 'truck' : 'car'])) {
-      const car = streets.make(Math.floor(s.at.y / 3) * cols + Math.floor(s.at.x / 3), s.truck);
-      if (!car) continue;
-      if (s.in) car.path = s.in.lane.path;
-      car.spot = { space: s, doing: 'parked', leg: 0, s: 0, v: 0, rest: 0, left: (first ? 1 : STAY[0]!) + STAY[1]! * streets.luck(), waited: 0 };
-      this.who.set(s, car);
+    const share = (s: Space) => { const of = streets.when && !s.truck && ofStadium(s.place.id); return of ? venueFull(of, streets.when!) : undefined; };
+    for (const s of spaces) if (!s.place.own && !this.who.has(s) && streets.luck() < (share(s) ?? (this.want && streets.when && !s.truck ? 0.25 + 0.5 * stayPull(streets.zoneAt(s.at), s.at, streets.when) : FULL[s.truck ? 'truck' : 'car']))) this.put(s, cols, first);
+  }
+  private put(s: Space, cols: number, first: boolean): void {
+    const { streets } = this, car = streets.make(Math.floor(s.at.y / 3) * cols + Math.floor(s.at.x / 3), s.truck);
+    if (!car) return;
+    if (s.in) car.path = s.in.lane.path;
+    car.spot = { space: s, doing: 'parked', leg: 0, s: 0, v: 0, rest: 0, left: (first ? 1 : STAY[0]!) + STAY[1]! * streets.luck(), waited: 0 };
+    this.who.set(s, car);
+  }
+
+  // More are in this stadium's car park than belong there now (above 0), or fewer.
+  private over(stadium: string): number { const all = this.venues.get(stadium) ?? [], { when } = this.streets; return when ? all.filter(s => this.who.has(s)).length - Math.round(venueFull(stadium, when) * all.length) : 0; }
+  // Once a second: a stadium's car park empties when it is over and fills for the next, also where nobody looks.
+  settle(cols: number): void {
+    const { streets } = this;
+    if (!streets.when) return;
+    for (const [id, all] of this.venues) {
+      const over = this.over(id), slack = Math.max(1, SLACK * all.length);
+      if (Math.abs(over) <= slack) continue;
+      const list = all.filter(s => { const c = this.who.get(s); return streets.unseen(s.at) && !this.closed(s.place) && (over > 0 ? c?.spot?.doing === 'parked' : !c); });
+      for (let n = Math.min(AT_ONCE, Math.abs(over)); n > 0 && list.length; n--) {
+        const s = list.splice(Math.floor(streets.luck() * list.length), 1)[0]!;
+        if (over < 0) { this.put(s, cols, false); continue; }
+        streets.remove(this.who.get(s)!); this.who.delete(s);
+      }
     }
   }
 
@@ -235,9 +261,9 @@ export class Parkers {
       if (spot.doing === 'parked') {
         car.brake = false;
         if ((spot.left -= dt) > 0) continue;
-        const { place } = spot.space;
-        if (!this.canGo(spot.space) || (car.home ? !this.want || !streets.when : about >= this.want && !car.haul)) { spot.left = 1 + 2 * streets.luck(); continue; }
-        if (streets.when && !car.big && !car.home && streets.luck() < 0.9 * stayPull(streets.zoneAt(spot.space.at), spot.space.at, streets.when)) { spot.left = 15 + 30 * streets.luck(); continue; } // where people want to be they stay
+        const { place } = spot.space, stadium = car.big || car.home ? undefined : ofStadium(place.id), over = stadium && streets.when ? this.over(stadium) : 0;
+        if (!this.canGo(spot.space) || (car.home ? !this.want || !streets.when : about >= this.want * (over > 0 ? OUTFLOW : 1) && !car.haul)) { spot.left = 1 + 2 * streets.luck(); continue; }
+        if (streets.when && !car.big && !car.home && streets.luck() < (stadium ? over > 0 ? 0 : 0.9 : 0.9 * stayPull(streets.zoneAt(spot.space.at), spot.space.at, streets.when))) { spot.left = 15 + 30 * streets.luck(); continue; } // where people want to be they stay
         about++;
         this.mover.set(place, car);
         Object.assign(spot, { doing: 'out', leg: 0, s: 0, v: 0, rest: 0.8, waited: 0 });
