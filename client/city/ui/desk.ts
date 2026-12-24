@@ -7,6 +7,7 @@ import { AlertBook, type Alert } from './alertBook.ts';
 import { Drawer, type Plans } from './drawer.ts';
 import { CityMap } from './map.ts';
 import { MapSheet } from './mapSheet.ts';
+import { EVENT_COLOUR, Ticket } from './today.ts';
 import { Money } from './money.ts';
 import { button, count, el, icon, inkOn, SIZES, storeys, type Icon } from './parts.ts';
 
@@ -38,6 +39,7 @@ export class Desk {
   private readonly streets: HTMLButtonElement;
   private readonly lamp: HTMLButtonElement;
   private readonly money: Money;
+  private readonly ticket: Ticket;
   private map?: CityMap;
   private drawn = '';
   private listed = '';
@@ -69,7 +71,8 @@ export class Desk {
     this.frame.onpointermove = e => { if (down) look(e); };
     this.frame.onpointerup = this.frame.onpointercancel = () => { down = false; };
     this.money = new Money(page, () => scene.pick(undefined));
-    page.append(el('div', 'city-top', plate, tools, this.money.chip), this.alerts, mini);
+    this.ticket = new Ticket(e => scene.goTo({ at: e.at }));
+    page.append(el('div', 'city-top', el('div', 'city-name', plate, this.ticket.root), tools, this.money.chip), this.alerts, mini);
     addEventListener('keydown', this.key);
     addEventListener('resize', this.resized);
     if (options.light) scene.setMode(options.light);
@@ -119,6 +122,7 @@ export class Desk {
     if (this.streets.getAttribute('aria-pressed') !== String(scene.seesStreets)) this.streets.setAttribute('aria-pressed', String(scene.seesStreets));
     if (scene.showsCard) this.money.toggle(false); // a building or a lorry was clicked
     this.money.tick(view, scene.hour, scene.busy);
+    this.ticket.tick(scene.today, scene.clock);
     if (this.sheet) this.sheet.tick?.(); else this.where();
     this.list();
   }
@@ -130,6 +134,12 @@ export class Desk {
     if (frame.width !== MINI.width * dense) { frame.width = MINI.width * dense; frame.height = MINI.height * dense; }
     g.setTransform(dense, 0, 0, dense, 0, 0);
     g.clearRect(0, 0, MINI.width, MINI.height);
+    // What is on now: a flag. What comes later today: a smaller one. Not films, they are on every evening.
+    for (const e of this.scene.today) if (e.kind !== 'film') {
+      const p = map.at(e.at), k = e.on ? 1 : 0.72;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - 17 * k); g.lineTo(p.x + 12 * k, p.y - 12.5 * k); g.lineTo(p.x, p.y - 8 * k); g.lineJoin = 'round';
+      g.strokeStyle = '#fff'; g.lineWidth = 4.5 * k; g.stroke(); g.fillStyle = g.strokeStyle = EVENT_COLOUR; g.fill(); g.lineWidth = 2 * k; g.stroke();
+    }
     for (const a of this.scene.people()) {
       const p = map.at(a.at);
       g.beginPath(); g.arc(p.x, p.y, a.tone === 'hand' ? 5 : 3.4, 0, 7); g.fillStyle = a.tone === 'hand' ? '#ffd23c' : a.colour; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke();
@@ -203,6 +213,7 @@ export class Desk {
     else if (k === 'escape') { if (this.sheet) this.close(); else this.money.toggle(false); }
     else if (this.sheet) return;
     else if (k === 'n') this.nextLight();
+    else if (k === 't') this.ticket.press();
     else if (k === 'b') this.money.toggle();
     else if (k === 'g') { const first = this.book.list.find(a => a.kind === 'asks'); if (first) this.scene.goTo({ agent: first.agent }); }
     else if (k === '+' || k === '=') this.scene.zoomBy(1.4);

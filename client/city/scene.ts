@@ -33,6 +33,7 @@ import { COARSEST, Side, standingOf, tilesOf, UP, type World } from './side.ts';
 import { Structures } from './structures.ts';
 import { Agents, colourOf, kindOf } from './agents.ts';
 import { drawsOf, type Draw } from '../../shared/city/crowds.ts';
+import { todayIn, type Happening } from '../../shared/city/today.ts';
 import { airOf, whenOf, type When } from '../../shared/city/day.ts';
 import { Cars } from './traffic.ts';
 import { tradeOf } from '../../shared/city/freight.ts';
@@ -758,6 +759,14 @@ export class CityScene extends Phaser.Scene {
   get isTurning(): boolean { return this.turning; }
   get seesStreets(): boolean { return this.streets; }
   get showsCard(): boolean { return this.card.isOpen; }
+  // Today's events, what is on first; looked up once a minute (ui/today.ts).
+  get today(): readonly Happening[] {
+    const minute = Math.floor(this.now().getTime() / 6e4), { view } = this;
+    if (this.happening?.view !== view || this.happening.minute !== minute) this.happening = { view, minute, list: todayIn(view, this.terrain, this.now(), this.scenery.bare) };
+    return this.happening.list;
+  }
+  private happening?: { view: CityView; minute: number; list: Happening[] };
+  get clock(): number { return this.now().getTime(); }
   get hour(): number { return this.when().hour; }
   get busy(): boolean { return [...this.agents.all.values()].some(a => a.busy); }
   get followedName(): string | undefined { return this.followed && this.calls(this.followed); }

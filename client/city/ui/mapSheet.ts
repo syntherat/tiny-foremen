@@ -5,11 +5,13 @@ import { LandView, type LandTab } from './land.ts';
 import { button, count, el, icon, inkOn, type Icon } from './parts.ts';
 import { search, type Found } from './search.ts';
 import { ServicesView } from './services.ts';
+import { EVENT_ICON } from './today.ts';
+import { whenWords } from '../../../shared/city/today.ts';
 
 const MARGIN = { left: 40, right: 40, top: 104, bottom: 104 }, SMALL = { left: 14, right: 14, top: 124, bottom: 150 };
 const CARD = 384, KEY = 24; // room for a district's card, and for the key over the foot
 const KIND: Record<Found['kind'], Icon> = { agent: 'follow', station: 'rail', folder: 'folder' };
-const layers: Layers & { agents: boolean } = { railway: true, folders: true, agents: true, districts: false }; // as the user left them, until the page goes
+const layers: Layers & { agents: boolean; events: boolean } = { railway: true, folders: true, agents: true, events: true, districts: false }; // as the user left them, until the page goes
 // These have the map to themselves: another layer ends them.
 const ALONE = { services: 'Services', air: 'Air', value: 'Land value' } as const;
 type Alone = keyof typeof ALONE;
@@ -21,6 +23,7 @@ export class MapSheet {
   private readonly canvas = el('canvas');
   private readonly names = el('div', 'names');
   private readonly people = el('div', 'names');
+  private readonly events = el('div', 'names'); // today's, each on a pin
   private readonly tip = el('div', 'tip');
   private readonly legend = el('ul', 'lines');
   private readonly field = el('input');
@@ -42,7 +45,7 @@ export class MapSheet {
     this.field.setAttribute('role', 'combobox'); this.field.setAttribute('aria-expanded', 'false'); this.field.setAttribute('aria-controls', 'city-found');
     this.found.id = 'city-found'; this.found.setAttribute('role', 'listbox'); this.found.hidden = true;
     this.tip.hidden = true;
-    this.chips.append(...(['railway', 'folders', 'agents', 'districts', 'services', 'air', 'value'] as const).map(k => {
+    this.chips.append(...(['railway', 'folders', 'agents', 'events', 'districts', 'services', 'air', 'value'] as const).map(k => {
       const b = el('button', 'chip-button', k in ALONE ? ALONE[k as Alone] : k[0]!.toUpperCase() + k.slice(1));
       b.type = 'button'; b.dataset.layer = k;
       b.onclick = () => {
@@ -51,7 +54,7 @@ export class MapSheet {
       };
       return b;
     }));
-    this.root.append(this.canvas, this.names, this.people, this.services.pins, this.land.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name), this.services.total, this.services.now, this.land.total),
+    this.root.append(this.canvas, this.names, this.events, this.people, this.services.pins, this.land.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name), this.services.total, this.services.now, this.land.total),
       el('div', 'finder', el('label', 'search', icon('find'), this.field, el('kbd', '', '/')), this.found), button('close', 'Back to the city', 'M', leave, false), el('footer', '', this.services.key, this.land.key, this.legend, this.services.tabs, this.chips), this.services.card, this.land.card);
     this.field.oninput = () => this.look();
     this.field.onkeydown = e => this.key(e);
@@ -78,7 +81,7 @@ export class MapSheet {
       const card = small && !shows.card.hidden ? shows.card.offsetHeight + 8 : 0;
       this.map.paint(this.canvas, w, h, { ...room, top: room.top + (small ? 26 : 0), right: small ? room.right : CARD, bottom: Math.max(room.bottom, this.foot.offsetHeight + 34) + KEY + card }, shows.layers(), 3);
       shows.draw(this.canvas, this.map);
-      this.names.replaceChildren();
+      this.names.replaceChildren(); this.pinned = '';
       this.tick();
       return;
     }
@@ -89,6 +92,9 @@ export class MapSheet {
       : open.map(r => { const i = el('i'), li = el('li', '', i, r.name, el('em', '', String(r.stops))); i.style.background = r.colour; li.title = count(r.stops, 'stop'); return li; }));
     const tracks = layers.railway ? view.lines.flatMap(l => l.curve.filter((_, k) => k % 6 === 0).map(p => this.map.at({ x: p.x * 3, y: p.y * 3 }))) : [], names = new Names(tracks, w), out: HTMLElement[] = [];
     const size = document.createElement('canvas').getContext('2d')!, family = getComputedStyle(this.root).fontFamily;
+    this.pinned = '';
+    this.pin();
+    for (const b of this.events.children) { const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = b as HTMLElement; names.block(x - w / 2, y - h, w, h); }
     const say = (text: string, p: { x: number; y: number }, look: string, px: number, off: number, must: boolean) => {
       size.font = `600 ${px}px ${family}`;
       const wide = Math.ceil(size.measureText(text).width) + 12, high = Math.round(px * 1.5), at = names.put(p, wide, high, off, must);
@@ -115,8 +121,25 @@ export class MapSheet {
     this.tick();
   }
 
+  // Today's events, where they are; again when the words change.
+  private pin(): void {
+    const { today, clock: time } = this.scene, list = layers.events && !alone ? today : [], key = list.map(e => e.id + whenWords(e, time)).join() + alone;
+    if (key === this.pinned) return;
+    this.pinned = key;
+    // Two in one place: the first of them says it.
+    this.events.replaceChildren(...list.filter((e, i) => list.findIndex(o => o.site === e.site) === i).reverse().map(e => {
+      const p = this.map.at(e.at), b = el('button', e.on ? 'pin event on' : 'pin event', el('b', '', icon(EVENT_ICON[e.kind]), e.name, el('em', '', whenWords(e, time))));
+      b.type = 'button'; b.title = `${e.name}, ${e.place}, ${whenWords(e, time)}`;
+      b.style.left = `${p.x}px`; b.style.top = `${p.y}px`;
+      b.onclick = () => { this.leave(); this.scene.goTo({ at: e.at }); };
+      return b;
+    }));
+  }
+  private pinned = '';
+
   // Everybody where they are now.
   tick(): void {
+    this.pin();
     if (alone === 'services') this.services.told(this.scene.airNow, this.scene.city);
     const all = layers.agents && !alone ? this.scene.people() : [];
     while (this.people.childElementCount > all.length) this.people.lastElementChild!.remove();

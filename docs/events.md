@@ -39,6 +39,18 @@ same for everybody who looks. Nothing is saved, no city changes, nothing closes 
 `eventsOn(view, biome, day)` gives a day's events, called off ones too; `eventsNow()` those with people on their way, there or going home.
 Tests: `shared/city/events.test.ts`.
 
+## On the name plate and the map
+
+`todayIn()` in `shared/city/today.ts` lists what is on now and what still comes today: what is on first, films last. Called off events are not in it.
+
+| Where | What it shows |
+|---|---|
+| The ticket under the name plate | the first of them: pink with "until 23:00" while it is on, white with "at 19:30" or "in 40 min" before. A click, or T, goes there; hover for the rest of the day |
+| The small map | a pink flag where something is on, a smaller one where it comes later today. No films |
+| The map | a pin for each, with its name and time; a click goes there. The Events button hides them |
+
+On a day with nothing there is no ticket. Tests: `shared/city/today.test.ts`.
+
 ## Match day
 
 From 90 minutes before a match (120 before a concert) until the last have left:

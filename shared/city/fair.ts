@@ -12,13 +12,14 @@ const SETUP = 3, CLEAR = 1.5; // hours: up so long before it starts, gone so lon
 
 // The nearest free land to the middle of the city that is big enough, with its front on a street.
 const known = new WeakMap<CityView, ViewSite | null>();
-export function fairIn(view: CityView, land: Terrain): ViewSite | undefined {
+// `bare`: this city's, if it is known already (scenery.ts); working it out takes the most time.
+export function fairIn(view: CityView, land: Terrain, bare?: Uint8Array): ViewSite | undefined {
   let had = known.get(view);
-  if (had === undefined) known.set(view, had = find(view, land) ?? null);
+  if (had === undefined) known.set(view, had = find(view, land, bare ?? sceneryOf(view, land).bare) ?? null);
   return had ?? undefined;
 }
-function find(view: CityView, land: Terrain): ViewSite | undefined {
-  const { cols, rows, width, sites } = view, { bare } = sceneryOf(view, land), streets = new Set(view.streets.built);
+function find(view: CityView, land: Terrain, bare: Uint8Array): ViewSite | undefined {
+  const { cols, rows, width, sites } = view, streets = new Set(view.streets.built);
   // How many free cells there are in the rectangle from 0, 0 up to each corner.
   const sums = new Int32Array((cols + 1) * (rows + 1)), sum = (x: number, y: number) => sums[y * (cols + 1) + x]!;
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
@@ -42,13 +43,18 @@ function find(view: CityView, land: Terrain): ViewSite | undefined {
 }
 export function withFair(view: CityView, land: Terrain): CityView { const site = fairIn(view, land); return site ? { ...view, sites: [...view.sites, site] } : view; }
 
-// The city as it is at this hour: with the festival ground while something is on there, else just as it was.
-// Looking for land takes a while, so that waits till there is something on.
-const dressed = new WeakMap<CityView, CityView>(), asking = new WeakMap<CityView, CityView>();
-export function viewAt(view: CityView, land: Terrain, now: Date): CityView {
+// The city with a ground that lies nowhere yet: enough to ask what is on there. Looking for land takes a while, so that waits till something is.
+const asking = new WeakMap<CityView, CityView>();
+export function withStub(view: CityView): CityView {
   let asked = asking.get(view);
   if (!asked) asking.set(view, asked = { ...view, sites: [...view.sites, { id: FAIR_ID, kind: 'Festival ground', design: FAIR } as ViewSite] });
-  const t = now.getTime(), day = (k: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
+  return asked;
+}
+
+// The city as it is at this hour: with the festival ground while something is on there, else just as it was.
+const dressed = new WeakMap<CityView, CityView>();
+export function viewAt(view: CityView, land: Terrain, now: Date): CityView {
+  const asked = withStub(view), t = now.getTime(), day = (k: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
   if (![-1, 0, 1].some(k => eventsOn(asked, land.biome, day(k)).some(e => e.site === FAIR_ID && !e.off && t >= e.starts - SETUP * 36e5 && t <= e.ends + CLEAR * 36e5))) return view;
   let fair = dressed.get(view);
   if (!fair) dressed.set(view, fair = withFair(view, land));

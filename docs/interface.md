@@ -9,12 +9,13 @@ a new city; so do the review pages of [city-view.md](city-view.md).
 | Part | What it does | Where |
 |---|---|---|
 | Name plate | the city, its size, level and weather (with the reason when tests or builds bring it, `docs/weather.md`); opens the plan drawer | `client/city/ui/desk.ts` |
+| Ticket | what is on today, or comes next; click to go there ([events.md](events.md#on-the-name-plate-and-the-map)) | `client/city/ui/today.ts` |
 | Tools | turn, whole city, streets, light, follow; words go on narrow windows, icons stay | `desk.ts` |
 | Names | yellow for folders (`+2`: more share it), black for the town hall, blue for stations with their lines' colours, striped while being built | `client/city/labels.ts` |
 | Agents | a round counter with their letter and colour, name, what they do; yellow: needs your OK, red: failed | `client/city/agents.ts` |
 | Job sheet | a picked building: a storey for each level, edits to the next one, who is there now | `client/city/card.ts` |
 | Alerts | see below | `ui/alertBook.ts` (what), `desk.ts` (how) |
-| Small map | what's on screen, everybody, click or drag to go there | `desk.ts` |
+| Small map | what's on screen, everybody, flags for today's events, click or drag to go there | `desk.ts` |
 | Map | the whole city as a blueprint, search, line key, layers, services | `ui/mapSheet.ts`, `ui/map.ts`, `ui/search.ts`, `ui/services.ts` |
 | Plan drawer | every city as its own sheet; below them the projects not started yet, to start one | `ui/drawer.ts` |
 | Bell | off, chime, or chime and a notification when somebody needs your OK | `client/bell.ts` |
@@ -32,7 +33,7 @@ Styles are all in `client/city/city.css`. Names and commands go in as text, neve
 | N | real time, day, night | G | go to who needs you |
 | Click a truck | follow it, with its card (Esc lets go) | B | the city's savings ([money](money.md)) |
 | W | follow the next agent | + and - | zoom |
-| Esc | close | | |
+| Esc | close | T | go to what is on today |
 
 An open sheet keeps Tab inside it and the city deaf to keys. Closing it gives the focus back.
 
@@ -53,7 +54,7 @@ The most pressing is on top, three at most (one on a phone), then "2 more".
 ![The map](images/interface/map.jpg)
 
 It lies the way the city is turned, so left on the map is left on screen. It shows what is built, and
-only lines that are open. Hover for a name, click to go there. Railway, Folders and Agents can be
+only lines that are open. Hover for a name, click to go there. Railway, Folders, Agents and Events can be
 switched off; Districts colours the land by its use. Names never overlap each other; the ones that find
 no room are left out.
 
