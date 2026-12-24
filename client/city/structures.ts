@@ -4,13 +4,15 @@
 import type * as Phaser from 'phaser';
 import type { Turn } from '../../shared/city/turned.ts';
 import type { Rect } from '../../shared/town.ts';
+import { addPixels } from './sheets.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { slicesOf } from '../../shared/city/slices.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
 import type { Picture, Pictures } from './pictures.ts';
 import { lampGlow, type Windows } from './night.ts';
 import { HALF } from '../../shared/city/roofs.ts';
-import type { Snow } from './snow.ts';
+import type { FairyLights } from './fairyLights.ts';
+import { showing, type Allowance, type Snow } from './snow.ts';
 import { BigSite } from './bigSite.ts';
 import { RISE, Scaffold } from './scaffold.ts';
 import { bedAt, fitBeside, trim, type Track } from './trim.ts';
@@ -32,7 +34,7 @@ export type Building = { id: string; fresh: boolean; big?: boolean; was?: Standi
 type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold?: Scaffold; big?: BigSite };
 type View = { left: number; top: number; right: number; bottom: number };
 type Shown = { sharp: number; id: string; alpha: number; wish: number; hid: number; share: number; cut: number; there: number; // share: of its height that stands, cut: as its pictures have it, there: 0 gone to 1
-  slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image[] | undefined; farSnow?: Phaser.GameObjects.Image[] | undefined; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; ground?: number; at: { x: number; y: number } }; // ground: the depth of one that lies flat
+  slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image[] | undefined; farSnow?: Phaser.GameObjects.Image[] | undefined; whole?: boolean; fairy?: Phaser.GameObjects.Blitter[] | undefined; farFairy?: Phaser.GameObjects.Blitter[] | undefined; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; ground?: number; at: { x: number; y: number } }; // ground: the depth of one that lies flat
 
 // The land its picture covers, which may be less than its plot.
 function footprint({ rect: { x, y, w, h }, box, at }: Shown): Rect {
@@ -43,6 +45,14 @@ function footprint({ rect: { x, y, w, h }, box, at }: Shown): Rect {
 const inside = (r: Rect, x: number, y: number): boolean => { const t = tileAt(x, y); return t.x >= r.x && t.x < r.x + r.w && t.y >= r.y && t.y < r.y + r.h; };
 
 let made = 0;
+// To read a picture's pixels with, always the same: a canvas the browser keeps at hand for that.
+let desk: CanvasRenderingContext2D | undefined;
+function reader(width: number, height: number): CanvasRenderingContext2D {
+  desk ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  desk.canvas.width = width; desk.canvas.height = height; // and that empties it
+  return desk;
+}
+
 export class Structures {
   private readonly scene: Phaser.Scene;
   private readonly pictures: Pictures;
@@ -152,7 +162,7 @@ export class Structures {
 
   // Show what's in view. Gives back the full pictures in use, and how many are still on their way.
   // glow: how bright its windows are, 0 by day.
-  update(view: View, zoom: number, now: number, windows: Windows, glow: number, snow: Snow): { using: Set<string>; waiting: number } {
+  update(view: View, zoom: number, now: number, windows: Windows, glow: number, snow: Snow, fairy: FairyLights, room: Allowance): { using: Set<string>; waiting: number } {
     const using = new Set<string>();
     let waiting = 0;
     for (const s of this.shown) {
@@ -174,11 +184,15 @@ export class Structures {
       for (const i of s.near) i.setVisible(!!full && s.share > 0);
       const lit = seen && glow > 0.02 && s.share === 1;
       if (lit) this.light(s, !!full, windows);
-      s.farLit?.setVisible(lit && !full).setAlpha(glow * solid);
-      for (const i of s.lit) i.setVisible(lit && !!full).setAlpha(glow * solid);
+      if (s.farLit) showing(s.farLit, lit && !full, glow * solid);
+      for (const i of s.lit) showing(i, lit && !!full, glow * solid);
       const white = seen && snow.amount > 0 && s.share === 1;
-      if (white && full) s.snow ??= this.snowOn(s, s.slices, snow); else if (white) s.farSnow ??= this.snowOn(s, [{ from: 0, to: this.pictures.art.manifest[s.picture]!.width, depth: s.far.depth }], snow);
-      for (const [list, on] of [[s.snow, !!full], [s.farSnow, !full]] as const) list?.forEach((i, n) => i.setVisible(white && on).setAlpha(snow.shows[n % 2]! * solid).setTint(snow.tint));
+      if (white && s.whole !== snow.whole && room.may()) { for (const i of [...s.snow ?? [], ...s.farSnow ?? []]) i.destroy(); s.snow = s.farSnow = undefined; s.whole = snow.whole; }
+      if (white && !(full ? s.snow : s.farSnow) && !room.may()) { /* its turn comes */ } else if (white && full) s.snow ??= this.snowOn(s, s.slices, snow); else if (white) s.farSnow ??= this.snowOn(s, [{ from: 0, to: this.pictures.art.manifest[s.picture]!.width, depth: s.far.depth }], snow);
+      for (const [list, on] of [[s.snow, !!full], [s.farSnow, !full]] as const) list?.forEach((i, n) => showing(i, white && on, (s.whole ? 1 : snow.shows[n % 2]!) * solid, snow.tint));
+      const strung = seen && fairy.on && s.share === 1;
+      if (strung && ((full ? s.fairy : s.farFairy) || room.may())) { const at = { left: s.box.left, top: s.box.top, sharp: s.sharp }, info = this.pictures.art.manifest[s.picture]!, luck = fairy.luckOf(s.id); if (full) s.fairy ??= fairy.over(s.picture, s.slices, at, false, luck, info); else s.farFairy ??= fairy.over(s.picture, [{ from: 0, to: Infinity, depth: s.far.depth }], at, true, luck, info); }
+      for (const [list, on] of [[s.fairy, !!full], [s.farFairy, !full]] as const) if (list?.length) { const bright = fairy.shine(s.id, now) * solid; for (const i of list) showing(i, strung && on && bright > 0.01, bright); }
     }
     return { using, waiting };
   }
@@ -365,16 +379,15 @@ export class Structures {
     if (!bed?.length) return key;
     const name = `trim:${this.own}:${s.id}:${s.picture}`, { textures } = this.scene;
     if (textures.exists(name)) return name;
-    const { width, height } = this.pictures.art.manifest[s.picture]!, t = textures.createCanvas(name, width, height)!;
-    t.context.drawImage(this.pictures.image(s.picture), 0, 0);
-    const image = t.context.getImageData(0, 0, width, height), { x, y, w, h } = s.rect;
+    const { width, height } = this.pictures.art.manifest[s.picture]!, c = reader(width, height);
+    c.drawImage(this.pictures.image(s.picture), 0, 0);
+    const image = c.getImageData(0, 0, width, height), { x, y, w, h } = s.rect;
     trim(image.data, width, height, (px, py) => {
       const g = tileAt(s.box.left + (px + 0.5) / s.sharp, s.box.top + (py + 0.5) / s.sharp);
       if (g.x < x - 1 || g.x > x + w + 1 || g.y < y - 1 || g.y > y + h + 1) return false; // up in the air
       return g.x < x || g.x > x + w || g.y < y || g.y > y + h || bed.some(p => Math.hypot(p.x - g.x, p.y - g.y) < p.reach);
     });
-    t.context.putImageData(image, 0, 0);
-    t.refresh();
+    addPixels(this.scene, name, image);
     this.trims.add(name);
     return name;
   }
@@ -385,8 +398,8 @@ export class Structures {
     const key = this.trimmed(s, whole);
     const info = this.pictures.art.manifest[s.picture]!, texture = this.scene.textures.get(key), half = TILE_W / 2;
     s.slices = [];
-    for (const i of [...s.lit, ...s.snow ?? []]) i.destroy();
-    s.lit = []; s.snow = undefined;
+    for (const i of [...s.lit, ...s.snow ?? [], ...s.fairy ?? []]) i.destroy();
+    s.lit = []; s.snow = s.fairy = undefined;
     const slices = slicesOf(s.rect, s.lift);
     slices.forEach(({ from: across, depth: stands }, n) => {
       const x0 = across * half, depth = s.ground ?? stands;
@@ -401,7 +414,7 @@ export class Structures {
     if (s.share < 1) this.crop(s);
   }
 
-  private drop(s: Shown): void { s.far.destroy(); s.farLit?.destroy(); for (const i of [...s.near, ...s.lit, ...s.snow ?? [], ...s.farSnow ?? []]) i.destroy(); }
+  private drop(s: Shown): void { s.far.destroy(); s.farLit?.destroy(); for (const i of [...s.near, ...s.lit, ...s.snow ?? [], ...s.farSnow ?? [], ...s.fairy ?? [], ...s.farFairy ?? []]) i.destroy(); }
   destroy(): void {
     for (const s of this.shown) this.drop(s);
     for (const { scaffold, big } of this.sites.values()) { scaffold?.destroy(); big?.destroy(); }

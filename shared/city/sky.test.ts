@@ -14,7 +14,7 @@ const event = (kind: WorldEvent['kind'], more: Partial<WorldEvent> = {}): WorldE
 
 test('each climate has its own weather, and never a storm by itself', () => {
   for (const biome of BIOMES) {
-    const all = year(biome), falls = share(all, d => d.sky.fall > 0.04), clear = share(all, d => d.sky.cloud < 0.4);
+    const all = year(biome).filter(d => !d.sky.season), falls = share(all, d => d.sky.fall > 0.04), clear = share(all, d => d.sky.cloud < 0.4);
     assert.ok(all.every(d => !d.sky.storm && d.sky.fall <= 0.5 && !d.sky.failed), biome);
     if (biome === 'desert') assert.ok(falls < 0.04 && clear > 0.6, `${biome} falls ${falls} clear ${clear}`);
     else assert.ok(falls > 0.08 && falls < 0.4 && clear > 0.12, `${biome} falls ${falls} clear ${clear}`);
@@ -22,7 +22,22 @@ test('each climate has its own weather, and never a storm by itself', () => {
   const cold = year('boreal');
   assert.ok(share(cold.filter(d => [0, 11].includes(d.month)), d => d.sky.snow) > 0.95);
   assert.equal(share(cold.filter(d => [6, 7].includes(d.month)), d => d.sky.snow), 0);
-  assert.equal(share([...year('desert'), ...year('tropics')], d => d.sky.snow), 0);
+  assert.equal(share([...year('desert'), ...year('tropics')].filter(d => !d.sky.season), d => d.sky.snow), 0);
+});
+
+test('from 1 December to 10 January it snows all the time, in every climate, and failing tests bring a snowstorm', () => {
+  for (const biome of BIOMES) for (let h = 0; h < 41 * 24; h++) {
+    const sky = naturalSky(biome, 5, new Date(2026, 11, 1, h));
+    assert.ok(sky.snow && sky.fall >= 0.3 && !sky.storm && sky.warm < 0, `${biome} ${h}`);
+    for (const results of ['rain', 'storm'] as const) assert.equal(nameOfSky(withResults(sky, results)), 'Snowstorm');
+    assert.equal(nameOfSky(withResults(sky, 'cloudy')), 'Light snow');
+  }
+  const season = naturalSky('desert', 5, new Date(2026, 11, 24, 12));
+  assert.deepEqual([sayingOfSky(withResults(season, 'rain')), sayingOfSky(withResults(season, 'storm'))], ['Snowstorm: tests failed', 'Snowstorm: tests keep failing']);
+  for (const d of [new Date(2026, 10, 30, 23, 59), new Date(2027, 0, 11)]) assert.equal(naturalSky('desert', 5, d).season, undefined);
+  assert.ok(lyingNow('desert', 5, new Date(2026, 11, 24, 12)) > 0.95, 'all white when the page opens');
+  assert.ok(lyingNow('desert', 5, new Date(2027, 0, 11, 0, 1)) > 0.5, 'still white just after the season');
+  assert.equal(lyingNow('desert', 5, new Date(2027, 0, 13, 15)), 0, 'and melted soon after');
 });
 
 test('it is the same for everybody, and changes slowly', () => {

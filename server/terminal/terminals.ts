@@ -1,0 +1,121 @@
+// Claude Code running in terminals of this server (docs/terminal.md). Each is a real terminal without a window;
+// what is on its screen is kept here too, so a page that opens later, or again, sees it as it is.
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+import type { SerializeAddon as Serializer } from '@xterm/addon-serialize';
+import type { Terminal as Screen } from '@xterm/headless';
+import type { TerminalInfo, ToPage } from '../../shared/terminal.ts';
+import { claudeEnv, findClaude, statusLine } from './claude.ts';
+
+const COLS = 80, ROWS = 30; // until a page says how big it is
+const KEPT = 3000; //          lines above the screen
+const MOST = 12; //            at once: each is a whole Claude Code
+const TITLE = 80;
+
+type Pty = { onData(told: (data: string) => void): void; onExit(told: (e: { exitCode: number }) => void): void; write(data: string): void; resize(cols: number, rows: number): void; kill(): void };
+type PtyModule = { spawn(file: string, args: string[], options: { name: string; cols: number; rows: number; cwd: string; env: Record<string, string> }): Pty };
+type Watcher = { send: (m: ToPage) => void; early?: ToPage[] | undefined }; // early: what came while its first screen was being made
+type Running = { folder: string; info: TerminalInfo; pty: Pty; screen: Screen; copy: Serializer; watchers: Set<Watcher> };
+
+const require = createRequire(import.meta.url);
+
+export class Terminals {
+  private readonly all = new Map<string, Running>();
+  private readonly changed: (folder: string) => void;
+  private pty: PtyModule | null | undefined;
+
+  private readonly ended: (folder: string, id: string) => void;
+  private readonly port: number | undefined;
+
+  // `changed`: a project's list of terminals is another one now. `ended`: a session is over, also when it could not say so itself.
+  // `port`: where this server listens, for the plan's limits (limits.ts).
+  constructor(changed: (folder: string) => void = () => {}, ended: (folder: string, id: string) => void = () => {}, port?: number) { this.changed = changed; this.ended = ended; this.port = port; }
+
+  get problem(): 'no-terminal' | 'no-claude' | undefined { return !this.module() ? 'no-terminal' : !findClaude() ? 'no-claude' : undefined; }
+
+  // It is a part made for each kind of computer, and optional: it can be missing, or there and not work.
+  private module(): PtyModule | null {
+    if (this.pty !== undefined) return this.pty;
+    try {
+      const pty = require('@lydell/node-pty') as PtyModule;
+      if (process.platform !== 'win32') pty.spawn('/bin/sh', ['-c', 'exit'], { name: 'dumb', cols: 1, rows: 1, cwd: '/', env: {} });
+      this.pty = pty;
+    } catch (err) {
+      console.warn('no terminals here:', (err as Error).message);
+      this.pty = null;
+    }
+    return this.pty;
+  }
+
+  list(folder: string): TerminalInfo[] { return [...this.all.values()].filter(t => t.folder === folder).map(t => t.info); }
+
+  // A new session in this folder, or an old one carried on (`copy`: in a copy, the old one stays as it is). Its hooks carry the same id,
+  // so its agent in the city is known by it.
+  start(folder: string, old?: { id: string; cwd: string; title: string; copy: boolean }): string {
+    const same = old && !old.copy ? this.all.get(old.id) : undefined;
+    if (same?.info.ended === undefined && same) return same.info.id;
+    const pty = this.module(), claude = findClaude();
+    if (!pty) throw new Error('the terminal does not work on this computer');
+    if (!claude) throw new Error('Claude Code is not installed');
+    if ([...this.all.values()].filter(t => t.info.ended === undefined).length >= MOST) throw new Error(`${MOST} agents are running already`);
+    const { Terminal } = require('@xterm/headless') as typeof import('@xterm/headless'), { SerializeAddon } = require('@xterm/addon-serialize') as typeof import('@xterm/addon-serialize');
+    if (same) this.close(same.info.id);
+    const id = old && !old.copy ? old.id : crypto.randomUUID(), args = [...!old ? ['--session-id', id] : old.copy ? ['--resume', old.id, '--fork-session', '--session-id', id] : ['--resume', id], ...this.port ? ['--settings', JSON.stringify({ statusLine: statusLine(this.port) })] : []], screen = new Terminal({ cols: COLS, rows: ROWS, scrollback: KEPT, allowProposedApi: true }), copy = new SerializeAddon();
+    screen.loadAddon(copy as never);
+    const t: Running = { folder, info: { id, title: old?.title ?? '' }, screen, copy, watchers: new Set(), pty: pty.spawn(claude, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd: old?.cwd ?? folder, env: claudeEnv() }) };
+    this.all.set(id, t);
+    screen.onTitleChange(title => {
+      const words = title.replace(/^[^\p{L}\p{N}]+/u, '').slice(0, TITLE); // without the little star that turns while it works
+      if (words && words !== t.info.title) { t.info = { ...t.info, title: words }; this.changed(folder); }
+    });
+    t.pty.onData(data => { screen.write(data); this.tell(t, { type: 'output', data }); });
+    t.pty.onExit(({ exitCode }) => {
+      t.info = { ...t.info, ended: exitCode };
+      this.tell(t, { type: 'end', code: exitCode });
+      this.ended(folder, id);
+      if (this.all.has(id)) this.changed(folder);
+    });
+    this.changed(folder);
+    return id;
+  }
+
+  private tell(t: Running, m: ToPage): void { for (const w of t.watchers) if (w.early) w.early.push(m); else w.send(m); }
+
+  // Sends the screen as it is now, then everything that comes. Undefined: there is no such terminal. Gives back how to stop watching.
+  watch(id: string, send: (m: ToPage) => void): (() => void) | undefined {
+    const t = this.all.get(id);
+    if (!t) return undefined;
+    const w: Watcher = { send, early: [] };
+    t.watchers.add(w);
+    // Told once all that came before is on the screen, and nothing of what comes after.
+    t.screen.write('', () => {
+      send({ type: 'screen', data: t.copy.serialize(), cols: t.screen.cols, rows: t.screen.rows });
+      if (t.info.ended !== undefined && !w.early!.some(m => m.type === 'end')) send({ type: 'end', code: t.info.ended });
+      for (const m of w.early!) send(m);
+      w.early = undefined;
+    });
+    return () => { t.watchers.delete(w); };
+  }
+
+  input(id: string, data: string): void { const t = this.all.get(id); if (t && t.info.ended === undefined) t.pty.write(data); }
+
+  resize(id: string, cols: number, rows: number): void {
+    const t = this.all.get(id), fit = (n: number, least: number, most: number) => Math.max(least, Math.min(most, Math.floor(n)));
+    if (!t || t.info.ended !== undefined || !Number.isFinite(cols) || !Number.isFinite(rows)) return;
+    const c = fit(cols, 20, 400), r = fit(rows, 5, 200);
+    if (c === t.screen.cols && r === t.screen.rows) return;
+    t.screen.resize(c, r); t.pty.resize(c, r);
+  }
+
+  // Stops it if it still runs. The conversation itself is Claude Code's, and stays.
+  close(id: string): void {
+    const t = this.all.get(id);
+    if (!t) return;
+    this.all.delete(id);
+    if (t.info.ended === undefined) t.pty.kill();
+    t.screen.dispose();
+    this.changed(t.folder);
+  }
+
+  closeAll(): void { for (const id of [...this.all.keys()]) this.close(id); }
+}

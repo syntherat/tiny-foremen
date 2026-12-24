@@ -7,6 +7,7 @@
 //   data: {...}                    a WorldEvent (the default "message" event)
 //   event: snapshot / data: [...]  who is in the city now (sent on connect)
 //   event: city / data: 3          the project's new city looks different: fetch it (0: it has none yet)
+//   event: terminals / data: 1     another terminal, or one less: fetch the list
 //   event: projects / data: [...]  every project's name and workers (for the switcher)
 // Each page shows one project, so it only gets that project's messages
 // (and the projects list, which every page gets).
@@ -50,6 +51,10 @@ export function broadcastCity(project: string, version: number): void {
 
 export function cityMessage(version: number): string {
   return `event: city\ndata: ${version}\n\n`;
+}
+
+export function broadcastTerminals(project: string): void {
+  sendTo(project, 'event: terminals\ndata: 1\n\n');
 }
 
 export function snapshotMessage(events: WorldEvent[]): string {

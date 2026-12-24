@@ -17,7 +17,11 @@ a new city; so do the review pages of [city-view.md](city-view.md).
 | Alerts | see below | `ui/alertBook.ts` (what), `desk.ts` (how) |
 | Small map | what's on screen, everybody, flags for today's events, click or drag to go there | `desk.ts` |
 | Map | the whole city as a blueprint, search, line key, layers, services | `ui/mapSheet.ts`, `ui/map.ts`, `ui/search.ts`, `ui/services.ts` |
+| Pencil beside the name | gives the city a name of its own (40 letters at most), or its project's again ([below](#a-citys-own-name)) | `ui/naming.ts` |
 | Plan drawer | every city as its own sheet; below them the projects not started yet, to start one | `ui/drawer.ts` |
+| Chats | what was said to Claude Code in this project, left of the city ([chats.md](chats.md)) | `client/city/ui/chats.ts` |
+| Water tower, storage tank | what is left of the Claude plan ([terminal.md](terminal.md)) | `client/city/ui/tanks.ts` |
+| Terminal, New agent, cards | the real Claude Code beside the city ([terminal.md](terminal.md)) | `client/city/ui/work.ts` |
 | Bell | off, chime, or chime and a notification when somebody needs your OK | `client/bell.ts` |
 
 `Desk` sits on top of `CityScene` and only asks it to do things, so the app can use the same parts later.
@@ -34,6 +38,8 @@ Styles are all in `client/city/city.css`. Names and commands go in as text, neve
 | Click a truck | follow it, with its card (Esc lets go) | B | the city's savings ([money](money.md)) |
 | W | follow the next agent | + and - | zoom |
 | Esc | close | T | go to what is on today |
+| A | the terminal | H | the chats |
+| L | what is left of the Claude plan | F6 | next part: chats, city, terminal |
 
 An open sheet keeps Tab inside it and the city deaf to keys. Closing it gives the focus back.
 
@@ -66,7 +72,30 @@ Lines have their name, colour and number of stops from the saved plan (`routes` 
 
 ![The plan drawer](images/interface/drawer.jpg)
 
+## A city's own name
+
+A city is called like its project until you name it with the pencil. Enter or Save keeps the name, Esc leaves it as it was.
+
+- The project's name stays under it with a folder in front: on a strip along the bottom of the name plate, in the plan drawer and on
+  the site plan (`ofProject()` in `ui/parts.ts`). The strip never makes the plate wider: a long name ends in "...", hover over it for
+  all of it. The pencil shows it whole too.
+- The airport, the city's festival and its team on the scoreboard go by the city's name. The building of the top folder keeps the
+  project's, as every building has its folder's.
+- Nothing changes in the project itself: not its folder, not its files.
+- It is saved in `projects.json` (`names`, `server/registry.ts`), so it is there after a restart, and also when a project was put away
+  and started again. `POST /api/projects/name` with `{folder, name}` sets it, an empty name takes it back; every open page shows it at once.
+
 ## Smaller windows
+
+Counted is the width the city has: less while the terminal or the chats are open beside it. Where there is no room
+for both, an open card takes the place of the alerts until it is shut.
+
+The panels never move the city: its picture is always as wide as the window and goes on under them. A panel slides in from its side, and
+the buttons and cards glide to where there is room (`client/city/ui/sides.ts`, a quarter of a second; at once if the system asks for less
+motion). Only what is looked for (a building, an agent, the whole city) is put in the middle of the part still open, and the city turns
+round that point (`covered` and `aim()` in `client/city/scene.ts`).
+Cards hang under the bar at the top, however many lines it takes (`--bar`, measured in `ui/desk.ts`). The savings card hangs where its
+button is, and under the bar where it would lie over the tools.
 
 | Width | Change |
 |---|---|

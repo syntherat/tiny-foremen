@@ -9,7 +9,7 @@ import type { FairKind } from './concert.ts';
 import { crowdAt, eventsNow, type CityEvent, type EventKind } from './events.ts';
 import { bandOf, visitorsOf, type Show } from './audience.ts';
 import { BOWLS, FAIR, FAIR_POLES, rimOf, SPORTS, type Bowl } from './stands.ts';
-import type { CityView, ViewSite } from './view.ts';
+import { cityName, type CityView, type ViewSite } from './view.ts';
 
 export type Draw = {
   site: string; rect: Rect; // where, in cells
@@ -32,7 +32,7 @@ let last: { view: CityView; minute: number; events: CityEvent[] } | undefined;
 export function drawsOf(view: CityView, biome: Biome, now: Date): Draw[] {
   const minute = Math.floor(now.getTime() / 6e4);
   if (last?.view !== view || last.minute !== minute) last = { view, minute, events: eventsNow(view, biome, now).filter(e => e.kind === 'match' || e.kind === 'concert' || view.sites.some(s => s.id === e.site && s.design === FAIR)) };
-  return last.events.flatMap(e => { const site = view.sites.find(s => s.id === e.site); return site ? [drawOf(e, site, now.getTime(), view.name, view.world.seed)] : []; });
+  return last.events.flatMap(e => { const site = view.sites.find(s => s.id === e.site); return site ? [drawOf(e, site, now.getTime(), cityName(view), view.world.seed)] : []; });
 }
 export function drawOf(e: CityEvent, site: Pick<ViewSite, 'id' | 'rect'> & { design?: string }, now: number, city = 'Home', own = 0): Draw {
   const { here, coming, leaving } = crowdAt(e, now), walkers = (rate: number) => Math.min(MOST, Math.round(e.crowd * FOOT * rate * WALK));

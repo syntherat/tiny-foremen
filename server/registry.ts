@@ -2,7 +2,7 @@
 // they are all still on the sea chart after a restart:
 //
 //   ~/.claude/tiny-foremen/projects.json
-//   { "version": 1, "started": { "<folder>": { "visited": <ms> } }, "hidden": ["<folder>"] }
+//   { "version": 1, "started": { "<folder>": { "visited": <ms> } }, "hidden": ["<folder>"], "names": { "<folder>": "<its city's own name>" } }
 //
 // A project is in one of three states (see ProjectState in shared/chart.ts):
 //
@@ -13,13 +13,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjectState } from '../shared/chart.ts';
+import { tidyName } from '../shared/town.ts';
 import { DIR, savedProjects } from './town/saved.ts';
 
-type Saved = { version: 1; started: Record<string, { visited: number }>; hidden: string[] };
+type Saved = { version: 1; started: Record<string, { visited: number }>; hidden: string[]; names?: Record<string, string> }; // names: those the user gave
 
 export class Registry {
   private started = new Map<string, { visited: number }>(); // in the order they were started
   private hidden = new Set<string>();
+  private names = new Map<string, string>(); // kept in the fog too: started again, the city has its name back
   private file: string;
 
   constructor(dir = DIR) {
@@ -28,6 +30,7 @@ export class Registry {
       const saved = JSON.parse(fs.readFileSync(this.file, 'utf8')) as Saved;
       this.started = new Map(Object.entries(saved.started));
       this.hidden = new Set(saved.hidden);
+      this.names = new Map(Object.entries(saved.names ?? {}));
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`can't read ${this.file}:`, (err as Error).message);
       // No list yet: the towns from before there was one were started already.
@@ -45,6 +48,19 @@ export class Registry {
 
   isHidden(folder: string): boolean {
     return this.hidden.has(folder);
+  }
+
+  // What the user calls its city; undefined: nothing else than the project.
+  cityOf(folder: string): string | undefined {
+    return this.names.get(folder);
+  }
+
+  // An empty name, or the project's own, gives it back the project's.
+  call(folder: string, name: string): void {
+    const city = tidyName(name);
+    if (city && city !== path.basename(folder)) this.names.set(folder, city);
+    else this.names.delete(folder);
+    this.save();
   }
 
   // When its town was last opened in a page; 0 if never.
@@ -70,7 +86,7 @@ export class Registry {
 
   // Never throws: a list that can't be saved still works until the server stops.
   private save(): void {
-    const saved: Saved = { version: 1, started: Object.fromEntries(this.started), hidden: [...this.hidden] };
+    const saved: Saved = { version: 1, started: Object.fromEntries(this.started), hidden: [...this.hidden], ...(this.names.size ? { names: Object.fromEntries(this.names) } : {}) };
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const draft = `${this.file}.${process.pid}.tmp`; // swapped in whole, like the towns (town/saved.ts)

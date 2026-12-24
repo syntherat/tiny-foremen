@@ -11,6 +11,6 @@ export async function fetchCity(folder?: string, look = false): Promise<City | '
   if (res.status === 202) return 'planning';
   if (res.status === 404) return undefined;
   if (!res.ok || !res.headers.get('Content-Type')?.includes('json')) throw new Error(`the server said ${res.status}`);
-  const { view, ...rest } = await res.json() as { folder: string; version: number; view: Packed };
-  return { ...rest, view: unpack(view) };
+  const { view, called, ...rest } = await res.json() as { folder: string; version: number; called?: string; view: Packed };
+  return { ...rest, view: { ...unpack(view), ...(called ? { called } : {}) } };
 }

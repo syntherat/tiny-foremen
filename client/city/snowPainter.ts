@@ -28,15 +28,21 @@ export function paintSnow(size: number, seed: number, land: (px: number, py: num
   return layers;
 }
 
+// The solid pixel of a strip next to this empty one, if there is one. So the snow reaches a pixel past the strip's hard
+// edges: where strips meet, both their pictures are half see-through, and the bare hill showed as a line through the snow.
+function beside({ data, width }: ImageData, i: number): number {
+  for (const by of [-4, 4, -4 * width, 4 * width]) if (data[i + by + 3] === 255) return i + by;
+  return i;
+}
 // On the hills' own sheets, strip by strip, less where a slope is steep and dark.
 export function paintHillSnow({ sheets, strips }: HillPictures, seed: number): ImageData[] {
   const out = sheets.map(s => new ImageData(s.width, s.height));
   for (const s of strips) {
     const from = sheets[s.sheet]!, to = out[s.sheet]!.data;
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-      const i = ((s.sheetY + y) * from.width + s.sheetX + x) * 4, alpha = from.data[i + 3]!;
+      const i = ((s.sheetY + y) * from.width + s.sheetX + x) * 4, at = from.data[i + 3] ? i : beside(from, i), alpha = from.data[at + 3]!;
       if (!alpha) continue;
-      const light = (from.data[i]! + from.data[i + 1]! + from.data[i + 2]!) / 765, wx = (s.left + x) / SHARP / 32, wy = (s.top + y) / SHARP / 16;
+      const light = (from.data[at]! + from.data[at + 1]! + from.data[at + 2]!) / 765, wx = (s.left + x) / SHARP / 32, wy = (s.top + y) / SHARP / 16;
       const deep = deepAt(wx + wy, wy - wx, seed) + (light - 0.4) * 0.35, lies = (deep - HILL) / SOFT;
       if (lies > 0) put(to, i, Math.min(1, light * 1.5), 0.94 * Math.min(1, lies) * alpha / 255);
     }

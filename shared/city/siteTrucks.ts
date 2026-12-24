@@ -13,13 +13,14 @@ export type SiteWork = { id: string; design: string } & Now; // how far along it
 
 // What a site needs brought or taken away now.
 export function loadsAt(design: string, p: number, down?: number): Load[] {
-  if (down !== undefined) return [{ goods: 'Rubble', by: 'tipper', sends: true }]; // of the old building
+  const festive = /^(xmas|newyear)-/.test(design); // a tree on a square, or the year in golden numbers
+  if (down !== undefined) return [...festive ? [{ goods: 'Lights and beams', by: 'flatbed', sends: true } as const] : [], { goods: 'Rubble', by: 'tipper', sends: true }]; // of the old building
   const step = stepAt(p), k = within(p, 'frame'), list: Load[] = [];
   if (step === 'digging') return [{ goods: 'Soil', by: 'tipper', sends: true }];
   if (step === 'footing') return [{ goods: 'Concrete', by: 'mixer' }, { goods: 'Steel rods', by: 'flatbed' }];
   if (step === 'clearing') return [{ goods: 'Rubble', by: 'tipper', sends: true }];
   if (k < 0.8) list.push({ goods: 'Concrete', by: 'mixer' }, { goods: 'Steel beams', by: 'flatbed' });
-  if (k > 0.35) list.push({ goods: design in BOWLS ? 'Seats' : 'Windows and panels', by: 'delivery' });
+  if (k > 0.35) list.push({ goods: design in BOWLS ? 'Seats' : festive ? 'Lights and stars' : 'Windows and panels', by: 'delivery' });
   return list;
 }
 

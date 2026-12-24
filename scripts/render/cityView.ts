@@ -73,7 +73,7 @@ const play = async () => {
 const watch = button('play', 'Watch agents', '', () => void play()), light = query.get('light') as LightMode | null;
 watch.id = 'play';
 desk = new Desk(scene, $('page'), {
-  name: city.title, tools: [watch], ...(light ? { light } : {}),
+  name: city.title, project: city.title, rename: async () => {}, tools: [watch], ...(light ? { light } : {}),
   plans: () => ({ plans: cities.map((c, i) => ({ name: c.title, here: i === n, view: () => i === n ? first : unpack(c.view), open: () => { location.search = `?city=${i}${light ? '&light=' + light : ''}`; } })) }),
 });
 Object.assign(window, { play, city: scene, game, live: () => live, desk, places: city.places });

@@ -4,6 +4,7 @@
 import * as Phaser from 'phaser';
 import { isAirPicture } from '../../shared/city/airportWorks.ts';
 import { buildingOf } from './models.ts';
+import { addPixels, readied } from './sheets.ts';
 
 export type Picture = { width: number; height: number; originX: number; originY: number; windows: number[][]; seen?: string }; // seen: of a stadium, which seats and spots of its pitch can be seen (shared/city/stands.ts)
 export type Art = { manifest: Record<string, Picture>; url: (id: string) => string };
@@ -12,6 +13,8 @@ const FAR = 4; //        the small copy is this many times smaller
 const SHEET = 2048; //   its sheet's sides: powers of two, so it shrinks smoothly
 const KEEP = 60; //      full pictures kept on the graphics card
 const A_FRAME = 2; //    full pictures sent to it in one frame
+const AHEAD = 8; //      being made ready for it at once
+const WAITS = 3000; //   ms: one made ready that nobody asked for this long is thrown away
 
 export class Pictures {
   readonly art: Art;
@@ -31,8 +34,8 @@ export class Pictures {
   // The airport's own are made here when they are needed (models.ts).
   has(id: string): boolean { return id in this.art.manifest || (isAirPicture(id) && !this.unmade.has(id)); }
 
-  // Fetch these and make their small copies.
-  async load(ids: string[]): Promise<void> {
+  // Fetch these and make their small copies. calm: a little of it each frame, so nothing stutters.
+  async load(ids: string[], calm = false): Promise<void> {
     await Promise.all(ids.filter(id => !this.images.has(id)).map(async id => {
       if (!(id in this.art.manifest)) return this.make(id);
       const image = new Image();
@@ -41,9 +44,13 @@ export class Pictures {
       await image.decode();
     }));
     const height = (id: string) => this.art.manifest[id]!.height;
-    for (const id of ids.filter(id => !this.spots.has(id) && this.has(id)).sort((a, b) => height(b) - height(a))) this.shrink(id);
-    for (const sheet of this.dirty) sheet.refresh();
-    this.dirty.clear();
+    let start = performance.now();
+    const rest = async () => { if (calm && performance.now() - start > 5) { await new Promise(done => requestAnimationFrame(done)); start = performance.now(); } };
+    for (const id of ids.filter(id => !this.spots.has(id) && this.has(id)).sort((a, b) => height(b) - height(a))) {
+      if (!this.spots.has(id)) this.shrink(id); // another load may have made it meanwhile
+      await rest();
+    }
+    for (const sheet of this.dirty) { this.dirty.delete(sheet); sheet.refresh(); await rest(); }
   }
 
   private readonly making = new Map<string, Promise<void>>();
@@ -71,16 +78,42 @@ export class Pictures {
 
   far(id: string): { key: string; frame: string; scale: number } { return { key: this.spots.get(id)!, frame: id, scale: FAR }; }
 
-  tick(): void { this.sent = 0; }
+  tick(): void {
+    this.sent = 0;
+    if (this.ready.size) for (const [id, r] of this.ready) if (r.image !== undefined && performance.now() - r.asked > WAITS) { r.image?.close(); this.ready.delete(id); }
+  }
+
+  // Full pictures on their way to the card: made ready beside the page's own work, or sending one would hold up a frame.
+  // image: undefined until it is; null: this browser can't, so it goes as it is.
+  private readonly ready = new Map<string, { image?: ImageBitmap | null; asked: number }>();
+  private send(id: string, key: string, wait: boolean): boolean {
+    const { textures } = this.scene, image = this.images.get(id)!;
+    if (wait && !(image instanceof HTMLCanvasElement)) {
+      const r = this.ready.get(id), asked = performance.now();
+      if (!r) {
+        if (this.ready.size >= AHEAD) return false;
+        const made: { image?: ImageBitmap | null; asked: number } = { asked };
+        this.ready.set(id, made);
+        readied(this.art.url(id)).then(b => { made.image = b ?? null; }, () => { made.image = null; });
+        return false;
+      }
+      r.asked = asked;
+      if (r.image === undefined) return false;
+      this.ready.delete(id);
+      if (r.image) { addPixels(this.scene, key, r.image, true); r.image.close(); return true; }
+    }
+    if (image instanceof HTMLCanvasElement) textures.addCanvas(key, image); else textures.addImage(key, image);
+    return true;
+  }
 
   // The full picture's texture, or undefined until it's on the card.
+  // now: Infinity for one that must be there at once, and stays.
   full(id: string, now: number): string | undefined {
     const key = 'city-' + id;
     if (!this.near.has(id)) {
       if (this.sent >= A_FRAME) return undefined;
+      if (!this.send(id, key, now < Infinity)) return undefined;
       this.sent++;
-      const image = this.images.get(id)!;
-      if (image instanceof HTMLCanvasElement) this.scene.textures.addCanvas(key, image); else this.scene.textures.addImage(key, image);
     }
     this.near.set(id, now);
     return key;

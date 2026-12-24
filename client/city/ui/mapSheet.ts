@@ -1,8 +1,9 @@
 // The map over the whole window: find a folder, a station or an agent, and click to go there.
+import { cityName } from '../../../shared/city/view.ts';
 import type { CityScene } from '../scene.ts';
 import { CityMap, DISTRICTS, middle, Names, type Layers } from './map.ts';
 import { LandView, type LandTab } from './land.ts';
-import { button, count, el, icon, inkOn, type Icon } from './parts.ts';
+import { button, count, el, icon, inkOn, ofProject, type Icon } from './parts.ts';
 import { search, type Found } from './search.ts';
 import { ServicesView } from './services.ts';
 import { EVENT_ICON } from './today.ts';
@@ -54,7 +55,7 @@ export class MapSheet {
       };
       return b;
     }));
-    this.root.append(this.canvas, this.names, this.events, this.people, this.services.pins, this.land.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', scene.city.name), this.services.total, this.services.now, this.land.total),
+    this.root.append(this.canvas, this.names, this.events, this.people, this.services.pins, this.land.pins, this.tip, el('header', '', el('h1', '', 'Site plan'), el('p', '', cityName(scene.city), ...scene.city.called ? [ofProject(scene.city.name)] : []), this.services.total, this.services.now, this.land.total),
       el('div', 'finder', el('label', 'search', icon('find'), this.field, el('kbd', '', '/')), this.found), button('close', 'Back to the city', 'M', leave, false), el('footer', '', this.services.key, this.land.key, this.legend, this.services.tabs, this.chips), this.services.card, this.land.card);
     this.field.oninput = () => this.look();
     this.field.onkeydown = e => this.key(e);

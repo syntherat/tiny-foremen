@@ -29,8 +29,12 @@ export type Way = { points: Point[]; closed: boolean; tracks: 1 | 2 };
 const GRIDS = { road: Uint8Array, rail: Uint8Array, open: Uint8Array, zone: Int8Array, district: Int16Array, isle: Int16Array } as const;
 type Grids = { road: Uint8Array; rail: Uint8Array; open: Uint8Array; zone: Int8Array; district: Int16Array; isle: Int16Array };
 
+// What the city is called: the user's name for it, else the project's.
+export const cityName = (v: Pick<CityView, 'name' | 'called'>): string => v.called || v.name;
+
 export type CityView = Grids & {
-  name: string;
+  name: string; //    the project's
+  called?: string; // the city's own, from the user; only the page puts it here (client/city/view.ts)
   world: World; width: number; height: number; // the land, in tiles
   cols: number; rows: number; //                  the plan's cells
   zones: Zone[]; //                               each district's

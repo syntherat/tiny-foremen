@@ -67,8 +67,12 @@ uninstalling and troubleshooting.
 
 There's more to find:
 
-- **All your projects**, each a city of its own. Press `C` and pick one to travel there.
+- **Claude Code beside the city**: press `A` for a real terminal, start an agent with "New agent" and type to it while it works in the city. It needs the `claude` command ([more](docs/terminal.md)).
+- **Your Claude plan**: a water tower and a storage tank show what is left for 5 hours and for the week ([more](docs/terminal.md#the-plans-limits)).
+- **Your chats**: press `H` to search everything said to Claude Code in this project, read it, and carry on where you stopped ([more](docs/chats.md)).
+- **All your projects**, each a city of its own. Press `C` and pick one to travel there. The pencil beside a city's name gives it a name of its own.
 - **Day, night and weather**: the light follows your clock, and failing tests bring rain. The cities have weather of their own too, by climate and season: clouds, fog, showers, and snow that turns roofs, trees and land white while snowploughs clear the streets. Umbrellas go up in the rain, cars slow down in a storm, and parks fill in the heat.
+- **Winter, Christmas and New Year**: it snows from 1 December to 10 January. From 19 to 26 December the city is decorated and Santa flies over now and then, and on the 25th fireworks write "Merry Christmas" in the sky. New Year has its own decorations, a countdown and golden fireworks ([docs/christmas.md](docs/christmas.md)).
 - **Match day**: a city with a stadium plays football at weekends and on some evenings, with thousands in the stands, a real score and floodlights, and the streets and the stadium's own car park fill before and after ([more](docs/events.md#match-day))
 - **An airport**: a village airstrip with your first call to a connected service, or a proper airport at once for a big project; it grows into a great hub with runways, jets, a control tower and all its lights at night ([more](docs/airport.md)).
 - **Towns that last**: what's built never moves, also after a restart.

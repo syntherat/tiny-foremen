@@ -15,6 +15,9 @@ const ICONS = {
   note: '<path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>', ball: '<circle cx="12" cy="12" r="8.500"/><path d="M12 8l3.800 2.800-1.500 4.400H9.700l-1.500-4.400zM12 3.500V8M20 10l-4.200.8M17 19l-2.700-3.800M7 19l2.700-3.800M4 10l4.200.8"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 9.700h5M3 14.300h5M16 9.700h5M16 14.300h5"/>', stall: '<path d="M5 4h14l2 5H3zM5 9v11M19 9v11M5 14h14M9.500 4L9 9M14.500 4l.5 5"/>',
   flags: '<path d="M2.500 5c6 4 13 4 19 0M5 6.500l1.200 5 3-3.800M10.500 8l1.500 5 1.500-5M14.800 7.700l3 3.800 1.200-5M6 20h12"/>', tree: '<path d="M12 3l4 5.500h-2.500L18 14h-3l4 5H5l4-5H6l4.500-5.500H8zM12 19v2.500"/>', spark: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.700 5.700l3.400 3.400M14.900 14.900l3.400 3.400M5.700 18.300l3.400-3.400M14.900 9.100l3.400-3.400"/>',
+  chat: '<path d="M4 5h16v11.500H10.500L6 20.500v-4H4z M8 9.200h8M8 12.500h5"/>', left2: '<path d="M19 5l-7 7 7 7M11 5l-7 7 7 7"/>', up: '<path d="M5 15l7-7 7 7"/>',
+  pen: '<path d="M4 20l1-4.500L16 4.500a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z M14 6.500l3.500 3.500"/>',
+  terminal: '<rect x="2.500" y="4" width="19" height="16" rx="2.500"/><path d="M6.500 9l3.500 3-3.500 3M12.500 15.500H17"/>', right2: '<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>', key: '<circle cx="8" cy="15.500" r="4"/><path d="M11 12.500L20 3.500M16.500 7l3 3"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>', old: '<path d="M4 21V10l8-6 8 6v11zM10 21v-6h4v6"/>',
 };
 export type Icon = keyof typeof ICONS;
@@ -46,6 +49,13 @@ export function button(image: Icon, words: string, key: string, press: () => voi
   // Keys keep going to the city: Space and Enter would press it again.
   b.addEventListener('click', e => { if (e.detail) b.blur(); press(); });
   return b;
+}
+
+// The project of a city with a name of its own: a folder and its name.
+export function ofProject(name = ''): HTMLElement {
+  const line = el('span', 'of-project', icon('folder'), el('span', '', name));
+  line.title = `Project: ${name}`;
+  return line;
 }
 
 // A level as a little building: a coloured storey for each, the next one dashed.

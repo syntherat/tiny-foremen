@@ -1,8 +1,10 @@
-// Pictures made in the page itself, from the 3D models, of what only one city has: its own airport's buildings, and
-// its planes from every heading (docs/airport.md). The same view, light and size as the pictures made beforehand
+// Pictures made in the page itself, from the 3D models, of what only one city has: its own airport's buildings, its
+// planes from every heading (docs/airport.md), and Christmas (docs/christmas.md). The same view, light and size as the pictures made beforehand
 // (scripts/render/page.ts). Runs in a worker of its own (modelWorker.ts).
 import * as THREE from 'three';
 import '../../scripts/render/airportModels.ts';
+import '../../scripts/render/christmasModels.ts';
+import '../../scripts/render/newYearModels.ts';
 import { light } from '../../scripts/render/build.ts';
 import { MADE } from '../../scripts/render/made.ts';
 import { plane, type PlaneKind } from '../../scripts/render/planeModels.ts';
@@ -13,10 +15,10 @@ import { TILE_W } from '../iso.ts';
 
 export type Built = { picture: ImageBitmap; width: number; height: number; originX: number; originY: number; windows: number[][]; roof?: string };
 // A plane or a vehicle, its nose at this angle (0 towards +y of the land, as the models face), and up by so much.
-export type FrameAsk = { model: string; heading: number; up?: number; shade?: boolean };
+export type FrameAsk = { model: string; heading: number; up?: number; shade?: boolean; glow?: boolean; big?: number }; // glow: only what shines, with light round it, to lay over the picture at night. big: so many times bigger
 export type Frame = { picture: ImageBitmap; originX: number; originY: number };
 
-const SHARP = 2, PX = TILE_W * CELL * SHARP / Math.SQRT2, PAD = 4;
+const SHARP = 2, PX = TILE_W * CELL * SHARP / Math.SQRT2, PAD = 4, HALO = 16;
 const UP = Math.PI / 6, ROUND = Math.PI / 4, VIEW = new THREE.Vector3(Math.cos(UP) * Math.sin(ROUND), Math.sin(UP), Math.cos(UP) * Math.cos(ROUND));
 
 const skyward = new THREE.ShaderMaterial({
@@ -62,7 +64,7 @@ export class ModelShots {
   }
 
   // model: a plane as kind:colour:gear, or the name of something on the apron. shade: only its shadow on the ground.
-  frame({ model, heading, up = 0, shade }: FrameAsk): Frame {
+  frame({ model, heading, up = 0, shade, glow, big = 1 }: FrameAsk): Frame {
     const [kind, color, gear] = model.split(':'), scene = new THREE.Scene(), turned = new THREE.Group();
     let g = this.planes.get(model);
     if (!g) {
@@ -70,12 +72,36 @@ export class ModelShots {
       this.planes.set(model, g = color === undefined ? MADE[kind!]!() : plane(kind as PlaneKind, Number(color), gear === 'still' ? { still: true } : { gear: gear as 'up' | 'down' }));
     }
     const tipped = new THREE.Group(); tipped.add(g); tipped.rotation.x = -up;
-    turned.add(tipped); turned.rotation.y = heading;
+    turned.add(tipped); turned.rotation.y = heading; turned.scale.setScalar(big);
     if (shade) { turned.scale.y = 0.0001; scene.overrideMaterial = black; } else light(scene);
     scene.add(turned);
+    if (glow) return this.shining(scene, turned, g);
     const { originX, originY } = this.fit(turned), picture = this.shoot(scene);
     g.removeFromParent();
     return { picture, originX, originY };
+  }
+
+  // What shines of a model and nothing else: the rest only hides what is behind it.
+  private shining(scene: THREE.Scene, turned: THREE.Group, g: THREE.Group): Frame {
+    const was = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+    turned.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; was.set(m, m.material); const e = (m.material as THREE.MeshStandardMaterial).emissive; m.material = e?.getHex() ? new THREE.MeshBasicMaterial({ color: e }) : black; });
+    const { width: w, height: h, originX, originY } = this.fit(turned);
+    this.renderer.render(scene, this.camera);
+    const [data] = this.pixels(), sharp = new OffscreenCanvas(w, h), pen = sharp.getContext('2d')!, image = pen.createImageData(w, h);
+    // As bright as it is, so solid: laid over the picture it adds its light and no black.
+    for (let i = 0; i < data.length; i += 4) { const most = Math.max(data[i]!, data[i + 1]!, data[i + 2]!); if (most > 8) for (let k = 0; k < 4; k++) image.data[i + k] = k < 3 ? data[i + k]! * 255 / most : most; }
+    pen.putImageData(image, 0, 0);
+    const c = new OffscreenCanvas(w + HALO * 2, h + HALO * 2), out = c.getContext('2d')!;
+    for (const [less, alpha] of [[8, 1], [4, 0.9]] as const) { // much smaller and back again is soft
+      const small = new OffscreenCanvas(Math.ceil(c.width / less), Math.ceil(c.height / less)), s = small.getContext('2d')!;
+      s.imageSmoothingQuality = 'high'; s.drawImage(sharp, HALO / less, HALO / less, w / less, h / less);
+      out.imageSmoothingQuality = 'high'; out.globalAlpha = alpha;
+      for (let n = 0; n < 2; n++) out.drawImage(small, 0, 0, small.width * less, small.height * less);
+    }
+    out.globalAlpha = 1; out.drawImage(sharp, HALO, HALO);
+    for (const [m, old] of was) { if (m.material !== black) (m.material as THREE.Material).dispose(); m.material = old; }
+    g.removeFromParent();
+    return { picture: c.transferToImageBitmap(), originX: originX + HALO, originY: originY + HALO };
   }
 
   // The camera just round it, and where the middle of its plot is in the picture.

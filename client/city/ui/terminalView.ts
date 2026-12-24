@@ -1,0 +1,72 @@
+// One terminal on the page: it draws what the server's terminal shows and sends what is typed (docs/terminal.md).
+// Loaded with the first terminal that is opened.
+import { FitAddon } from '@xterm/addon-fit';
+import { WebLinksAddon } from '@xterm/addon-web-links';
+import { Terminal } from '@xterm/xterm';
+import '@xterm/xterm/css/xterm.css';
+import { TERMINAL_PATH, type FromPage, type ToPage } from '../../../shared/terminal.ts';
+
+const AGAIN = 1000; // ms before a lost line is tried again
+const LINE = 4000; //  codes from here on: the server says no, trying again won't help
+const COLOURS = {
+  background: '#16171c', foreground: '#dcdcdc', cursor: '#ffd23c', cursorAccent: '#16171c', selectionBackground: '#4d5468',
+  black: '#24262e', red: '#f0716a', green: '#6cc58a', yellow: '#ffd23c', blue: '#6aaef0', magenta: '#c99bf0', cyan: '#64c8c8', white: '#dcdcdc',
+  brightBlack: '#8d8f99', brightRed: '#ff918a', brightGreen: '#8fdfa8', brightYellow: '#ffe07a', brightBlue: '#94c8ff', brightMagenta: '#dcbcff', brightCyan: '#8fe3e3', brightWhite: '#ffffff',
+};
+
+// Only web pages, never the other kinds of links a program could print.
+const visit = (_: MouseEvent, link: string) => { if (/^https?:\/\//i.test(link)) window.open(link, '_blank', 'noopener,noreferrer'); };
+
+export class TerminalView {
+  private readonly term = new Terminal({ fontFamily: 'Menlo, Consolas, "DejaVu Sans Mono", monospace', fontSize: 13, lineHeight: 1.15, scrollback: 3000, theme: COLOURS, linkHandler: { activate: visit }, macOptionIsMeta: true });
+  private readonly fit = new FitAddon();
+  private readonly watch: ResizeObserver;
+  private readonly holder: HTMLElement;
+  private readonly key: string;
+  private readonly id: string;
+  private line?: WebSocket;
+  private again = 0;
+  private gone = false;
+  private drawn = false;
+
+  constructor(holder: HTMLElement, key: string, id: string) {
+    this.holder = holder; this.key = key; this.id = id;
+    this.term.loadAddon(this.fit);
+    this.term.loadAddon(new WebLinksAddon(visit));
+    this.term.open(holder);
+    this.term.onData(data => this.send({ type: 'input', data }));
+    this.term.onResize(({ cols, rows }) => { if (this.drawn) this.send({ type: 'size', cols, rows }); });
+    // Shift and Enter: a new line, as Claude Code knows it from other terminals.
+    this.term.attachCustomKeyEventHandler(e => {
+      if (e.key !== 'Enter' || !e.shiftKey) return true;
+      if (e.type === 'keydown') this.send({ type: 'input', data: '\x1b\r' });
+      e.preventDefault();
+      return false;
+    });
+    this.watch = new ResizeObserver(() => this.fill());
+    this.watch.observe(holder);
+    this.call();
+  }
+
+  focus(): void { this.term.focus(); }
+  destroy(): void { this.gone = true; clearTimeout(this.again); this.watch.disconnect(); this.line?.close(); this.term.dispose(); }
+
+  private fill(): void { if (this.drawn && this.holder.clientWidth > 60) this.fit.fit(); }
+  private send(m: FromPage): void { if (this.line?.readyState === WebSocket.OPEN) this.line.send(JSON.stringify(m)); }
+
+  private call(): void {
+    const line = this.line = new WebSocket(`ws://${location.host}${TERMINAL_PATH}`);
+    line.onopen = () => this.send({ type: 'hello', key: this.key, id: this.id });
+    line.onmessage = message => {
+      const m = JSON.parse(message.data as string) as ToPage;
+      if (m.type === 'output') this.term.write(m.data);
+      else if (m.type === 'end') this.term.options.cursorBlink = false;
+      else {
+        this.drawn = false;
+        this.term.reset(); this.term.resize(m.cols, m.rows);
+        this.term.write(m.data, () => { if (this.gone) return; this.drawn = true; this.fill(); });
+      }
+    };
+    line.onclose = e => { if (!this.gone && e.code < LINE) this.again = window.setTimeout(() => this.call(), AGAIN); };
+  }
+}

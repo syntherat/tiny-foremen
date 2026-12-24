@@ -11,6 +11,7 @@ The sky of the cities. `shared/weather.ts` turns the last test runs and builds i
 
 - By itself it never rains hard and never storms, so a full storm always means failing tests or builds.
 - Where it freezes (under 1 degree) rain is snow and a storm a snowstorm.
+- From 1 December to 10 January it snows all the time, in every climate, and failing tests bring a snowstorm, never rain ([christmas.md](christmas.md)).
 - Results are forgotten an hour after the last one. When they pass again, the city's own weather comes back.
 - The same for everybody who looks. Nothing is saved, no city is changed, no agent is slowed, nothing costs anything.
 - The name plate says it: "City, 120 buildings, rain", or the reason: "Storm: tests keep failing".
@@ -40,10 +41,12 @@ starts with what the city's own weather of the last 3 hours has left.
 | Street sides | the kerb and the strip beside it have colours of their own in every street picture, a gravel lane its rim (`shared/city/verges.ts`). There is less where wheels pass |
 | Lanes | a thin white cover, once a quarter of the snow lies; the ploughs take it off |
 | The ground | the workers paint it over each square of ground, in two layers, only when snow lies (`client/city/snowPainter.ts`). Water, shores and railway tracks stay clear. Grass and flowers disappear under it, fields nearly |
-| Hills | the same on the hills' own pictures, less where a slope is dark |
+| Hills | the same on the hills' own pictures, less where a slope is dark. It reaches a pixel past the hard edges of each strip of hill, or the bare hill shows as thin lines where strips meet |
 | Trees | their pictures again with snow on top of the crown and on the branches that stick out, a little and a lot (`client/city/treeSnow.ts`). One tree after the other changes. From far away the workers paint it |
 | Gardens, playgrounds, fountains, planters, yards | shapes from `render-roofs.ts` too: everything flat, and the top of a tree's crown |
 | Bridges and ramps | strips along both sides of the deck, and a thin cover on its lanes (`client/city/snowStrips.ts`). A street on a slope is like any other |
+
+The snow for roofs and streets is painted once for each kind of picture, onto a few large sheets (`client/city/sheets.ts`). While it comes or goes it is two layers that appear one after the other; once all of it lies, both are drawn as one picture, which saves a third of them.
 
 During a quarter turn the 3D models get it from the graphics card: patches on whatever faces up, a thin cover on streets (`white` in `client/city/turn.ts`).
 

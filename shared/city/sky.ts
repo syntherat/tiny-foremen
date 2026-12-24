@@ -1,13 +1,15 @@
 // The weather of a new city (docs/weather.md). By itself it follows the city's climate, the date and the hour: the
 // same for everybody who looks, nothing saved. When tests or builds fail, their weather takes over the whole sky:
-// rain, then a storm, or where it freezes snow, then a snowstorm. A storm never comes by itself.
+// rain, then a storm, or where it freezes snow, then a snowstorm. A storm never comes by itself. In the snow season
+// (season.ts) it snows all the time, everywhere, and failing tests bring a snowstorm at once.
 import type { WorldEvent } from '../events.ts';
 import { noise } from '../noise.ts';
+import { snowSeason } from './season.ts';
 import type { Biome } from '../terrain.ts';
 import { WEATHER_MEMORY, weatherOf, type Weather } from '../weather.ts';
 
 // All 0 to 1. fall: how hard it rains or snows; wind: how hard it blows.
-export type Sky = { cloud: number; fall: number; fog: number; wind: number; snow: boolean; storm: boolean; warm: number; failed?: Checks };
+export type Sky = { cloud: number; fall: number; fog: number; wind: number; snow: boolean; storm: boolean; warm: number; season?: true; failed?: Checks };
 export type Checks = 'tests' | 'build'; // what failed last
 
 // Degrees: the year's middle, how far summer and winter are from it, and day and night. wet: how much of the time
@@ -39,6 +41,7 @@ export function naturalSky(biome: Biome, seed: number, now: Date): Sky {
   // Its middle values are the likely ones: where the line lies for this much of the time to be wet.
   const line = 0.86 - c.wet * 0.85, fall = clamp((front - line) / 0.16) * GENTLE;
   const veil = 0.2 + c.wet, cloud = clamp((front - line + veil) / veil), calm = 1 - drift(at, 7, seed, 604);
+  if (snowSeason(now)) return { cloud: 0.85, fall: 0.3 + 0.2 * drift(at, 3, seed, 606), fog: 0, wind: 0.1 + 0.3 * (1 - calm), snow: true, storm: false, warm: Math.min(warm, -2), season: true };
   const early = clamp(1 - Math.abs(hour - 6) / 3.5), misty = noise(Math.floor(at / 24), seed, 605) < c.fog;
   return { cloud, fall, fog: misty ? early * (1 - fall) * 0.8 : 0, wind: clamp(0.65 * (1 - calm) + fall * 0.4), snow: warm < FREEZING, storm: false, warm };
 }
@@ -62,7 +65,7 @@ const RESULTS: Record<Exclude<Weather, 'sunny'>, Pick<Sky, 'cloud' | 'fall' | 'w
 };
 export function withResults(sky: Sky, results: Weather, failed: Checks = 'tests'): Sky {
   if (results === 'sunny') return sky;
-  const r = RESULTS[results];
+  const r = sky.season && results === 'rain' ? { ...RESULTS.storm, fall: 0.9 } : RESULTS[results];
   return { ...sky, cloud: Math.max(sky.cloud, r.cloud), fall: Math.max(sky.fall, r.fall), wind: Math.max(sky.wind, r.wind), fog: r.fall ? 0 : sky.fog, storm: r.storm, failed };
 }
 
@@ -72,7 +75,7 @@ export const nameOfSky = ({ cloud, fall, fog, snow, storm, warm, wind }: Sky): s
 
 // As the name plate says it, with the reason if it isn't the weather's own.
 export const sayingOfSky = (sky: Sky): string => !sky.failed ? nameOfSky(sky) : !sky.fall ? `${nameOfSky(sky)}: ${sky.failed} failed lately` :
-  `${nameOfSky(sky)}: ${sky.failed} ${!sky.storm ? 'failed' : sky.failed === 'build' ? 'keeps failing' : 'keep failing'}`;
+  `${nameOfSky(sky)}: ${sky.failed} ${sky.fall < 1 ? 'failed' : sky.failed === 'build' ? 'keeps failing' : 'keep failing'}`;
 
 // Skies to try: ?weather=storm (docs/weather.md).
 export const SAMPLES: Record<string, Partial<Sky>> = {

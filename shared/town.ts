@@ -222,9 +222,17 @@ export type TownMap = {
 export type ProjectInfo = {
   folder: string; // absolute path, the project's key
   name: string; //   folder name
+  city?: string; //  what the user calls its city, if not that
   workers: number; // in its town now
   asking: number; //  of those, how many have a hand up
 };
+
+// A city's name as the user typed it, made fit to show and save: one line, no odd spaces or invisible signs.
+export const NAME_MOST = 40; // letters
+export const tidyName = (name: string): string => [...name.normalize('NFC').replace(/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/gu, ' ').trim()].slice(0, NAME_MOST).join('').trim();
+
+// What a city is called: its own name, else its project's.
+export const cityLabel = (p: ProjectInfo, all: ProjectInfo[]): string => p.city ?? projectLabel(p, all);
 
 // The folder name, or with its parent when two projects share a name.
 export function projectLabel(p: ProjectInfo, all: ProjectInfo[]): string {

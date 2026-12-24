@@ -1,10 +1,10 @@
 // The plan drawer: every city as its own blueprint, to pick another one.
 import type { CityView } from '../../../shared/city/view.ts';
 import { CityMap } from './map.ts';
-import { button, count, el, SIZES } from './parts.ts';
+import { button, count, el, ofProject, SIZES } from './parts.ts';
 
-// view: none if it isn't built yet.
-export type Plan = { name: string; view: () => CityView | undefined | Promise<CityView | undefined>; open: () => void; here?: boolean; working?: number; needsYou?: boolean };
+// view: none if it isn't built yet. project: its name, if the city has one of its own.
+export type Plan = { name: string; project?: string; view: () => CityView | undefined | Promise<CityView | undefined>; open: () => void; here?: boolean; working?: number; needsYou?: boolean };
 export type Plans = { plans: Plan[]; more?: { name: string; detail: string; open: () => void }[] }; // more: projects not started yet
 
 export class Drawer {
@@ -14,8 +14,8 @@ export class Drawer {
   constructor({ plans, more = [] }: Plans, leave: () => void) {
     this.root.setAttribute('aria-label', 'Your cities');
     const sheets = plans.map(p => {
-      const canvas = el('canvas'), facts = el('span', 'facts'), sheet = el('button', p.here ? 'plan here' : 'plan', canvas, el('span', 'block', el('b', '', p.name), facts));
-      sheet.type = 'button';
+      const canvas = el('canvas'), facts = el('span', 'facts'), sheet = el('button', p.here ? 'plan here' : 'plan', canvas, el('span', 'block', el('b', '', p.name), ...p.project ? [ofProject(p.project)] : [], facts));
+      sheet.type = 'button'; sheet.title = p.project ? `${p.name}\nProject: ${p.project}` : p.name;
       if (p.here) sheet.setAttribute('aria-current', 'true');
       sheet.onclick = () => { if (p.here) leave(); else p.open(); };
       return { sheet, canvas, facts, p };

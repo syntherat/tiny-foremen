@@ -36,9 +36,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { openPage } from '../server/openPage.ts';
+import { readKey, withKey } from '../server/terminal/key.ts';
 import { DIR, forgetTown, loadTown } from '../server/town/saved.ts';
 import { backupSaves, backupStore, restoreSaves } from '../server/city/persistence/backup.ts';
 import { backupDir, openStore, storeFile } from '../server/city/persistence/store.ts';
@@ -107,14 +108,14 @@ async function start(project: string): Promise<void> {
     console.log(`Tiny Foremen is already running on ${PAGE}.`);
     const answer = await fetch(`${PAGE}/api/projects`, { method: 'POST', body: JSON.stringify({ folder: project }) });
     if (!answer.ok) console.warn('It could not start this project. If it is an older version, stop it and run this again.');
-    openPage(`${PAGE}/?project=${encodeURIComponent(project)}`);
+    if (!process.env.NO_OPEN) openPage(withKey(`${PAGE}/?project=${encodeURIComponent(project)}`, readKey()));
     return;
   }
   await offerHooks({ always: false });
   // The server reads the project from its command line, as `npm start -- path` gives it.
   process.argv = [process.argv[0]!, process.argv[1]!, project];
   await import('../server/main.ts');
-  if (await waitUntilRunning()) openPage(PAGE);
+  if (await waitUntilRunning() && !process.env.NO_OPEN) openPage(withKey(`${PAGE}/`, readKey()));
 }
 
 // Not while the server runs: it holds the town, and would save it again.
@@ -312,13 +313,4 @@ async function waitUntilRunning(): Promise<boolean> {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   return false;
-}
-
-function openPage(page: string): void {
-  if (process.env.NO_OPEN) return;
-  const [command, args] =
-    process.platform === 'darwin' ? ['open', [page]]
-    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', page]]
-    : ['xdg-open', [page]];
-  spawn(command, args, { stdio: 'ignore', detached: true }).on('error', () => console.log(`Open ${page}`)).unref();
 }

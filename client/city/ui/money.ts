@@ -67,8 +67,12 @@ export class Money {
     if (held) { if (on) this.card.querySelector<HTMLElement>('.only')!.focus({ preventScroll: true }); else if (this.card.hidden) this.chip.focus(); else this.back = true; }
   }
 
-  // The card hangs where the button is.
-  private place(): void { this.card.style.setProperty('--top', `${Math.round(this.chip.getBoundingClientRect().top - this.card.parentElement!.getBoundingClientRect().top)}px`); }
+  // The card hangs where the button is, or under the bar where it would lie over the tools or the tanks.
+  private place(): void {
+    const page = this.card.parentElement!.getBoundingClientRect(), chip = this.chip.getBoundingClientRect(), others = ['.city-tools', '.tanks-chip'].map(q => this.card.parentElement!.querySelector(q)?.getBoundingClientRect());
+    const left = page.right - parseFloat(getComputedStyle(this.card).right) - this.card.offsetWidth, over = others.some(o => o?.width && left < o.right + 12 && chip.top < o.bottom);
+    if (over) this.card.style.removeProperty('--top'); else this.card.style.setProperty('--top', `${Math.round(chip.top - page.top)}px`);
+  }
 
   // The button grows into the card, its amount into the headline, and back. Turned round halfway, it goes back from there.
   private morph(): void {

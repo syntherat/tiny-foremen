@@ -15,15 +15,31 @@ const RIM = 2; //   pixels: the dark edge round a plot
 
 // The track beside this land: its points nearer than its gravel and `free` more, each with that reach. Empty for nearly every plot.
 export function bedAt(r: Rect, tracks: Track[], free = LAWN): (Point & { reach: number })[] {
-  return tracks.flatMap(({ points, double }) => {
-    const reach = (double ? HALF.two : HALF.one) + free;
-    return points.filter(p => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h)) < reach).map(p => ({ x: p.x, y: p.y, reach }));
-  });
+  const near: (Point & { reach: number })[] = [];
+  for (const { points, double } of tracks) {
+    const reach = (double ? HALF.two : HALF.one) + free, left = r.x - reach, right = r.x + r.w + reach, top = r.y - reach, bottom = r.y + r.h + reach;
+    for (const { x, y } of points) {
+      if (x < left || x > right || y < top || y > bottom) continue; // nearly all of them, so this comes first
+      if (Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)) < reach) near.push({ x, y, reach });
+    }
+  }
+  return near;
 }
 
 // Where its building is drawn: this far from its place, in tiles, and at this size. The largest that
 // stands clear of the track with its walls on its own plot, and then the nearest to its place.
+// Worked out once for a city's tracks: it's the same from all four sides.
+const fits = new WeakMap<Track[], Map<string, Point & { size: number }>>();
 export function fitBeside(r: Rect, tracks: Track[]): Point & { size: number } {
+  let known = fits.get(tracks);
+  if (!known) fits.set(tracks, known = new Map());
+  const key = `${r.x},${r.y},${r.w},${r.h}`, had = known.get(key);
+  if (had) return had;
+  const fit = fitted(r, tracks);
+  known.set(key, fit);
+  return fit;
+}
+function fitted(r: Rect, tracks: Track[]): Point & { size: number } {
   const near = bedAt(r, tracks, WALL);
   const clear = (x: number, y: number, w: number, h: number) => near.every(p => Math.hypot(Math.max(x - p.x, 0, p.x - x - w), Math.max(y - p.y, 0, p.y - y - h)) >= p.reach);
   const steps = (room: number) => { const n = Math.max(1, Math.ceil(room / 0.1)); return Array.from({ length: n + 1 }, (_, i) => (i / n - 0.5) * room).sort((a, b) => Math.abs(a) - Math.abs(b)); };

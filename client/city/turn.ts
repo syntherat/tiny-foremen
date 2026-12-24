@@ -13,6 +13,7 @@ import { TURN_OF, Turn } from '../../shared/city/turned.ts';
 import { deckTiles } from '../../shared/modernBridges.ts';
 import { DOCK_LOOKS } from '../../shared/modernLooks.ts';
 import { layOutPlot, type Base } from '../../shared/plotLayout.ts';
+import { PLAIN } from './sheets.ts';
 import type { Dir } from '../../shared/masterPlan.ts';
 import '../../scripts/render/scale.ts'; // registers the made models, as the picture maker does
 import '../../scripts/render/districts.ts';
@@ -57,7 +58,7 @@ function fitOf(from: number, to: number, long: number): [number, number, number,
   const xx = sum(s, 0, 0), xy = sum(s, 0, 1), yy = sum(s, 1, 1), d = xx * yy - xy * xy, row = (i: number): [number, number] => { const a = sum(t, i, 0), b = sum(t, i, 1); return [(a * yy - b * xy) / d, (b * xx - a * xy) / d]; };
   return [...row(0), ...row(1)];
 }
-type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; puffs: Puffed[]; standing: Standing3[]; stages: Stage3[]; screens: Screen3[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
+type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; aside: number; light: Light; puffs: Puffed[]; standing: Standing3[]; stages: Stage3[]; screens: Screen3[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // aside: pixels from the middle of the picture to `centre`. hidden: x,z of buildings still going up. signals: as they shine now
 // People, boats, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
 // of so many headings all round (0 is +y, a quarter is +x); it shows the one for how it is seen now. lit: windows that shine.
 export type Shot = { frame: Phaser.Textures.Frame; originX: number; originY: number };
@@ -153,9 +154,19 @@ export class LiveTurn {
     this.sea = new THREE.Color(PALETTES[world.terrain.biome].sea);
     this.city.add(this.hills(world), this.flat(world), this.trees(world, atlas), this.lamps(world));
     this.renderer.setSize(64, 64, false);
-    this.camera(1, 64, 64, { x: 0, y: 0 }, 0);
-    this.renderer.compile(this.scene, this.view);
-    this.renderer.render(this.scene, this.view); // everything to the graphics card
+    this.camera(1, 64, 64, { x: 0, y: 0 }, 0, 0);
+    await this.renderer.compileAsync(this.scene, this.view);
+    // Everything to the graphics card, a few models at a time.
+    const all = this.slots.map(s => s.mesh);
+    for (const m of all) m.visible = false;
+    for (let i = 0; i <= all.length; i += 8) {
+      const some = all.slice(i, i + 8);
+      for (const m of some) m.visible = true;
+      this.renderer.render(this.scene, this.view);
+      for (const m of some) m.visible = false;
+      await breathe();
+    }
+    for (const m of all) m.visible = true;
     this.ready = true;
   }
 
@@ -182,7 +193,8 @@ export class LiveTurn {
       }
       await new Promise(r => setTimeout(r));
     }
-    for (const { mesh } of this.slots) { this.city.remove(mesh); mesh.dispose(); }
+    const gone = this.slots;
+    for (const { mesh } of gone) this.city.remove(mesh);
     this.slots = slots;
     for (const { mesh } of slots) this.city.add(mesh);
     if (this.over) { this.city.remove(this.over); this.over.geometry.dispose(); }
@@ -190,6 +202,7 @@ export class LiveTurn {
     if (this.spans) { for (const m of this.spans) { this.city.remove(m); m.geometry.dispose(); } }
     this.spans = seaBridges(world);
     this.city.add(...this.spans);
+    for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
   }
 
   private spans?: THREE.Mesh[];
@@ -350,9 +363,9 @@ export class LiveTurn {
   private sea = new THREE.Color();
 
   private readonly view = new THREE.OrthographicCamera();
-  private camera(zoom: number, w: number, h: number, centre: { x: number; y: number }, angle: number): void {
+  private camera(zoom: number, w: number, h: number, centre: { x: number; y: number }, angle: number, aside: number): void {
     const unit = PX * zoom, cam = this.view;
-    cam.left = -w / 2 / unit; cam.right = w / 2 / unit; cam.top = h / 2 / unit; cam.bottom = -h / 2 / unit; cam.near = 1; cam.far = 2000;
+    cam.left = (-w / 2 - aside) / unit; cam.right = (w / 2 - aside) / unit; cam.top = h / 2 / unit; cam.bottom = -h / 2 / unit; cam.near = 1; cam.far = 2000;
     cam.updateProjectionMatrix();
     this.city.rotation.y = angle;
     const x = centre.x / CELL, z = centre.y / CELL;
@@ -366,7 +379,7 @@ export class LiveTurn {
   private card({ at, up, frame, scale, originX, originY }: Card, tint: number): THREE.Sprite {
     const { cutX, cutY, cutWidth: w, cutHeight: h } = frame, canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
-    canvas.getContext('2d')!.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
+    canvas.getContext('2d', PLAIN)!.drawImage(frame.source.image as CanvasImageSource, cutX, cutY, w, h, 0, 0, w, h);
     const map = new THREE.CanvasTexture(canvas), sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: tint, alphaTest: 0.4 }));
     map.colorSpace = THREE.SRGBColorSpace;
     sprite.material.onBeforeCompile = inFront;
@@ -457,12 +470,19 @@ export class LiveTurn {
   // What heads a way: its pictures are all on one sheet, which goes to the graphics card once for all of them.
   private readonly heading: { sprite: THREE.Sprite; card: Card; heads?: Heads; shown: number; fit: THREE.Vector4 }[] = [];
   private readonly sheets = new Map<unknown, THREE.Texture>();
-  private headed(card: Card, tint: number, glow: number): THREE.Sprite {
-    const { image } = card.frame.source, { heads, glow: light } = card;
+  private sheetOf(image: unknown): THREE.Texture {
     let sheet = this.sheets.get(image);
     if (!sheet) { this.sheets.set(image, sheet = new THREE.Texture(image as HTMLImageElement)); sheet.colorSpace = THREE.SRGBColorSpace; sheet.needsUpdate = true; this.renderer.initTexture(sheet); }
+    return sheet;
+  }
+  // The sheets of these to the card beforehand, so the first turn needn't wait for them.
+  async warm(cards: Card[]): Promise<void> {
+    for (const image of new Set(cards.filter(c => c.heads || c.glow).map(c => c.frame.source.image))) { this.sheetOf(image); await breathe(); }
+  }
+  private headed(card: Card, tint: number, glow: number): THREE.Sprite {
+    const { heads, glow: light } = card, sheet = this.sheetOf(card.frame.source.image), { version } = sheet.source;
     const map = sheet.clone(), sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, ...(light ? { color: light.colour, opacity: light.alpha, depthWrite: false, blending: THREE.AdditiveBlending } : card.lit ? { opacity: glow, alphaTest: 0.02, depthWrite: false } : { color: tint, alphaTest: 0.4 }) }));
-    map.needsUpdate = true;
+    sheet.source.version = version; // copying it marks the picture as new, and all of it would go to the card again
     const fit = new THREE.Vector4(1, 0, 0, 1);
     sprite.material.onBeforeCompile = shader => {
       shader.uniforms.fit = { value: fit };
@@ -515,7 +535,7 @@ export class LiveTurn {
     const arms = this.arms(r.bars, tint), smoke = this.smoke(r.puffs);
     this.city.add(land, arms, smoke, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
     // Only what can come into view in this turn.
-    const reach = Math.hypot(r.width, r.height * 2) / (PX * r.zoom) / 2 + 6, cx = r.centre.x / CELL, cz = r.centre.y / CELL;
+    const reach = Math.hypot(r.width + Math.abs(r.aside) * 2, r.height * 2) / (PX * r.zoom) / 2 + 6, cx = r.centre.x / CELL, cz = r.centre.y / CELL;
     // Each signal stands there in both its lights: the other one is left out.
     const dark = new Set(r.signals.map(s => signalPiece({ facing: s.facing, light: s.light === 'red' ? 'green' : 'red' }).id + placeOf(s)));
     this.shine(r.signals);
@@ -532,7 +552,7 @@ export class LiveTurn {
     const frame = (k: number) => {
       // Soft at both ends but already moving: 40% steady speed, 60% a sine ease.
       const e = 0.4 * k + 0.6 * (1 - Math.cos(Math.PI * k)) / 2;
-      this.camera(r.zoom, r.width, r.height, r.centre, from + sweep * e);
+      this.camera(r.zoom, r.width, r.height, r.centre, from + sweep * e, r.aside);
       this.head(from + sweep * e, k);
       this.renderer.render(this.scene, this.view);
     };
@@ -556,16 +576,16 @@ export class LiveTurn {
     await arrived;
     this.canvas.style.display = 'none';
     this.city.remove(land, arms, smoke, ...this.cards);
-    for (const s of smoke.children) (s as THREE.Sprite).material.dispose();
-    arms.traverse(o => { const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; if (mesh.isMesh) { mesh.geometry.dispose(); mesh.material.dispose(); } });
+    for (const s of smoke.children) spent((s as THREE.Sprite).material);
+    arms.traverse(o => { const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; if (mesh.isMesh) { mesh.geometry.dispose(); spent(mesh.material); } });
     this.heading.length = 0;
     // The sheets stay on the graphics card for the next turn, but for those nothing here used.
     const used = new Set<unknown>(r.cards.map(c => c.frame.source.image));
     for (const [image, s] of this.sheets) if (!used.has(image)) { s.dispose(); this.sheets.delete(image); }
-    for (const { material } of this.cards.splice(0)) { material.map!.dispose(); material.dispose(); }
+    for (const { material } of this.cards.splice(0)) { material.map!.dispose(); spent(material); }
     land.traverse(o => {
       const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) { mesh.geometry.dispose(); const m = mesh.material as THREE.MeshBasicMaterial; m.map?.dispose(); m.dispose(); }
+      if (mesh.isMesh) { mesh.geometry.dispose(); const m = mesh.material as THREE.MeshBasicMaterial; m.map?.dispose(); spent(m); }
     });
   }
 
@@ -576,8 +596,10 @@ export class LiveTurn {
     if (this.ready) this.renderer.render(this.scene, this.view); // to the graphics card now, not during a turn
   }
   private floor?: THREE.Group;
-  // Its pictures were painted anew.
-  relay(): void { this.floor?.traverse(o => { const { map } = ((o as THREE.Mesh).material ?? {}) as THREE.MeshBasicMaterial; if (map) map.needsUpdate = true; }); }
+  // One of its pictures was painted anew: to the graphics card now, not during a turn.
+  relay(canvas: HTMLCanvasElement): void {
+    this.floor?.traverse(o => { const { map } = ((o as THREE.Mesh).material ?? {}) as THREE.MeshBasicMaterial; if (map?.image === canvas) { map.needsUpdate = true; this.renderer.initTexture(map); } });
+  }
   private land0 = { width: 0, height: 0 };
 
   // The land's painted squares, laid back down on the ground where they belong.
@@ -600,6 +622,24 @@ export class LiveTurn {
   }
 }
 
+// A material a turn is done with. One of each kind stays, without its picture: when the last goes, three.js throws its shader
+// away too, and the next turn would wait for it to be made again.
+const kinds = new Set<string>();
+function spent(material: THREE.Material): void {
+  const m = material as THREE.MeshBasicMaterial, kind = [m.type, m.customProgramCacheKey(), !!m.map, m.transparent, m.alphaTest, m.vertexColors, m.side].join();
+  if (kinds.has(kind)) { m.dispose(); return; }
+  kinds.add(kind);
+  if (m.map) m.map = null;
+}
+
+// Between two pieces of a long job: the page gets its turn when this one has had a few milliseconds.
+let since = 0;
+async function breathe(): Promise<void> {
+  if (performance.now() - since < 5) return;
+  await new Promise(done => setTimeout(done));
+  since = performance.now();
+}
+
 // A model as few meshes as it has materials.
 const built = new Map<string, Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material }[]>>();
 const shared = new Map<string, THREE.Material>();
@@ -607,11 +647,11 @@ function merged(id: string) {
   let got = built.get(id);
   if (!got) built.set(id, got = (async () => {
     const group = new THREE.Group(), parts = new Map<string, { material: THREE.Material; list: THREE.BufferGeometry[] }>();
-    for (const piece of piecesOf(id)) await place(piece, group as unknown as THREE.Scene);
+    for (const piece of piecesOf(id)) { await place(piece, group as unknown as THREE.Scene); await breathe(); }
     group.updateMatrixWorld(true);
-    group.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
+    const meshes: THREE.Mesh[] = [];
+    group.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+    for (const mesh of meshes) {
       const whole = mesh.geometry, many = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       many.forEach((material, n) => {
         const m = material as THREE.MeshStandardMaterial;
@@ -638,7 +678,8 @@ function merged(id: string) {
         if (!part) { let mat = shared.get(key); if (!mat) shared.set(key, mat = dim(m) as THREE.MeshStandardMaterial); parts.set(key, part = { material: mat, list: [] }); }
         part.list.push(clean);
       });
-    });
+      await breathe();
+    }
     return [...parts.values()].map(({ material, list }) => ({ material, geometry: mergeGeometries(list)! }));
   })());
   return got;

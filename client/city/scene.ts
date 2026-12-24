@@ -3,6 +3,7 @@
 // to follow an agent. tell() is an event of the agents'; setView() is the city after it grew. Each side is drawn from its own pictures (side.ts); while the view turns, the same
 // city is drawn live from its 3D models (turn.ts), then the next side's pictures take over.
 import * as Phaser from 'phaser';
+import { PLAIN } from './sheets.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { cuttings } from '../../shared/city/cuttings.ts';
 import { Lanes } from '../../shared/city/lanes.ts';
@@ -14,7 +15,7 @@ import { isHouse, pieceKey } from '../../shared/city/stations.ts';
 import { Barriers } from '../../shared/city/barriers.ts';
 import { CrossingArt } from './barriers.ts';
 import type { Trouble } from '../../shared/city/emergencies.ts';
-import type { CityView } from '../../shared/city/view.ts';
+import { cityName, type CityView } from '../../shared/city/view.ts';
 import type { Rect } from '../../shared/town.ts';
 import { Terrain } from '../../shared/terrain.ts';
 import { iso, tileAt } from '../iso.ts';
@@ -28,6 +29,11 @@ import { Planes } from './planes.ts';
 import { Smoke } from './smoke.ts';
 import { Stadiums } from './stadium.ts';
 import { Snow } from './snow.ts';
+import { Christmas } from './christmas.ts';
+import type { Land } from './fireworks.ts';
+import { FairyLights } from './fairyLights.ts';
+import { Santa } from './santa.ts';
+import { christmas, decorOf } from '../../shared/city/season.ts';
 import { lying, lyingNow, naturalSky, Results, sayingOfSky, withResults, type Sky } from '../../shared/city/sky.ts';
 import { NATURE_ATLAS, prepareNature, wildLook } from '../nature.ts';
 import { PALETTES } from '../palette.ts';
@@ -56,7 +62,7 @@ import { puff } from '../construction.ts';
 import { CrewMember, Townspeople } from './townspeople.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { DIFF_COLORS } from '../agentLooks.ts';
-import type { Floor, LiveTurn } from './turn.ts';
+import type { Card as Seen, Floor, LiveTurn } from './turn.ts';
 import { whiteTrees } from './treeSnow.ts';
 import { Turn, TURN_OF } from '../../shared/city/turned.ts';
 import { SQUARE, STEP, type Answer, type Ask, type Plants, type Wild } from './worker.ts';
@@ -66,7 +72,8 @@ const SLIP = 6; // pixels a click may slip before it's a drag
 const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
 
 type SquareAsk = Extract<Ask, { kind: 'square' }>;
-export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; people?: number; trains?: boolean; emergency?: Trouble; sky?: Sky; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
+// santa: ms that his flights are ahead of the clock, to try one (app.ts)
+export type Options = { view: CityView; art: Art; painters: Worker[]; page: HTMLElement; live?: () => Promise<LiveTurn>; pieces?: string; traffic?: number; people?: number; trains?: boolean; emergency?: Trouble; sky?: Sky; santa?: number; now?: () => Date; onPlanned?: () => void; onReady?: () => void; onTell?: (event: WorldEvent) => void; onRestore?: (events: WorldEvent[]) => void };
 
 export class CityScene extends Phaser.Scene {
   readonly times: Record<string, number> = {}; // for the checks: when each part was done, and how long squares took
@@ -99,7 +106,7 @@ export class CityScene extends Phaser.Scene {
     this.wilds = new Promise(done => { this.tellWilds = done; });
     painters.forEach((painter, i) => {
       painter.onmessage = ({ data }: MessageEvent<Answer>) => {
-        if (data.kind === 'square') { this.idle.add(i); this.hear(data); this.hand(); }
+        if (data.kind === 'square') { this.idle.add(i); if (this.ready && !this.turning) this.heard.push(data); else { this.take(Infinity); this.hear(data); } this.hand(); }
         else if (!i) this.hear(data); // each knows the whole land; one answer is enough
       };
     });
@@ -131,16 +138,18 @@ export class CityScene extends Phaser.Scene {
   private readonly floors: { canvas: HTMLCanvasElement; bare: ImageData; snow: HTMLCanvasElement[] }[] = [];
   private floorSnow = 0; // how much lies on it as it was last drawn
   private treeSnow?: HTMLCanvasElement[]; // only the snow on the trees
-  private snowFloor(): void {
+  private readonly whiter: number[] = []; // of the floors: those still to be drawn with that much
+  // some: this many of them now; the rest in the next pictures. A turn needs them all.
+  private snowFloor(some = Infinity): void {
     const { amount, shows } = this.snow;
-    if (this.floorLeft !== 0 || !this.live || Math.abs(amount - this.floorSnow) < 0.03) return;
-    this.floorSnow = amount;
-    for (const { canvas, bare, snow } of this.floors) {
-      const pen = canvas.getContext('2d')!;
+    if (this.floorLeft !== 0 || !this.live) return;
+    if (Math.abs(amount - this.floorSnow) >= 0.03) { this.floorSnow = amount; this.whiter.splice(0, Infinity, ...this.floors.keys()); }
+    for (; some > 0 && this.whiter.length; some--) {
+      const { canvas, bare, snow } = this.floors[this.whiter.pop()!]!, pen = canvas.getContext('2d')!;
       pen.globalAlpha = 1; pen.putImageData(bare, 0, 0);
       snow.forEach((s, n) => { pen.globalAlpha = shows[n]!; pen.drawImage(s, 0, 0, canvas.width, canvas.height); });
+      this.live.relay(canvas);
     }
-    this.live.relay();
   }
   private readonly whitening = new Set<number>(); // sides whose hills' snow is on its way
   private layFloor(): void {
@@ -152,9 +161,13 @@ export class CityScene extends Phaser.Scene {
     asks.forEach(a => this.paint(a));
   }
 
+  // Squares that came while you look around go in one or two a frame, or a few at once would hold it up.
+  private readonly heard: Answer[] = [];
+  private take(ms: number): void { const till = performance.now() + ms; while (this.heard.length) { this.hear(this.heard.shift()!); if (performance.now() > till) return; } }
+
   private hear(a: Answer): void {
     if (a.kind === 'ready') { if (a.epoch) this.surveyed?.(a); else this.tellWilds(a.wilds); }
-    else if (a.kind === 'hillsnow') { for (const s of [...this.sides, this.coming]) if (s?.by.turn === a.turn) s.setHillSnow(a.sheets); free(...a.sheets); this.whitening.delete(a.turn); }
+    else if (a.kind === 'hillsnow') void Promise.all([...this.sides, this.coming].map(s => s?.by.turn === a.turn ? s.setHillSnow(a.sheets) : undefined)).then(() => { free(...a.sheets); this.whitening.delete(a.turn); });
     else if (a.kind === 'hills') { for (const side of this.unhilled(a.turn)) side.setHills(a.hills); if (a.hills) free(...a.hills.sheets, a.hills.shadow.pixels); }
     else {
       this.painted.push([a.key, Math.round(a.ms)]);
@@ -162,8 +175,8 @@ export class CityScene extends Phaser.Scene {
       if (name === 'floor') {
         const canvas = document.createElement('canvas'), size = SQUARE * 8;
         canvas.width = canvas.height = SQUARE;
-        canvas.getContext('2d')!.putImageData(a.pixels!, 0, 0);
-        this.floors.push({ canvas, bare: a.pixels!, snow: (a.snow ?? []).map(p => { const c = Object.assign(document.createElement('canvas'), { width: p.width, height: p.height }); c.getContext('2d')!.putImageData(p, 0, 0); return c; }) });
+        canvas.getContext('2d', PLAIN)!.putImageData(a.pixels!, 0, 0);
+        this.floors.push({ canvas, bare: a.pixels!, snow: (a.snow ?? []).map(p => { const c = Object.assign(document.createElement('canvas'), { width: p.width, height: p.height }); c.getContext('2d', PLAIN)!.putImageData(p, 0, 0); return c; }) });
         this.floor.push({ canvas, x: Number(cx) * STEP * 8, y: Number(cy) * STEP * 8, size });
         if (--this.floorLeft === 0) this.live?.lay(this.floor);
       } else this.sideOf(a.key)?.addSquare(a.key, a.pixels, a.snow);
@@ -189,6 +202,7 @@ export class CityScene extends Phaser.Scene {
     this.windows = new Windows(this, this.pictures);
     this.above = new SkyView(this);
     this.snow = new Snow(this);
+    this.fairy = new FairyLights(this, this.snow); this.fairy.setCity(this.view);
     this.pictures.onRoof = (id, roof) => this.snow.roof(id, roof);
     this.snow.amount = this.options.sky ? 0 : lyingNow(this.terrain.biome, this.view.world.seed, this.now());
     this.labels = new Labels(this.options.page);
@@ -213,7 +227,7 @@ export class CityScene extends Phaser.Scene {
       this.agents = new Agents(this, this.options.page, view, this.scenery);
       this.cars = new Cars(this, view, this.scenery, this.options.traffic ?? 0, this.when());
       this.agents.traffic = this.cars.traffic;
-      this.cars.traffic.trucks.works = () => [...this.growth.works.values()].flatMap(w => { const s = w.since && this.view.sites.find(s => s.id === w.id); return s ? [{ id: s.id, design: s.design, ...workAt(this.growth.progress(w, this.time.now), !!s.was) }] : []; });
+      this.cars.traffic.trucks.works = () => [...this.growth.works.values()].flatMap(w => { const s = w.since && this.view.sites.find(s => s.id === w.id); return s ? [{ id: s.id, design: s.design, ...workAt(this.growth.progress(w, this.time.now), !!s.was) }] : []; }).concat(this.xmas?.works ?? []);
       if (this.options.traffic) this.snow.onLanes = cell => this.cars!.traffic.ploughs.on(cell);
       if (this.options.emergency) { this.cars.traffic.emergencies.ask = this.options.emergency; this.cars.traffic.emergencies.next = 5; }
       this.bars = new Barriers(view.cols, this.scenery.barriers, this.scenery.track);
@@ -274,7 +288,7 @@ export class CityScene extends Phaser.Scene {
     const { epoch } = this;
     let making = this.making.get(turn);
     if (!making) {
-      this.making.set(turn, making = this.pictures.load(this.designsOf(this.world, turn)).then(() => {
+      this.making.set(turn, making = this.pictures.load(this.designsOf(this.world, turn), this.ready).then(() => {
         if (epoch !== this.epoch) return this.sideFor(turn); // the city grew meanwhile
         return this.sideAt(turn, this.epoch > 0 || turn !== this.turn).then(side => {
           if (epoch === this.epoch) return this.sides[turn] = side;
@@ -313,14 +327,18 @@ export class CityScene extends Phaser.Scene {
     await this.live?.prepare(this.world, this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement);
     this.layFloor();
     for (const by of [1, 3, 2]) await this.sideFor((this.turn + by) % 4);
+    await this.live?.warm(this.cards());
     this.mark('prepared');
   }
 
   override update(time: number, delta: number): void {
     if (!this.ready) return;
+    this.take(this.turning ? Infinity : 3);
     this.pictures.tick();
     this.windows.tick();
     this.snow.tick();
+    this.fairy.tick();
+    if (!this.turning) this.snowFloor(1);
     if (!this.growing && Date.now() >= airportNext(this.view)) void this.setView(this.view); // the airport's works go on
     const side = this.sides[this.turn]!;
     const dt = Math.min(0.1, delta / 1000);
@@ -339,10 +357,11 @@ export class CityScene extends Phaser.Scene {
     this.smoke?.update(dt, side, this.cameras.main, this.light, this.above.wind, side.busy, this.now().getTime() / 1000, id => this.growth.works.has(id));
     this.planes?.update(dt, side, this.cameras.main, this.light, this.now().getHours());
     this.stadiums?.update(dt, side, this.cameras.main, this.light, this.drawing(), this.now());
+    this.festive(side, dt, time);
     this.track(dt);
     this.card.tick();
-    const using = side.update(this.cameras.main, time, this.windows, this.snow);
-    if (this.coming) { this.coming.setLight(this.light); for (const id of this.coming.update(this.cameras.main, time, this.windows, this.snow)) using.add(id); }
+    const using = side.update(this.cameras.main, time, this.windows, this.snow, this.fairy);
+    if (this.coming) { this.coming.setLight(this.light); for (const id of this.coming.update(this.cameras.main, time, this.windows, this.snow, this.fairy)) using.add(id); }
     this.above.onto(side);
     this.above.update(dt, this.cameras.main, this.light);
     if (!this.turning) this.labels.update(this.cameras.main, this.picked?.ids[0]);
@@ -414,6 +433,37 @@ export class CityScene extends Phaser.Scene {
       if (next && !this.whitening.size) { this.whitening.add(next.by.turn); this.options.painters[0]!.postMessage({ kind: 'hillsnow', turn: next.by.turn } satisfies Ask); }
     }
   }
+  // ---------- Christmas (docs/christmas.md) ----------
+
+  // Where fireworks go up in the city, as the side in view has it, and what of it is on the screen.
+  private launching?: { side: Side; view: CityView; pads: { x: number; y: number }[]; plots: { x: number; y: number }[] };
+  pads(): Land {
+    const side = this.sides[this.turn]!, { x, y } = this.cameras.main.worldView, { zoom } = this.cameras.main;
+    if (this.launching?.side !== side || this.launching.view !== this.view) {
+      const at = (list: CityView['sites']) => list.map(({ rect: r }) => { const p = side.by.point({ x: (r.x + r.w / 2) * CELL, y: (r.y + r.h / 2) * CELL }); return iso(p.x, p.y); }), open = this.view.sites.filter(s => /^(Monument|Fountain|Garden|Botanic garden|Playground|Park|Festival ground|Stadium|Farm)/.test(s.kind));
+      this.launching = { side, view: this.view, pads: at(open), plots: at(this.view.sites) };
+    }
+    const { pads, plots } = this.launching;
+    return { x: x + this.covered.left / zoom, y, zoom, pads, plots }; // the sky they are in has only the open part
+  }
+
+  private fairy!: FairyLights;
+  private xmas?: Christmas | undefined;
+  private santa?: Santa;
+  private festive(side: Side, dt: number, time: number): void {
+    const now = this.now(), on = christmas(now), decor = decorOf(now), feast = decor?.feast, cam = this.cameras.main;
+    this.fairy.wear(feast, decor?.up ?? 0);
+    if (this.xmas && this.xmas.feast !== feast) { this.xmas.destroy(); this.xmas = undefined; }
+    if (feast) this.xmas ??= new Christmas(this, this.view, this.scenery, this.terrain, feast, now);
+    if (decor) this.xmas?.update(side, cam, this.light, time, decor, id => this.growth.works.has(id));
+    if (on) this.santa ??= new Santa(this);
+    if (!this.santa) return;
+    this.santa.setCity(this.view);
+    this.santa.update(dt, side, cam, this.light, now.getTime() + (this.options.santa ?? 0), on);
+    this.options.page.classList.toggle('santa-passes', this.santa.flying);
+  }
+
+  get night(): number { return this.light.glow; }
   // For the map's power tab.
   get airNow() { const { sky, snow } = this; return sky && { sky, snow: snow.amount, hour: whenOf(this.now()).hour }; }
   get skyWords(): string { return this.sky ? sayingOfSky(this.sky) : ''; }
@@ -482,7 +532,7 @@ export class CityScene extends Phaser.Scene {
     const k = 1 - Math.exp((a.driving ? -12 : -5) * dt), zoom = this.glide ? cam.zoom + (this.glide - cam.zoom) * k : cam.zoom;
     if (this.glide && Math.abs(this.glide - zoom) < 0.01) this.glide = undefined;
     cam.setZoom(zoom);
-    cam.scrollX += (a.root.x - cam.width / 2 - cam.scrollX) * k;
+    cam.scrollX += (a.root.x - this.aside / zoom - cam.width / 2 - cam.scrollX) * k;
     cam.scrollY += (a.root.y - 20 - cam.height / 2 - cam.scrollY) * k;
   }
 
@@ -521,7 +571,7 @@ export class CityScene extends Phaser.Scene {
     const { wilds, scenery } = await surveyed, plants = this.plantsOf(wilds), old = this.scenery;
     this.brief({ kind: 'plants', plants: { ...plants.plants, image: this.atlas } });
     const world: World = { view, terrain: this.terrain, scenery, flats: new Flats(scenery, this.terrain), ...plants };
-    for (let turn = 0; turn < 4; turn++) await this.pictures.load(this.designsOf(world, turn));
+    for (let turn = 0; turn < 4; turn++) await this.pictures.load(this.designsOf(world, turn), true);
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.view = view; this.scenery = scenery; this.world = world; this.epoch = epoch;
     // Some of the streets that change get road works; those under way go on, if their street is still the same.
@@ -542,7 +592,7 @@ export class CityScene extends Phaser.Scene {
     this.bars?.set(view.cols, scenery.barriers, scenery.track); // first: the others ask it where they can go
     this.arms?.set();
     this.agents.setCity(view, scenery);
-    if (this.folk) { this.folk.setCity(view, this.agents); this.folk.strollers.closed = id => this.growth.works.has(id); }
+    if (this.folk) { this.folk.setCity(view, this.agents); this.folk.strollers.closed = id => this.growth.works.has(id) || !!this.xmas?.busy(id); }
     // Nobody parks where the crews still work.
     if (this.cars) this.cars.traffic.parkers.closed = p => this.growth.works.has(p.id.replace(/^[^@]+@([\d.]+),([\d.]+)$/, 'station-$1-$2')) || (p.kerb && !!this.growth.works.get('streets')?.cells?.includes(Number(p.id.slice(4))));
     this.cars?.setCity(view, scenery, lanes, cells => kept.some(d => d.cells[0] === cells[0]));
@@ -553,6 +603,7 @@ export class CityScene extends Phaser.Scene {
     this.smoke?.setCity(view);
     if (view.airport) { if (this.planes) this.planes.setCity(view); else this.planes = new Planes(this, view); }
     this.stadiums?.setCity(view);
+    this.xmas?.setCity(view, scenery, this.terrain); this.fairy.setCity(view);
     this.drawn = -Infinity;
     if (side.by.turn === this.turn) {
       this.sides[this.turn] = side;
@@ -569,6 +620,8 @@ export class CityScene extends Phaser.Scene {
       this.smoke?.onto(side);
       this.planes?.onto(side);
       this.stadiums?.onto(side);
+      this.xmas?.onto(side);
+      this.santa?.onto(side);
       if (this.hilled.has(shown)) { shown.handHills(side); this.hilled.add(side); }
       shown.destroy();
     } else { // turned meanwhile, to a side that's new already
@@ -660,7 +713,7 @@ export class CityScene extends Phaser.Scene {
       if (own) put(s.id, own.path.split('/').pop() || view.name, own.path ? own.level * 1e4 + Math.min(9999, own.edits) : 1e6, own.path ? own.level > 2 ? 0.2 : 0.35 : 0, s.rect, { ...(own.path ? {} : { look: 'hall' as const }), more: others.length, works });
       else if (s.use === 'yard' || s.use === 'depot') put(s.id, s.name, 5e4, 0.5, s.rect, { look: 'yard' });
     }
-    if (view.airport?.level) put('airport', airportName(view.airport.level, view.name), 6e5, 0, view.airport.rect, { look: 'yard', works: view.airport.now?.stage !== REST }, this.airportBox(side));
+    if (view.airport?.level) put('airport', airportName(view.airport.level, cityName(view)), 6e5, 0, view.airport.rect, { look: 'yard', works: view.airport.now?.stage !== REST }, this.airportBox(side));
     view.stations.forEach((s, n) => {
       const main = this.scenery.stations.findIndex((p, i) => isHouse(p.id) && this.stationOf(i) === n);
       put(main < 0 ? 'station-none-' + n : pieceKey(this.scenery.stations[main]!), s.name, 5e5, s.name === 'Central' ? 0 : 0.12, s.rect, { station: (s.routes ?? []).flatMap(r => view.routes?.[r]?.stops ? [view.routes[r].colour] : []) }, main < 0 ? undefined : side.structures.boxOf(pieceKey(this.scenery.stations[main]!)));
@@ -675,9 +728,10 @@ export class CityScene extends Phaser.Scene {
   }
 
   // Pick what's at this place on the screen, or nothing.
+  onAgent?: (key: string) => void; // told when one is clicked
   pickAt(x: number, y: number): void {
     const p = this.cameras.main.getWorldPoint(x, y), agent = this.agents.hit(p.x, p.y);
-    if (agent) { this.follow(agent); return; }
+    if (agent) { this.follow(agent); this.onAgent?.(agent.look.key); return; }
     const lorry = this.cars?.hit(p.x, p.y);
     if (lorry) { this.pick(undefined); this.follow(undefined); this.lorry = lorry; if (this.cameras.main.zoom < 1) this.glide = 1.3; return; }
     this.pick(this.sides[this.turn]!.at(p.x, p.y));
@@ -687,7 +741,7 @@ export class CityScene extends Phaser.Scene {
     const { view } = this, site = view.sites.find(s => s.id === id);
     this.picked = undefined; this.lorry = undefined; this.lorryCard = '';
     if (site) this.picked = { ids: [site.id], rect: tilesOf(site.rect), details: detailsOf(site, view.name, tradeOf(site.id, this.cars?.traffic.trucks.jobsOf(site.id) ?? this.cars?.traffic.freight.jobs ?? [])) };
-    else if (view.airport?.level && (id === 'airport' || id?.startsWith('air:'))) this.picked = { ids: ['airport', ...[...view.airport.now?.standing ?? [], ...view.airport.now?.jobs.map(j => j.piece) ?? []].map(p => 'air:' + p.id)], rect: tilesOf(view.airport.rect), details: airportDetails(view.airport, view.name) };
+    else if (view.airport?.level && (id === 'airport' || id?.startsWith('air:'))) this.picked = { ids: ['airport', ...[...view.airport.now?.standing ?? [], ...view.airport.now?.jobs.map(j => j.piece) ?? []].map(p => 'air:' + p.id)], rect: tilesOf(view.airport.rect), details: airportDetails(view.airport, cityName(view)) };
     else if (id?.startsWith('station-')) {
       const { stations } = this.scenery, i = stations.findIndex(p => pieceKey(p) === id);
       if (i < 0) return this.pick(undefined);
@@ -706,6 +760,9 @@ export class CityScene extends Phaser.Scene {
 
   // ---------- turning ----------
 
+  // Everybody and everything that moves, for the live turn.
+  private cards(): Seen[] { return [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.planes?.cards() ?? [], ...this.xmas?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []]; }
+
   async rotate(way: 1 | -1): Promise<void> {
     if (this.turning || !this.ready) return;
     this.turning = true;
@@ -714,13 +771,13 @@ export class CityScene extends Phaser.Scene {
     this.snowFloor();
     try {
       const next = (this.turn + way + 4) % 4, cam = this.cameras.main, from = this.sides[this.turn]!;
-      const centre = from.by.back(tileAt(cam.midPoint.x, cam.midPoint.y)), side = await this.sideFor(next);
+      const centre = from.by.back(tileAt(cam.midPoint.x + this.aside / cam.zoom, cam.midPoint.y)), side = await this.sideFor(next);
       const live = this.live?.ready ? this.live : undefined;
       // Without the live turn (it loads last) this side stays until the next one's land is there.
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
       let arrive = () => {};
       const arrived = new Promise<void>(done => { arrive = done; });
-      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, light: this.light, puffs: [...this.smoke?.puffs(this.above.wind, this.light, from) ?? [], ...this.stadiums?.cards(this.light, from) ?? []], standing: this.stadiums?.standing(from) ?? [], stages: this.stadiums?.stages() ?? [], screens: this.stadiums?.screens(from, this.light) ?? [], snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.planes?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []], bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
+      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, aside: this.aside, light: this.light, puffs: [...this.smoke?.puffs(this.above.wind, this.light, from) ?? [], ...this.stadiums?.cards(this.light, from) ?? []], standing: this.stadiums?.standing(from) ?? [], stages: this.stadiums?.stages() ?? [], screens: this.stadiums?.screens(from, this.light) ?? [], snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: this.cards(), bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
       // Underneath, the next side gets ready.
       this.turn = next;
       from.show(false);
@@ -729,7 +786,7 @@ export class CityScene extends Phaser.Scene {
       side.show(true);
       this.name(side);
       const p = side.by.point(centre), at = iso(p.x, p.y);
-      cam.centerOn(at.x, at.y);
+      this.aim(at.x, at.y);
       const start = performance.now(), check = () => {
         // The last picture of the turn stays until the land is there, at least coarse. Turned soon after
         // opening a big city, that takes a moment longer.
@@ -749,6 +806,12 @@ export class CityScene extends Phaser.Scene {
   }
 
   // ---------- camera ----------
+
+  // Pixels of the picture under the panels beside the city (ui/sides.ts). They never move it; only what is looked for is put
+  // in the middle of what is still open, this far from the picture's own.
+  covered = { left: 0, right: 0 };
+  private get aside(): number { return (this.covered.left - this.covered.right) / 2; }
+  private aim(x: number, y: number): void { const cam = this.cameras.main; cam.centerOn(x - this.aside / cam.zoom, y); }
 
   private setUpCamera(): void {
     const cam = this.cameras.main;
@@ -788,7 +851,7 @@ export class CityScene extends Phaser.Scene {
   }
 
   private keepIn(): void { // the middle of the view stays over the land
-    const cam = this.cameras.main, side = this.sides[this.turn]!, { width, height } = side.by.size, x = cam.scrollX + cam.width / 2, y = cam.scrollY + cam.height / 2, t = tileAt(x, y);
+    const cam = this.cameras.main, side = this.sides[this.turn]!, { width, height } = side.by.size, x = cam.scrollX + cam.width / 2 + this.aside / cam.zoom, y = cam.scrollY + cam.height / 2, t = tileAt(x, y);
     const p = iso(Phaser.Math.Clamp(t.x, 0, width), Phaser.Math.Clamp(t.y, 0, height));
     cam.scrollX += p.x - x; cam.scrollY += p.y - y;
   }
@@ -805,7 +868,8 @@ export class CityScene extends Phaser.Scene {
   // Look at a place: tiles as the plan has them.
   look(x: number, y: number, zoom: number): void {
     const p = this.sides[this.turn]!.by.point({ x, y }), at = iso(p.x, p.y);
-    this.cameras.main.setZoom(Phaser.Math.Clamp(zoom, this.minZoom, MAX_ZOOM)).centerOn(at.x, at.y);
+    this.cameras.main.setZoom(Phaser.Math.Clamp(zoom, this.minZoom, MAX_ZOOM));
+    this.aim(at.x, at.y);
   }
 
   // ---------- for the interface (ui/desk.ts) ----------
@@ -834,12 +898,12 @@ export class CityScene extends Phaser.Scene {
   people(): { key: string; name: string; kind: string; colour: string; at: { x: number; y: number }; tone: Agent['tone']; text: string }[] {
     return [...this.agents.all.values()].filter(a => !a.isLeaving).map(a => ({ key: a.look.key, name: this.calls(a), kind: kindOf(a), colour: colourOf(a), at: a.pos, tone: a.tone, text: a.bubble.replace(/^✋ /, '') + (a.note && `, ${a.note}`) }));
   }
-  // What's on screen, in the pixels of this side's picture.
+  // What's on screen and not under a panel, in the pixels of this side's picture.
   window(): { left: number; right: number; top: number; bottom: number } {
     const { midPoint: m, width, height, zoom } = this.cameras.main, w = width / zoom / 2, h = height / zoom / 2;
-    return { left: m.x - w, right: m.x + w, top: m.y - h, bottom: m.y + h };
+    return { left: m.x - w + this.covered.left / zoom, right: m.x + w - this.covered.right / zoom, top: m.y - h, bottom: m.y + h };
   }
-  zoomBy(k: number): void { const cam = this.cameras.main; if (this.ready && !this.turning) this.zoomAt(cam.width / 2, cam.height / 2, cam.zoom * k); }
+  zoomBy(k: number): void { const cam = this.cameras.main; if (this.ready && !this.turning) this.zoomAt(cam.width / 2 + this.aside, cam.height / 2, cam.zoom * k); }
   // While a sheet lies over the city, keys and clicks are not for it.
   listen(on: boolean): void { this.input.enabled = on; if (this.input.keyboard) { this.input.keyboard.enabled = on; this.input.keyboard.resetKeys(); } }
 
@@ -868,11 +932,12 @@ export class CityScene extends Phaser.Scene {
         x0 = Math.min(x0, iso(r.x, r.y + r.h).x); x1 = Math.max(x1, iso(r.x + r.w, r.y).x);
         y0 = Math.min(y0, iso(r.x, r.y).y); y1 = Math.max(y1, iso(r.x + r.w, r.y + r.h).y);
       }
-      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(cam.width / (x1 - x0), cam.height / (y1 - y0)) };
+      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min((cam.width - this.covered.left - this.covered.right) / (x1 - x0), cam.height / (y1 - y0)) };
     };
     this.minZoom = box([{ x: 0, y: 0, w: whole.width, h: whole.height }]).zoom * 0.9;
     const { cols, isle } = this.view, land = [...isle.keys()].filter(i => isle[i]! >= 0).map(i => by.rect({ x: i % cols * CELL, y: Math.floor(i / cols) * CELL, w: CELL, h: CELL }));
     const all = box(land.length ? land : [{ x: 0, y: 0, w: whole.width, h: whole.height }]);
-    cam.setZoom(Phaser.Math.Clamp(all.zoom * 0.96, this.minZoom, 1)).centerOn(all.x, all.y);
+    cam.setZoom(Phaser.Math.Clamp(all.zoom * 0.96, this.minZoom, 1));
+    this.aim(all.x, all.y);
   }
 }

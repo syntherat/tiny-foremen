@@ -1,5 +1,6 @@
 // Everything the user holds on to over a city: its name plate, the tools, the alerts, the small map,
 // and the two sheets that open over it (docs/interface.md). It only asks the scene to do things.
+import type { Limits } from '../../../shared/terminal.ts';
 import type { WorldEvent } from '../../../shared/events.ts';
 import type { LightMode } from '../../../shared/daylight.ts';
 import type { CityScene } from '../scene.ts';
@@ -8,8 +9,10 @@ import { Drawer, type Plans } from './drawer.ts';
 import { CityMap } from './map.ts';
 import { MapSheet } from './mapSheet.ts';
 import { EVENT_COLOUR, Ticket } from './today.ts';
+import { Tanks } from './tanks.ts';
 import { Money } from './money.ts';
-import { button, count, el, icon, inkOn, SIZES, storeys, type Icon } from './parts.ts';
+import { naming } from './naming.ts';
+import { button, count, el, icon, inkOn, ofProject, SIZES, storeys, type Icon } from './parts.ts';
 
 const EVERY = 90; //      ms between looks at the city
 const MOST = 3; //        alerts at once
@@ -18,7 +21,7 @@ const MINI = { width: 264, height: 164 };
 const LIGHTS: LightMode[] = ['auto', 'day', 'night'], LIGHT: Record<LightMode, [Icon, string]> = { auto: ['auto', 'Real time'], day: ['day', 'Day'], night: ['night', 'Night'] };
 const LAMP: Record<Alert['kind'], Icon> = { asks: 'hand', failed: 'bang', done: 'check' };
 
-export type DeskOptions = { name: string; plans: () => Plans | Promise<Plans>; light?: LightMode; tools?: HTMLElement[] };
+export type DeskOptions = { name: string; project: string; rename: (name: string) => Promise<void>; plans: () => Plans | Promise<Plans>; light?: LightMode; tools?: HTMLElement[]; limits?: () => Limits | undefined; meet?: (agent: string) => void; covered?: (on: boolean) => void }; // meet: the user goes to one who needs them; covered: a sheet lies over the city, or no longer
 
 export class Desk {
   private readonly scene: CityScene;
@@ -26,6 +29,9 @@ export class Desk {
   private readonly options: DeskOptions;
   private readonly book: AlertBook;
   private readonly title = el('b');
+  private project = ''; // on a strip under the plate, if the city has a name of its own
+  private strip = ofProject();
+  private readonly row = el('div', 'name-plate');
   private readonly size = el('small');
   private facts = '';
   private sky = '';
@@ -39,6 +45,7 @@ export class Desk {
   private readonly streets: HTMLButtonElement;
   private readonly lamp: HTMLButtonElement;
   private readonly money: Money;
+  private readonly tanks: Tanks;
   private readonly ticket: Ticket;
   private map?: CityMap;
   private drawn = '';
@@ -51,10 +58,13 @@ export class Desk {
     this.book = new AlertBook((agent, type) => scene.callOf(agent, type));
     this.scene = scene; this.page = page; this.options = options;
     this.light = options.light ?? 'auto';
-    this.title.textContent = options.name;
-    const plate = el('button', 'city-plate', this.crest, el('span', '', this.title, this.size), icon('down'));
-    plate.type = 'button'; plate.title = 'Change city (C)';
-    plate.onclick = () => void this.cities();
+    this.names(options.name, options.project);
+    const pen = button('pen', 'Rename this city', '', () => this.rename(), true), open = el('button', 'open');
+    pen.classList.add('rename');
+    open.type = 'button'; open.title = 'Change city (C)'; open.setAttribute('aria-label', 'Change city');
+    open.onclick = () => void this.cities();
+    // `open` lies over the whole plate, the pencil over that.
+    this.row.append(el('div', 'city-plate', open, this.crest, el('span', 'words', el('span', 'name', this.title, pen), this.size), icon('down')), this.strip);
     this.streets = button('street', 'See streets', 'V', () => scene.seeStreets());
     this.lamp = button(LIGHT[this.light][0], LIGHT[this.light][1], 'N', () => this.nextLight());
     this.follow = button('follow', 'Follow', 'W', () => scene.followNext());
@@ -70,18 +80,25 @@ export class Desk {
     this.frame.onpointerdown = e => { down = true; this.frame.setPointerCapture(e.pointerId); look(e); };
     this.frame.onpointermove = e => { if (down) look(e); };
     this.frame.onpointerup = this.frame.onpointercancel = () => { down = false; };
-    this.money = new Money(page, () => scene.pick(undefined));
+    // Three cards at one place: a building's, the savings and the plan.
+    this.money = new Money(page, () => { scene.pick(undefined); this.tanks.toggle(false); });
+    this.tanks = new Tanks(page, () => { scene.pick(undefined); this.money.toggle(false); });
     this.ticket = new Ticket(e => scene.goTo({ at: e.at }));
-    page.append(el('div', 'city-top', el('div', 'city-name', plate, this.ticket.root), tools, this.money.chip), this.alerts, mini);
+    const name = el('div', 'city-name', this.row, this.ticket.root), chips = el('div', 'city-chips', this.tanks.chip, this.money.chip), top = el('div', 'city-top', name, tools, chips);
+    page.append(top, this.alerts, mini);
+    // How far down the bar reaches on its right side: the cards hang under it, however it wraps.
+    this.bar = new ResizeObserver(() => page.style.setProperty('--bar', `${top.offsetTop + Math.max(...[tools, chips].map(part => part.offsetTop + part.offsetHeight))}px`));
+    for (const part of [page, top, name, tools, chips]) this.bar.observe(part);
     addEventListener('keydown', this.key);
     addEventListener('resize', this.resized);
     if (options.light) scene.setMode(options.light);
     this.timer = window.setInterval(() => this.tick(), EVERY);
   }
   private readonly timer: number;
+  private readonly bar: ResizeObserver;
 
   destroy(): void {
-    clearInterval(this.timer); this.close(); this.money.destroy();
+    clearInterval(this.timer); this.bar.disconnect(); this.close(); this.money.destroy(); this.tanks.destroy();
     removeEventListener('keydown', this.key); removeEventListener('resize', this.resized);
     for (const c of ['.city-top', '.city-alerts', '.city-mini']) this.page.querySelector(c)?.remove();
   }
@@ -90,8 +107,20 @@ export class Desk {
   tell(e: WorldEvent): void { this.book.tell(e, Date.now()); this.list(); }
   restore(events: WorldEvent[]): void { this.book.clear(); for (const e of events) this.book.tell(e, Date.now()); this.list(); }
 
-  // The city's name, and the other projects where somebody waits for the user.
-  others(name: string, asking: string[]): void { this.title.textContent = name; this.elsewhere = asking; this.say(); }
+  // The city's name and its project's, and the other cities where somebody waits for the user.
+  others(name: string, project: string, asking: string[]): void { this.names(name, project); this.elsewhere = asking; this.say(); }
+  private names(name: string, project: string): void {
+    this.title.textContent = name; this.title.title = name;
+    this.project = project;
+    const strip = ofProject(project);
+    strip.hidden = name === project;
+    this.strip.replaceWith(strip); this.strip = strip;
+  }
+  private rename(): void {
+    const form = naming({ now: this.title.textContent!, project: this.project, save: this.options.rename, done: () => { form.replaceWith(this.row); } });
+    this.row.replaceWith(form);
+    form.querySelector('input')!.select();
+  }
   online(on: boolean): void { this.connected = on; this.say(); }
   private say(): void {
     const { elsewhere: e } = this, needs = this.connected && e.length > 0;
@@ -120,8 +149,9 @@ export class Desk {
     const text = this.follow.querySelector('span')!;
     if (text.textContent !== words) text.textContent = words;
     if (this.streets.getAttribute('aria-pressed') !== String(scene.seesStreets)) this.streets.setAttribute('aria-pressed', String(scene.seesStreets));
-    if (scene.showsCard) this.money.toggle(false); // a building or a lorry was clicked
+    if (scene.showsCard) { this.money.toggle(false); this.tanks.toggle(false); } // a building or a lorry was clicked
     this.money.tick(view, scene.hour, scene.busy);
+    this.tanks.tell(this.options.limits?.());
     this.ticket.tick(scene.today, scene.clock);
     if (this.sheet) this.sheet.tick?.(); else this.where();
     this.list();
@@ -160,11 +190,13 @@ export class Desk {
       const card = el('article', a.kind, el('i', 'lamp', icon(LAMP[a.kind])), el('div', '', el('h3', '', a.title), el('p', '', a.detail)), el('time', '', old(a)));
       const colour = colours.get(a.agent);
       if (colour && a.kind === 'asks') { const lamp = card.firstElementChild as HTMLElement; lamp.style.background = colour; lamp.style.color = inkOn(colour); }
-      if (a.kind === 'asks') card.append(button('go', 'Go there', 'G', () => this.scene.goTo({ agent: a.agent })));
+      if (a.kind === 'asks') card.append(button('go', 'Go there', 'G', () => this.meet(a.agent)));
       else card.append(button('close', 'Put away', '', () => { this.book.putAway(a.id); this.list(); }));
       return card;
     }), ...all.length > MOST ? [el('p', 'more', `${all.length - MOST} more`)] : []);
   }
+
+  private meet(agent: string): void { this.scene.goTo({ agent }); this.options.meet?.(agent); }
 
   private nextLight(): void {
     this.light = LIGHTS[(LIGHTS.indexOf(this.light) + 1) % 3]!;
@@ -186,7 +218,7 @@ export class Desk {
   private fetching = false;
 
   private put(sheet: NonNullable<Desk['sheet']>): void {
-    if (!this.sheet) this.before = document.activeElement;
+    if (!this.sheet) { this.before = document.activeElement; this.options.covered?.(true); }
     this.sheet?.close?.(); this.sheet?.root.remove();
     this.sheet = sheet;
     sheet.root.setAttribute('role', 'dialog'); sheet.root.setAttribute('aria-modal', 'true');
@@ -200,6 +232,7 @@ export class Desk {
     this.sheet = undefined;
     for (const c of this.page.children) (c as HTMLElement).inert = false;
     setTimeout(() => { if (!this.sheet) this.scene.listen(true); }, 80); // not the key that closed it, too
+    this.options.covered?.(false);
     if (this.before instanceof HTMLElement) this.before.focus();
   }
 
@@ -210,12 +243,13 @@ export class Desk {
     if (k === 'm') { if (map) this.close(); else this.openMap(); }
     else if (k === 'c') { if (this.sheet instanceof Drawer) this.close(); else void this.cities(); }
     else if (k === '/') { e.preventDefault(); if (this.sheet instanceof MapSheet) this.sheet.focus(); else this.openMap(true); }
-    else if (k === 'escape') { if (this.sheet) this.close(); else this.money.toggle(false); }
+    else if (k === 'escape') { if (this.sheet) this.close(); else { this.money.toggle(false); this.tanks.toggle(false); } }
     else if (this.sheet) return;
     else if (k === 'n') this.nextLight();
     else if (k === 't') this.ticket.press();
     else if (k === 'b') this.money.toggle();
-    else if (k === 'g') { const first = this.book.list.find(a => a.kind === 'asks'); if (first) this.scene.goTo({ agent: first.agent }); }
+    else if (k === 'l') this.tanks.toggle();
+    else if (k === 'g') { const first = this.book.list.find(a => a.kind === 'asks'); if (first) this.meet(first.agent); }
     else if (k === '+' || k === '=') this.scene.zoomBy(1.4);
     else if (k === '-') this.scene.zoomBy(1 / 1.4);
   };

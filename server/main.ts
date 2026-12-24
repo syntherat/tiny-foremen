@@ -6,6 +6,7 @@
 //                                      looks different, and the started projects with their workers
 //   Browser     --GET  /api/chart----> every project, started or not
 //   Browser     --POST /api/projects-> start a project, or put it back
+//   Browser     --/api/terminals, /terminal--> Claude Code in a terminal on the page (terminal/door.ts)
 //   A script    --GET  /api/map------> a project's files and work (scripts/demo.ts)
 //   Browser     --GET  /-------------> the page (page.ts)
 //
@@ -22,14 +23,18 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { claudeToWorldEvent } from './adapters/claude.ts';
-import { broadcastCity, broadcastProjects, cityMessage, isShown, projectOf, projectsMessage } from './stream.ts';
+import { broadcastCity, broadcastProjects, broadcastTerminals, cityMessage, isShown, projectOf, projectsMessage } from './stream.ts';
 import { Project } from './project.ts';
 import { Registry } from './registry.ts';
 import { CityKeeper } from './city/keeper.ts';
 import { isLocalHost } from './localHost.ts';
 import { pageServer } from './page.ts';
+import { Door } from './terminal/door.ts';
+import { PlanLimits } from './terminal/limits.ts';
+import { Terminals } from './terminal/terminals.ts';
 import { loadTown } from './town/saved.ts';
 import { workedIn } from './unexplored.ts';
+import { Chats } from './chats/chats.ts';
 import type { Chart, ProjectState } from '../shared/chart.ts';
 import type { ProjectInfo, TownMap } from '../shared/town.ts';
 import type { WorldEvent } from '../shared/events.ts';
@@ -75,7 +80,10 @@ setInterval(() => {
 }, CLOSE_QUIET_EVERY_MS).unref();
 
 function projectList(): ProjectInfo[] {
-  return registry.folders().map((folder) => open.get(folder)?.info() ?? { folder, name: path.basename(folder), workers: 0, asking: 0 });
+  return registry.folders().map((folder) => {
+    const info = open.get(folder)?.info() ?? { folder, name: path.basename(folder), workers: 0, asking: 0 }, city = registry.cityOf(folder);
+    return city ? { ...info, city } : info;
+  });
 }
 
 // ---------- all projects, for the plan drawer ----------
@@ -100,6 +108,15 @@ function setState(folder: unknown, state: unknown): string | null {
     if (!fs.statSync(resolved, { throwIfNoEntry: false })?.isDirectory()) return 'not a folder';
   } else closeProject(resolved);
   registry.set(resolved, state as ProjectState);
+  sendProjectsIfChanged();
+  return null;
+}
+
+// The user names a city: every page of it shows that at once.
+function callCity(folder: unknown, name: unknown): string | null {
+  if (typeof folder !== 'string' || !registry.has(folder)) return 'it is not started yet';
+  if (typeof name !== 'string') return 'not a name';
+  registry.call(folder, name);
   sendProjectsIfChanged();
   return null;
 }
@@ -173,7 +190,7 @@ async function sendCity(res: http.ServerResponse, folder: string, town?: TownMap
   const city = registry.has(folder) ? await cities.look(folder, town) : undefined;
   if (city === 'planning') sendJson(res, 202, { planning: true });
   else if (!city) sendJson(res, 404, { error: 'no new city there' });
-  else res.writeHead(200, { 'Content-Type': 'application/json' }).end(`{"folder":${JSON.stringify(folder)},"version":${city.version},"view":${city.view}}`);
+  else res.writeHead(200, { 'Content-Type': 'application/json' }).end(`{"folder":${JSON.stringify(folder)},"called":${JSON.stringify(registry.cityOf(folder) ?? '')},"version":${city.version},"view":${city.view}}`);
 }
 
 // The requests about one town.
@@ -193,6 +210,55 @@ async function townRequest(route: string, project: Project, req: http.IncomingMe
   }
   await sendCity(res, project.folder);
 }
+
+async function terminalRequest(route: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const folder = url.searchParams.get('project') ?? '';
+  if (!registry.has(folder)) return sendJson(res, 404, { error: 'it is not started yet' });
+  if (route === 'GET /api/terminals') return sendJson(res, 200, door.state(req, folder));
+  if (!isOurs(req)) return sendJson(res, 403, { error: 'not from this page' });
+  if (route === 'POST /api/terminals/key') {
+    door.openLink(req.headers.host!, folder);
+    return sendJson(res, 200, { ok: true });
+  }
+  if (!door.holdsKey(req)) return sendJson(res, 403, { error: 'this page has no key' });
+  try {
+    if (route === 'POST /api/terminals') {
+      const { chat, copy = false } = JSON.parse(await readBody(req) || '{}') as { chat?: unknown; copy?: unknown };
+      if (chat === undefined) return sendJson(res, 200, { id: terminals.start(folder) });
+      const id = String(chat), old = await chats.where({ folder, started: registry.folders() }, id);
+      if (!old) throw new Error('the folder of this chat is gone');
+      // Two at once would write into the same conversation.
+      if (copy !== true && open.get(folder)?.has(id) && !terminals.list(folder).some(t => t.id === id)) throw new Error('this chat is still open somewhere else');
+      return sendJson(res, 200, { id: terminals.start(folder, { id, ...old, copy: copy === true }) });
+    }
+    if (route === 'POST /api/terminals/close') {
+      terminals.close(String((JSON.parse(await readBody(req)) as { id?: unknown }).id));
+      return sendJson(res, 200, { ok: true });
+    }
+    sendJson(res, 404, { error: 'no such request' });
+  } catch (err) {
+    sendJson(res, 400, { error: (err as Error).message });
+  }
+}
+
+// Conversations can hold anything: only for a page with the key, like the terminals.
+async function chatRequest(route: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const folder = url.searchParams.get('project') ?? '', of = { folder, started: registry.folders() }, before = Number(url.searchParams.get('before') ?? NaN);
+  if (!registry.has(folder)) return sendJson(res, 404, { error: 'it is not started yet' });
+  if (!door.holdsKey(req)) return sendJson(res, 403, { error: 'this page has no key' });
+  try {
+    if (route === 'GET /api/chats') return sendJson(res, 200, await chats.list(of, (url.searchParams.get('find') ?? '').slice(0, 200), url.searchParams.has('all')));
+    if (route === 'GET /api/chats/read') {
+      const part = await chats.read(of, url.searchParams.get('id') ?? '', Number.isFinite(before) ? before : undefined);
+      return part ? sendJson(res, 200, part) : sendJson(res, 404, { error: 'no such chat' });
+    }
+    sendJson(res, 404, { error: 'no such request' });
+  } catch (err) {
+    sendJson(res, 500, { error: (err as Error).message });
+  }
+}
+
+const chats = new Chats();
 
 const server = http.createServer(async (req, res) => {
   if (!isLocalHost(req.headers.host)) {
@@ -218,11 +284,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (route === 'POST /api/projects') {
+  if (route === 'POST /api/projects' || route === 'POST /api/projects/name') {
     try {
       if (!isOurs(req)) throw new Error('not from this page');
-      const { folder, state = 'started' } = JSON.parse(await readBody(req)) as { folder?: unknown; state?: unknown };
-      const error = setState(folder, state);
+      const { folder, state = 'started', name } = JSON.parse(await readBody(req)) as { folder?: unknown; state?: unknown; name?: unknown };
+      const error = route.endsWith('/name') ? callCity(folder, name) : setState(folder, state);
       sendJson(res, error ? 400 : 200, error ? { error } : { ok: true });
     } catch (err) {
       sendJson(res, 400, { error: (err as Error).message });
@@ -234,6 +300,16 @@ const server = http.createServer(async (req, res) => {
   if (route === 'GET /api/city' && url.searchParams.has('look')) {
     const folder = url.searchParams.get('project') ?? '', town = registry.has(folder) && !open.has(folder) ? loadTown(folder) : undefined;
     await sendCity(res, folder, town);
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/chats')) {
+    await chatRequest(route, url, req, res);
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/terminals')) {
+    await terminalRequest(route, url, req, res);
     return;
   }
 
@@ -256,8 +332,19 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // From the status line of a session started here (hooks/limits.mjs).
+  if (route === 'POST /hooks/limits') {
+    try { if (isOurs(req) && limits.take(JSON.parse(await readBody(req)))) for (const folder of open.keys()) broadcastTerminals(folder); } catch { /* not from it */ }
+    res.writeHead(204).end();
+    return;
+  }
+
   servePage(req, res); // everything else is the browser page
 });
+
+const terminals = new Terminals(broadcastTerminals, (folder, id) => handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }), PORT), limits = new PlanLimits(), door = new Door(terminals, limits, server);
+process.on('exit', () => terminals.closeAll());
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit());
 
 const servePage = await pageServer(server);
 

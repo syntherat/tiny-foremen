@@ -7,6 +7,8 @@ import '../../scripts/render/districts.ts';
 import '../../scripts/render/cityBuildings.ts';
 import '../../scripts/render/towerModels.ts';
 import '../../scripts/render/airportModels.ts';
+import '../../scripts/render/christmasModels.ts';
+import '../../scripts/render/newYearModels.ts';
 import { light, place } from '../../scripts/render/build.ts';
 import { cityModels } from '../../scripts/render/cityModels.ts';
 import { box, group, MADE } from '../../scripts/render/made.ts';
@@ -33,7 +35,9 @@ const UP = Math.PI / 6, ROUND = Math.PI / 4, VIEW = new THREE.Vector3(Math.cos(U
 
 // A solid part of the building: a storey, a hall. Its shape seen from above is what a floor of the frame is made of.
 type Body = { mesh: THREE.Mesh; box: THREE.Box3; area: number };
-type Model = { whole: THREE.Group; low: THREE.Group; planes: { walls: THREE.Plane; front: THREE.Plane; back: THREE.Plane; ring: THREE.Plane }; bodies: Body[]; high: number; grass: THREE.Object3D[] };
+type Model = { whole: THREE.Group; low: THREE.Group; planes: { walls: THREE.Plane; front: THREE.Plane; back: THREE.Plane; ring: THREE.Plane }; bodies: Body[]; high: number; grass: THREE.Object3D[]; parts?: Part[]; box: THREE.Box3 };
+// Something of Christmas or New Year is no house: it goes up part by part, from the foot. until: how far along that part is there, 0 to 1.
+type Part = { o: THREE.Object3D; until: number; top: number };
 
 export class SiteShots {
   private readonly canvas = new OffscreenCanvas(8, 8);
@@ -109,6 +113,22 @@ export class SiteShots {
     return got;
   }
 
+  // So much of it stands, 0 to 1, with scaffolding as high as they are. Returns how high that is.
+  private partly({ whole, parts, box: all }: Model, up: number, seen: THREE.Group, jobs: Jobs): number {
+    let top = 0.1;
+    for (const q of parts!) { q.o.visible = q.until <= up; if (q.o.visible) top = Math.max(top, q.top); }
+    seen.add(whole);
+    if (up > 0.02 && up < 1) {
+      const flat = whole.getObjectByName('flat'), to = Math.min(all.max.y * (flat ? 0.25 + up : 1), top + FLOOR * 0.7), wide = all.max.x - all.min.x;
+      // Round a tree; behind what stands across, as the year does, so that it can be seen.
+      const s = flat ? scaffolding(2.1, 0.3, 0, to) : scaffolding(wide, all.max.z - all.min.z, 0, to);
+      if (flat) { s.rotation.y = flat.rotation.y; s.position.set(-0.3, 0, -0.3); } else s.position.set((all.max.x + all.min.x) / 2, 0, (all.max.z + all.min.z) / 2);
+      seen.add(s);
+    }
+    jobs.deck = { up: top, spots: [] };
+    return top;
+  }
+
   private shoot({ design, turn, w, d, p, luck, old }: Ask, model: Model, before?: Model): Shot {
     const scene = new THREE.Scene(), site = new THREE.Group(), seen = new THREE.Group(), temporary: THREE.Object3D[] = [site, seen];
     light(scene);
@@ -123,8 +143,9 @@ export class SiteShots {
     if (old) { // the walls go first, from the top, then the frame they hung on
       const { down } = old, up = fallen(down);
       site.add(hoarding(w - 0.02, d - 0.02));
-      if (!before || up.frame * before.high < FLOOR) site.add(pit(w - 0.1, d - 0.1));
-      if (before && up.frame * before.high >= FLOOR) {
+      if (before?.parts ? up.walls < 0.02 : !before || up.frame * before.high < FLOOR) site.add(pit(w - 0.1, d - 0.1));
+      if (before?.parts) { if (up.walls >= 0.02) { site.add(paving(w, d)); high = this.partly(before, up.walls, seen, jobs) + 0.3; } }
+      else if (before && up.frame * before.high >= FLOOR) {
         const walls = up.walls * before.high, frame = up.frame * before.high, there = new THREE.Group(), { planes } = before;
         there.position.set(old.x, 0, old.z); there.rotation.y = old.turn * Math.PI / 2;
         for (const q of Object.values(planes)) q.set(new THREE.Vector3(0, -1, 0), 99);
@@ -157,7 +178,7 @@ export class SiteShots {
       if (step === 'digging') {
         for (const [i, { x, z }] of heapsOf(w, d).entries()) { const o = MADE['site-soil']!(); o.position.set(x, 0, z); o.rotation.y = some(i, 1) * 6.28; o.scale.setScalar(0.45 + 0.45 * k); site.add(o); }
       } else if (!bowl) {
-        const base = around(model, 0.1);
+        const base = model.parts ? new THREE.Box3(new THREE.Vector3(-0.62, 0, -0.62), new THREE.Vector3(0.62, 0, 0.62)) : around(model, 0.1);
         if (base) { const f = footing(base.max.x - base.min.x, base.max.z - base.min.z); f.position.set((base.max.x + base.min.x) / 2, 0, (base.max.z + base.min.z) / 2); f.scale.y = 0.2 + 0.8 * k; site.add(f); jobs.base = { x0: base.min.x, z0: base.min.z, x1: base.max.x, z1: base.max.z }; }
         pile();
       }
@@ -165,10 +186,11 @@ export class SiteShots {
     } else if (step === 'frame') {
       const up = risen(p), walls = up.walls * model.high, frame = up.frame * model.high;
       site.add(hoarding(w - 0.02, d - 0.02));
-      site.add(model.whole);
+      if (model.parts) site.add(paving(w, d)); else site.add(model.whole);
       for (const o of model.grass) o.visible = false;
       const { planes } = model;
-      if (bowl) {
+      if (model.parts) { pile(); high = this.partly(model, up.walls, seen, jobs) + 0.3; }
+      else if (bowl) {
         // First all of it low, in bare concrete; then stand after stand, from one end to the other.
         const k = within(p, 'frame'), low = Math.min(1, k / 0.25), across = Math.max(0, (k - 0.25) / 0.75), at = -W - D * 0.35 + across * (w + d * 0.35);
         site.updateMatrixWorld(true);
@@ -209,7 +231,7 @@ export class SiteShots {
     } else {
       for (const o of model.grass) o.visible = true;
       for (const q of Object.values(model.planes)) q.set(new THREE.Vector3(0, -1, 0), 99);
-      site.add(model.whole);
+      if (model.parts) { site.add(paving(w, d)); for (const q of model.parts) q.o.visible = true; seen.add(model.whole); } else site.add(model.whole);
       high = model.high;
       if (within(p, 'clearing') < 0.5) { put('site-planks', W - 0.25, D - 0.14); put('site-pipes', -W + 0.3, D - 0.14, Math.PI / 2); }
     }
@@ -243,6 +265,7 @@ export class SiteShots {
     return { ...shot, ...(over ? { over } : {}), jobs };
   }
 }
+const paving = (w: number, d: number): THREE.Group => group(box(w - 0.1, 0.014, d - 0.1, 0xb9b7ae, 0, 0, 0, 0)); // the new ground it stands on
 const tidy = (g: THREE.Object3D): void => g.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); for (const q of [m.material].flat()) q.dispose(); } });
 
 // Where somebody can stand on top of this part, each a clear walk from the one before.
@@ -270,6 +293,7 @@ async function load(design: string): Promise<Model> {
   });
   cut(holder, [planes.walls, planes.front], false); cut(low, [planes.back, planes.ring], true);
   holder.updateMatrixWorld(true);
+  const parts = /^(xmas|newyear)-/.test(design) ? partsOf(holder) : undefined;
   const all = new THREE.Box3().setFromObject(holder), list: Body[] = [], grass: THREE.Object3D[] = [], bowl = BOWLS[design];
   holder.traverse(o => {
     const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
@@ -279,7 +303,24 @@ async function load(design: string): Promise<Model> {
   });
   if (bowl) low.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const b = new THREE.Box3().setFromObject(m); if (Math.max(-b.min.x, b.max.x) <= bowl.pitch.w / 2 && Math.max(-b.min.z, b.max.z) <= bowl.pitch.d / 2 && b.max.y < bowl.pitch.up + 0.4) m.visible = false; });
   const whole = group(...holder.children), under = group(...low.children);
-  return { whole, low: under, planes, bodies: list, high: all.max.y, grass };
+  return { whole, low: under, planes, bodies: parts ? [] : list, high: all.max.y, grass, box: all, ...(parts ? { parts } : {}) };
+}
+
+// Its parts in the order they are put up: what begins lower comes first. A group that is marked as one goes up in one lift.
+function partsOf(model: THREE.Object3D): Part[] {
+  const list: (Part & { from: number; size: number })[] = [];
+  const look = (o: THREE.Object3D) => {
+    if (!(o as THREE.Mesh).isMesh && !o.userData.lift) { for (const c of o.children) look(c); return; }
+    const b = new THREE.Box3().setFromObject(o);
+    const size = b.max.distanceTo(b.min); // what hangs on something comes after it, and gifts come last
+    list.push({ o, until: 0, top: b.max.y, from: o.userData.last ? 99 : b.min.y + (size < 0.2 ? 0.14 : 0), size: o.userData.lift ? 2.5 : size });
+  };
+  look(model);
+  list.sort((a, b) => Math.abs(a.from - b.from) < 1e-3 ? 0 : a.from - b.from);
+  const sum = list.reduce((n, q) => n + q.size, 0);
+  let n = 0;
+  for (const q of list) q.until = (n += q.size) / sum;
+  return list;
 }
 
 // As wide at the top as at the foot: a roof or a cooling tower has no floors.

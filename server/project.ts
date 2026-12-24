@@ -66,6 +66,8 @@ export class Project {
     return { folder: this.folder, name: path.basename(this.folder), workers: this.roster.count(), asking: this.roster.asking() };
   }
 
+  has(sessionId: string): boolean { return this.roster.has(sessionId); }
+
   // Nobody in it: it can be closed, and opened again when needed
   // (its town is saved, so it comes back the same).
   get isQuiet(): boolean {

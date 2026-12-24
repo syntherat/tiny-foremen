@@ -5,7 +5,7 @@ import { SPORTS } from './stands.ts';
 import { noise } from '../noise.ts';
 import type { Biome } from '../terrain.ts';
 import { naturalSky } from './sky.ts';
-import type { CityView, ViewSite } from './view.ts';
+import { cityName, type CityView, type ViewSite } from './view.ts';
 
 export type EventKind = 'match' | 'concert' | 'film' | 'market' | 'food' | 'festival' | 'winter' | 'newYear';
 export type CityEvent = {
@@ -58,14 +58,14 @@ export function eventsOn(view: CityView, biome: Biome, when: Date): CityEvent[] 
     const { share, most } = RULES[kind], site = place(at, which);
     if (!site) return;
     const starts = new Date(day.getFullYear(), month, date, 0, Math.round(from * 60)).getTime(), seats = kind === 'match' || kind === 'concert' || kind === 'film' ? site.people?.serves || most : most;
-    const sky = open && naturalSky(biome, seed, new Date(starts)), off = !sky ? undefined : sky.fall >= WET ? 'rain' : sky.warm < (biome === 'boreal' ? USED : FROST) ? 'frost' : undefined;
+    const sky = open && naturalSky(biome, seed, new Date(starts)), off = !sky ? undefined : sky.fall >= WET && !sky.season ? 'rain' : sky.warm < (biome === 'boreal' ? USED : FROST) ? 'frost' : undefined;
     out.push({ id: `${n}:${kind}:${site.id}:${from}`, kind, name, site: site.id, starts, ends: starts + hours * 36e5, crowd: Math.round(Math.min(most, seats, living * share) * busy * (0.75 + 0.25 * luck(711))), ...(off ? { off } : {}) });
   };
 
   // Festivals: a Saturday and its Sunday.
   const saturday = weekday === SUN ? n - 1 : n, sat = new Date(day.getFullYear(), month, date - (weekday === SUN ? 1 : 0)), own = 27 + Math.floor(luck(701, 0) * 9); // the city's own: a week in July or August
   const weekend = weekday === SAT || weekday === SUN, ofYear = Math.floor((saturday - dayNumber(new Date(sat.getFullYear(), 0, 1))) / 7);
-  const festival = weekend ? ofYear === own ? { name: `${view.name} festival` } : FESTIVALS.find(f => f.month === sat.getMonth() && f.week === Math.floor((sat.getDate() - 1) / 7)) : undefined;
+  const festival = weekend ? ofYear === own ? { name: `${cityName(view)} festival` } : FESTIVALS.find(f => f.month === sat.getMonth() && f.week === Math.floor((sat.getDate() - 1) / 7)) : undefined;
   if (festival) add('festival', festival.name, 11, weekday === SAT ? 11 : 7, 'at' in festival && festival.at ? { at: festival.at } : {});
 
   const ground = place(['Stadium', 'Arena'])?.design ?? '', sport = SPORTS[ground], baseball = sport === 'baseball', concert = ground !== 'football0' && (month === 5 || month === 6) && weekday === SAT && nth % 2 === 1 && !festival;

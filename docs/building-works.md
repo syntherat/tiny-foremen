@@ -35,6 +35,8 @@ A new small building goes up in about 18 seconds, a new level takes 11 (`client/
 - A small one is drawn every 1.5 seconds from near and every 6 from afar, has a crane only if it is tall, and stands at once after a reload.
 - Only the same building with a new level keeps standing, behind scaffolding. Car parks and stations change behind scaffolding too: down to the ground floor, then up again (17 seconds for a station).
 
+The trees and the year on the squares at Christmas and New Year are built and taken down in the same way: [christmas.md](christmas.md#coming-and-going).
+
 ## Who works there
 
 All of it goes by the clock (`shared/city/siteWork.ts`), so every side of the city shows the same and a reload carries on.

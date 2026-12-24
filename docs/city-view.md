@@ -203,7 +203,28 @@ Whole buildings fade. A cut through them may come later.
 | Moving and zooming | 60 fps | 60 fps | 60 fps |
 | A turn | 0.2 to 0.3 s | 0.2 to 0.3 s | 0.2 to 0.3 s |
 
-Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still happen while new squares arrive.
+Night is as fast: 60 fps in the island city.
+
+The largest city (some 1,500 buildings, 30,000 pictures on a side), snow lying, December 2026, a window of 1512 x 860:
+
+| | Before | Now |
+|---|---|---|
+| Painting one picture at night, zoom 1 | 11 ms | 4 ms |
+| Pieces sent to the graphics card for it, zoom 1 / 0.25 / 0.1 | 836 / 1,044 / 1,117 | 98 / 332 / 588 |
+| Longest pause while moving about for 12 s | 282 to 373 ms | about 50 ms |
+| Longest pause in the first half minute | 670 ms | about 280 ms |
+| Longest pause at the first turn to a side | 770 ms | about 140 ms |
+
+| What makes it so | Where |
+|---|---|
+| Each side has a painter of its own in place of Phaser's: only what is in view, pictures of one kind together, lights in the same go as everything else. The result is the same to the pixel, but for a few that differ by a shade | `client/city/painter.ts` |
+| What never moves is kept in order, with its place on the map; only the rest is sorted anew for each picture | `painter.ts`, `inOrder.ts` |
+| Snow lies on a few large sheets instead of hundreds of small pictures; when all of it lies, its two layers are one | `sheets.ts`, `snow.ts` |
+| Opacity and colour are set only when they change (`showing`) | `snow.ts` |
+| Building pictures are made ready beside the page's own work, then sent, two a frame | `pictures.ts`, `readied` in `sheets.ts` |
+| Long jobs are cut up: ground squares, small copies, hills' snow, 3D models, new snow and lights (`Allowance`) | `scene.ts`, `side.ts`, `turn.ts`, `structures.ts` |
+| The turn's ground, sheets and shaders are ready before it starts and stay for the next | `turn.ts` (`relay`, `warm`, `spent`), `scene.ts` (`snowFloor`) |
+| The land from another side takes over the corners that are known, instead of working them out again | `shared/city/turned.ts` |
 
 ## Memory (`client/hills.ts`, `client/city/{worker,scene,side}.ts`)
 
@@ -220,7 +241,7 @@ all four sides were ready:
 | The hills are as sharp as the ground, a pixel to a pixel (`SHARP`) | twice as sharp took four times the memory, and looks the same even at the nearest zoom |
 | A painter keeps the hills `SMALLER` times smaller, and of their shadow only the blocks with something in them | it only draws them from afar. For the page, and for the snow on them, it paints the full ones again: half a second at most |
 | Big pictures are handed over, not copied, and given back at once (`free`) | the browser is slow to collect them, and hundreds of MB pile up |
-| The page empties its own copy of a hill sheet once the graphics card has it (`letGo`) | so if the card ever loses its pictures, the page loads again (`client/city/app.ts`) |
+| Hills, their snow and trimmed buildings go straight to the graphics card, and the page keeps no copy (`addPixels` in `sheets.ts`) | so if the card ever loses its pictures, the page loads again (`client/city/app.ts`) |
 | Phaser's extra copy of every drawn picture is dropped (`preload` in `scene.ts`) | it is there for `getPixel`, `getPixels` and `setPixel`, so those don't work here |
 
 Memory the browser has given back still counts in `ps`; look at the footprint (`vmmap --summary <pid>`).

@@ -16,6 +16,7 @@
 // The shadow that hills throw is one more image, lying on the ground.
 
 import type * as Phaser from 'phaser';
+import { addPixels } from './city/sheets.ts';
 import { depthOf, iso, shade, tileAt } from './iso.ts';
 import { PALETTES, type Palette } from './palette.ts';
 import { noise } from '../shared/noise.ts';
@@ -313,17 +314,8 @@ function paintShadow(surface: Surface, terrain: Terrain): Shadow {
 }
 
 function addTexture(scene: Phaser.Scene, key: string, pixels: ImageData): string {
-  const texture = scene.textures.createCanvas(key, pixels.width, pixels.height);
-  if (!texture) throw new Error(`could not make the texture ${key}`);
-  texture.context.putImageData(pixels, 0, 0);
-  texture.refresh();
-  letGo(texture);
-  return key;
+  return addPixels(scene, key, pixels);
 }
-
-// The graphics card has the picture now: the page needs no second copy of it, 16 MB a sheet. Only for pictures nobody
-// draws on or reads again. Should the card ever lose them, the page loads again (client/city/app.ts).
-export function letGo(texture: Phaser.Textures.CanvasTexture): void { texture.canvas.width = texture.canvas.height = 1; }
 
 // Gives a big picture's memory back at once. Left to the browser, hundreds of MB of used ones pile up first.
 export function free(...pictures: ImageData[]): void { for (const { data } of pictures) (data.buffer as ArrayBuffer & { transfer?: (size: number) => ArrayBuffer }).transfer?.(0); }

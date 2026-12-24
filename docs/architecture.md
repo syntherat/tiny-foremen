@@ -55,6 +55,10 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `GET /api/map` | the project's town (`TownMap`): its files and work, for scripts such as `scripts/demo.ts` |
 | `GET /api/city` | the project's city: `{folder, version, view}`; 202 while its first plan is being made, 404 without one. `?look=1`: as last saved, without opening the project |
 | `GET /api/events` | the SSE stream (see below) |
+| `POST /api/projects/name` | a city's own name ([interface.md](interface.md#a-citys-own-name)) |
+| `POST /hooks/limits` | how much of the Claude plan is used, from agents started here ([terminal.md](terminal.md)) |
+| `/api/chats` | the project's conversations with Claude Code ([chats.md](chats.md)) |
+| `/api/terminals`, WebSocket `/terminal` | Claude Code in a terminal on the page ([terminal.md](terminal.md)) |
 | `GET /api/projects` | every started project: `{folder, name, workers, asking}` |
 | `POST /api/projects` | `{folder, state}`: `started` (the default), `fog` or `hidden`. Refused from other sites' pages |
 | `GET /api/chart` | for the plan drawer: started projects and the ones not started (`Chart` in `shared/chart.ts`) |
@@ -66,6 +70,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 |---|---|
 | (default) | a `WorldEvent` |
 | `event: city` | the version of the project's city, when it looks different and on connect: the page fetches it |
+| `event: terminals` | another terminal runs, or one less: the page fetches the list |
 | `event: snapshot` | on connect: who's in the town now, as their recent events |
 | `event: projects` | every project (`ProjectInfo[]`): on connect, and whenever one is added or its worker count changes. Every page gets it. |
 
@@ -171,7 +176,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 - Hook changes apply to new Claude Code sessions.
 - Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).
 - The npm package holds only `dist/` (`npm run build`): the command and the server as plain JavaScript, since
-  Node won't run TypeScript inside `node_modules`, and the page bundled with Phaser. It has no dependencies.
+  Node won't run TypeScript inside `node_modules`, and the page bundled with Phaser. Its few dependencies are for the terminal ([terminal.md](terminal.md)): `ws`, `@xterm/headless`, `@xterm/addon-serialize` and, optional, `@lydell/node-pty`.
   To release: raise `version` in `package.json` (`npm version`), then `npm publish`, which checks, tests and builds first.
 - Server code doesn't hot-reload: restart it after changing `server/` or `shared/`.
   Client code reloads in the page by itself (Vite).

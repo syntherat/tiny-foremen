@@ -112,3 +112,23 @@ export const seenAt = (packed: string, i: number): boolean => (parseInt(packed[i
 
 // The big screen of a stadium that has one: its face, from the middle of the plot. It looks along x, at the pitch.
 export const SCREENS: Record<string, { x: number; z: number; from: number; to: number; half: number }> = { ballpark0: { x: -3.44, z: 3.62, from: 0.85, to: 1.52, half: 0.68 }, football0: { x: -3.9, z: 0, from: 1.99, to: 2.66, half: 0.68 }, stands: { x: -3.105, z: 0, from: 0.62, to: 1.29, half: 0.68 } }; // from, to: how high; half: of how wide
+
+// The outer edge of the roofs of the stadiums whose seats can be mistaken for a roof, and of the ballpark's far stand (stadiumModels.ts): where their lights hang at Christmas.
+export type Spot = { x: number; up: number; z: number };
+export function edgesOf(design: string): Spot[][] {
+  const b = BOWLS[design];
+  if (b?.shape === 'box' && design === 'football0') {
+    const by = outOf(b, b.rows - 1) + b.deep + 0.2, up = treadOf(b, b.rows - 1) + 0.28;
+    return [[[-1, 1], [1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, z]) => ({ x: x! * (b.x + by), up, z: z! * (b.z + by) }))];
+  }
+  const line = (x: number, z: number, up: number): Spot[][] => [-1, 1].map(s => (z ? [{ x: -x, up, z: s * z }, { x, up, z: s * z }] : [{ x: s * x, up, z: -2.35 }, { x: s * x, up, z: 2.35 }]));
+  if (design === 'scaleStadium') return [...line(3.81, 2.85, 1.84), ...line(3.79, 0, 1.62)];
+  if (design === 'stands') return line(3.01, 2.42, 1.44);
+  if (b?.shape !== 'park') return [];
+  const by = outOf(b, b.rows - 1) + b.deep + 0.1, up = treadOf(b, b.rows - 1) + 0.42, c = bendOf(b), home = homeOf(b), l = b.bleachers, r = b.fence + l.behind + l.rows * l.deep + 0.05, far = l.low + l.rows * l.rise + 0.08, STEPS = 24;
+  const round = (at: (a: number) => Spot, from: number, to: number) => Array.from({ length: STEPS + 1 }, (_, i) => at(from + (to - from) * i / STEPS));
+  return [
+    [{ x: b.x - by, up, z: b.to.z + 0.06 }, ...round(a => ({ x: c.x - Math.cos(a) * (b.bend + by), up, z: c.z - Math.sin(a) * (b.bend + by) }), 0, Math.PI / 2), { x: b.to.x + 0.06, up, z: b.z - by }],
+    round(a => ({ x: home.x + Math.cos(a) * r, up: far, z: home.z + Math.sin(a) * r }), PARK.aside, Math.PI / 2 - PARK.aside),
+  ];
+}

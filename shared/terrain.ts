@@ -88,7 +88,8 @@ export class Terrain {
   protected wet: Float32Array; // per corner, (width + 1) * (height + 1)
   protected up: Float32Array;
 
-  constructor(world: World, width: number, height: number) {
+  // bare: its corners are left empty, for whoever has them already (TurnedTerrain).
+  constructor(world: World, width: number, height: number, bare = false) {
     this.world = world;
     this.biome = biomeOf(world);
     this.wetness = wetnessOf(world);
@@ -102,6 +103,7 @@ export class Terrain {
     this.height = height;
     this.wet = new Float32Array((width + 1) * (height + 1));
     this.up = new Float32Array((width + 1) * (height + 1));
+    if (bare) return;
     for (let y = 0; y <= height; y++) {
       for (let x = 0; x <= width; x++) {
         const isle = isles.length === 1 ? isles[0]! : nearestIsle(isles, x, y);

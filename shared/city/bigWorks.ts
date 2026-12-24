@@ -13,6 +13,7 @@ export const AT_ONCE = 4; // large projects in one city; any more go up like a s
 // How long a building of this design takes, in seconds. Undefined: it isn't a large one.
 export function secondsFor(design: string): number | undefined {
   if (design in BOWLS && design !== FAIR) return STADIUM;
+  if (/^(xmas|newyear)-tree/.test(design)) return TOWER; // how long each really takes: festiveWorks.ts
   return TALL.has(design) || CAMPUS.has(design) || /^tower-.*-high-/.test(design) ? TOWER : undefined;
 }
 
@@ -24,7 +25,7 @@ export const within = (p: number, step: Step): number => Math.max(0, Math.min(1,
 
 // Where another building stands, that is taken down first: this much of the time. down: how far along that is, 0 to 1;
 // p: how far along the new one is.
-const DOWN = 0.12;
+export const DOWN = 0.12;
 export type Now = { p: number; down?: number };
 export const workAt = (p: number, old: boolean): Now => !old ? { p } : p < DOWN ? { p: 0, down: p / DOWN } : { p: (p - DOWN) / (1 - DOWN) };
 // A small building that another one takes the place of: down in the first part, then up at once, without any digging.

@@ -4,8 +4,11 @@ import { Bell } from './bell.ts';
 import { Blueprint } from './blueprint.ts';
 import { fetchCity } from './city/view.ts';
 import { projectInUrl } from './projects.ts';
+import { takeKey } from './terminalKey.ts';
 
 const ASK_AGAIN_MS = 3000;
+
+takeKey();
 
 async function start(): Promise<void> {
   const sheet = new Blueprint(), folder = projectInUrl();

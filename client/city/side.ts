@@ -1,6 +1,8 @@
 // A new city as seen from one of its four sides: everything the page draws of it. Turning the
 // view makes the next side and takes this one away (client/city/scene.ts).
 import * as Phaser from 'phaser';
+import { addPixels, PLAIN } from './sheets.ts';
+import { paintsFast, type Painter } from './painter.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { carriedLook, GARDEN, type Scenery } from '../../shared/city/scenery.ts';
 import { Turn, TurnedTerrain, TURN_OF } from '../../shared/city/turned.ts';
@@ -20,7 +22,7 @@ import type { Terrain } from '../../shared/terrain.ts';
 import type { Rect } from '../../shared/town.ts';
 import { drawDepot } from '../depot.ts';
 import { drawHarbour, type HarbourView } from '../harbour.ts';
-import { free, letGo, showHills, type HillPictures } from '../hills.ts';
+import { free, showHills, type HillPictures } from '../hills.ts';
 import { depthOf, iso, tileAt, TILE_W } from '../iso.ts';
 import { drawModernBridges, type ModernBridgesView } from '../modernBridges.ts';
 import { originOf, place } from '../modernBuildings.ts';
@@ -35,15 +37,16 @@ import { seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
 import { drawSeaBridge } from './seaBridge.ts';
 import { inkable, lampLights, lightLamps, puddle, shade, signalLight, through, type Windows } from './night.ts';
 import type { Pictures } from './pictures.ts';
-import type { Snow } from './snow.ts';
+import { Allowance, showing, type Snow, type StreetLayer } from './snow.ts';
 import { surfaceOf } from '../../shared/city/parking.ts';
 import { partsOf, PARTS } from '../../shared/city/parkingParts.ts';
 import { Structures, type Standing } from './structures.ts';
+import type { FairyLights } from './fairyLights.ts';
 import type { Growth, Work } from './growth.ts';
 import type { Eyes } from './agent.ts';
 import type { CrewJob } from '../crew.ts';
 import { SQUARE, STEP, type Plants } from './worker.ts';
-import { country, sideways } from '../../shared/city/flyover.ts';
+import { country, sideways, type Flyover } from '../../shared/city/flyover.ts';
 import { snowStrip, type Band, type Row } from './snowStrips.ts';
 import { WHITE } from './treeSnow.ts';
 
@@ -96,7 +99,7 @@ export type Decks = { canvas?: HTMLCanvasElement; cuts: { x: number; y: number; 
 // A ground picture with the snow that lies on it now.
 export function snowy(ground: HTMLCanvasElement, snow: { from: HTMLCanvasElement; alpha: number }[] = []): HTMLCanvasElement {
   if (!snow.length) return ground;
-  const c = Object.assign(document.createElement('canvas'), { width: ground.width, height: ground.height }), pen = c.getContext('2d')!;
+  const c = Object.assign(document.createElement('canvas'), { width: ground.width, height: ground.height }), pen = c.getContext('2d', PLAIN)!;
   pen.drawImage(ground, 0, 0);
   for (const { from, alpha } of snow) { pen.globalAlpha = alpha; pen.drawImage(from, 0, 0, c.width, c.height); }
   return c;
@@ -108,11 +111,14 @@ export function stood(w: Work, cols: number): Standing[] {
   return was ? withParts(w.old ? asRoad(was, surfaceOf(w.old.streets, cols)) : was) : [];
 }
 
+const LAYERS: readonly StreetLayer[] = ['first', 'second', 'lanes', 'both']; // of the snow on a street (snow.ts)
+
 export class Side {
   readonly epoch: number; // which picture of the city this is: it's made anew as the city grows
   readonly by: Turn;
   readonly structures: Structures;
   private readonly layer: Phaser.GameObjects.Layer; // everything of this side, to hide in one go
+  private readonly painter: Painter | undefined;
   private waiting = 0;
   private readonly scene: Phaser.Scene;
   private readonly world: World;
@@ -132,6 +138,7 @@ export class Side {
     this.by = new Turn(turn, view.width, view.height);
     this.size = this.by.size;
     this.layer = scene.add.layer();
+    this.painter = paintsFast(this.layer);
     this.mark = scene.add.graphics().setDepth(FLAT + 0.95).setData('light', 1);
     this.objects.push(this.mark);
     this.structures = new Structures(scene, pictures, this.by, FLAT, new Map(view.sites.filter(s => s.use !== 'station').map(s => [s.id, tilesOf(s.rect)])), scenery.track);
@@ -143,7 +150,8 @@ export class Side {
     chunks(scenery.streets, 150, part => this.streets(scenery, part, worked.size ? { cells: worked, into: this.laid.now } : undefined));
     for (const { cells, old } of digs) step(() => { const part = new Set(cells); this.streets(old, old.streets.filter(s => part.has(s.cy * view.cols + s.cx)), { cells: part, into: this.laid.before }); });
     if (laying?.old) step(() => this.streets(laying.old!, laying.old!.streets, { cells: new Set(laying.cells), into: this.laid.before }));
-    step(() => this.flyovers());
+    for (const f of scenery.flyovers) step(() => this.flyover(f));
+    step(() => this.levelCrossings());
     for (const b of scenery.seaBridges) step(() => this.seaBridge(b));
     // While a crew rebuilds one, the old one stands where they haven't got to yet.
     for (const [id, w] of growth.works) if (w.span?.was) step(() => { this.seaBridge(w.span!.was!, this.over.before); this.was.set(id, seaBridgeKey(w.span!.was!)); });
@@ -264,6 +272,8 @@ export class Side {
 
   // Move them to this side's layer.
   take(objects: Phaser.GameObjects.GameObject[]): void { if (objects.length) this.layer.add(objects); }
+  // The same for what never moves again, which is painted with less work (painter.ts).
+  private keep(objects: Phaser.GameObjects.GameObject[]): void { if (this.painter) for (const o of objects) this.painter.put(o, true); else this.layer.add(objects); }
   get list(): Phaser.GameObjects.Layer { return this.layer; }
   // Buildings with somebody at work, and where their doors are (tiles as the plan has them).
   busy = new Map<string, { door: { x: number; y: number }; luck: number }>();
@@ -305,28 +315,32 @@ export class Side {
   }
 
   // Snow along the sides of the streets in view. A street that is still being laid has none till it lies there.
-  private readonly drifts = new Map<Phaser.GameObjects.Image, Phaser.GameObjects.Image[]>();
+  private readonly drifts = new Map<Phaser.GameObjects.Image, (Phaser.GameObjects.Image | undefined)[]>();
   private snowed = false;
   private snowOn(snow: Snow, view: { left: number; top: number; right: number; bottom: number }): void {
     if (!snow.amount && !this.snowed) return;
     this.snowed = snow.amount > 0;
+    const { whole, shows: [first, second] } = snow;
     for (const r of this.roads) {
       const w = r.displayWidth, h = r.displayHeight, seen = this.snowed && r.active && r.visible && r.x + w > view.left && r.x - w < view.right && r.y + h > view.top && r.y - h < view.bottom;
       let lies = this.drifts.get(r);
-      if (seen && !lies) {
-        const keys = snow.beside(r);
-        if (!keys) continue;
-        this.drifts.set(r, lies = keys.map(key => this.scene.add.image(r.x, r.y, key).setOrigin(r.originX, r.originY).setScale(r.scaleX, r.scaleY).setDepth(r.depth + 0.03).setData('light', 1)));
-        this.objects.push(...lies);
+      if (!seen) { if (lies) for (const i of lies) if (i?.visible) i.setVisible(false); continue; }
+      if (!lies) this.drifts.set(r, lies = LAYERS.map(() => undefined));
+      const one = whole && r.alpha === 1 && (!!lies[3] || this.room.may()), shows = [one ? 0 : first, one ? 0 : second, snow.lanes(r.getData('cells') as number[]), one ? 1 : 0];
+      for (let n = 0; n < 4; n++) {
+        const show = shows[n]!;
+        if (show > 0 && !lies[n] && this.room.may()) {
+          const at = snow.beside(r, LAYERS[n]!);
+          if (at) this.objects.push(lies[n] = this.scene.add.image(r.x, r.y, at.key, at.frame).setOrigin(r.originX, r.originY).setScale(r.scaleX, r.scaleY).setDepth(r.depth + 0.03).setData('light', 1));
+        }
+        const i = lies[n];
+        if (i) showing(i, show > 0, show * r.alpha, snow.tint);
       }
-      if (!seen) { lies?.forEach(i => i.setVisible(false)); continue; }
-      const shows = [...snow.shows, snow.lanes(r.getData('cells') as number[])];
-      lies!.forEach((i, n) => i.setVisible(shows[n]! > 0).setAlpha(shows[n]! * r.alpha).setTint(snow.tint));
     }
   }
 
   // Everything else snow lies on, each made when it is first seen white. cells: whose lanes the third layer is.
-  private readonly lies: { box: { x0: number; y0: number; x1: number; y1: number }; make: (snow: Snow) => Phaser.GameObjects.Image[] | undefined; like?: Phaser.GameObjects.Image; cells?: number[]; made?: Phaser.GameObjects.Image[] }[] = [];
+  private readonly lies: { box: { x0: number; y0: number; x1: number; y1: number }; make: (snow: Snow) => Phaser.GameObjects.Image[] | undefined; like?: Phaser.GameObjects.Image; cells?: number[]; made?: Phaser.GameObjects.Image[] | undefined; whole?: boolean }[] = []; // whole: both layers are one picture in it
   private known = false; // which pictures can hold snow
   private coverOn(snow: Snow, view: { left: number; top: number; right: number; bottom: number }): void {
     if (snow.amount && !this.known) for (const list of [this.objects, ...this.yards.values()]) for (const o of list) {
@@ -341,10 +355,12 @@ export class Side {
     }
     for (const l of this.lies) {
       const { box, like } = l, seen = snow.amount > 0 && like?.visible !== false && box.x1 > view.left && box.x0 < view.right && box.y1 > view.top && box.y0 < view.bottom;
-      if (seen && !l.made) { l.made = l.make(snow); if (l.made) this.objects.push(...l.made); }
+      const whole = !!like && snow.whole;
+      if (seen && l.made && l.whole !== whole && this.room.may()) { for (const i of l.made) i.destroy(); l.made = undefined; }
+      if (seen && !l.made && this.room.may()) { l.made = l.make(snow); l.whole = whole; if (l.made) this.objects.push(...l.made); }
       if (!l.made) continue;
       const shows = l.cells ? [...snow.shows, snow.lanes(l.cells)] : snow.shows;
-      l.made.forEach((i, n) => { i.setVisible(seen && shows[n]! > 0); if (seen) i.setAlpha(shows[n]! * (like?.alpha ?? 1)).setTint(snow.tint); });
+      l.made.forEach((i, n) => showing(i, seen && shows[n]! > 0, shows[n]! * (like?.alpha ?? 1), snow.tint));
     }
   }
   private strip(rows: Row[], bands: Band[], depth: number, lanes?: { across: [number, number]; cells: number[] }, like?: Phaser.GameObjects.Image): void {
@@ -391,7 +407,11 @@ export class Side {
     const loose = list.filter(o => o.type !== 'Layer');
     if (!loose.length) return;
     if (this.light.tint !== 0xffffff) for (const o of loose) shade(o, this.light.tint);
-    this.layer.add(loose);
+    // Off the scene's own list all at once: Phaser would search and close up that list for every one of them. (Not sprites, which it also keeps elsewhere.)
+    const off = new Set(loose.filter(o => o.type !== 'Sprite')), rest = list.filter(o => !off.has(o));
+    list.length = 0; list.push(...rest);
+    for (const o of off) o.displayList = null as unknown as Phaser.GameObjects.DisplayList;
+    this.keep(loose); // none of it moves: what does comes by take()
   }
 
   show(on: boolean): void { this.layer.setVisible(on); }
@@ -463,18 +483,15 @@ export class Side {
     });
   }
 
-  private flyovers(): void {
-    for (const f of this.world.scenery.flyovers) {
-      const made = drawFlyover(this.scene, f, this.by, DECK_UP * HIGH, FLAT, this.textures), pieces = made.slice(1), up = DECK_UP * HIGH, all = this.rows(f.line, i => f.line[i]!.z * up), n = all.length - 1;
-      this.objects.push(...made);
-      const rural = country(f), tall = (i: number) => 5 * Math.min(1, f.line[i]!.z / 0.2);
-      pieces.forEach((piece, k) => {
-        const from = Math.round(n * k / pieces.length), rows = all.slice(from, Math.round(n * (k + 1) / pieces.length) + 1), mid = rows[rows.length >> 1]!, near = mid.sy > 0 ? 1 : -1;
-        this.strip(rows, rural ? [{ from: -1.12, to: -0.5 }, { from: 1.12, to: 0.5 }] : [{ from: -near * 1.14, to: -near * 0.55 }, { from: near * 0.95, to: near * 0.5 }, ...[-1.5, 1.5].map(o => ({ from: o, to: o * 0.86, up: (i: number) => tall(from + i) }))],
-          piece.depth + 0.0005, { across: rural ? [-0.9, 0.9] : [-1.1, near > 0 ? 0.95 : 1.1], cells: [f.cells[0]!] });
-      });
-    }
-    this.levelCrossings();
+  private flyover(f: Flyover): void {
+    const made = drawFlyover(this.scene, f, this.by, DECK_UP * HIGH, FLAT, this.textures), pieces = made.slice(1), up = DECK_UP * HIGH, all = this.rows(f.line, i => f.line[i]!.z * up), n = all.length - 1;
+    this.objects.push(...made);
+    const rural = country(f), tall = (i: number) => 5 * Math.min(1, f.line[i]!.z / 0.2);
+    pieces.forEach((piece, k) => {
+      const from = Math.round(n * k / pieces.length), rows = all.slice(from, Math.round(n * (k + 1) / pieces.length) + 1), mid = rows[rows.length >> 1]!, near = mid.sy > 0 ? 1 : -1;
+      this.strip(rows, rural ? [{ from: -1.12, to: -0.5 }, { from: 1.12, to: 0.5 }] : [{ from: -near * 1.14, to: -near * 0.55 }, { from: near * 0.95, to: near * 0.5 }, ...[-1.5, 1.5].map(o => ({ from: o, to: o * 0.86, up: (i: number) => tall(from + i) }))],
+        piece.depth + 0.0005, { across: rural ? [-0.9, 0.9] : [-1.1, near > 0 ? 0.95 : 1.1], cells: [f.cells[0]!] });
+    });
   }
 
   private seaBridge(b: SeaBridge, into = this.over.now): void {
@@ -582,7 +599,7 @@ export class Side {
     this.adopt();
   }
   // The land stays as it is when the city grows: its hills go on to the next picture.
-  handHills(to: Side): void { to.hills = this.hills; to.white = this.white; this.hills = []; this.white = []; to.take([...to.hills, ...to.white]); if (to.light.tint !== this.light.tint) for (const o of to.hills) shade(o, to.light.tint); }
+  handHills(to: Side): void { to.hills = this.hills; to.white = this.white; this.hills = []; this.white = []; to.keep([...to.hills, ...to.white]); if (to.light.tint !== this.light.tint) for (const o of to.hills) shade(o, to.light.tint); }
 
   private sortPlants(): void {
     const { wilds } = this.world.plants, lists = new Map<string, number[]>();
@@ -607,9 +624,10 @@ export class Side {
     this.grown.set(key, images);
   }
 
-  update(camera: Phaser.Cameras.Scene2D.Camera, now: number, windows: Windows, snow: Snow): Set<string> {
+  update(camera: Phaser.Cameras.Scene2D.Camera, now: number, windows: Windows, snow: Snow, fairy: FairyLights): Set<string> {
     const v = camera.worldView, zoom = camera.zoom, view = { left: v.x, top: v.y, right: v.right, bottom: v.bottom }, far = zoom < FAR;
-    const { using, waiting } = this.structures.update(view, zoom, now, windows, this.light.glow, snow);
+    this.room.start(5);
+    const { using, waiting } = this.structures.update(view, zoom, now, windows, this.light.glow, snow, fairy, this.room);
     this.snowOn(snow, view);
     this.coverOn(snow, view);
     this.structures.work(new Map([...this.busy].map(([id, b]) => [id, { ...b, door: this.by.point(b.door) }])), now);
@@ -668,13 +686,15 @@ export class Side {
   }
   // As white as it is now: the ground, and the hills.
   private whiten(snow: Snow): void {
-    for (const s of this.squares.values()) s.snow?.forEach((i, n) => i.setVisible(s.image.visible && snow.shows[n]! > 0).setAlpha(snow.shows[n]!).setTint(snow.tint));
-    this.white.forEach((i, n) => i.setVisible(this.hills[n]!.visible && snow.amount > 0).setAlpha(Math.min(1, snow.amount * 1.3)).setTint(snow.tint));
+    for (const s of this.squares.values()) s.snow?.forEach((i, n) => showing(i, s.image.visible && snow.shows[n]! > 0, snow.shows[n]!, snow.tint));
+    this.white.forEach((i, n) => showing(i, this.hills[n]!.visible && snow.amount > 0, Math.min(1, snow.amount * 1.3), snow.tint));
   }
   get hillsBare(): boolean { return this.hills.length > 1 && !this.white.length; }
-  setHillSnow(sheets: ImageData[]): void {
-    if (!this.hillsBare) return;
-    const keys = sheets.map(pixels => { const key = 'hill-snow-' + Phaser.Utils.String.UUID(), t = this.scene.textures.createCanvas(key, pixels.width, pixels.height)!; t.context.putImageData(pixels, 0, 0); t.refresh(); letGo(t); return key; });
+  // One sheet a frame, they are big.
+  async setHillSnow(sheets: ImageData[]): Promise<void> {
+    const keys: string[] = [];
+    for (const pixels of this.hillsBare ? sheets : []) { keys.push(addPixels(this.scene, 'hill-snow-' + Phaser.Utils.String.UUID(), pixels)); await new Promise(done => requestAnimationFrame(done)); }
+    if (!this.hillsBare || this.gone) { for (const key of keys) this.scene.textures.remove(key); return; }
     this.white = this.hills.slice(0, -1).map(h => { // the last is their shadow
       const { name, cutX, cutY, cutWidth, cutHeight } = h.frame, key = keys[Number(h.texture.key.split('-').at(-1))]!, t = this.scene.textures.get(key);
       if (!t.has(name)) t.add(name, 0, cutX, cutY, cutWidth, cutHeight);
@@ -684,8 +704,9 @@ export class Side {
     this.adopt();
   }
 
+  private readonly room = new Allowance(); // for new pictures of snow and lights, each frame
   // Every square in view is here, and every full picture.
-  settled(): boolean { return !this.steps.length && this.asked.size === 0 && this.bare.size === 0 && this.waiting === 0; }
+  settled(): boolean { return !this.room.owing && !this.steps.length && this.asked.size === 0 && this.bare.size === 0 && this.waiting === 0; }
 
   // The whole land is here, if only coarse: nothing on screen is bare sea that shouldn't be.
   covered(): boolean { return !this.steps.length && ![...this.asked].some(k => k.split(':')[1] === String(COARSEST)); }
@@ -747,7 +768,9 @@ export class Side {
     }
   }
 
+  private gone = false;
   destroy(): void {
+    this.gone = true;
     this.structures.destroy();
     for (const o of [...this.objects, ...this.lamps, ...this.hills, ...this.white]) o.destroy();
     for (const s of this.squares.values()) this.drop(s);

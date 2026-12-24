@@ -36,6 +36,12 @@ export async function setState(folder: string, state: ProjectState): Promise<voi
   if (!res.ok) throw new Error(await reason(res));
 }
 
+// Empty: the project's name again.
+export async function callCity(folder: string, name: string): Promise<void> {
+  const res = await fetch('/api/projects/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, name }) });
+  if (!res.ok || !res.headers.get('Content-Type')?.includes('json')) throw new Error(res.ok ? 'stop Tiny Foremen and start it again first' : await reason(res));
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(await reason(res));

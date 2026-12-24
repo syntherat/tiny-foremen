@@ -70,6 +70,7 @@ export class BigSite {
   private readonly rect: Rect;
   private readonly tall: number;
   private readonly quick: number | undefined;
+  private readonly festive: boolean; // a tree on a square, or the year in golden numbers (shared/city/festiveWorks.ts)
   private readonly takes: number; // seconds, in all
   readonly old: { design: string; turn: number; rect: Rect } | undefined;
   private readonly cranes: { foot: { x: number; y: number }; behind: Phaser.GameObjects.Graphics; load: Phaser.GameObjects.Graphics; luck: number }[];
@@ -93,6 +94,7 @@ export class BigSite {
     this.soil = scene.add.graphics().setDepth(flat + 0.8).fillStyle(0x9a7350).fillPoints(c as Phaser.Math.Vector2[], true).setVisible(!old);
     this.luck = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) / 997;
     sheetOf(scene, turn).then(sheet => { if (!this.gone) this.life = new SiteLife(scene, sheet, design, turn, rect, slicesOf(rect), this.luck); }).catch((err: unknown) => { console.warn('could not draw the machines:', err); });
+    this.festive = /^(xmas|newyear)-/.test(design);
     const feet = quick && tall < CRANE ? [] : design in BOWLS ? [{ x: x + 2, y: y + 1 }, { x: x + w - 2, y: y + h * 0.35 }] : [{ x: x + 0.6, y: y + 0.6 }];
     this.cranes = feet.map((foot, i) => ({ foot, luck: i * 0.43, behind: scene.add.graphics().setDepth(foot.x + foot.y - 0.4), load: scene.add.graphics().setDepth(x + w + y + h - 0.4) }));
   }
@@ -115,8 +117,8 @@ export class BigSite {
       draw(`${this.id}:${this.turn}:${this.design}`, step, ask).then(shot => { if (!this.gone) this.show(shot); }).catch((err: unknown) => { console.warn('could not draw a building site:', err); })
         .finally(() => { this.step = step; this.asked = false; });
     }
-    const drawn = seen && this.textures.length > 0, on = drawn && p > STEPS.footing[0] && p < 0.985, high = Math.max(70, Math.ceil(risen(p).frame * this.tall / 22) * 22 + 48);
-    for (const c of this.cranes) { c.behind.setVisible(on); c.load.setVisible(on); if (on) this.swing(c, high, seconds, tint); }
+    const drawn = seen && this.textures.length > 0, fells = this.festive && down !== undefined, on = drawn && (fells ? down < 0.84 : p > STEPS.footing[0] && p < 0.985), high = Math.max(70, Math.ceil((fells ? 1 : risen(p).frame) * this.tall / 22) * 22 + 48);
+    for (const c of this.cranes) { c.behind.setVisible(on); c.load.setVisible(on); if (on) this.swing(c, high, fells ? 1e5 - seconds : seconds, tint); } // taking down is putting up, backwards
     if (drawn) this.life?.update(p, seconds, this.jobs, tint, this.add, down); else this.life?.show(false);
   }
 

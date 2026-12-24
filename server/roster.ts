@@ -58,6 +58,12 @@ export class Roster {
     return [...[...this.plans.values()].filter((p) => !events.includes(p)), ...events];
   }
 
+  // Is this session's lead in the town, at work or waiting?
+  has(sessionId: string, now = Date.now()): boolean {
+    this.dropStale(now);
+    return this.byWorker.has(`${sessionId}:main`);
+  }
+
   // How many workers (leads and helpers) are in the town now.
   count(now = Date.now()): number {
     this.dropStale(now);

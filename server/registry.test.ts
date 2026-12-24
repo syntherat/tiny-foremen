@@ -54,3 +54,25 @@ test('with no list yet, the towns saved before there was one count as started, i
   openTown('/no/such/folder', scan, dir);
   assert.deepEqual(new Registry(dir).folders(), [project]);
 });
+
+test('a city keeps the name it was given: after a restart, and after it was put away', (t) => {
+  const dir = tempDir(t), registry = new Registry(dir);
+  registry.set('/p/a', 'started'); registry.set('/p/b', 'started');
+  registry.call('/p/a', '  River  town ');
+  assert.equal(new Registry(dir).cityOf('/p/a'), 'River town');
+  assert.equal(new Registry(dir).cityOf('/p/b'), undefined);
+  registry.visit('/p/b', 5);
+  registry.set('/p/a', 'fog');
+  registry.set('/p/a', 'started');
+  assert.equal(new Registry(dir).cityOf('/p/a'), 'River town');
+});
+
+test("an empty name, or the project's own, gives a city its project's name again", (t) => {
+  const dir = tempDir(t), registry = new Registry(dir);
+  registry.set('/p/a', 'started');
+  for (const back of ['', '  ', 'a']) {
+    registry.call('/p/a', 'Rivertown');
+    registry.call('/p/a', back);
+    assert.equal(new Registry(dir).cityOf('/p/a'), undefined);
+  }
+});
