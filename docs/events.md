@@ -62,6 +62,10 @@ the audience sits by it, so they always fit. A full pitch is the same size in al
 | Oval bowl (`oval`), where the big one does not fit | 9 × 7 | 2,360 |
 | Local grandstands (`stands`) | 7 × 5 | 1,440 |
 
+All have gates (`gate()` in `stadiumModels.ts`): a porch with a lit sign, open doors and ticket gates. The round ones have them at the four corners of
+the plot, where there is land; Open pitch has one in the middle of each side; Local grandstands one in each stand and one at an open end, with ticket
+gates under the screen at the other. After a change to a stadium's model run `render-city-art.ts`, `render-roofs.ts` and `render-doorways.ts`, then `city-app-art.ts`.
+
 `tiny-foremen city stadium` makes the oval bowls of the cities that are there into grand bowls (`server/city/stadiums.ts`): the same door, only over
 empty land, and nothing else moves. `undo` puts them back as they were. Stop the server first; it asks, and copies the database.
 
@@ -73,6 +77,7 @@ The bigger the stadium, the bigger the ground, and a small island gets a smaller
 | Stadium | Ground, in road cells | Spaces |
 |---|---|---|
 | 10 x 9 | 20 x 12 | 260 |
+| 9 x 7 | 19 x 10 | 214 |
 | 8 x 6 | 16 x 9 | 156 |
 | 7 x 5 | 13 x 8 | 104 |
 
@@ -80,7 +85,7 @@ The bigger the stadium, the bigger the ground, and a small island gets a smaller
   the railway go round it, so no new city gets one with a corner cut off (`stadiumGround.test.ts`, ten worlds).
 - The city builds it when enough people go out (`server/city/support.ts`), with its car parks and the street round it in one go.
 - It is on the main island, with Central: there in a smaller size rather than on another island in the biggest. No track runs on the street round it or over its
-  corners (`ring` in `planGrid.ts`, `round` in `server/city/railway/land.ts`), so it stays whole and every car park has its way in.
+  corners (`ring` in `planGrid.ts`, `round` in `server/city/railway/land.ts`), and no station stands on it, so it stays whole and every car park has its way in (`railway/ring.test.ts`).
 - Trees stand opposite every way in, so no street ends there: a crossing at a drive would shut the car park to cars.
 - A city from before keeps its stadium as it is. `tiny-foremen city rebuild <folder>` plans it again from the start, with the ground (see [installation.md](installation.md)).
 

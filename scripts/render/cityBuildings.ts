@@ -358,7 +358,7 @@ const foodPlant: Builder = (g, v) => {
   }
 };
 
-const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel, foodPlant, grounds, wingl: () => {}, wingr: () => {}, sidel: () => {}, sider: () => {}, frontl: () => {}, frontr: () => {}, ...utilityBuilders }; // the last six: drawn by parkingPaved.ts
+const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel, foodPlant, grounds, wingl: () => {}, wingr: () => {}, sidel: () => {}, sider: () => {}, frontl: () => {}, frontr: () => {}, midl: () => {}, midr: () => {}, ...utilityBuilders }; // the last eight: drawn by parkingPaved.ts
 for (const [sheet, , rows] of [...additions, ...works]) for (const [key, , , ...variants] of rows) {
   variants.forEach(([, w, d, v]) => {
     const model = key + v;

@@ -128,7 +128,7 @@ export const assignments: Record<string, KindRules & { models: Record<string, Va
   },
   'Stadium parking': { // only where a stadium wants it (shared/city/stadiumGround.ts)
     family: 'Parking', preferred: ['entertainment'], neighbours: ['commercial', 'downtown', 'civic'],
-    models: Object.fromEntries(['wingl0', 'wingl1', 'wingl2', 'wingr0', 'wingr1', 'wingr2', 'sidel0', 'sidel1', 'sider0', 'sider1', 'frontl0', 'frontl1', 'frontr0', 'frontr1', 'frontr2'].map(id => [id, variant('contemporary', 0)])),
+    models: Object.fromEntries(['wingl0', 'wingl1', 'wingl2', 'wingr0', 'wingr1', 'wingr2', 'midl0', 'midr0', 'sidel0', 'sidel1', 'sider0', 'sider1', 'frontl0', 'frontl1', 'frontr0', 'frontr1', 'frontr2'].map(id => [id, variant('contemporary', 0)])),
   },
   'Architectural landmark': {
     family: 'Civic', preferred: ['civic', 'downtown'], neighbours: ['entertainment', 'waterfront'],

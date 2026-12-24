@@ -37,9 +37,16 @@ function seats(design: string): THREE.Group {
   return g;
 }
 
-// A way in, at a corner of the plot where there is land in front of it: a wide porch with its doors open, a lit sign over
-// them, and ticket gates. From the wall out, along +z.
-function gate(from: number): THREE.Group {
+// A way in: a wide porch with its doors open, a lit sign over them, and ticket gates. From the wall out, along +z.
+// deep: how much land there is for it.
+function gate(from: number, deep = DEEP): THREE.Group {
+  const g = porch(0);
+  g.scale.z = deep / DEEP;
+  g.position.z = from;
+  return group(g);
+}
+const DEEP = 0.61, HALF = 0.81; // of a gate: how deep it is, and half its width
+function porch(from: number): THREE.Group {
   const g = group(box(1.5, 0.74, 0.34, chalk, 0, 0, from + 0.12), box(1.62, 0.06, 0.62, copper, 0, 0.6, from + 0.3), box(1.3, 0.15, 0.03, 0xc8503f, 0, 0.7, from + 0.3));
   for (let i = -4; i <= 4; i++) g.add(box(0.07, 0.07, 0.01, PLAIN, i * 0.125, 0.74, from + 0.32));
   for (let i = -2; i <= 2; i++) g.add(box(0.2, 0.46, 0.02, SCREEN, i * 0.27, 0, from + 0.29));
@@ -66,7 +73,7 @@ function round(design: 'oval' | 'grounds0', g: THREE.Group): THREE.Group {
     const top = high(at), roof = group(box(wide(out + 0.15), 0.09, 0.4, i % 4 ? chalk : 0xb3d8d5, 0, 0, out - 0.05));
     roof.position.y = top; roof.rotation.z = Math.atan((high(at + 0.05) - high(at - 0.05)) / 0.1 / out);
     part.add(box(wide(out + 0.06), top - 0.03, 0.08, entry ? ink : glass, 0, 0, out + 0.03), box(0.061, top + 0.02, 0.14, chalk, 0, 0, out + 0.08), roof);
-    if (design === 'grounds0' && i % 16 === 8) part.add(gate(out + 0.08));
+    if (i % 16 === 8) part.add(gate(out + 0.08));
     part.rotation.y = at;
     bowl.add(part);
   }
@@ -101,14 +108,18 @@ function rows(g: THREE.Group, design: string): void {
   g.add(seats(design));
 }
 
+// Pillars stop over a gate. And a thing that looks to the front, turned to another side: 1 is +x.
+const pillarFrom = (along: number): number => (Math.abs(along) < HALF ? 0.92 : 0);
+const turned = (g: THREE.Group, quarters: number): THREE.Group => { g.rotation.y = quarters * Math.PI / 2; return g; };
+
 function openPitch(): THREE.Group {
   const g = plot(8, 6);
   g.add(box(7.52, 0.42, 5.54, slate), pitchOf('scaleStadium', 0.3));
   rows(g, 'scaleStadium');
   for (const s of [-1, 1]) {
     g.add(box(7.5, 1.62, 0.09, chalk, 0, 0, s * 2.74), box(0.09, 1.62, 5.54, chalk, s * 3.74, 0), box(7.62, 0.08, 0.5, 0xc2d3d9, 0, 1.78, s * 2.6));
-    for (let i = -8; i <= 8; i++) g.add(box(0.075, 1.78, 0.17, slate, i * 0.42, 0, s * 2.79));
-    for (let i = -6; i <= 6; i++) g.add(box(0.17, 1.68, 0.075, slate, s * 3.79, 0, i * 0.42));
+    for (let i = -8; i <= 8; i++) { const y = pillarFrom(i * 0.42); g.add(box(0.075, 1.78 - y, 0.17, slate, i * 0.42, y, s * 2.79)); }
+    for (let i = -6; i <= 6; i++) { const y = pillarFrom(i * 0.42); g.add(box(0.17, 1.68 - y, 0.075, slate, s * 3.79, y, i * 0.42)); }
     for (const z of [-2.68, 2.68]) {
       const lamp = floodlight(0, 0, 0.65);
       lamp.scale.setScalar(3.85);
@@ -116,8 +127,7 @@ function openPitch(): THREE.Group {
       lamp.rotation.y = Math.atan2(-s * 3.64, -z);
       g.add(lamp);
     }
-    g.add(box(1.9, 0.55, 0.12, ink, 0, 0, s * 2.88), box(2.08, 0.09, 0.28, copper, 0, 0.55, s * 2.86), box(0.12, 0.55, 1.9, ink, s * 3.88, 0), box(0.28, 0.09, 2.08, copper, s * 3.86, 0));
-    for (let i = -3; i <= 3; i++) g.add(box(0.04, 0.55, 0.14, chalk, i * 0.28, 0, s * 2.88), box(0.14, 0.55, 0.04, chalk, s * 3.88, 0, i * 0.28));
+    g.add(turned(gate(2.79, 0.2), s > 0 ? 0 : 2), turned(gate(3.79, 0.2), s));
   }
   return g;
 }
@@ -128,8 +138,13 @@ function grandstands(): THREE.Group {
   rows(g, 'stands');
   for (const s of [-1, 1]) {
     g.add(box(5.88, 1.25, 0.06, sand, 0, 0, s * 2.27), box(6.02, 0.1, 0.56, slate, 0, 1.36, s * 2.14));
-    for (let i = -5; i <= 5; i++) g.add(box(0.09, 1.36, 0.11, ink, 0.55 * i, 0, s * 2.36));
+    for (let i = -5; i <= 5; i++) { const y = pillarFrom(0.55 * i); g.add(box(0.09, 1.36 - y, 0.11, ink, 0.55 * i, y, s * 2.36)); }
+    g.add(turned(gate(2.3, 0.19), s > 0 ? 0 : 2));
+    // The open ends: a fence from stand to stand, with a gate in one and the big screen over the other.
+    for (const z of [-1, 1]) { g.add(box(0.03, 0.03, 1.4, chalk, s * 2.98, 0.27, z * 1.5)); for (let i = 0; i < 12; i++) g.add(box(0.02, 0.28, 0.02, slate, s * 2.98, 0, z * (0.82 + i * 0.124))); }
   }
+  g.add(turned(gate(2.95, 0.5), 1), box(0.02, 0.46, 1.3, SCREEN, 2.89, 0));
+  for (let i = -3; i <= 3; i++) if (i) g.add(box(0.16, 0.14, 0.045, i % 3 ? slate : copper, -2.98, 0, i * 0.25)); // and ticket gates under the screen
   g.add(box(0.1, 0.75, 1.46, SCREEN, -3.16, 0.58));
   for (const z of [-0.56, 0.56]) g.add(box(0.07, 0.62, 0.07, slate, -3.16, 0, z));
   return g;

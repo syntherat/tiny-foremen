@@ -102,6 +102,8 @@ export const works = [
     ['sider', 'Stadium parking', 0.8, ['Right side', 9, 4, 0], ['Right side, small', 8, 3, 1]],
     ['frontl', 'Stadium parking', 0.9, ['Left of the main walk', 5, 3, 0], ['Left of the main walk, small', 4, 3, 1]],
     ['frontr', 'Stadium parking', 0.9, ['Right of the main walk', 5, 3, 0], ['Right of the main walk, small', 4, 3, 1], ['Right of a narrow walk', 3, 3, 2]],
+    ['midl', 'Stadium parking', 0.75, ['Left wing, middling', 10, 5, 0]],
+    ['midr', 'Stadium parking', 0.75, ['Right wing, middling', 10, 5, 0]],
   ]],
 ] as const satisfies [string, string, [key: string, kind: string, zoom: number, ...Variant[]][]][];
 

@@ -137,7 +137,7 @@ export type Fans = { w: number; d: number; lot: [w: number, d: number]; at: Poin
 const wing = (w: number, d: number, join: 1 | -1): Fans => ({ w, d, lot: [w, d - 1], at: { x: 0, y: 0.5 }, join, wing: true });
 const half = (lot: number, join: 1 | -1, walk = 1): Fans => ({ w: lot + walk, d: 3, lot: [lot, 3], at: { x: join * walk / 2, y: 0 }, join, wing: false }); // walk: its share of the main one
 export const FANS: Record<string, Fans> = { wingl0: wing(12, 5, -1), wingl1: wing(11, 5, -1), wingl2: wing(7, 5, -1), wingr0: wing(12, 5, 1), wingr1: wing(11, 5, 1), wingr2: wing(7, 5, 1),
-  sidel0: wing(9, 4, -1), sidel1: wing(8, 3, -1), sider0: wing(9, 4, 1), sider1: wing(8, 3, 1), frontl0: half(4, 1), frontl1: half(3, 1), frontr0: half(4, -1), frontr1: half(3, -1), frontr2: half(3, -1, 0) };
+  midl0: wing(10, 5, -1), midr0: wing(10, 5, 1), sidel0: wing(9, 4, -1), sidel1: wing(8, 3, -1), sider0: wing(9, 4, 1), sider1: wing(8, 3, 1), frontl0: half(4, 1), frontl1: half(3, 1), frontr0: half(4, -1), frontr1: half(3, -1), frontr2: half(3, -1, 0) };
 // Every fifth space of the rows in the middle is a bed with a tree.
 export const planted = ({ lot: [w, d] }: Fans): number[] => { if (d < 3) return []; const { front } = rowsOf(w, d, true); return front.filter(x => x > 0).filter((_, i, all) => i % 5 === 2 && all.length > 4).flatMap(x => [-x, x]); };
 function fanStalls(f: Fans): Stall[] {

@@ -28,13 +28,13 @@ export const apart = (a: Rect, b: Rect) => Math.hypot(middle(a).x - middle(b).x,
 
 // Ground a station could stand on, whatever track is laid.
 export function roomFor(land: Land, r: Rect): boolean {
-  const { view, cols, inside, taken, doors, outside, flat, ways, at } = land, isle = view.isle[at(r.x, r.y)];
+  const { view, cols, inside, taken, round, doors, outside, flat, ways, at } = land, isle = view.isle[at(r.x, r.y)];
   return inside(r.x, r.y) && inside(r.x + r.w - 1, r.y + r.h - 1) && isle! >= 0 &&
-    cells(r, cols).every(i => !taken[i] && !ways.has(i) && !doors.has(i) && !outside.has(i) && view.isle[i] === isle && flat(i));
+    cells(r, cols).every(i => !taken[i] && !round.has(i) && !ways.has(i) && !doors.has(i) && !outside.has(i) && view.isle[i] === isle && flat(i));
 }
 
 export function placeStations(land: Land, routes: Route[]): Stations {
-  const { plan, view, cols, at, inside, taken, later, doors, outside, flat, step } = land;
+  const { plan, view, cols, at, inside, taken, round, later, doors, outside, flat, step } = land;
   const streets = new Set([...view.streets.built, ...outside]); // not the ones only drawn for a station where it was
   const rects = new Map(plan.sites.flatMap((s, i) => s.kind === 'station' ? [[i, s.rect] as const] : []));
   // Per line, the cells its track runs straight through the middle of: along x, and along y.
@@ -67,7 +67,7 @@ export function placeStations(land: Land, routes: Route[]): Stations {
   const costOf = (r: Rect, from: Rect, self: number): number | undefined => {
     if (!inside(r.x, r.y) || !inside(r.x + r.w - 1, r.y + r.h - 1) || apart(r, from) > FURTHEST) return undefined;
     const own = cells(r, cols);
-    if (own.some(i => taken[i] || track.has(i) || streets.has(i) || doors.has(i) || !flat(i) || view.isle[i] !== view.isle[own[0]!] || view.isle[i]! < 0)) return undefined;
+    if (own.some(i => taken[i] || round.has(i) || track.has(i) || streets.has(i) || doors.has(i) || !flat(i) || view.isle[i] !== view.isle[own[0]!] || view.isle[i]! < 0)) return undefined;
     for (const [k, o] of rects) if (k !== self && (apart(r, o) < Math.min(APART, apart(rects.get(self)!, o)) || cells(o, cols).some(i => own.includes(i)))) return undefined;
     // Reached from the side away from its track, or an end: some street close by, and clear ground to get there.
     let far = 0;

@@ -10,9 +10,9 @@ const CELL = 3, SEEDS = [1, 42, 777, 5150, 99991, 23757, 79190, 293003, 150461, 
 const planOf = (seed: number) => { const w = newWorld(seed), terrain = terrainOf(w); return { plan: cityPlan(w.world, terrain), terrain }; };
 
 test('the bigger the stadium, the bigger its car park, and its pieces fill the ground without overlapping', () => {
-  const kits = [[10, 9], [8, 6], [7, 5]].map(([w, d]) => groundFor(w!, d!)!);
+  const kits = [[10, 9], [9, 7], [8, 6], [7, 5]].map(([w, d]) => groundFor(w!, d!)!);
   const parked = kits.map(k => { const g = groundOn({ x: 0, y: 0, w: k.size[0], h: k.size[1] }, 'S')!; return g.parking.reduce((n, p) => n + p.rect.w * p.rect.h, 0); });
-  assert.deepEqual(parked, [...parked].sort((a, b) => b - a));
+  assert.ok(parked.every((n, i) => !i || n < parked[i - 1]!), parked.join());
   for (const [w, h] of groundSizes()) for (const front of ['N', 'S'] as const) {
     const g = groundOn({ x: 5, y: 5, w, h }, front)!, all = [g.stadium.rect, ...g.parking.map(p => p.rect)].flatMap(r => cells(r, 100));
     assert.equal(new Set(all).size, all.length);

@@ -11,6 +11,7 @@ type Spot = { rect: Rect; front: Front };
 type Kit = { stadium: [w: number, d: number]; side: number; front: number; wings: [[id: string, long: number][], [id: string, long: number][]]; fronts: [[id: string, w: number], [id: string, w: number]] };
 const KITS: Kit[] = [
   { stadium: [10, 9], side: 5, front: 3, wings: [[['wingl0', 12], ['wingl1', 11], ['wingl2', 7]], [['wingr0', 12], ['wingr1', 11], ['wingr2', 7]]], fronts: [['frontl0', 5], ['frontr0', 5]] },
+  { stadium: [9, 7], side: 5, front: 3, wings: [[['midl0', 10]], [['midr0', 10]]], fronts: [['frontl0', 5], ['frontr1', 4]] },
   { stadium: [8, 6], side: 4, front: 3, wings: [[['sidel0', 9]], [['sider0', 9]]], fronts: [['frontl1', 4], ['frontr1', 4]] },
   { stadium: [7, 5], side: 3, front: 3, wings: [[['sidel1', 8]], [['sider1', 8]]], fronts: [['frontl1', 4], ['frontr2', 3]] },
 ];

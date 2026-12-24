@@ -47,7 +47,7 @@ export function landOf(view: CityView, plan: CityPlan, terrain: Terrain, keep: I
   for (const p of plan.plots) fill(later, p.rect);
   for (const s of plan.sites) if (s.kind !== 'station' && s.kind !== 'freightYard') fill(taken, s.rect);
   for (const i of keep) taken[i] = 1;
-  const ground = plan.sites.find(s => s.kind === 'stadium' && groundOn(s.rect, 'S'))?.rect, round = new Set<number>();
+  const ground = plan.sites.find(s => s.kind === 'stadium' && groundOn(s.rect, s.rect.w > s.rect.h ? 'S' : 'E'))?.rect, round = new Set<number>();
   if (ground) for (let y = ground.y - 1; y <= ground.y + ground.h; y++) for (let x = ground.x - 1; x <= ground.x + ground.w; x++) if (inside(x, y) && !taken[at(x, y)]) round.add(at(x, y));
   // Nor a street through the trees opposite its ways in: cars can't turn in where another street comes out.
   if (ground) for (const r of opposite(ground)) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (inside(x, y) && !plan.road[at(x, y)]) taken[at(x, y)] = 1;
