@@ -311,8 +311,8 @@ function cab(color: number, front: number): THREE.Group {
 }
 
 // A truck of this length: the cab, the frame, its back wheels, lamps, tanks. Its load goes on at FLOOR.
-const FLOOR = 0.062;
-function truck(color: number, long: number, axles: number[]): { g: THREE.Group; from: number; to: number } {
+export const FLOOR = 0.062;
+export function truck(color: number, long: number, axles: number[]): { g: THREE.Group; from: number; to: number } {
   const g = new THREE.Group(), front = long / 2, back = -front, to = front - CAB - 0.012;
   g.add(cab(color, front), slab(0.09, 0.026, long - 0.12, TRIM, 0, 0.036, back + (long - 0.12) / 2 + 0.004));
   for (const z of axles) g.add(both(s => group(wheel(0.099, z, 0.04, s, 'steel'), slab(0.034, 0.004, 0.09, DARK, s * 0.082, 0.0805, z, 0.002))));

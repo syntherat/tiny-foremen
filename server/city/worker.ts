@@ -10,6 +10,8 @@ import { withBays } from './bays.ts';
 import { hydrantsFor, withHydrants } from './hydrants.ts';
 import { chooseByLand } from './byLand.ts';
 import { give, keepingBays } from './industry.ts';
+import { begin as beginWorks, BEGUN, begunOf } from './begun.ts';
+import { withBegun, type Begun } from '../../shared/city/bigWorks.ts';
 import type { Update } from './keeper.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
 import { inTransaction, openStore, type Store } from './persistence/store.ts';
@@ -25,18 +27,18 @@ import { viewOf, withNames } from './view.ts';
 
 // ended: that's all for the message it answers. planning: its first plan is still being made.
 export type Answer = { project: string; ended: boolean; view?: string; planning?: boolean; problem?: string };
-type World = { id: string; plan: CityPlan; city: City; people: boolean };
+type World = { id: string; plan: CityPlan; city: City; people: boolean; begun?: Begun; town?: TownMap }; // begun: its large projects; town: as it was last
 
 let db: Store | undefined;
 const open = new Map<string, World>();
 const planning = new Map<string, Update>(); // new projects whose railway is being laid -> their latest town
 
 const say = (a: Answer) => parentPort!.postMessage(a);
-const look = (town: TownMap, w: World) => JSON.stringify(pack(viewOf(w.plan, w.city, town)));
+const look = (town: TownMap, w: World) => JSON.stringify(pack(withBegun(viewOf(w.plan, w.city, town), w.begun ?? {}, Date.now())));
 
 function saved(db: Store, project: string): World | undefined {
   const found = worldOf(db, project);
-  return found && { id: found.id, people: peopleOn(db, found.id), plan: loadPlan<CityPlan>(db, found.id)!, city: loadCity(db, found.id)! };
+  return found && { id: found.id, people: peopleOn(db, found.id), plan: loadPlan<CityPlan>(db, found.id)!, city: loadCity(db, found.id)!, begun: begunOf(db, found.id) };
 }
 
 // What a new city starts with: what the user has turned on for the others. The first one gets everything.
@@ -69,9 +71,12 @@ function step(db: Store, world: World, { town, files }: Update): World {
   // Hydrants go up as the work goes on, and make way where a street has changed.
   const more = hydrantsFor(world.city, laid), ready = more || grown.changes.length || built.length ? withHydrants(world.plan, laid, town, more) : laid;
   const city = ready.savings === undefined ? ready : earned(world.city, ready, viewOf(world.plan, ready, town));
-  updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built)]);
-  open.set(town.project, { ...world, city });
-  return { ...world, city };
+  // Large projects that begin with this.
+  const now = Date.now(), fresh = city === world.city ? [] : beginWorks(viewOf(world.plan, world.city, world.town ?? town), viewOf(world.plan, city, town), world.begun ?? {}, now);
+  updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built), ...(fresh.length ? [{ kind: BEGUN, data: { sites: fresh } }] : [])], now);
+  const after = { ...world, city, town, begun: { ...world.begun, ...Object.fromEntries(fresh.map(id => [id, now])) } };
+  open.set(town.project, after);
+  return after;
 }
 
 // A project with no city yet: its world is planned now, like the user's other worlds, and kept.

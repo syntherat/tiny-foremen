@@ -19,6 +19,7 @@ const LOW = 0.8; // road units: what's under this counts as the ground a thing s
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
+renderer.localClippingEnabled = true; // a piece's `cut`
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setClearColor(0x000000, 0);
 document.body.appendChild(renderer.domElement);

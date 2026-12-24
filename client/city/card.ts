@@ -1,4 +1,5 @@
 // What a building is, beside the city: its folder, level and people. Only what's saved.
+import { secondsFor } from '../../shared/city/bigWorks.ts';
 import { button, el, storeys } from './ui/parts.ts';
 import { BUILDING_STEPS, MAX_LEVEL } from '../../shared/work.ts';
 import type { ViewSite } from '../../shared/city/view.ts';
@@ -17,6 +18,8 @@ function nextOf(level: number, edits: number) {
 
 export function detailsOf(s: ViewSite, town: string, trades: [string, string][] = []): Details {
   const [own, ...others] = s.folders ?? [], lines: [string, string][] = [];
+  const left = s.since === undefined ? 0 : (secondsFor(s.design) ?? 0) - (Date.now() - s.since) / 1000;
+  if (left > 0) lines.push(['Going up', left > 90 ? `${Math.round(left / 60)} minutes to go` : 'almost done']);
   if (own) {
     lines.push(['Work done', many(own.edits, 'edit')]);
     lines.push(['Files', own.files.toLocaleString('en-US')]);

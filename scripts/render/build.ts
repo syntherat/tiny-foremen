@@ -49,6 +49,13 @@ function skinOf(piece: Piece): Promise<THREE.Texture> {
   return got;
 }
 
+// Hide what lies beyond these planes.
+function clip(o: THREE.Object3D, cut: NonNullable<Piece['cut']>): void {
+  const clippingPlanes = cut.map(([x, y, z, keep]) => { const long = Math.hypot(x, y, z); return new THREE.Plane(new THREE.Vector3(-x, -y, -z).divideScalar(long), keep / long); });
+  const cutting = (m: THREE.Material) => Object.assign(m.clone(), { clippingPlanes, side: THREE.DoubleSide });
+  o.traverse(q => { const mesh = q as THREE.Mesh; if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(cutting) : cutting(mesh.material); });
+}
+
 export async function place(piece: Piece, scene: THREE.Scene): Promise<void> {
   if (piece.kit === 'made') {
     const make = MADE[piece.model];
@@ -57,6 +64,7 @@ export async function place(piece: Piece, scene: THREE.Scene): Promise<void> {
     made.scale.setScalar(piece.size ?? 1);
     made.position.set(piece.x ?? 0, piece.y ?? 0, piece.z ?? 0);
     made.rotation.y = ((piece.turn ?? 0) * Math.PI) / 2;
+    if (piece.cut) clip(made, piece.cut);
     scene.add(made);
     return;
   }

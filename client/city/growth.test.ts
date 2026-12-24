@@ -58,3 +58,19 @@ test('a car park whose road is paved gets a crew, and one whose road stays does 
   same.add(v, v, dirt, { ...dirt }, 0);
   assert.equal(same.works.size, 0);
 });
+
+test('a large project goes on by the clock, after a reload too, and is finished once', () => {
+  const site = v.sites.find(x => x.use === 'folder')!, big = (since: number) => ({ ...v, sites: v.sites.map(x => x === site ? { ...x, design: 'tower', since } : x) });
+  const g = new Growth(), half = big(Date.now() - 5 * 60e3);
+  g.resume(half);
+  const w = g.works.get(site.id)!;
+  assert.deepEqual([w.kind, w.seconds, Math.round(g.progress(w, 0) * 100)], ['new', 600, 50]);
+  g.add(half, half, s, s, 0);
+  assert.equal(g.works.size, 1);
+  const done = new Growth();
+  done.resume(big(Date.now() - 11 * 60e3));
+  assert.equal(done.works.size, 0);
+  const seen = new Growth();
+  seen.add(v, big(Date.now()), s, s, 0);
+  assert.deepEqual([...seen.works.values()].map(q => [q.id, q.kind, q.was?.design, q.seconds]), [[site.id, 'upgrade', site.design, 600]]);
+});

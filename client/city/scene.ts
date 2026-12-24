@@ -191,6 +191,7 @@ export class CityScene extends Phaser.Scene {
     this.mark('land');
     this.options.onPlanned?.();
     this.world = { view, terrain: this.terrain, scenery: this.scenery, flats: new Flats(this.scenery, this.terrain), ...plants };
+    this.growth.resume(view); // large projects that were going up already
     createImageBitmap(this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement).then(image => {
       this.atlas = image;
       this.brief({ kind: 'plants', plants: { ...plants.plants, image } });
@@ -689,7 +690,7 @@ export class CityScene extends Phaser.Scene {
 
   // New buildings not finished yet: the live turn leaves them out.
   private unbuilt(): Set<string> {
-    return new Set([...this.growth.works.values()].filter(w => w.kind === 'new').flatMap(w => this.view.sites.filter(s => s.id === w.id)).map(({ rect: r }) => (r.x + r.w / 2).toFixed(2) + ',' + (r.y + r.h / 2).toFixed(2)));
+    return new Set([...this.growth.works.values()].filter(w => w.kind === 'new' || w.since).flatMap(w => this.view.sites.filter(s => s.id === w.id)).map(({ rect: r }) => (r.x + r.w / 2).toFixed(2) + ',' + (r.y + r.h / 2).toFixed(2)));
   }
 
   // ---------- camera ----------

@@ -34,6 +34,7 @@ export type Piece = {
   anim?: string; // an animation of the model's, at time t (0 to 1 of its length)
   t?: number;
   size?: number; // extra scale, 1 by default
+  cut?: [x: number, y: number, z: number, keep: number][]; // only the part where x, y and z times these stay under `keep` (a building going up)
   face?: Expression; // people only: an expression (scripts/render/people.ts)
   move?: Move; //       people only: a move the kit lacks, at time t
 };

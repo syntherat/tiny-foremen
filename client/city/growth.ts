@@ -1,6 +1,7 @@
 // What the city has just earned, going up for you to watch. The server has already saved it: this
 // only works out what is new since the last picture and how far along each piece is, so another
 // tab, a reload or an idle page never builds anything.
+import { secondsFor } from '../../shared/city/bigWorks.ts';
 import { surfaceOf } from '../../shared/city/parking.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { TURN_OF } from '../../shared/city/turned.ts';
@@ -14,6 +15,7 @@ export type Work = {
   id: string; // a site's; or 'streets', 'hydrants', 'harbour', 'bridge:' + its key, a sea bridge's 'sea:' key
   kind: 'new' | 'upgrade';
   start: number; seconds: number; // on the scene's clock, in ms
+  since?: number; //  a large project: when it began, in real ms. It goes on by the clock, page open or not
   was?: ViewSite; //  an upgrade: how it looked
   cells?: number[]; // streets, hydrants: the cells, in the order they're laid or put up
   station?: { was?: StationPiece | undefined }; // a station's house or part of its great roof, and what was there
@@ -29,12 +31,22 @@ const ORDER = ['folder', 'annex', 'structure', 'yard', 'depot', 'parking', 'supp
 export class Growth {
   readonly works = new Map<string, Work>();
 
+  // The large projects under way in this view (shared/city/bigWorks.ts), those already going up too.
+  resume(view: CityView, had?: ReadonlyMap<string, ViewSite>): void {
+    for (const s of view.sites) {
+      const seconds = s.since === undefined ? undefined : secondsFor(s.design), was = had?.get(s.id);
+      if (!seconds || this.works.get(s.id)?.since === s.since || Date.now() - s.since! >= seconds * 1000) continue;
+      this.works.set(s.id, { id: s.id, kind: was ? 'upgrade' : 'new', start: 0, seconds, since: s.since!, ...(was ? { was } : {}) });
+    }
+  }
+
   // A new view of the city: what of it is to be built?
   add(before: CityView, after: CityView, old: Scenery, now: Scenery, time: number): void {
     // A car park whose road has been paved is paved too.
     const wasLook = surfaceOf(old.streets, before.cols), look = surfaceOf(now.streets, after.cols), at = (s: ViewSite) => [s.design, { x: s.rect.x * CELL, y: s.rect.y * CELL, w: s.rect.w * CELL, h: s.rect.h * CELL }, TURN_OF[s.front]] as const;
     const had = new Map(before.sites.map(s => [s.id, s])), list: Work[] = [], here = new Set(after.sites.map(s => s.id));
     for (const id of this.works.keys()) if (had.has(id) && !here.has(id)) this.works.delete(id);
+    this.resume(after, had);
     for (const s of after.sites) {
       const was = had.get(s.id);
       if (this.works.has(s.id) || s.use === 'event') continue; // the festival ground is just there
@@ -67,7 +79,7 @@ export class Growth {
     for (const { id, ...span } of spans) if (span.was && looks(span.was) !== looks(span.now) && !this.works.has(id)) this.works.set(id, { id, kind: 'upgrade', start: time + 1500, seconds: HARBOUR, span });
 
     // A few at a time, one after another; far more than that is a new city, not growth: it just stands.
-    const free = [...this.works.values()].filter(w => had.has(w.id) || here.has(w.id)).map(w => w.start + w.seconds * 1000).sort((a, b) => a - b);
+    const free = [...this.works.values()].filter(w => !w.since).filter(w => had.has(w.id) || here.has(w.id)).map(w => w.start + w.seconds * 1000).sort((a, b) => a - b);
     let last = time + (this.works.has('streets') ? 1500 : 0);
     for (const w of list.slice(0, MOST)) {
       const slot = free.length < AT_ONCE ? last : Math.max(last, free.splice(0, 1)[0]!);
@@ -80,7 +92,7 @@ export class Growth {
   }
 
   // 0 before its turn, 1 once it stands.
-  progress(w: Work, time: number): number { return Math.max(0, Math.min(1, (time - w.start) / 1000 / w.seconds)); }
+  progress(w: Work, time: number): number { return Math.max(0, Math.min(1, (w.since ? Date.now() - w.since : time - w.start) / 1000 / w.seconds)); }
 
   // Those that are finished, once each.
   finished(time: number): Work[] {

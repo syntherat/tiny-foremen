@@ -126,7 +126,7 @@ export class Side {
     const terrain = turnedOnce(world.terrain, this.by), laying = growth.works.get('streets'), all = standingOf(world);
     const step = (go: () => void) => { this.steps.push(go); }, chunks = <T>(list: T[], n: number, go: (part: T[]) => void) => { for (let i = 0; i < list.length; i += n) step(() => go(list.slice(i, i + n))); };
     chunks(all, 200, part => { for (const s of part) this.structures.add(s); });
-    step(() => this.structures.start([...growth.works.values()].filter(w => w.station || view.sites.some(s => s.id === w.id)).map(w => ({ id: w.id, fresh: w.kind === 'new', was: this.stood(w) }))));
+    step(() => this.structures.start([...growth.works.values()].filter(w => w.station || view.sites.some(s => s.id === w.id)).map(w => ({ id: w.id, fresh: w.kind === 'new', big: !!w.since, was: this.stood(w) }))));
     chunks(scenery.streets, 150, part => this.streets(scenery, part, laying && { cells: new Set(laying.cells), into: this.laid.now }));
     if (laying?.old) step(() => this.streets(laying.old!, laying.old!.streets, { cells: new Set(laying.cells), into: this.laid.before }));
     step(() => this.flyovers());
@@ -194,7 +194,7 @@ export class Side {
       put(this.over.now.get(w.id), at => p >= at || p >= 1); put(this.over.before.get(this.was.get(w.id) ?? ''), at => p < at);
     }
     else {
-      this.structures.build(w.id, p, time);
+      this.structures.build(w.id, p, time, this.light.tint);
       const parts = this.yards.get(w.id);
       if (parts && w.kind === 'new') parts.forEach((o, i) => (o as Phaser.GameObjects.Image).setVisible(p > 0.15 + 0.7 * i / parts.length));
     }

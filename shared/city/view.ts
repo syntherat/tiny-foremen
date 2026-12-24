@@ -16,6 +16,7 @@ export type ViewSite = {
   id: string; use: string; design: string; name: string; kind: string; rect: Rect; front: Dir; door: number; level: number; // door: the street cell it opens onto
   district?: number; //       which it counts with; -1: land of its own
   folders?: ViewFolder[]; //  whose building it is first, then the ones sharing it
+  since?: number; //          a large project still going up: when it began, in ms (bigWorks.ts)
   people?: { residents: number; jobs: number; serves: number; need?: string }; // how many it has room for (capacity.ts)
 };
 export type Ferry = { from: number; to: number; approach: number[]; water: number[]; exit: number[] }; // from, to: street cells; the rest: tiles

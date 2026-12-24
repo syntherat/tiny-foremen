@@ -11,6 +11,7 @@ import type { Picture, Pictures } from './pictures.ts';
 import { lampGlow, type Windows } from './night.ts';
 import { HALF } from '../../shared/city/roofs.ts';
 import type { Snow } from './snow.ts';
+import { BigSite } from './bigSite.ts';
 import { RISE, Scaffold } from './scaffold.ts';
 import { bedAt, fitBeside, trim, type Track } from './trim.ts';
 
@@ -26,8 +27,8 @@ const STAYS = 800; //  milliseconds it stays faded after it last hid somebody
 const KEPT = 0.4; //   of a building's height stands from the start when it's an upgrade
 const SWAP = [0.2, 0.28] as const; // when an upgrade's new look takes over from the old one
 const FLOOR = 11; //   pixels: a floor's height
-export type Building = { id: string; fresh: boolean; was?: Standing | undefined };
-type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold: Scaffold };
+export type Building = { id: string; fresh: boolean; big?: boolean; was?: Standing | undefined }; // big: a large project (shared/city/bigWorks.ts)
+type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold?: Scaffold; big?: BigSite };
 type View = { left: number; top: number; right: number; bottom: number };
 type Shown = { sharp: number; id: string; alpha: number; wish: number; hid: number; share: number; cut: number; there: number; // share: of its height that stands, cut: as its pictures have it, there: 0 gone to 1
   slices: { from: number; to: number; depth: number }[]; lit: Phaser.GameObjects.Image[]; farLit?: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image[] | undefined; farSnow?: Phaser.GameObjects.Image[] | undefined; picture: string; far: Phaser.GameObjects.Image; near: Phaser.GameObjects.Image[]; box: View; rect: Rect; lift: number; ground?: number; at: { x: number; y: number } }; // ground: the depth of one that lies flat
@@ -37,6 +38,8 @@ function footprint({ rect: { x, y, w, h }, box, at }: Shown): Rect {
   const f = Math.min(1, Math.max(at.x - box.left, box.right - at.x) / ((w + h) * TILE_W / 4));
   return { x: x + w * (1 - f) / 2, y: y + h * (1 - f) / 2, w: w * f, h: h * f };
 }
+
+const inside = (r: Rect, x: number, y: number): boolean => { const t = tileAt(x, y); return t.x >= r.x && t.x < r.x + r.w && t.y >= r.y && t.y < r.y + r.h; };
 
 export class Structures {
   private readonly scene: Phaser.Scene;
@@ -60,12 +63,12 @@ export class Structures {
 
   // These are going up.
   start(building: Building[]): void {
-    for (const { id, fresh, was } of building) {
+    for (const { id, fresh, big, was } of building) {
       const shown = this.shown.find(s => s.id === id);
       if (!shown) continue;
       const half = (shown.rect.w + shown.rect.h) * TILE_W / 8, tall = Math.max(10, shown.at.y - shown.box.top - half * 0.6);
       const old = was && was.design + '-' + this.by.picture(was.turn) !== shown.picture ? this.add({ ...was, id: 'was:' + id }) : undefined;
-      this.sites.set(id, { shown, was: old, fresh, scaffold: new Scaffold(this.scene, footprint(shown), tall, fresh, this.flat) });
+      this.sites.set(id, { shown, was: old, fresh, ...(big ? { big: new BigSite(this.scene, id, shown.picture.slice(0, shown.picture.lastIndexOf('-')), Number(shown.picture.slice(shown.picture.lastIndexOf('-') + 1)), shown.rect, tall, this.flat) } : { scaffold: new Scaffold(this.scene, footprint(shown), tall, fresh, this.flat) }) });
       for (const s of this.partsOf(id)) s.share = 0;
       this.build(id, 0, 0);
     }
@@ -87,9 +90,15 @@ export class Structures {
   // ---------- going up ----------
 
   // A building this far along, 0 to 1. At 1 it stands, and its scaffolding is gone.
-  build(id: string, p: number, time: number): void {
+  build(id: string, p: number, time: number, tint = 0xffffff): void {
     const site = this.sites.get(id);
     if (!site) return;
+    if (site.big && p < 1) { // its own pictures, till it stands; what was there first makes way
+      site.shown.share = 0;
+      if (site.was) site.was.there = Math.max(0, 1 - p * 80);
+      site.big.update(p, time, tint);
+      return;
+    }
     const { shown: s, was, fresh, scaffold } = site, k = Math.max(0, Math.min(1, (p - RISE[0]) / (RISE[1] - RISE[0])));
     if (fresh) s.share = k;
     else if (was) {
@@ -99,11 +108,12 @@ export class Structures {
       was.there = Math.min(1, 2 - over * 2);
     }
     const height = s.box.bottom - s.box.top;
-    scaffold.update(p, fresh || was ? s.share * height - (s.rect.w + s.rect.h) * TILE_W / 8 : height * k, time);
+    scaffold?.update(p, fresh || was ? s.share * height - (s.rect.w + s.rect.h) * TILE_W / 8 : height * k, time);
     if (p < 1) return;
     s.share = s.there = 1;
     for (const part of this.partsOf(id)) part.share = 1;
-    scaffold.destroy();
+    scaffold?.destroy();
+    site.big?.done();
     if (was) { this.shown.splice(this.shown.indexOf(was), 1); this.drop(was); }
     this.sites.delete(id);
   }
@@ -112,8 +122,8 @@ export class Structures {
   spots(id: string, p: number): { middle: { x: number; y: number }; spots: { x: number; y: number }[] } | undefined {
     const s = this.shown.find(s => s.id === id);
     if (!s) return undefined;
-    const { x, y, w, h } = footprint(s), round = w + h, shift = Math.floor(p * 5) * 0.23;
-    return { middle: { x: x + w / 2 - 0.5, y: y + h / 2 - 0.5 }, spots: [0.18, 0.52, 0.86].map(k => { const d = (k + shift) % 1 * round; return d < w ? { x: x + d, y: y + h + 0.35 } : { x: x + w + 0.35, y: y + h - (d - w) }; }) };
+    const big = this.sites.get(id)?.big, { x, y, w, h } = big ? s.rect : footprint(s), round = w + h, shift = Math.floor(p * (big ? 60 : 5)) * 0.23, out = big ? -0.45 : 0.35; // on a large site: inside its fence
+    return { middle: { x: x + w / 2 - 0.5, y: y + h / 2 - 0.5 }, spots: [0.18, 0.52, 0.86].map(k => { const d = (k + shift) % 1 * round; return d < w ? { x: x + d, y: y + h + out } : { x: x + w + out, y: y + h - (d - w) }; }) };
   }
 
   // There, or not at all.
@@ -264,8 +274,8 @@ export class Structures {
     let best: Shown | undefined;
     for (const s of this.shown) {
       if (s.id.startsWith('signal-')) continue; // nothing to say about one
-      if (x < s.box.left || x >= s.box.right || y < s.box.top || y >= s.box.bottom || s.share < 1) continue;
-      if ((!best || s.wish > best.wish || (s.wish === best.wish && s.far.depth > best.far.depth)) && this.pictures.solid(s.picture, (x - s.box.left) * s.sharp, (y - s.box.top) * s.sharp)) best = s;
+      if (x < s.box.left || x >= s.box.right || y < s.box.top || y >= s.box.bottom || (s.share < 1 && !this.sites.get(s.id)?.big)) continue;
+      if ((!best || s.wish > best.wish || (s.wish === best.wish && s.far.depth > best.far.depth)) && (s.share < 1 ? inside(s.rect, x, y) : this.pictures.solid(s.picture, (x - s.box.left) * s.sharp, (y - s.box.top) * s.sharp))) best = s;
     }
     return best?.id.split('#')[0];
   }
@@ -375,7 +385,7 @@ export class Structures {
   private drop(s: Shown): void { s.far.destroy(); s.farLit?.destroy(); for (const i of [...s.near, ...s.lit, ...s.snow ?? [], ...s.farSnow ?? []]) i.destroy(); }
   destroy(): void {
     for (const s of this.shown) this.drop(s);
-    for (const { scaffold } of this.sites.values()) scaffold.destroy();
+    for (const { scaffold, big } of this.sites.values()) { scaffold?.destroy(); big?.destroy(); }
     this.work(new Map(), 0);
     for (const name of this.trims) this.scene.textures.remove(name);
   }
