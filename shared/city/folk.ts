@@ -20,10 +20,15 @@ export type PorterId = (typeof PORTER_IDS)[number];
 export const HOME_FANS = ['student', 'curls', 'beanie', 'shirt', 'bob', 'holiday', 'puffs', 'grandfather'] as const, AWAY_FANS = ['jumper', 'headscarf', 'turban', 'cap'] as const;
 export const PLAYER_IDS = ['home', 'home2', 'away', 'away2', 'keeper', 'referee'] as const;
 export type PlayerId = (typeof PLAYER_IDS)[number];
+export const BALL_IDS = ['home', 'home2', 'away', 'away2', 'umpire'] as const; // of baseball
+export type BallId = (typeof BALL_IDS)[number];
+export const GRID_IDS = ['home', 'home2', 'away', 'away2', 'judge'] as const; // of American football
+export type GridId = (typeof GRID_IDS)[number];
 
 // The moves, each 8 ways round (0 is N, clockwise), and how many frames of it.
 export const FOLK_SHOWS = { walk: 8, stand: 1 } as const, CREW_SHOWS = { walk: 8, stand: 1, hammer: 8, dig: 8 } as const, PORTER_SHOWS = { walk: 8, stand: 1, carry: 8 } as const;
-export const FAN_SHOWS = { sit: 2, clap: 4, cheer: 4, dance: 6 } as const, PLAYER_SHOWS = { run: 8, stand: 1, cheer: 4 } as const;
+export const FAN_SHOWS = { sit: 2, clap: 4, cheer: 4, dance: 6 } as const, PLAYER_SHOWS = { run: 8, stand: 1, cheer: 4 } as const, BALL_SHOWS = { run: 8, stand: 1, cheer: 4, crouch: 1, pitch: 6, swing: 6 } as const;
+export const GRID_SHOWS = { run: 8, stand: 1, cheer: 4, set: 1, throw: 6, down: 1 } as const;
 // `first`: the first frame of each person's moves, which follow in the order above.
 export type FolkSheet = { tall: number; first: Record<string, number>; frames: Frame[] };
 

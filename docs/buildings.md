@@ -48,10 +48,10 @@ One road cell covers 3 × 3 town tiles. Use the scale study for comparisons betw
 |---|---|---|---|
 | Studio | Film lot (5 × 4) | Converted mill (4 × 3) | Broadcast centre (5 × 3) |
 | Arena | Domed arena (5 × 5) | Brick fieldhouse (6 × 4) | Wave roof (6 × 4) |
-| Stadium | Open pitch (8 × 6) | Local grandstands (7 × 5) | Oval bowl (9 × 7) |
+| Stadium | Gridiron (8 × 6) | Local grandstands (7 × 5) | Oval bowl (9 × 7) |
 
-The car parks of a stadium are designs too (`wing…`, `side…`, `front…`, fifteen of them): the pieces of its ground, only ever built with it ([events.md](events.md)). A fourth stadium came with step 15: the Grand bowl (10 × 9), a bigger oval with a full-size pitch ([events.md](events.md#the-stadiums)). It is at the end of the
-catalogue, so the others keep their numbers.
+The car parks of a stadium are designs too (`wing…`, `side…`, `front…`, fifteen of them): the pieces of its ground, only ever built with it ([events.md](events.md)). A fourth stadium came with step 15: the Grand bowl (10 × 9), a bigger oval with a full-size pitch ([events.md](events.md#the-stadiums)). The fifth is
+the Ballpark (10 × 9), for baseball, the sixth the Football ground (10 × 9). They are at the end of the catalogue, so the others keep their numbers.
 
 ## [05  Hotels, shopping and dining](images/buildings/styles-commerce.png)
 

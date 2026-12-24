@@ -12,7 +12,9 @@ same for everybody who looks. Nothing is saved, no city changes, nothing closes 
 |---|---|---|---|
 | Match | stadium, else arena | August to May, every other weekend: Saturday or Sunday at 15:00 or 19:30 | 30% of the residents, or its seats |
 | Evening match | the same | some Wednesdays between, 19:45 | the same |
-| Open-air concert | the same | two Saturdays in June and in July, 20:00 | 25%, or its seats |
+| Baseball game | a ballpark, in place of football | April to October, every other weekend and some Wednesdays, at the same hours; not on the day of a concert | the same |
+| American football game | the Gridiron, in place of football | September to February, the same days and hours | the same |
+| Open-air concert | the same | two Saturdays in June and in July, 20:00; never at the Football ground | 25%, or its seats |
 | Film | cinema or theatre | every evening at 20:00, at weekends at 14:30 too | 3%, or its seats |
 | Saturday market | a fountain, else a monument | Saturday 9:00 to 14:00 | 6%, 900 |
 | Street food evening | another fountain, if there is one | some Fridays, most of them from April to September, 18:00 to 22:30 | 5%, 700 |
@@ -45,26 +47,54 @@ From 90 minutes before a match (120 before a concert) until the last have left:
 | **The streets** | fans walk from their homes to the gates, round the forecourt and in at the doors; some wait and talk. Cars look for a space near it, more of them drive, stops fill up after. At most 160 on foot at once: a sample | `shared/city/crowds.ts`, `strollers.ts`, `traffic.ts`, `parkers.ts` |
 | **The stands** | every seat that can be seen has somebody in it or not, by how many are there. Most sit; some clap, sing and dance, the visitors most of all. They stand up when it is close, jump at a goal of their side (the others stay sitting), and now and then a wave goes round. At a concert nearly all dance | `shared/city/audience.ts` |
 | **The match** | two teams of eleven, a referee and a ball, two halves with a break. A chance every 75 seconds, about four goals a match | the same |
-| **The big screen** (Local grandstands) | teams, score and minute; `GOAL!` when there is one; at a concert who plays, with bars that move | `client/city/screen.ts` |
+| **The baseball game** (Ballpark) | nine innings by the rules, see [Baseball](#baseball) | `shared/city/baseball.ts` |
+| **The American football game** (Gridiron) | two halves, play by play, see [American football](#american-football) | `shared/city/gridiron.ts` |
+| **The big screen** (Local grandstands, Ballpark, Football ground) | teams, score and minute; for baseball the inning, the bases and balls, strikes and outs; `GOAL!` when there is one; at a concert who plays, with bars that move | `client/city/screen.ts` |
 | **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass | `LAMPS` in `crowds.ts`, `client/city/stadium.ts` |
 
 A concert has no stage yet: that comes with the festivals (15.3).
 
+### Baseball
+
+`gameOf(seed)` plays the whole game once and keeps it: every pitch of nine innings, with balls, strikes, fouls, hits, runners and outs. Everything else reads from
+that: where the players and the ball are (`ballplayersAt`, `baseballAt`), the board (`countAt`), and when the crowd jumps up (`momentAt`).
+
+- About 250 pitches and 7 runs a game, never a draw; the home team leaves out its last turn when it is ahead. The pitches are spread so that it is over after 115 minutes.
+- Nine in the field, a batter, runners and two umpires. Between turns one team walks off to its dugout and the other comes on.
+- The visitors bat first. An out is a joy for the side in the field, runs for the side that bats.
+- The players have their own sheet, `ballplayers` (caps, gloves, bats; `BALLPLAYERS` and `BALL_MOVES` in `scripts/render/townsfolk.ts`).
+- Tests: `shared/city/baseball.test.ts`.
+
+### American football
+
+`gridironOf(seed)` plays the whole game once and keeps it: kickoffs, runs, passes, punts, field goals and touchdowns, with downs, yards and points by the rules.
+Where the players and the ball are (`griddersAt`, `gridBallAt`) and when the crowd jumps up (`thrillAt`) are read from that.
+
+- About 88 plays in each half and 44 points a game, never a draw. A play has 35 seconds: they get up, huddle, line up, and play.
+- Eleven a side, eight more on each bench, three judges. The home team always plays to the same side.
+- The players have their own sheet, `gridders` (`GRIDDERS` and `GRID_MOVES` in `scripts/render/townsfolk.ts`): helmets, pads, the blockers' stance, a throw, a tackle.
+- What is played where: `SPORTS` in `shared/city/stands.ts`. Tests: `shared/city/gridiron.test.ts`.
+
 ### The stadiums
 
 `shared/city/stands.ts` is the plan of each: pitch, rows, seats, stairs. The models (`scripts/render/stadiumModels.ts`) are built from it and
-the audience sits by it, so they always fit. A full pitch is the same size in all of them.
+the audience sits by it, so they always fit. A full football pitch is the same size in all of them.
 
 | Design | Cells | Seats drawn |
 |---|---|---|
 | Grand bowl (`grounds0`) | 10 × 9 | 5,192 |
-| Open pitch (`scaleStadium`) | 8 × 6 | 3,048 |
+| Football ground (`football0`), for football only | 10 × 9 | 5,220 |
+| Ballpark (`ballpark0`), for baseball | 10 × 9 | 4,818 |
+| Gridiron (`scaleStadium`, Open pitch before), for American football | 8 × 6 | 3,048 |
 | Oval bowl (`oval`), where the big one does not fit | 9 × 7 | 2,360 |
 | Local grandstands (`stands`) | 7 × 5 | 1,440 |
 
 All have gates (`gate()` in `stadiumModels.ts`): a porch with a lit sign, open doors and ticket gates. The round ones have them at the four corners of
-the plot, where there is land; Open pitch has one in the middle of each side; Local grandstands one in each stand and one at an open end, with ticket
+the plot, where there is land; The Gridiron and the Football ground have one in the middle of each side; the Ballpark behind home plate, in both long walls and in the outfield; Local grandstands one in each stand and one at an open end, with ticket
 gates under the screen at the other. After a change to a stadium's model run `render-city-art.ts`, `render-roofs.ts` and `render-doorways.ts`, then `city-app-art.ts`.
+
+A new city with room for a 10 × 9 stadium gets the Grand bowl, the Ballpark or the Football ground, by its seed. The Ballpark is never built where its open side would look away from the first view
+(`placement.ts`). Cities that are there keep what they have.
 
 `tiny-foremen city stadium` makes the oval bowls of the cities that are there into grand bowls (`server/city/stadiums.ts`): the same door, only over
 empty land, and nothing else moves. `undo` puts them back as they were. Stop the server first; it asks, and copies the database.

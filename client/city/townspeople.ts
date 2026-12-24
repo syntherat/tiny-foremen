@@ -23,7 +23,7 @@ const PLATFORM = 0.13 * UP; // pixels a platform is high (scripts/render/station
 const FROM = 0.3; //     zoomed out further than this they are too small to see
 const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<string, Promise<FolkSheet>>>();
 
-type SheetName = 'townspeople' | 'crew' | 'porters' | 'fans' | 'players';
+type SheetName = 'townspeople' | 'crew' | 'porters' | 'fans' | 'players' | 'ballplayers' | 'gridders';
 export function sheetOf(scene: Phaser.Scene, name: SheetName): Promise<FolkSheet> {
   const { textures } = scene, all = sheets.get(textures) ?? new Map<string, Promise<FolkSheet>>();
   sheets.set(textures, all);

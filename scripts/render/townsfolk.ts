@@ -4,13 +4,13 @@
 import * as THREE from 'three';
 import { ball, block, body, face, FORE, hair, hairline, hangs, HEAD, paint, put, ring, rod, TORSO, tube, UPPER, wrap, type Joints, type Person, type Ring } from './castModels.ts';
 import type { Pose } from './castMoves.ts';
-import { AWAY_FANS, HOME_FANS, type CrewId, type Folk as FolkId, type PlayerId, type PorterId } from '../../shared/city/folk.ts';
+import { AWAY_FANS, HOME_FANS, type BallId, type GridId, type CrewId, type Folk as FolkId, type PlayerId, type PorterId } from '../../shared/city/folk.ts';
 
 type Hair = 'short' | 'crop' | 'side' | 'long' | 'bun' | 'tail' | 'bob' | 'curls' | 'puffs' | 'bald' | 'scarf' | 'turban' | 'cap' | 'beanie' | 'sunhat' | 'helmet';
 type Clothes = 'tee' | 'shirt' | 'jumper' | 'jacket' | 'coat' | 'suit' | 'dress' | 'skirt' | 'tunic' | 'vest';
 type Thing = 'bag' | 'rucksack' | 'briefcase' | 'shopping' | 'stick' | 'phone' | 'hammer' | 'shovel' | 'plank';
 export type Folk = {
-  who: FolkId | CrewId | PorterId | PlayerId;
+  who: FolkId | CrewId | PorterId | PlayerId | BallId | GridId;
   skin: number; hair: number; head: Hair; hat?: number;
   wears: Clothes; top: number; over?: number; //      over: the jacket, the skirt or the vest
   legs: number; bare?: boolean; shorts?: boolean; shoes: number;
@@ -71,6 +71,36 @@ export const PLAYERS: Folk[] = [
   kit('home', BROWN, BLACK, 'crop', RED, CREAM), kit('home2', FAIR, SAND, 'short', RED, CREAM), kit('away', DEEP, BLACK, 'curls', BLUE, 0x2e3f63), kit('away2', TAN, UMBER, 'tail', BLUE, 0x2e3f63),
   kit('keeper', OLIVE, BLACK, 'side', 0xe0c24a, 0x3d3f4a), kit('referee', PALE, CHESTNUT, 'crop', 0x2f3038, 0x2f3038),
 ];
+
+// Baseball: caps and long trousers, a glove for who is in the field, a bat for who isn't.
+const ballplayer = (who: BallId, skin: number, hair: number, top: number, sleeves: number, legs: number, hat: number): Folk => ({ who, skin, hair, head: 'cap', hat, wears: 'tee', top, over: sleeves, legs, shoes: 0x2b2630 });
+export const BALLPLAYERS: Folk[] = [
+  ballplayer('home', BROWN, BLACK, 0xfaf5ea, RED, 0xf2ecdc, RED), ballplayer('home2', FAIR, SAND, 0xfaf5ea, RED, 0xf2ecdc, RED),
+  ballplayer('away', DEEP, BLACK, BLUE, BLUE, 0xb4bcc8, 0x2e3f63), ballplayer('away2', TAN, UMBER, BLUE, BLUE, 0xb4bcc8, 0x2e3f63), ballplayer('umpire', PALE, CHESTNUT, 0x2f3038, 0x2f3038, 0x5a5d68, 0x2f3038),
+];
+
+// American football: helmets, wide shoulders, tight trousers; the judges in stripes.
+const gridder = (who: GridId, skin: number, hair: number, top: number, legs: number, hat: number): Folk => ({ who, skin, hair, head: 'crop', hat, wears: 'tee', top, over: top, legs, shoes: 0x2b2630, broad: 1.22 });
+export const GRIDDERS: Folk[] = [
+  gridder('home', BROWN, BLACK, RED, CREAM, RED), gridder('home2', FAIR, SAND, RED, CREAM, RED), gridder('away', DEEP, BLACK, 0xf4f4f2, BLUE, BLUE), gridder('away2', TAN, UMBER, 0xf4f4f2, BLUE, BLUE),
+  { who: 'judge', skin: PALE, hair: CHESTNUT, head: 'cap', hat: 0xfaf8f0, wears: 'tee', top: 0xf4f4f2, over: 0xf4f4f2, legs: 0x26262c, shoes: 0x26262c },
+];
+// Pads on the shoulders, a bar across the face, a number; or a judge's stripes.
+export function padded(f: Folk): Person {
+  const p = townsperson(f), { torso, head } = p.joints;
+  if (f.who === 'judge') { for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * PI * 2; torso.add(block(sin(a) * 0.112, 0.16, cos(a) * 0.075, 0.026, 0.24, 0.026, 0x26262c)); } return p; }
+  for (const s of [1, -1]) torso.add(ball(s * 0.125, 0.27, 0, 0.085, 0.052, 0.082, f.top));
+  // The helmet: a round shell down over the ears and the neck, open in front, with a stripe over the top.
+  head.add(wrap(HEAD, { from: a => (Math.abs(a) < 0.95 ? 0.172 : 0.02), to: 0.262, color: f.hat!, grow: 0.03, square: 0.95, shine: 0.35 }), tube([[0, 0.185, 0.145], [0, 0.262, 0.09], [0, 0.297, -0.006], [0, 0.262, -0.1], [0, 0.15, -0.155]], 0.014, f.who.startsWith('home') ? CREAM : 0xf4f4f2, false, 0.35));
+  head.add(tube([[-0.105, 0.075, 0.075], [-0.05, 0.062, 0.145], [0.05, 0.062, 0.145], [0.105, 0.075, 0.075]], 0.009, 0xdfe3e6), tube([[-0.105, 0.115, 0.08], [-0.05, 0.1, 0.15], [0.05, 0.1, 0.15], [0.105, 0.115, 0.08]], 0.008, 0xdfe3e6));
+  torso.add(block(0, 0.16, -0.095, 0.075, 0.085, 0.012, f.top === RED ? CREAM : BLUE));
+  return p;
+}
+export const GRID_MOVES: Record<'set' | 'throw' | 'down', (t: number) => Pose> = {
+  set: () => ({ legL: [1.3, 0.2], legR: [0.75, 0.2], shinL: 1.5, shinR: 1.35, up: -0.17, torso: [0.85, 0, 0], head: [-0.6, 0, 0], armR: [0.95, 0], foreR: [0.1], armL: [0.4, 0.15], foreL: [0.9] }),
+  throw: t => BALL_MOVES.pitch(t),
+  down: () => ({ flip: PI / 2 - 0.12, up: -0.31, armL: [2.4, 0.3], armR: [2.2, 0.35], foreL: [0.4], foreR: [0.5], legL: [0.1, 0.15], legR: [-0.1, 0.18], shinL: 0.3, shinR: 0.1, head: [-0.4, 0.4, 0] }),
+};
 
 const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
 
@@ -186,7 +216,7 @@ export function townsperson(f: Folk): Person {
 
 // ---------- how they go about ----------
 
-const { sin, cos, abs, max, PI } = Math;
+const { sin, cos, abs, max, min, PI } = Math;
 // A calm walk, whatever is in their hands. t: 0 to 1, two steps.
 export function stroll(f: Folk, t: number): Pose {
   const s = sin(t * PI * 2), c = cos(t * PI * 2), far = f.old ? 0.28 : f.child ? 0.55 : f.wears === 'dress' && !f.bare ? 0.34 : 0.46, knee = f.old ? 0.4 : 0.65;
@@ -210,6 +240,21 @@ export const FAN_MOVES: Record<'sit' | 'clap' | 'cheer' | 'dance', (t: number) =
 export function sprint(t: number): Pose {
   const s = sin(t * PI * 2), c = cos(t * PI * 2);
   return { legL: [s * 0.85], legR: [-s * 0.85], shinL: 0.25 + 1.1 * max(0, c), shinR: 0.25 + 1.1 * max(0, -c), up: -0.03 + 0.03 * abs(c), armL: [-s * 0.8, 0.1], foreL: [1.3], armR: [s * 0.8, 0.1], foreR: [1.3], torso: [0.17, 0.12 * s, 0], head: [-0.1, 0, 0] };
+}
+
+// Baseball. A swing: the bat waits over the shoulder, then comes round. A throw: wind up, step, let go.
+export const BALL_MOVES: Record<'crouch' | 'pitch' | 'swing', (t: number) => Pose> = {
+  crouch: () => ({ legL: [1.75, 0.35], legR: [1.75, 0.35], shinL: 2.2, shinR: 2.2, up: -0.2, armL: [1.2, 0.05], foreL: [0.5, -0.2], armR: [0.7, 0.05], foreR: [0.9, -0.4], torso: [0.12, 0, 0], head: [-0.1, 0, 0] }),
+  pitch: t => { const k = min(1, max(0, (t - 0.3) / 0.35)), wind = min(1, t / 0.3) * (1 - k); return { armR: [2.7 * wind + 0.6 * k + 0.2, 0.3 + 0.5 * wind], foreR: [1.5 * wind + 0.15], armL: [1.3 * wind + 0.2, 0.2], foreL: [0.6], legL: [1.2 * wind + 0.6 * k, 0.05], shinL: 1.1 * wind + 0.2 * k, legR: [-0.45 * k], shinR: 0.3 * k, torso: [-0.12 * wind + 0.4 * k, -0.5 * wind + 0.35 * k, 0], up: -0.03 * k }; },
+  swing: t => { const k = min(1, max(0, (t - 0.15) / 0.45)), s = k * k * (3 - 2 * k), turn = -0.75 + 2 * s; return { armR: [1.5 - 0.2 * s, -0.15], foreR: [1.3 - 0.9 * s, -0.3], armL: [1.45 - 0.2 * s, -0.3], foreL: [1 - 0.6 * s, -0.35], torso: [0.12, turn, 0], head: [0, -turn * 0.8, 0], legL: [0.25, 0.14], legR: [-0.15, 0.2], shinL: 0.2, shinR: 0.25 + 0.35 * s, up: -0.03 }; },
+};
+export function withBall(f: Folk, show: string): Person {
+  const p = townsperson(f);
+  if (show === 'swing') { // the bat: in the right hand, up over the shoulder as they wait
+    const bat = new THREE.Group().add(rod(0.012, 0.2, 0x8a5a34), put(rod(0.024, 0.3, 0xd9ac6c), 0, 0.22, 0));
+    p.joints.foreR.add(put(bat, 0, -0.15, 0.03, [0.5, 0, 0.2]));
+  } else if (f.who !== 'umpire') p.joints.foreL.add(ball(0, -0.17, 0.02, 0.05, 0.055, 0.035, 0x7a4a2a));
+  return p;
 }
 
 // ---------- the crew at work ----------

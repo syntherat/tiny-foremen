@@ -2,9 +2,11 @@
 // screen. What they do: shared/city/audience.ts. The audience is painted into one picture, some times a second, and
 // that is cut into the same slices as the stadium's own picture, so what stands in front of it stays in front.
 import * as Phaser from 'phaser';
+import { baseballAt, ballplayersAt } from '../../shared/city/baseball.ts';
+import { gridBallAt, griddersAt } from '../../shared/city/gridiron.ts';
 import { ballAt, doing, moodAt, playersAt, playing, taken, type Mood, type Show } from '../../shared/city/audience.ts';
-import { AWAY_FANS, FAN_SHOWS, folkFrame, HOME_FANS, PLAYER_SHOWS, type FolkSheet } from '../../shared/city/folk.ts';
-import { BOWLS, grassAt, SCREENS, seatsOf, seenAt } from '../../shared/city/stands.ts';
+import { AWAY_FANS, BALL_SHOWS, GRID_SHOWS, FAN_SHOWS, folkFrame, HOME_FANS, PLAYER_SHOWS, type FolkSheet } from '../../shared/city/folk.ts';
+import { BOWLS, grassAt, SCREENS, seatsOf, seenAt, SPORTS } from '../../shared/city/stands.ts';
 import { noise } from '../../shared/noise.ts';
 import type { Point } from '../../shared/town.ts';
 import { facingOf } from '../../shared/walk.ts';
@@ -25,11 +27,22 @@ export type Standing3 = { image: CanvasImageSource & { width: number; height: nu
 export type Screen3 = { canvas?: HTMLCanvasElement; shine?: number; // no canvas: light, this bright
   corners: { at: Point; up: number }[] };
 
+// Who is on the field and where the ball is, whatever they play. way: where they look or run; up: in cells.
+type Team = { x: number; z: number; who: string; doing: string; way: { x: number; z: number }; t: number }[];
+type Ball = { x: number; z: number; up: number; hidden?: boolean };
+function field(t: number, s: Show): { team: Team; ball: Ball } {
+  if (s.sport) return { ball: (s.sport === 'baseball' ? baseballAt : gridBallAt)(t, s.seed), team: (s.sport === 'baseball' ? ballplayersAt : griddersAt)(t, s.seed).map((p, i) => ({ ...p, t: p.t ?? t * 1.7 + i * 0.13 })) };
+  const ball = ballAt(t, s.seed);
+  return { ball: { ...ball, up: ball.up * 0.35 }, team: playersAt(t, s).map((p, i) => ({ ...p, way: p.doing === 'run' ? p.way : { x: ball.x - p.x, z: ball.z - p.z }, t: t * 1.7 + i * 0.13 })) };
+}
+
 let made = 0;
 export class Inside {
   private readonly scene: Phaser.Scene;
   private readonly id: string;
   readonly design: string;
+  private readonly cast: 'players' | 'ballplayers' | 'gridders';
+  private readonly shows: Record<string, number>;
   private fans?: FolkSheet;
   private players?: FolkSheet;
   private key = '';
@@ -46,8 +59,10 @@ export class Inside {
 
   constructor(scene: Phaser.Scene, id: string, design: string) {
     this.scene = scene; this.id = id; this.design = design;
+    const sport = SPORTS[design];
+    [this.cast, this.shows] = sport === 'baseball' ? ['ballplayers', BALL_SHOWS] : sport ? ['gridders', GRID_SHOWS] : ['players', PLAYER_SHOWS];
     if (SCREENS[design]) this.flat = Object.assign(document.createElement('canvas'), { width: WIDE, height: HIGH });
-    void Promise.all([sheetOf(scene, 'fans'), sheetOf(scene, 'players')]).then(([fans, players]) => { this.fans = fans; this.players = players; }, () => { /* said already */ });
+    void Promise.all([sheetOf(scene, 'fans'), sheetOf(scene, this.cast)]).then(([fans, players]) => { this.fans = fans; this.players = players; }, () => { /* said already */ });
   }
 
   get objects(): Phaser.GameObjects.Image[] { return [...this.images, ...this.team, ...this.ball ? [this.ball] : [], ...this.board ? [this.board.image] : []]; }
@@ -120,26 +135,30 @@ export class Inside {
     this.texture!.refresh();
   }
 
-  // Two teams, the referee and the ball.
+  // Two teams, who judges them, and the ball.
   private play({ info, alpha }: { info: { seen?: string }; alpha: number }, m: Map2, sheet: FolkSheet, show: Show, t: number, side: Side): void {
     const on = playing(show), { pitch } = BOWLS[this.design]!, seats = seatsOf(this.design).length, set = (o: Phaser.GameObjects.Image, x: number, z: number, up: number) => {
-      const spot = grassAt(this.design, x * pitch.w / 2, z * pitch.d / 2), p = m.at(x * pitch.w / 2, pitch.up + up, z * pitch.d / 2);
-      o.setVisible(spot >= 0 && seenAt(info.seen!, seats + spot)).setPosition(p.x, p.y).setAlpha(alpha).setDepth(side.structures.before(this.id, p.x, 4) + 0.0015 + p.y * 1e-7);
+      const spot = grassAt(this.design, Math.max(-0.99, Math.min(0.99, x)) * pitch.w / 2, Math.max(-0.99, Math.min(0.99, z)) * pitch.d / 2), p = m.at(x * pitch.w / 2, pitch.up + up, z * pitch.d / 2);
+      o.setVisible(up > 0.6 || spot >= 0 && seenAt(info.seen!, seats + spot)).setPosition(p.x, p.y).setAlpha(alpha).setDepth(side.structures.before(this.id, p.x, 4) + 0.0015 + p.y * 1e-7);
     };
     if (!on) { for (const o of [...this.team, this.ball]) o?.setVisible(false); return; }
     if (!this.ball) {
-      while (this.team.length < 23) this.team.push(this.scene.add.image(0, 0, 'players', 0));
       if (!this.scene.textures.exists('football')) { const b = this.scene.textures.createCanvas('football', 16, 16)!, c = b.context; c.fillStyle = '#26302c'; c.beginPath(); c.arc(8, 8, 8, 0, 7); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(8, 8, 6.4, 0, 7); c.fill(); b.refresh(); }
-      this.ball = this.scene.add.image(0, 0, 'football').setOrigin(0.5, 1);
-      side.take([...this.team, this.ball]);
+      if (!this.scene.textures.exists('gridball')) { const b = this.scene.textures.createCanvas('gridball', 24, 16)!, c = b.context; c.fillStyle = '#f7efe0'; c.beginPath(); c.ellipse(12, 8, 12, 8, 0, 0, 7); c.fill(); c.fillStyle = '#8a4b26'; c.beginPath(); c.ellipse(12, 8, 10, 6.2, 0, 0, 7); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(8, 7, 8, 2); b.refresh(); }
+      this.ball = this.scene.add.image(0, 0, this.cast === 'gridders' ? 'gridball' : 'football').setOrigin(0.5, 1);
+      side.take([this.ball]);
     }
-    const ball = ballAt(t, show.seed);
-    playersAt(t, show).forEach((p, i) => {
-      const o = this.team[i]!, face = p.doing === 'run' ? p.way : { x: ball.x - p.x, z: ball.z - p.z };
-      put(o.setScale(PLAYER * m.size / sheet.tall), sheet, folkFrame(sheet, PLAYER_SHOWS, p.who, p.doing, m.dir(face.x * pitch.w, face.z * pitch.d), t * 1.7 + i * 0.13));
+    const { team, ball } = field(t, show), more: Phaser.GameObjects.Image[] = [];
+    while (this.team.length + more.length < team.length) more.push(this.scene.add.image(0, 0, this.cast, 0));
+    if (more.length) { this.team.push(...more); side.take(more); }
+    this.team.slice(team.length).forEach(o => o.setVisible(false)); // in baseball there are now more of them, now fewer
+    team.forEach((p, i) => {
+      const o = this.team[i]!;
+      put(o.setScale(PLAYER * m.size / sheet.tall), sheet, folkFrame(sheet, this.shows, p.who, p.doing, m.dir(p.way.x * pitch.w, p.way.z * pitch.d), p.t));
       set(o, p.x, p.z, 0);
     });
-    set(this.ball.setDisplaySize(3.2 * m.size, 3.2 * m.size), ball.x, ball.z, ball.up * 0.35);
+    set(this.ball.setDisplaySize((this.cast === 'gridders' ? 4.8 : 3.2) * m.size, 3.2 * m.size), ball.x, ball.z, ball.up);
+    if (ball.hidden) this.ball.setVisible(false);
   }
 
   // The big screen, from where it can be seen: the flat picture, leaned the way the screen stands.
@@ -147,7 +166,7 @@ export class Inside {
     const s = SCREENS[this.design], { flat } = this;
     if (!s || !flat) return;
     // As you look at it, its left is at +z. It is seen when it looks towards you, down the screen.
-    const a = m.at(s.x, s.to, s.half), b = m.at(s.x, s.to, -s.half), c = m.at(s.x, s.from, s.half), seen = m.at(1, 0, 0).y > m.at(0, 0, 0).y;
+    const a = m.at(s.x, s.to, s.z + s.half), b = m.at(s.x, s.to, s.z - s.half), c = m.at(s.x, s.from, s.z + s.half), seen = m.at(1, 0, 0).y > m.at(0, 0, 0).y;
     if (!seen) { this.board?.image.setVisible(false); return; }
     const fine = 4, left = Math.min(a.x, b.x), top = Math.min(a.y, b.y), w = Math.ceil(Math.abs(b.x - a.x) * fine), h = Math.ceil((Math.abs(b.y - a.y) + c.y - a.y) * fine), at = [left, top, w, h].join();
     if (this.board?.at !== at) {
@@ -179,15 +198,15 @@ export class Inside {
       const from = s.away ? AWAY_FANS : HOME_FANS, d = doing(i, s, mood);
       return [card(s.x, s.up, s.z, fans.frames[folkFrame(fans, FAN_SHOWS, from[Math.floor(noise(i, 9, 736) * from.length)]!, d.show, m.dir(Math.sin(s.face), Math.cos(s.face)), d.t)]!, FAN * m.size / fans.tall, d.jump * HOP * m.size)];
     });
-    const team = playing(show) ? playersAt(t, show).map((p, i) => card(p.x * pitch.w / 2, pitch.up, p.z * pitch.d / 2, players.frames[folkFrame(players, PLAYER_SHOWS, p.who, p.doing, m.dir(p.way.x * pitch.w, p.way.z * pitch.d), t * 1.7 + i * 0.13)]!, PLAYER * m.size / players.tall)) : [];
+    const team = playing(show) ? field(t, show).team.map(p => card(p.x * pitch.w / 2, pitch.up, p.z * pitch.d / 2, players.frames[folkFrame(players, this.shows, p.who, p.doing, m.dir(p.way.x * pitch.w, p.way.z * pitch.d), p.t)]!, PLAYER * m.size / players.tall)) : [];
     const image = (name: string) => textures.get(name).getSourceImage() as HTMLImageElement;
-    return [{ name: 'fans', image: image('fans'), cards: crowd }, { name: 'players', image: image('players'), cards: team }];
+    return [{ name: 'fans', image: image('fans'), cards: crowd }, { name: this.cast, image: image(this.cast), cards: team }];
   }
   screen(side: Side): Screen3 | undefined {
     const s = SCREENS[this.design], m = this.map(side);
     if (!s || !this.flat || !m || !this.show) return undefined;
     const high = m.at(0, 0, 0).y - m.at(0, 1, 0).y;
-    return { canvas: this.flat, corners: ([[s.half, s.to], [-s.half, s.to], [-s.half, s.from], [s.half, s.from]] as const).map(([z, up]) => { const p = m.at(s.x + 0.01, 0, z); return { at: side.by.back(tileAt(p.x, p.y)), up: up * high }; }) };
+    return { canvas: this.flat, corners: ([[s.half, s.to], [-s.half, s.to], [-s.half, s.from], [s.half, s.from]] as const).map(([z, up]) => { const p = m.at(s.x + 0.01, 0, s.z + z); return { at: side.by.back(tileAt(p.x, p.y)), up: up * high }; }) };
   }
 
   lawn(side: Side, shine: number): Screen3 | undefined {

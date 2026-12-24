@@ -54,7 +54,7 @@ export const assignments: Record<string, KindRules & { models: Record<string, Va
   },
   'Stadium': {
     family: 'Entertainment', preferred: ['entertainment'], neighbours: ['downtown'],
-    models: { 'scaleStadium': variant('contemporary', 3), 'stands': variant('traditional', 2), 'oval': variant('metropolitan', 4), 'grounds0': variant('metropolitan', 4) },
+    models: { 'scaleStadium': variant('contemporary', 3), 'stands': variant('traditional', 2), 'oval': variant('metropolitan', 4), 'grounds0': variant('metropolitan', 4), 'ballpark0': variant('metropolitan', 4), 'football0': variant('metropolitan', 4) },
   },
   'Hotel': {
     family: 'Hospitality', preferred: ['commercial', 'waterfront', 'downtown'], neighbours: ['entertainment'],

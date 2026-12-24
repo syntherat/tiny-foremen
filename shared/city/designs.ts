@@ -17,7 +17,7 @@ export const sheets: [string, string, Row[]][] = [
   ['venues', 'Studios and sports venues', [
     ['Studio', 1, ['Film lot', '5 × 4', 'studio'], ['Converted mill', '4 × 3', 'mill'], ['Broadcast centre', '5 × 3', 'broadcast']],
     ['Arena', 0.93, ['Domed arena', '5 × 5', 'arena'], ['Brick fieldhouse', '6 × 4', 'fieldHouse'], ['Wave roof', '6 × 4', 'wave']],
-    ['Stadium', 0.64, ['Open pitch', '8 × 6', 'scaleStadium'], ['Local grandstands', '7 × 5', 'stands'], ['Oval bowl', '9 × 7', 'oval']],
+    ['Stadium', 0.64, ['Gridiron', '8 × 6', 'scaleStadium'], ['Local grandstands', '7 × 5', 'stands'], ['Oval bowl', '9 × 7', 'oval']],
   ]],
 ];
 
@@ -104,6 +104,8 @@ export const works = [
     ['frontr', 'Stadium parking', 0.9, ['Right of the main walk', 5, 3, 0], ['Right of the main walk, small', 4, 3, 1], ['Right of a narrow walk', 3, 3, 2]],
     ['midl', 'Stadium parking', 0.75, ['Left wing, middling', 10, 5, 0]],
     ['midr', 'Stadium parking', 0.75, ['Right wing, middling', 10, 5, 0]],
+    ['ballpark', 'Stadium', 0.6, ['Ballpark', 10, 9, 0]],
+    ['football', 'Stadium', 0.6, ['Football ground', 10, 9, 0]],
   ]],
 ] as const satisfies [string, string, [key: string, kind: string, zoom: number, ...Variant[]][]][];
 

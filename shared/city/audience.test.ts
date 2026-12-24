@@ -7,19 +7,20 @@ import { APART, BOWLS, grassAt, grassOf, packSeen, rimOf, seatsOf, seenAt } from
 const match = (minute: number, seed = 7): Show => ({ kind: 'match', minute, length: 120, crowd: 2600, here: 1, seed, name: 'Low Tide', home: 'Here', away: 'There' });
 
 test('the stands: thousands of seats, no two in one place, and the pitch inside the first row', () => {
-  for (const [design, least] of [['grounds0', 5000], ['scaleStadium', 3000], ['oval', 2000], ['stands', 1400]] as const) {
+  for (const [design, least] of [['grounds0', 5000], ['ballpark0', 4800], ['football0', 5000], ['scaleStadium', 3000], ['oval', 2000], ['stands', 1400]] as const) {
     const b = BOWLS[design]!, seats = seatsOf(design);
     assert.ok(seats.length >= least, `${design}: ${seats.length}`);
     const at = new Map<string, typeof seats>(), key = (x: number, z: number) => Math.floor(x / 0.2) + ',' + Math.floor(z / 0.2);
     for (const s of seats) (at.get(key(s.x, s.z)) ?? at.set(key(s.x, s.z), []).get(key(s.x, s.z))!).push(s);
     for (const s of seats) for (const dx of [-0.2, 0, 0.2]) for (const dz of [-0.2, 0, 0.2]) for (const o of at.get(key(s.x + dx, s.z + dz)) ?? [])
-      assert.ok(o === s || Math.hypot(o.x - s.x, o.z - s.z) > APART * 0.9, `${design}: two seats at ${s.x.toFixed(2)},${s.z.toFixed(2)}`);
+      assert.ok(o === s || Math.hypot(o.x - s.x, o.z - s.z, o.up - s.up) > APART * 0.9, `${design}: two seats at ${s.x.toFixed(2)},${s.z.toFixed(2)}`);
     // Every corner of the pitch is on the grass, not under the seats.
+    if (b.shape === 'park') continue; // its corner is under the bleachers: baseball.test.ts
     const { w, d } = b.pitch, corner = b.shape === 'oval' ? Math.hypot(w / 2 / b.wide, d / 2) / b.inner : Math.max(w / 2 / b.x, d / 2 / b.z);
     assert.ok(corner < 1, `${design}: ${corner}`);
   }
   const { pitch } = BOWLS.oval!;
-  for (const design of ['grounds0', 'scaleStadium']) assert.deepEqual([BOWLS[design]!.pitch.w, BOWLS[design]!.pitch.d], [pitch.w, pitch.d], 'every full pitch is the same size');
+  for (const design of ['grounds0', 'football0', 'scaleStadium']) assert.deepEqual([BOWLS[design]!.pitch.w, BOWLS[design]!.pitch.d], [pitch.w, pitch.d], 'every full pitch is the same size');
 });
 
 test('the roof of the big round one goes up and down, more than the small one, and never into the top row', () => {

@@ -2,10 +2,13 @@
 // itself. All from the clock and the city's seed: the same for everybody who looks, and nothing is saved. The audience
 // and the players go by the same goals.
 import { noise } from '../noise.ts';
+import { countAt, gameOf, momentAt, runsAt } from './baseball.ts';
+import { gridironOf, pointsAt, quarterAt, thrillAt } from './gridiron.ts';
 import type { FAN_SHOWS, PLAYER_SHOWS, PlayerId } from './folk.ts';
 import type { Seat } from './stands.ts';
 
-export type Show = { kind: 'match' | 'concert'; minute: number; length: number; crowd: number; here: number; seed: number; name: string; home: string; away: string }; // minute: since it began, before that less than 0; here: how many of them are in, 0 to 1; name: who plays at a concert; home, away: the teams
+export type Show = { kind: 'match' | 'concert'; sport?: 'baseball' | 'gridiron'; // no sport: football
+   minute: number; length: number; crowd: number; here: number; seed: number; name: string; home: string; away: string }; // minute: since it began, before that less than 0; here: how many of them are in, 0 to 1; name: who plays at a concert; home, away: the teams
 export type Doing = { show: keyof typeof FAN_SHOWS; t: number; jump: number }; // t: how far in the move, in rounds; jump: 0 to 1
 
 const FULLEST = 0.97, EMPTIEST = 0.86;
@@ -18,25 +21,36 @@ export const taken = (i: number, seats: number, s: Show): boolean => noise(i, s.
 
 const SPELL = 75, STEP = 2.5, GOAL = 50, ROAR = 11, OOH = 3; // seconds: from one chance to the next, from pass to pass, when in it the chance comes, how long they cheer for a goal, and stand up for a miss
 const inPlay = (minute: number) => minute >= 0 && minute < 47 || minute >= 62 && minute < 109; // two halves
-export const playing = ({ kind, minute }: Show): boolean => kind === 'match' && inPlay(minute);
+export const playing = ({ kind, minute, sport, seed }: Show): boolean => kind === 'match' && (sport ? minute >= 0 && minute * 60 < (sport === 'baseball' ? gameOf(seed) : gridironOf(seed)).end + 14 : inPlay(minute)); // at the end they walk off
 
 // The chance of this spell: whose it is (home plays towards +x), and whether it goes in: about four in a match.
 export function chanceOf(spell: number, seed: number): { home: boolean; goal: boolean } { return { home: noise(spell, seed, 722) < 0.6, goal: noise(spell, seed, 723) < 0.055 && inPlay((spell * SPELL + GOAL) / 60) }; }
 // The last chance: seconds since then, and whose it was. t: seconds since the match began, here and below.
 export function chanceNow(t: number, s: Show): { home: boolean; goal: boolean; since: number } | undefined {
+  if (s.sport) return playing(s) ? (s.sport === 'baseball' ? momentAt : thrillAt)(t, s.seed) : undefined;
   const spell = Math.floor(t / SPELL), since = t - spell * SPELL - GOAL, c = chanceOf(spell, s.seed);
   return playing(s) && since >= 0 && since < (c.goal ? ROAR : OOH) ? { ...c, since } : undefined;
 }
 export function scoreAt(t: number, s: Show): [home: number, away: number] {
+  if (s.sport) return (s.sport === 'baseball' ? runsAt : pointsAt)(t, s.seed);
   const out: [number, number] = [0, 0];
   for (let k = 0; k * SPELL + GOAL <= t && k * SPELL < s.length * 60; k++) { const c = chanceOf(k, s.seed); if (c.goal) out[c.home ? 0 : 1]++; }
   return out;
 }
 // What the clock on the board says.
-export const clockAt = ({ minute: m, length }: Show): string => m < 0 ? 'SOON' : m < 47 ? `${Math.min(45, Math.floor(m) + 1)}'` : m < 62 ? 'HALF TIME' : m < 109 ? `${Math.min(90, Math.floor(m) - 16)}'` : m < length + 60 ? 'FULL TIME' : '';
+export const clockAt = ({ minute: m, length, sport, seed }: Show): string => sport ? (sport === 'baseball' ? inningOf : quarterAt)(m, length, seed) : m < 0 ? 'SOON' : m < 47 ? `${Math.min(45, Math.floor(m) + 1)}'` : m < 62 ? 'HALF TIME' : m < 109 ? `${Math.min(90, Math.floor(m) - 16)}'` : m < length + 60 ? 'FULL TIME' : '';
 
+const ORDER = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH'];
+function inningOf(m: number, length: number, seed: number): string {
+  if (m < 0) return 'SOON';
+  const { inning, top, over, pause } = countAt(m * 60, seed);
+  return m >= length + 60 ? '' : over ? 'FINAL' : `${pause ? top ? 'MIDDLE' : 'END' : top ? 'TOP' : 'BOTTOM'} ${ORDER[inning - 1]}`;
+}
+
+const CLUBS = ['Harbour Gulls', 'Northgate Miners', 'Old Mill Owls', 'Kingsbridge Knights', 'Eastfield Larks', 'Riverside Otters', 'Stonebridge Rams', 'Westport Whalers']; // of baseball
+const TEAMS = ['Harbour Sharks', 'Northgate Bears', 'Old Mill Bulls', 'Kingsbridge Lions', 'Eastfield Hawks', 'Riverside Pikes', 'Stonebridge Giants', 'Westport Storm']; // of American football
 const VISITORS = ['Harbour Rovers', 'Northgate', 'Old Mill', 'Kingsbridge', 'Eastfield', 'Riverside', 'Stonebridge', 'Westport'], BANDS = ['The Night Ferries', 'Paper Lanterns', 'Static Garden', 'Blue Tram', 'Tin Orchestra', 'Low Tide'];
-export const visitorsOf = (seed: number): string => VISITORS[Math.floor(noise(seed, 5, 734) * VISITORS.length)]!;
+export const visitorsOf = (seed: number, sport?: Show['sport']): string => (sport === 'baseball' ? CLUBS : sport ? TEAMS : VISITORS)[Math.floor(noise(seed, 5, 734) * VISITORS.length)]!;
 export const bandOf = (seed: number): string => BANDS[Math.floor(noise(seed, 6, 735) * BANDS.length)]!;
 
 type P = { x: number; z: number }; // of the pitch, each -1 to 1

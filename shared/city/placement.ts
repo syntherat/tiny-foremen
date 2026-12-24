@@ -379,6 +379,7 @@ export class Placement {
             folder && !existing ? sizePreference(folder.files, d) : 0,
             folder && !existing && folder.files < 20 && d.collection !== 'compact' ? 1 : 0,
             styleMatch(d, target, this.styles) ? 0 : 1,
+            d.id === 'ballpark0' && lot.front === 'N' ? 1 : 0, // its open side would look away from us
             walk, c.extra.length, noise(c.door, catalogue.indexOf(d), this.plan.seed)];
           ranked.push({ c, score });
         }

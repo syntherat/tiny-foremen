@@ -5,7 +5,7 @@ import './parkingModels.ts';
 import './parkingPaved.ts';
 import './parkingDirt.ts';
 import * as THREE from 'three';
-import { grounds } from './stadiumModels.ts';
+import { ballpark, football, grounds } from './stadiumModels.ts';
 import { additions, works } from '../../shared/city/designs.ts';
 import { box, cylinder, group, MADE } from './made.ts';
 import { plot, vents, chalk, sand, slate, ink, glass, teal, copper, lawn } from './scale.ts';
@@ -358,7 +358,7 @@ const foodPlant: Builder = (g, v) => {
   }
 };
 
-const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel, foodPlant, grounds, wingl: () => {}, wingr: () => {}, sidel: () => {}, sider: () => {}, frontl: () => {}, frontr: () => {}, midl: () => {}, midr: () => {}, ...utilityBuilders }; // the last eight: drawn by parkingPaved.ts
+const builders = { lab, library, data, workshop, admin, hall, barn, silo, farmhouse, greenhouse, church, motel, foodPlant, grounds, wingl: () => {}, wingr: () => {}, sidel: () => {}, sider: () => {}, frontl: () => {}, frontr: () => {}, midl: () => {}, midr: () => {}, ballpark, football, ...utilityBuilders }; // the last eight: drawn by parkingPaved.ts
 for (const [sheet, , rows] of [...additions, ...works]) for (const [key, , , ...variants] of rows) {
   variants.forEach(([, w, d, v]) => {
     const model = key + v;

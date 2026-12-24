@@ -1,6 +1,7 @@
 // What is on in a city, and when (docs/events.md): matches, films, markets and festivals. Worked out from what the
 // city has built, its seed and the date, as its weather is: the same for everybody who looks, nothing saved. It only
 // says what there is; it never builds anything, closes anything or holds up an agent.
+import { SPORTS } from './stands.ts';
 import { noise } from '../noise.ts';
 import type { Biome } from '../terrain.ts';
 import { naturalSky } from './sky.ts';
@@ -66,13 +67,15 @@ export function eventsOn(view: CityView, biome: Biome, when: Date): CityEvent[] 
   const festival = weekend ? ofYear === own ? { name: `${view.name} festival` } : FESTIVALS.find(f => f.month === sat.getMonth() && f.week === Math.floor((sat.getDate() - 1) / 7)) : undefined;
   if (festival) add('festival', festival.name, 11, weekday === SAT ? 11 : 7, 'at' in festival && festival.at ? { at: festival.at } : {});
 
-  // Matches from August to May: every other weekend at home, now and then in the week under the lights. Never on a festival.
-  const season = month >= 7 || month <= 4, holiday = month === 11 && (date === 24 || date === 25), home = (week + Math.round(luck(702, 0))) % 2 === 0, sunday = luck(703, week) < 0.3;
+  const ground = place(['Stadium', 'Arena'])?.design ?? '', sport = SPORTS[ground], baseball = sport === 'baseball', concert = ground !== 'football0' && (month === 5 || month === 6) && weekday === SAT && nth % 2 === 1 && !festival;
+  // The football ground has football only, no concerts.
+  // Matches from August to May, baseball from April to October, American football from September to February: every other weekend at home, now and then in the week under the lights. Never on a festival.
+  const season = baseball ? month >= 3 && month <= 9 && !concert : sport ? month >= 8 || month <= 1 : month >= 7 || month <= 4, holiday = month === 11 && (date === 24 || date === 25), home = (week + Math.round(luck(702, 0))) % 2 === 0, sunday = luck(703, week) < 0.3;
   if (season && !holiday && !festival) {
-    if (home && weekday === (sunday ? SUN : SAT)) add('match', 'Match', luck(704, week) < 0.4 ? 19.5 : 15, 2);
-    if (!home && weekday === WED && luck(705, week) < 0.45) add('match', 'Evening match', 19.75, 2);
+    if (home && weekday === (sunday ? SUN : SAT)) add('match', baseball ? 'Baseball game' : sport ? 'American football game' : 'Match', luck(704, week) < 0.4 ? 19.5 : 15, 2);
+    if (!home && weekday === WED && luck(705, week) < 0.45) add('match', baseball ? 'Evening baseball game' : sport ? 'Evening American football game' : 'Evening match', 19.75, 2);
   }
-  if ((month === 5 || month === 6) && weekday === SAT && nth % 2 === 1 && !festival) add('concert', 'Open-air concert', 20, 3);
+  if (concert) add('concert', 'Open-air concert', 20, 3);
 
   // The cinema: every evening, fuller at the weekend.
   add('film', 'Film', 20, 2.25, { busy: weekday === FRI || weekday === SAT ? 1 : 0.5 });

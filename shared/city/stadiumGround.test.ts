@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { terrainOf } from '../terrain.ts';
 import { newWorld } from './planWorld.ts';
+import { catalogue } from './catalogue.ts';
 import { cityPlan } from './cityPlan.ts';
 import { groundFor, groundOn, groundSizes, opposite } from './stadiumGround.ts';
 import { cells } from './siteFit.ts';
@@ -18,6 +19,12 @@ test('the bigger the stadium, the bigger its car park, and its pieces fill the g
     assert.equal(new Set(all).size, all.length);
     for (const i of all) assert.ok(i % 100 >= 5 && i % 100 < 5 + w && Math.floor(i / 100) >= 5 && Math.floor(i / 100) < 5 + h);
   }
+});
+
+test('every stadium there is has a car park made for its size', () => {
+  const stadiums = catalogue.filter(d => d.kind === 'Stadium');
+  assert.ok(stadiums.length >= 6);
+  for (const { id, width, depth } of stadiums) assert.ok(groundFor(width, depth), `${id}: ${width} x ${depth}`);
 });
 
 test('no new city gets a cut ground, or a stadium at the edge of its island', () => {
