@@ -3,16 +3,17 @@
 // (freight.ts). While a site is under way it has a few of its own, more of them where the way is long. Worked out in
 // the page and never saved.
 import { BOWLS } from './stands.ts';
-import { secondsFor, stepAt, within } from './bigWorks.ts';
+import { secondsFor, stepAt, within, type Now } from './bigWorks.ts';
 import type { Haul, Job } from './freight.ts';
 import { spotAt, type Path } from './lanes.ts';
 import type { Car, Traffic } from './traffic.ts';
 
 export type Load = { goods: string; by: 'tipper' | 'mixer' | 'flatbed' | 'delivery'; sends?: boolean }; // sends: it goes away from the site
-export type SiteWork = { id: string; design: string; p: number }; // p: how far along it is, 0 to 1
+export type SiteWork = { id: string; design: string } & Now; // how far along it is
 
 // What a site needs brought or taken away now.
-export function loadsAt(design: string, p: number): Load[] {
+export function loadsAt(design: string, p: number, down?: number): Load[] {
+  if (down !== undefined) return [{ goods: 'Rubble', by: 'tipper', sends: true }]; // of the old building
   const step = stepAt(p), k = within(p, 'frame'), list: Load[] = [];
   if (step === 'digging') return [{ goods: 'Soil', by: 'tipper', sends: true }];
   if (step === 'footing') return [{ goods: 'Concrete', by: 'mixer' }, { goods: 'Steel rods', by: 'flatbed' }];
@@ -63,7 +64,7 @@ export class SiteTrucks {
     if (road.clock < this.next) return;
     this.next = road.clock + EVERY;
     const works = this.works().filter(w => secondsFor(w.design) && w.p < 1);
-    this.now = new Map(works.map(w => [w.id, loadsAt(w.design, w.p)]));
+    this.now = new Map(works.map(w => [w.id, loadsAt(w.design, w.p, w.down)]));
     road.freight.closed = new Set(this.now.keys());
     // The next step has begun: whoever comes for what is no longer there turns away.
     for (const c of this.all) { const h = c.haul; if (h && h.leg === 'get' && !h.done && !h.halt && !(c.away > 0) && !this.now.get(c.works!.site)?.some(l => l.goods === h.job.goods)) { delete c.haul; road.replan(c); } }

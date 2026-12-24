@@ -205,6 +205,26 @@ Whole buildings fade. A cut through them may come later.
 
 Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still happen while new squares arrive.
 
+## Memory (`client/hills.ts`, `client/city/{worker,scene,side}.ts`)
+
+Measured in the largest city, some 1,500 buildings, as the footprint that Activity Monitor shows, half a minute after
+all four sides were ready:
+
+| | Before | Now |
+|---|---|---|
+| The page | about 8.2 GB | about 3 GB |
+| The graphics card's pictures | about 2.8 GB | 2 to 2.4 GB |
+
+| Rule | Why |
+|---|---|
+| The hills are as sharp as the ground, a pixel to a pixel (`SHARP`) | twice as sharp took four times the memory, and looks the same even at the nearest zoom |
+| A painter keeps the hills `SMALLER` times smaller, and of their shadow only the blocks with something in them | it only draws them from afar. For the page, and for the snow on them, it paints the full ones again: half a second at most |
+| Big pictures are handed over, not copied, and given back at once (`free`) | the browser is slow to collect them, and hundreds of MB pile up |
+| The page empties its own copy of a hill sheet once the graphics card has it (`letGo`) | so if the card ever loses its pictures, the page loads again (`client/city/app.ts`) |
+| Phaser's extra copy of every drawn picture is dropped (`preload` in `scene.ts`) | it is there for `getPixel`, `getPixels` and `setPixel`, so those don't work here |
+
+Memory the browser has given back still counts in `ps`; look at the footprint (`vmmap --summary <pid>`).
+
 ## Agents and growing
 
 | Part | Where | What it does |
@@ -214,7 +234,8 @@ Night is as fast: 60 fps in the island city. Single frames of 25 to 50 ms still 
 | Who they are | `client/city/foreman.ts` | the twelve characters ([characters.md](characters.md)) |
 | Ferries | `client/city/boats.ts` | carry agents between islands, about 6 s |
 | What to build | `client/city/growth.ts` | compares the last city with the new one; never decides what is earned |
-| Crews | `client/city/scaffold.ts`, `structures.ts`, `side.ts` | scaffold and builders: about 18 s for a new building, 11 s for a level |
+| Crews | `client/city/scaffold.ts`, `structures.ts`, `side.ts` | scaffold and builders: about 18 s for a new building, 11 s for a level, 45 s where the old one is taken down first |
+| Road works | `client/city/roadSite.ts`, `shared/city/roadWorks.ts` | a street's new surface, lane by lane ([building-works.md](building-works.md#road-works)) |
 | Large projects | `client/city/bigSite.ts`, `siteShot.ts`, `siteWorker.ts` | minutes long, in stages ([building-works.md](building-works.md)) |
 
 - Trips of more than 36 tiles go by car ([traffic.md](traffic.md)). Whoever can't drive runs, so the longest takes about 5 s on foot.

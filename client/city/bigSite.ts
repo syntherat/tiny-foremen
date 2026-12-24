@@ -4,7 +4,7 @@ import type * as Phaser from 'phaser';
 import type { Point, Rect } from '../../shared/town.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { BOWLS } from '../../shared/city/stands.ts';
-import { risen, secondsFor, STEPS } from '../../shared/city/bigWorks.ts';
+import { quickAt, risen, secondsFor, STEPS, workAt } from '../../shared/city/bigWorks.ts';
 import { lift } from '../../shared/city/siteWork.ts';
 import { slicesOf } from '../../shared/city/slices.ts';
 import { iso, TILE_W } from '../iso.ts';
@@ -12,7 +12,8 @@ import { shade, through } from './night.ts';
 import { SiteLife, UP } from './siteLife.ts';
 import type { Ask, Jobs, Picture, Sheet, Shot } from './siteShot.ts';
 
-const EVERY = 6; // seconds between two pictures
+const EVERY = 6, OFTEN = 1.5; // seconds between two pictures, and of a small building seen from near
+const CRANE = 95; // pixels: a small building at least this tall has a crane
 const SHARP = 2, COLOURS = [0xf2b01e, 0x3d454c, 0xb9b7ae, 0xa5603c, 0xfffdf7, 0x26313d]; // yellow, cable, concrete, rust, white, glass
 
 type Canvas = Omit<Picture, 'picture'> & { canvas: HTMLCanvasElement };
@@ -39,7 +40,7 @@ function canvasOf({ picture, originX, originY }: Picture): Canvas {
 }
 // The parts that move, as one side sees them: drawn once, for every site.
 const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<number, Promise<SiteLife['sheet']>>>();
-function sheetOf({ textures }: Phaser.Scene, turn: number): Promise<SiteLife['sheet']> {
+export function sheetOf({ textures }: Phaser.Scene, turn: number): Promise<SiteLife['sheet']> {
   const all = sheets.get(textures) ?? new Map<number, Promise<SiteLife['sheet']>>(), key = `site-parts:${turn}`;
   sheets.set(textures, all);
   let sheet = all.get(turn);
@@ -62,11 +63,15 @@ async function draw(key: string, step: number, ask: Ask): Promise<Drawn> {
   return shot;
 }
 
+let made = 0;
 export class BigSite {
   private readonly scene: Phaser.Scene;
   private readonly id: string; private readonly design: string; private readonly turn: number;
   private readonly rect: Rect;
   private readonly tall: number;
+  private readonly quick: number | undefined;
+  private readonly takes: number; // seconds, in all
+  readonly old: { design: string; turn: number; rect: Rect } | undefined;
   private readonly cranes: { foot: { x: number; y: number }; behind: Phaser.GameObjects.Graphics; load: Phaser.GameObjects.Graphics; luck: number }[];
   private readonly soil: Phaser.GameObjects.Graphics; // till its first picture is there
   private images: Phaser.GameObjects.Image[] = [];
@@ -74,39 +79,45 @@ export class BigSite {
   private jobs: Jobs = {}; // where there is something to do, as the last picture has it
   private life?: SiteLife | undefined;
   private readonly luck: number;
+  private readonly own = ++made; // its pictures' names: the old and the new drawing of a city are there together for a moment
   private step = -1;
   private asked = false;
   private gone = false;
   private tint = 0xffffff;
 
-  // rect: its plot in tiles, as this side has it; turn: the picture's; tall: pixels; flat: the ground's depth.
-  constructor(scene: Phaser.Scene, id: string, design: string, turn: number, rect: Rect, tall: number, flat: number) {
-    this.scene = scene; this.id = id; this.design = design; this.turn = turn; this.rect = rect; this.tall = tall;
+  // rect: its plot in tiles, as this side has it; turn: the picture's; tall: pixels; flat: the ground's depth; old: what is taken down first;
+  // quick: a small building, and how many seconds it takes; takes: the same of a large one that isn't in bigWorks.ts.
+  constructor(scene: Phaser.Scene, id: string, design: string, turn: number, rect: Rect, tall: number, flat: number, old?: BigSite['old'], quick?: number, takes?: number) {
+    this.scene = scene; this.old = old; this.quick = quick; this.takes = quick ?? takes ?? secondsFor(design)!; this.id = id; this.design = design; this.turn = turn; this.rect = rect; this.tall = tall;
     const { x, y, w, h } = rect, c = [iso(x, y), iso(x + w, y), iso(x + w, y + h), iso(x, y + h)];
-    this.soil = scene.add.graphics().setDepth(flat + 0.8).fillStyle(0x9a7350).fillPoints(c as Phaser.Math.Vector2[], true);
+    this.soil = scene.add.graphics().setDepth(flat + 0.8).fillStyle(0x9a7350).fillPoints(c as Phaser.Math.Vector2[], true).setVisible(!old);
     this.luck = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) / 997;
     sheetOf(scene, turn).then(sheet => { if (!this.gone) this.life = new SiteLife(scene, sheet, design, turn, rect, slicesOf(rect), this.luck); }).catch((err: unknown) => { console.warn('could not draw the machines:', err); });
-    const feet = design in BOWLS ? [{ x: x + 2, y: y + 1 }, { x: x + w - 2, y: y + h * 0.35 }] : [{ x: x + 0.6, y: y + 0.6 }];
+    const feet = quick && tall < CRANE ? [] : design in BOWLS ? [{ x: x + 2, y: y + 1 }, { x: x + w - 2, y: y + h * 0.35 }] : [{ x: x + 0.6, y: y + 0.6 }];
     this.cranes = feet.map((foot, i) => ({ foot, luck: i * 0.43, behind: scene.add.graphics().setDepth(foot.x + foot.y - 0.4), load: scene.add.graphics().setDepth(x + w + y + h - 0.4) }));
   }
   get objects(): Phaser.GameObjects.GameObject[] { return [this.soil, ...this.images, ...this.life?.objects ?? [], ...this.cranes.flatMap(c => [c.behind, c.load])]; }
 
+  // Its first picture is there.
+  get drawn(): boolean { return this.textures.length > 0; }
+
   // p: how far along, 0 to 1.
   // tint: the light, which the crane is drawn in: it moves, so it is drawn anew each time.
-  update(p: number, tint: number): void {
+  update(all: number, tint: number): void {
+    const { p, down } = this.quick ? quickAt(all) : workAt(all, !!this.old), { old } = this;
     this.tint = tint;
     const { rect: r, scene } = this, at = iso(r.x + r.w / 2, r.y + r.h / 2), view = scene.cameras.main.worldView, half = (r.w + r.h) * TILE_W / 4;
     const seen = at.x + half > view.left && at.x - half < view.right && at.y + half / 2 > view.top && at.y - half / 2 - this.tall - 60 < view.bottom;
-    const seconds = p * secondsFor(this.design)!, step = Math.floor(seconds / EVERY);
+    const seconds = all * this.takes, every = this.quick && scene.cameras.main.zoom > 0.45 ? OFTEN : EVERY, step = Math.floor(seconds / every) * every;
     if (seen && step !== this.step && !this.asked) {
       this.asked = true;
-      const side = this.turn % 2, ask = { design: this.design, turn: this.turn, w: (side ? r.h : r.w) / CELL, d: (side ? r.w : r.h) / CELL, p, luck: this.luck };
+      const side = this.turn % 2, ask = { design: this.design, turn: this.turn, w: (side ? r.h : r.w) / CELL, d: (side ? r.w : r.h) / CELL, p, luck: this.luck, ...(old && down !== undefined ? { old: { design: old.design, turn: old.turn, x: (old.rect.x + old.rect.w / 2 - r.x - r.w / 2) / CELL, z: (old.rect.y + old.rect.h / 2 - r.y - r.h / 2) / CELL, down } } : {}) };
       draw(`${this.id}:${this.turn}:${this.design}`, step, ask).then(shot => { if (!this.gone) this.show(shot); }).catch((err: unknown) => { console.warn('could not draw a building site:', err); })
         .finally(() => { this.step = step; this.asked = false; });
     }
     const drawn = seen && this.textures.length > 0, on = drawn && p > STEPS.footing[0] && p < 0.985, high = Math.max(70, Math.ceil(risen(p).frame * this.tall / 22) * 22 + 48);
     for (const c of this.cranes) { c.behind.setVisible(on); c.load.setVisible(on); if (on) this.swing(c, high, seconds, tint); }
-    if (drawn) this.life?.update(p, seconds, this.jobs, tint, this.add); else this.life?.show(false);
+    if (drawn) this.life?.update(p, seconds, this.jobs, tint, this.add, down); else this.life?.show(false);
   }
 
   // On its own side at once: another side being drawn takes whatever lies loose.
@@ -118,8 +129,8 @@ export class BigSite {
   private show({ over, jobs, ...own }: Drawn): void {
     const { scene, images: old, textures: was } = this, turn = was[0]?.endsWith('a') ? 'b' : 'a';
     this.images = []; this.textures = []; this.jobs = jobs;
-    this.cut(own, `site:${this.id}:${this.turn}:${turn}`, 0);
-    if (over) this.cut(over, `site-over:${this.id}:${this.turn}:${turn}`, 0.02);
+    this.cut(own, `site:${this.own}:${turn}`, 0);
+    if (over) this.cut(over, `site-over:${this.own}:${turn}`, 0.02);
     for (const i of this.images) shade(i, this.tint); // in the light there is
     this.add(this.images);
     this.soil.setVisible(false);

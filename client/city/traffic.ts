@@ -43,8 +43,9 @@ export class Cars {
   }
 
   // The city as it is after it grew.
-  setCity(view: CityView, scenery: Scenery): void {
-    this.traffic.setCity(view, scenery, new Lanes(view, scenery));
+  // keep: do these road works go on?
+  setCity(view: CityView, scenery: Scenery, lanes: Lanes, keep?: (cells: number[]) => boolean): void {
+    this.traffic.setCity(view, scenery, lanes, s => !keep || keep(s.cells));
     for (const [car, v] of this.shown) if (!this.traffic.cars.includes(car)) { v.destroy(); this.shown.delete(car); }
   }
 

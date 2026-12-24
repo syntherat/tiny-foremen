@@ -6,6 +6,7 @@ import { carriedLook, GARDEN, type Scenery } from '../../shared/city/scenery.ts'
 import { Turn, TurnedTerrain, TURN_OF } from '../../shared/city/turned.ts';
 import { HYDRANT_PICTURES } from '../../shared/city/hydrants.ts';
 import { LAMP_UP, signalPiece } from '../../shared/city/signals.ts';
+import { airportLook, LARGE, plantedOf, putOf } from '../../shared/city/airportWorks.ts';
 import { pieceKey } from '../../shared/city/stations.ts';
 import type { CityView, ViewSite } from '../../shared/city/view.ts';
 import { pavedOf, type Harbour } from '../../shared/harbour.ts';
@@ -19,11 +20,12 @@ import type { Terrain } from '../../shared/terrain.ts';
 import type { Rect } from '../../shared/town.ts';
 import { drawDepot } from '../depot.ts';
 import { drawHarbour, type HarbourView } from '../harbour.ts';
-import { showHills, type HillPictures } from '../hills.ts';
+import { free, letGo, showHills, type HillPictures } from '../hills.ts';
 import { depthOf, iso, tileAt, TILE_W } from '../iso.ts';
 import { drawModernBridges, type ModernBridgesView } from '../modernBridges.ts';
 import { originOf, place } from '../modernBuildings.ts';
 import { drawModernFence } from '../modernStructures.ts';
+import { airportLamps } from './airportLamps.ts';
 import { NATURE_ATLAS } from '../nature.ts';
 import { levelCrossings } from '../../shared/city/levelCrossings.ts';
 import type { Flats } from './flats.ts';
@@ -58,6 +60,7 @@ const RING = 0.6; // tiles the outline of what's picked lies outside its land
 export const UP = CELL * TILE_W * Math.sqrt(3 / 8); // pixels a road cell's height comes to
 const DECK_UP = 0.5 * UP; // pixels a raised road stands up, as the town's flyovers
 
+export type Dig = { cells: number[]; old: Scenery }; // a stretch of street with road works, and the streets as they were
 export type World = { view: CityView; terrain: Terrain; scenery: Scenery; flats: Flats; plants: Plants; names: string[] };
 type Ask = (square: { key: string; turn: number; scale: number; cx: number; cy: number; far: boolean; snow?: 'too' | 'only' }) => void;
 type Square = { image: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image[]; used: number; far: boolean; scale: number }; // snow: white over it
@@ -69,8 +72,11 @@ export const isCarried = (s: ViewSite) => s.use === 'yard' || s.use === 'structu
 const asRoad = (s: Standing, look: ReturnType<typeof surfaceOf>): Standing => ({ ...s, design: look(s.design, s.rect, s.turn) });
 const withParts = (s: Standing): Standing[] => s.design in PARTS ? [{ ...s, flat: true }, ...partsOf(s.design, s.rect, s.turn).map((p, n) => ({ id: `${s.id}#${n}`, turn: s.turn, ...p }))] : [s];
 const standing = (s: ViewSite): Standing => ({ id: s.id, design: s.design, turn: TURN_OF[s.front], rect: tilesOf(s.rect) });
+// Of its airport: what stands, goes up and is taken down now, its trees and its floodlights.
+const airportOf = ({ airport: a, world }: CityView): Standing[] => a?.now ? [...[...a.now.standing, ...a.now.jobs.map(j => j.piece)].map(p => putOf(a, p, airportLook(world.seed).id)), ...plantedOf(a)] : [];
 export const standingOf = ({ view, scenery }: Pick<World, 'view' | 'scenery'>, look = surfaceOf(scenery.streets, view.cols)): Standing[] => [
   ...view.sites.filter(s => !isCarried(s)).flatMap(s => withParts(asRoad(standing(s), look))),
+  ...airportOf(view),
   ...scenery.stations.flatMap(s => withParts(asRoad({ id: pieceKey(s), design: s.id, turn: s.turn, rect: s.rect, over: !!s.over }, look))),
   // Each signal stands there in both its lights, one of them showing (signal()).
   ...scenery.signals.flatMap((s, i) => LIGHTS.map(light => { const { id, turn } = signalPiece({ facing: s.facing, light }); return { id: `signal-${i}-${light}`, design: id, turn, rect: { x: s.x - 0.25, y: s.y - 0.25, w: 0.5, h: 0.5 } }; })),
@@ -96,6 +102,12 @@ export function snowy(ground: HTMLCanvasElement, snow: { from: HTMLCanvasElement
   return c;
 }
 
+// What stood where a crew works now, and its parts; a car park as the road in front was then.
+export function stood(w: Work, cols: number): Standing[] {
+  const was: Standing | undefined = w.station?.was ? { ...w.station.was, id: w.id, design: w.station.was.id } : w.was && standing(w.was);
+  return was ? withParts(w.old ? asRoad(was, surfaceOf(w.old.streets, cols)) : was) : [];
+}
+
 export class Side {
   readonly epoch: number; // which picture of the city this is: it's made anew as the city grows
   readonly by: Turn;
@@ -114,7 +126,7 @@ export class Side {
   private readonly textures: string[] = [];
   private readonly size: { width: number; height: number };
 
-  constructor(scene: Phaser.Scene, world: World, pictures: Pictures, turn: number, ask: Ask, growth: Growth, epoch: number) {
+  constructor(scene: Phaser.Scene, world: World, pictures: Pictures, turn: number, ask: Ask, growth: Growth, epoch: number, digs: readonly Dig[] = []) {
     this.scene = scene; this.world = world; this.ask = ask; this.epoch = epoch;
     const { view, scenery } = world;
     this.by = new Turn(turn, view.width, view.height);
@@ -126,8 +138,10 @@ export class Side {
     const terrain = turnedOnce(world.terrain, this.by), laying = growth.works.get('streets'), all = standingOf(world);
     const step = (go: () => void) => { this.steps.push(go); }, chunks = <T>(list: T[], n: number, go: (part: T[]) => void) => { for (let i = 0; i < list.length; i += n) step(() => go(list.slice(i, i + n))); };
     chunks(all, 200, part => { for (const s of part) this.structures.add(s); });
-    step(() => this.structures.start([...growth.works.values()].filter(w => w.station || view.sites.some(s => s.id === w.id)).map(w => ({ id: w.id, fresh: w.kind === 'new', big: !!w.since, was: this.stood(w) }))));
-    chunks(scenery.streets, 150, part => this.streets(scenery, part, laying && { cells: new Set(laying.cells), into: this.laid.now }));
+    step(() => this.structures.start([...growth.works.values()].filter(w => w.station || w.air || view.sites.some(s => s.id === w.id)).map(w => { const site = view.sites.find(s => s.id === w.id), quick = !w.since && !!site && !!w.was && w.was.design !== site.design && ![site, w.was].some(s => isCarried(s) || s.use === 'parking'), old = w.since ? site?.was : quick ? w.was : undefined; return { id: w.id, fresh: w.kind === 'new', big: w.air ? w.air === 'new' && w.seconds >= LARGE : !!w.since || quick, ...(w.air ? { takes: w.seconds } : {}), ...(quick ? { quick: w.seconds } : {}), was: this.stood(w), ...(old ? { old: { id: w.id, design: old.design, turn: TURN_OF[old.front], rect: tilesOf(old.rect) } } : {}) }; })));
+    const worked = new Set([...laying?.cells ?? [], ...digs.flatMap(d => d.cells)]);
+    chunks(scenery.streets, 150, part => this.streets(scenery, part, worked.size ? { cells: worked, into: this.laid.now } : undefined));
+    for (const { cells, old } of digs) step(() => { const part = new Set(cells); this.streets(old, old.streets.filter(s => part.has(s.cy * view.cols + s.cx)), { cells: part, into: this.laid.before }); });
     if (laying?.old) step(() => this.streets(laying.old!, laying.old!.streets, { cells: new Set(laying.cells), into: this.laid.before }));
     step(() => this.flyovers());
     for (const b of scenery.seaBridges) step(() => this.seaBridge(b));
@@ -135,6 +149,7 @@ export class Side {
     for (const [id, w] of growth.works) if (w.span?.was) step(() => { this.seaBridge(w.span!.was!, this.over.before); this.was.set(id, seaBridgeKey(w.span!.was!)); });
     chunks(view.sites.filter(isCarried), 4, part => this.carried(part));
     step(() => this.landings(pictures));
+    if (scenery.airport) step(() => { const lit = airportLamps(scene, scenery.airport!, this.by, FLAT); if (lit) { this.lamps.push(...lit.high); this.field = lit.ground; this.objects.push(lit.ground); this.shineField(); } });
     step(() => this.signals(scenery));
     if (scenery.harbour) step(() => {
       const older = growth.works.get('harbour')?.old?.harbour;
@@ -180,11 +195,7 @@ export class Side {
 
   // This piece of the city is this far along, 0 to 1.
   build(w: Work, p: number, time: number): void {
-    if (w.id === 'streets') w.cells!.forEach((cell, i) => {
-      const done = p * w.cells!.length > i + 0.5 || p >= 1;
-      for (const o of this.laid.now.get(cell) ?? []) o.setVisible(done);
-      for (const o of this.laid.before.get(cell) ?? []) o.setVisible(!done);
-    });
+    if (w.id === 'streets') w.cells!.forEach((cell, i) => this.pave([cell], p * w.cells!.length > i + 0.5 || p >= 1));
     // Each stands once the crew has been at it for a while.
     else if (w.id === 'hydrants') w.cells!.forEach((cell, i) => this.hydrants.get(cell)?.setVisible(p >= 1 || p * w.cells!.length > i + 0.7));
     else if (w.id === 'harbour') this.port?.build(p, this.before);
@@ -194,17 +205,41 @@ export class Side {
       put(this.over.now.get(w.id), at => p >= at || p >= 1); put(this.over.before.get(this.was.get(w.id) ?? ''), at => p < at);
     }
     else {
+      if (w.air === 'gone') { if (p < 1) this.structures.build(w.id, Math.min(0.999, 1 - p), time, this.light.tint); else this.structures.have(w.id, false); return; } // taken down, from the top
       this.structures.build(w.id, p, time, this.light.tint);
       const parts = this.yards.get(w.id);
       if (parts && w.kind === 'new') parts.forEach((o, i) => (o as Phaser.GameObjects.Image).setVisible(p > 0.15 + 0.7 * i / parts.length));
     }
   }
 
-  // What stood where a crew works now; a car park as the road in front was then.
-  private stood(w: Work): Standing | undefined {
-    const was: Standing | undefined = w.station?.was ? { ...w.station.was, id: w.id, design: w.station.was.id } : w.was && standing(w.was);
-    return was && withParts(w.old ? asRoad(was, surfaceOf(w.old.streets, this.world.view.cols)) : was)[0];
+  // These street cells as they are now, or as they were.
+  pave(cells: number[], done: boolean): void {
+    for (const cell of cells) {
+      for (const o of this.laid.now.get(cell) ?? []) if (!this.puddles.includes(o)) o.setVisible(done);
+      for (const o of this.laid.before.get(cell) ?? []) if (!this.puddles.includes(o)) o.setVisible(!done);
+    }
   }
+  // The new street there, but only what lies inside this outline (tiles, as this side has them): one of its lanes.
+  half(cells: number[], outline: { x: number; y: number }[], name: string): Phaser.GameObjects.Image[] {
+    return cells.flatMap(cell => {
+      const road = this.laid.now.get(cell)?.find(o => this.roads.includes(o));
+      if (!road) return [];
+      const key = `${name}:${this.epoch}:${this.by.turn}:${cell}`, { frame } = road, { width, height } = frame;
+      if (!this.scene.textures.exists(key)) {
+        const t = this.scene.textures.createCanvas(key, width, height)!, pen = t.context;
+        this.textures.push(key);
+        pen.beginPath();
+        for (const p of outline) { const q = iso(p.x, p.y); pen.lineTo((q.x - road.x) / road.scaleX + road.originX * width, (q.y - road.y) / road.scaleY + road.originY * height); }
+        pen.closePath(); pen.clip();
+        pen.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, frame.x, frame.y, frame.cutWidth, frame.cutHeight);
+        t.refresh();
+      }
+      return [this.scene.add.image(road.x, road.y, key).setOrigin(road.originX, road.originY).setScale(road.scaleX, road.scaleY).setDepth(road.depth + 0.02).setVisible(false)];
+    });
+  }
+  get cols(): number { return this.world.view.cols; }
+
+  private stood(w: Work): Standing | undefined { return stood(w, this.world.view.cols)[0]; }
 
   // Where its builders are now, and at what.
   job(w: Work, p: number): CrewJob | null {
@@ -255,8 +290,12 @@ export class Side {
     for (const o of this.layer.list) shade(o, light.tint);
     this.soak();
     lightLamps(this.lamps, light);
+    this.shineField();
     this.glows(light.glow);
   }
+
+  private field?: Phaser.GameObjects.Container; // the airport's lamps on the ground
+  private shineField(): void { this.field?.setVisible(this.light.glow > 0.02).setAlpha(this.light.glow); }
 
   // The streets after rain: darker, and with puddles.
   private soak(): void {
@@ -635,7 +674,7 @@ export class Side {
   get hillsBare(): boolean { return this.hills.length > 1 && !this.white.length; }
   setHillSnow(sheets: ImageData[]): void {
     if (!this.hillsBare) return;
-    const keys = sheets.map(pixels => { const key = 'hill-snow-' + Phaser.Utils.String.UUID(), t = this.scene.textures.createCanvas(key, pixels.width, pixels.height)!; t.context.putImageData(pixels, 0, 0); t.refresh(); return key; });
+    const keys = sheets.map(pixels => { const key = 'hill-snow-' + Phaser.Utils.String.UUID(), t = this.scene.textures.createCanvas(key, pixels.width, pixels.height)!; t.context.putImageData(pixels, 0, 0); t.refresh(); letGo(t); return key; });
     this.white = this.hills.slice(0, -1).map(h => { // the last is their shadow
       const { name, cutX, cutY, cutWidth, cutHeight } = h.frame, key = keys[Number(h.texture.key.split('-').at(-1))]!, t = this.scene.textures.get(key);
       if (!t.has(name)) t.add(name, 0, cutX, cutY, cutWidth, cutHeight);
@@ -662,6 +701,7 @@ export class Side {
     const [, s, far, cx, cy] = key.split(':'), scale = Number(s), name = 'square-' + key + '-' + Phaser.Utils.String.UUID();
     const texture = this.scene.textures.createCanvas(name, SQUARE, SQUARE)!;
     texture.context.putImageData(pixels, 0, 0);
+    free(pixels);
     texture.refresh();
     texture.setWrap(Phaser.Textures.WrapMode.CLAMP_TO_EDGE); // after refresh, which undoes it: or its far edge shows as a thin line
     const image = this.scene.add.image(Number(cx) * STEP * scale, Number(cy) * STEP * scale, name).setOrigin(0).setScale(scale).setDepth(GROUND - scale / 100);

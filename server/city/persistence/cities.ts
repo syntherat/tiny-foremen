@@ -6,7 +6,7 @@ import type { City, CitySite, Address } from '../rebuild/rebuild.ts';
 import { recordEvent, worldById } from './worlds.ts';
 import { inTransaction, type Store } from './store.ts';
 
-const PARTS = ['harbour', 'ferries', 'bridges', 'parking', 'streets', 'crossings', 'unplaced', 'kept', 'stations', 'bays', 'hydrants', 'goods', 'utilities', 'byLand', 'savings'] as const;
+const PARTS = ['harbour', 'ferries', 'bridges', 'parking', 'streets', 'crossings', 'unplaced', 'kept', 'stations', 'bays', 'hydrants', 'goods', 'utilities', 'byLand', 'savings', 'airport'] as const;
 
 export function hasCity(db: Store, id: string): boolean {
   return !!db.prepare('SELECT 1 FROM cities WHERE world_id = ?').get(id);

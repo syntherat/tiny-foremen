@@ -35,6 +35,7 @@ test('every step of the work has its lorries', () => {
   assert.deepEqual(loadsAt('tower', 0.2).map(l => l.by), ['mixer', 'flatbed']);
   assert.ok(loadsAt('tower', 0.5).some(l => l.by === 'delivery'));
   assert.ok(loadsAt('tower', 0.97)[0]!.sends);
+  assert.deepEqual(loadsAt('tower', 0, 0.5).map(l => l.goods), ['Rubble']);
   for (let p = 0; p < 1; p += 0.01) assert.ok(loadsAt('tower', p).length);
 });
 

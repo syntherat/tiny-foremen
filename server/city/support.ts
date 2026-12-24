@@ -108,13 +108,13 @@ export function usesOf(city: City, places = placesOf(city), sites = city.sites, 
 }
 
 // `edits`: the work to build for, normally all of it. first: only farms and industry, or only power, water, recycling and stations, whatever was earned. avoid: street cells no new door may open onto. fronts: the land before its stations, which stays theirs.
-export function support(saved: CityPlan, was: City, edits = was.work.total, first?: 'goods' | 'utilities', avoid = new Set<number>(), fronts?: () => Set<number>): { city: City; built: Built[] } {
+export function support(saved: CityPlan, was: City, edits = was.work.total, first?: 'goods' | 'utilities', avoid = new Set<number>(), fronts?: () => Set<number>, most = Infinity): { city: City; built: Built[] } {
   let plan = withStreets(saved, was);
   const terrain = terrainOf(planWorld(plan)), city = joinFerries(plan, was, terrain);
   const built: Built[] = [];
   const goods = !!was.goods && first !== 'utilities', utilities = !!was.utilities && first !== 'goods';
   let count = supports(city);
-  const earned = first ? Infinity : earnedBy(was, edits);
+  const earned = first ? Infinity : Math.min(count + most, earnedBy(was, edits));
   if (count >= earned) return { city, built };
   let p = placementOf(plan, city), added = city.streets.added ?? [], suburbs = city.streets.suburbs ?? [];
   const level = levelOf(edits), places = placesOf(city, edits);

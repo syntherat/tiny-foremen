@@ -44,12 +44,12 @@ export class SiteLife {
     return { x: p.x, y: p.y - up * UP, depth: (depth === -Infinity ? r.x + r.w + r.y + r.h - 1 : depth) + top + (X + Y - r.x - r.y) * 1e-4 };
   }
 
-  // seconds: since the site began. add: puts what is new on this side's layer.
-  update(p: number, seconds: number, jobs: Jobs, tint: number, add: (o: Phaser.GameObjects.GameObject[]) => void): void {
-    const { rect: r, turn, design, luck } = this, side = turn % 2, a = r.w / CELL, b = r.h / CELL, [w, d] = side ? [b, a] : [a, b], step = stepAt(p), bowl = BOWLS[design];
+  // down: the old building is still being taken down, and how far that is. seconds: since the site began. add: puts what is new on this side's layer.
+  update(p: number, seconds: number, jobs: Jobs, tint: number, add: (o: Phaser.GameObjects.GameObject[]) => void, down?: number): void {
+    const { rect: r, turn, design, luck } = this, side = turn % 2, a = r.w / CELL, b = r.h / CELL, [w, d] = side ? [b, a] : [a, b], step = down === undefined ? stepAt(p) : 'down', bowl = BOWLS[design];
     this.used = new Set();
     let machines: Machine[] = [], floor = 0.012;
-    if (step === 'digging') machines = digging(w, d, seconds, luck);
+    if (step === 'digging' || (down ?? 0) > 0.95) machines = digging(w, d, seconds, luck);
     else if (step === 'footing') machines = bowl ? digging(w, d, seconds, luck, { rolls: true }) : jobs.base ? pouring(w, d, jobs.base, seconds) : [];
     else if (step === 'frame' && bowl) { floor = bowl.pitch.up + 0.04; machines = digging(bowl.pitch.w, bowl.pitch.d, seconds, luck, { rolls: true, most: 1 }); }
     for (const [i, m] of machines.entries()) this.machine(i, m, floor, tint, add);
@@ -65,6 +65,7 @@ export class SiteLife {
       const { w: pw, d: pd, up } = bowl.pitch, z = pd / 2 - 0.25, end = (from: number, to: number): Gang => ({ places: allOver({ x0: from, z0: -z, x1: to, z1: z }), of: 3, up: up + 0.04, seen: false, top: TOP.mid });
       return [end(-pw / 2 + 0.15, -0.85), end(0.95, pw / 2 - 0.15), { ...fence(6), top: TOP.fence }];
     }
+    if (step === 'down' && jobs.deck?.spots.length) return [{ places: jobs.deck.spots, of: Math.min(4, jobs.deck.spots.length), up: jobs.deck.up, seen: true, top: TOP.fence }, fence(4)];
     if (step === 'frame' && jobs.deck?.spots.length) return [{ places: jobs.deck.spots, of: Math.min(4, jobs.deck.spots.length), up: jobs.deck.up, seen: false, top: TOP.fence }, fence(3)];
     return [fence(Math.min(8, Math.round((w + d) * 0.6)))];
   }

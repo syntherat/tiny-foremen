@@ -90,7 +90,7 @@ test('the server\'s keeper follows each town, new projects too', async (t) => {
 });
 
 test('with no cities at all, the first project gets one by itself, with everything on; looking makes none', async (t) => {
-  const { dir, saves } = setUp(t), before = saves(), files = ['a.ts', 'src/b.ts'], town = withLevels(buildModernTown('/fixtures/Later', files), noWork()), keeper = new CityKeeper(dir);
+  const { dir, saves } = setUp(t), before = saves(), files = ['a.ts', 'src/b.ts'], town = withLevels(buildModernTown('/fixtures/Later', files), { ...noWork(), flights: 1 }), keeper = new CityKeeper(dir);
   assert.equal(await keeper.look(town.project, town), undefined);
   keeper.follow(town, files);
   assert.equal(await keeper.look(town.project), 'planning');
@@ -99,6 +99,7 @@ test('with no cities at all, the first project gets one by itself, with everythi
   db.close();
   assert.equal(others.length, 0);
   assert.ok(city.goods && city.utilities && city.byLand && city.bays && city.savings !== undefined);
+  assert.deepEqual([city.airport?.level, city.airport?.since], [1, undefined], 'its airport stands from the start');
   for (const kind of ['supporting-buildings-on', 'goods-on', 'services-on', 'land-on']) assert.ok(kinds.includes(kind), kind);
   assert.deepEqual(saves(), before, 'the saved towns are left alone');
 });
@@ -225,9 +226,12 @@ test('works, stations and hydrants: none until turned on, nothing moves, and off
   switchWorlds(dir);
   const read = () => { const db = openStore(storeFile(dir)), { id } = worldOf(db, project)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
   const run = async (map: typeof town) => { const keeper = new CityKeeper(dir); keeper.follow(map, FILES); await keeper.close(); };
+  // What its work has earned comes a few buildings at a time (worker.ts): until there is no more.
+  const settle = async (map: typeof town) => { for (let had = -1; had !== read().city.sites.length;) { had = read().city.sites.length; await run(map); } };
   setPeople(dir, true);
   setBays(dir, true, townOf);
   await run(at);
+  await settle(at);
   setGoods(dir, true, townOf);
   const { city: before } = read();
   assert.ok(!before.utilities && !before.hydrants);
@@ -258,9 +262,12 @@ test('going by the land: nothing changes when it is turned on or off, later work
   switchWorlds(dir);
   const read = () => { const db = openStore(storeFile(dir)), { id } = worldOf(db, project)!; try { return { city: loadCity(db, id)!, kinds: eventsOf(db, id).map(e => e.kind) }; } finally { db.close(); } };
   const run = async (n: number) => { const keeper = new CityKeeper(dir); keeper.follow(worked(n), FILES); await keeper.close(); };
+  // What its work has earned comes a few buildings at a time (worker.ts): until there is no more.
+  const settle = async (n: number) => { for (let had = -1; had !== read().city.sites.length;) { had = read().city.sites.length; await run(n); } };
   assert.deepEqual(setByLand(dir, true).worlds, [], 'only cities that build for their people');
   setPeople(dir, true);
   await run(600);
+  await settle(600);
   const { city: before } = read();
   assert.ok(setByLand(dir, true).worlds.length > 0);
   assert.deepEqual(read().city, { ...before, byLand: { edits: 600 } });

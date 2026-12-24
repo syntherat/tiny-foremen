@@ -35,7 +35,7 @@ test('a city is let go on its own, and comes back whole', () => {
 
 test('a city saved before the main island grew keeps its land, and a new one has more', () => {
   const land = (home?: number) => { const w = planWorld({ seed: 42, ...(home ? { home } : {}) }), t = terrainOf(w); let n = 0; for (let y = 0; y < w.height; y += 3) for (let x = 0; x < w.width; x += 3) if (!t.isWater(x, y)) n++; return n; };
-  assert.equal(rebuild(today(small())).plan.home, 1.1);
+  assert.ok(rebuild(today(small())).plan.home! >= 1.1); // more with its airport's land
   assert.ok(land(1.1) > land() * 1.08);
   assert.equal(land(1), land());
 });

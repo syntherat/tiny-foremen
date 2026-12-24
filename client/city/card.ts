@@ -2,6 +2,9 @@
 import { secondsFor } from '../../shared/city/bigWorks.ts';
 import { button, el, storeys } from './ui/parts.ts';
 import { BUILDING_STEPS, MAX_LEVEL } from '../../shared/work.ts';
+import { LEVEL_NAMES, now as there, type AirportLevel } from '../../shared/city/airport.ts';
+import { placedAt, type ViewAirport } from '../../shared/city/airportSite.ts';
+import { REST } from '../../shared/city/airportWorks.ts';
 import type { ViewSite } from '../../shared/city/view.ts';
 
 export type Details = { title: string; kind: string; lines: [string, string][]; folders?: string[]; level?: number; next?: { left: number; share: number }; routes?: number[]; site?: string }; // next: edits to go to the next level, and how far it is
@@ -37,6 +40,16 @@ export function detailsOf(s: ViewSite, town: string, trades: [string, string][] 
     ...(own && own.level < MAX_LEVEL ? { next: nextOf(own.level, own.edits) } : {}),
     ...(others.length ? { folders: others.map(f => nameOf(f.path, town)) } : {}),
   };
+}
+
+// Its airport: what it is now, and what has been flown (docs/airport.md).
+export const airportName = (level: number, town: string) => `${town} ${level > 1 ? 'Airport' : 'Airstrip'}`;
+export function airportDetails(site: ViewAirport, town: string): Details {
+  const { airport } = placedAt(site), level = site.level as AirportLevel, on = <T extends { from: number; to?: number }>(list: T[]) => list.filter(s => there(s, level)).length, left = site.now?.stage === REST || !site.now ? 0 : 1;
+  return { title: airportName(level, town), kind: `${LEVEL_NAMES[level - 1]!}, level ${level} of ${LEVEL_NAMES.length}`, lines: [
+    ...(left ? [['Going up', 'the works go on'] as [string, string]] : []),
+    ['Runways', String(on(airport.runways))], ['Places for planes', String(on(airport.stands))], ['Flown', site.flights ? many(site.flights, 'call') + ' to connected services' : 'nothing of yours yet'],
+  ] };
 }
 
 type Here = { key: string; name: string };

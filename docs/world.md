@@ -21,7 +21,7 @@ built into it.
 - Nothing about this is stored: it's worked out from the map and the terrain.
 - `map.world` is the seed, centre and radius. Same folder, same world, always.
 - Coordinates: whole tiles, (0,0) top left, never negative. The map may only get
-  bigger at its right and bottom edges. Nothing built ever moves.
+  bigger at its right and bottom edges. Nothing built ever moves. A city from before gets a larger, rounder main island once, when land is set aside for its airport ([airport.md](airport.md)); a new one is planned at its full size.
 
 ## Who does what
 

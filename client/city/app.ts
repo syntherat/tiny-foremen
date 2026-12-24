@@ -79,11 +79,13 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
         resolve();
       },
     });
-    new Phaser.Game({
+    const game = new Phaser.Game({
       type: Phaser.AUTO, parent: 'game', backgroundColor: '#2f6f94',
       scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
       render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' }, scene,
     });
+    // The graphics card lost its pictures and is back: the page keeps no copy of the big ones (client/hills.ts), so it starts again.
+    game.canvas?.addEventListener('webglcontextrestored', () => location.reload());
 
     const waiting = () => bell.setWaiting(scene.people().filter(a => a.tone === 'hand').length); // the tab's title blinks
     const travel = (folder: string, name: string) => { void sheet.close('Plan of', name).then(() => { location.search = '?project=' + encodeURIComponent(folder); }); };

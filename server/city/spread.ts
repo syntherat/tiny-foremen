@@ -8,8 +8,11 @@ import { gridOf, Heap, type Grid, STEPS } from '../../shared/city/planGrid.ts';
 import { cells, frontage } from '../../shared/city/siteFit.ts';
 import type { Dir } from '../../shared/masterPlan.ts';
 import type { Rect } from '../../shared/town.ts';
-import type { Terrain } from '../../shared/terrain.ts';
 import { clearance } from '../../shared/city/clearance.ts';
+import { isDeepStrictEqual } from 'node:util';
+import { planWorld } from '../../shared/city/planWorld.ts';
+import { terrainOf, type Terrain } from '../../shared/terrain.ts';
+import { Placed, type Coast } from '../../shared/city/airportSite.ts';
 import { noise } from '../../shared/noise.ts';
 import { streetsTo } from './rebuild/carry.ts';
 import { crossings, travel } from './rebuild/ferries.ts';
@@ -60,9 +63,33 @@ export function streetPlots(p: Placement, terrain: Terrain, flats: boolean, work
 // Farmland that became city: a cell, its zone (as in ZONES) and the district it joined.
 export type Suburb = [cell: number, zone: number, district: number];
 
-// The saved plan with what the city has added since: its side streets and suburbs. Farm plots on
+// The plan with the land of its airport, kept for that alone, on a main island made bigger all round: most of the new land is
+// farmland, which the city may spread over like any other, with woods between.
+const WOODS = 0.36, WOOD = 9; // how much of it stays wild, and how long a wood is, in cells
+const widened = new WeakMap<CityPlan, CityPlan>();
+export function withAirport(plan: CityPlan, site: Placed['site'] & { coast: Coast }): CityPlan {
+  const rect = { ...site.rect, ...site.coast };
+  const had = widened.get(plan);
+  if (had && isDeepStrictEqual(had.airport, rect)) return had;
+  if (plan.airport) return plan;
+  const next: CityPlan = { ...plan, airport: rect, low: new Placed(site).low(plan.cols, plan.rows) }, world = planWorld(next), g = gridOf(terrainOf(world)), own = new Set(new Placed(site).land(plan.cols));
+  next.isle = plan.isle.map((isle, i) => isle < 0 ? g.isle[i]! : isle);
+  // What was wild shore and now lies inland is land like any other, and so is where its street will run.
+  const was = gridOf(terrainOf(planWorld(plan))), old = was.distanceTo(i => !!was.sea[i]), now = g.distanceTo(i => !!g.sea[i]), front = new Set(new Placed(site).street(plan.cols));
+  next.open = plan.open.map((o, i) => own.has(i) ? OPEN.reserved : o === OPEN.natural && g.buildable[i] && (front.has(i) || (old[i]! < 3 && now[i]! >= 3)) ? OPEN.none : o);
+  next.zone = plan.zone.slice(); next.open = next.open.slice();
+  const farm = ZONES.indexOf('farmland'), wild = (i: number) => noise(Math.floor(i % plan.cols / WOOD), Math.floor(i / plan.cols / WOOD), plan.seed + 433) < WOODS;
+  for (let i = 0; i < next.zone.length; i++) if (was.sea[i] && !own.has(i) && g.buildable[i] && g.isle[i] === 0) { next.zone[i] = farm; next.open[i] = !front.has(i) && (now[i]! < 3 || wild(i)) ? OPEN.natural : OPEN.none; }
+  next.road = plan.road.map((r, i) => own.has(i) ? ROAD.none : r); // streets planned there, but never built
+  next.plots = plan.plots.filter(l => !cells(l.rect, plan.cols).some(i => own.has(i)));
+  widened.set(plan, next);
+  return next;
+}
+
+// The saved plan with its airport's land and what the city has added since: its side streets and suburbs. Farm plots on
 // land that became a suburb are gone.
-export function withStreets(plan: CityPlan, city: Pick<City, 'streets'>): CityPlan {
+export function withStreets(saved: CityPlan, city: Pick<City, 'streets' | 'airport'>): CityPlan {
+  const plan = city.airport ? withAirport(saved, city.airport) : saved;
   const { added = [], suburbs = [] } = city.streets;
   if (added.every(i => plan.road[i]) && suburbs.every(([i, z]) => plan.zone[i] === z)) return plan;
   const road = plan.road.slice(), zone = plan.zone.slice(), district = plan.district.slice(), now = new Set(suburbs.map(s => s[0]));
@@ -131,19 +158,20 @@ function crossings90(p: Placement, g: Grid, road: ArrayLike<number>, track: Set<
 // that lorries can stop at the door; touching: where no front is free for that, it only ends at one. Nothing where no way is free.
 export type Access = { way: number[]; front?: Dir };
 const BEND = 2, OVER_PLOT = 3, BESIDE = 2, CROSSES = 10, OLD = 0.4; // what each counts for, beside a cell of new street
-export function wayTo(p: Placement, terrain: Terrain, rect: Rect, touching = false): Access | undefined {
+export function wayTo(p: Placement, terrain: Terrain, rect: Rect, touching = false, line?: number[]): Access | undefined { // line: the street cells it needs, whatever its sides
+
   // Never over land a zone can't spare: then round that zone.
   // (A cell of track it crosses takes none: counted, a full zone would be found over and over, without end.)
   const track = drawnTrack(p.plan);
   for (const full = new Set(ZONES.filter(z => slackOf(p, z) <= 0));;) {
-    const found = wayRound(p, terrain, rect, full, touching), over = found && ZONES.filter(z => !full.has(z) && found.way.filter(i => !track.has(i) && ZONES[p.plan.zone[i]!] === z).length > slackOf(p, z));
+    const found = wayRound(p, terrain, rect, full, touching, line), over = found && ZONES.filter(z => !full.has(z) && found.way.filter(i => !track.has(i) && ZONES[p.plan.zone[i]!] === z).length > slackOf(p, z));
     if (!over?.length) return found;
     for (const z of over) full.add(z);
   }
 }
 
-function wayRound(p: Placement, terrain: Terrain, rect: Rect, full: Set<Zone>, touching: boolean): Access | undefined {
-  const { plan } = p, { cols, road } = plan, g = gridOf(terrain), track = drawnTrack(plan), planned = plotted(p), crossable = crossings90(p, g, road, track), own = new Set(cells(rect, cols));
+function wayRound(p: Placement, terrain: Terrain, rect: Rect, full: Set<Zone>, touching: boolean, need?: number[]): Access | undefined {
+  const { plan } = p, { cols, road } = plan, g = gridOf(terrain), track = drawnTrack(plan), planned = plotted(p), crossable = crossings90(p, g, road, track), own = new Set(need ? [] : cells(rect, cols));
   const raised = besideFlyovers(plan);
   const free = (i: number) => !!g.buildable[i] && !full.has(ZONES[plan.zone[i]!]!) && !road[i] && !raised.has(i) && !plan.rail[i] && !track.has(i) && !p.occupied.has(i) && !p.protectedCells.has(i) && (plan.open[i] === OPEN.none || plan.open[i] === OPEN.buffer) && !own.has(i);
   const joins = (i: number) => !!road[i] && !p.noDoors.has(i), there = (i: number) => joins(i) && p.distance[i]! >= 0;
@@ -151,8 +179,8 @@ function wayRound(p: Placement, terrain: Terrain, rect: Rect, full: Set<Zone>, t
   const best = new Map<string, number>(), open = new Heap(), steps: Step[] = [], put = (s: Step) => open.push(s.cost, steps.push(s) - 1);
   const reach = (i: number, way: number, cost: number, from?: Step) => { const k = i + '/' + way; if (cost < (best.get(k) ?? Infinity)) { best.set(k, cost); put({ i, way, cost, ...(from ? { from, ...(from.front ? { front: from.front } : {}) } : {}) }); } };
   const price = (i: number, beside: number) => road[i] ? OLD : 1 + (planned.has(i) ? OVER_PLOT : 0) + (road[i + beside] || road[i - beside] ? BESIDE : 0);
-  if (!touching) for (const [front, dx, dy] of STEPS) {
-    const line = cells(frontage(rect, front), cols), along = Math.abs(dy) + Math.abs(dx) * cols;
+  if (!touching) for (const [front, dx, dy] of need ? STEPS.slice(0, 1) : STEPS) {
+    const line = need ?? cells(frontage(rect, front), cols), along = need ? Math.abs(need[1]! - need[0]!) : Math.abs(dy) + Math.abs(dx) * cols;
     if (!line.every(i => free(i) || joins(i))) continue;
     for (const [list, by] of [[line, along], [line.toReversed(), -along]] as const) {
       const way = STEPS.findIndex(([, ax, ay]) => ax + ay * cols === by);

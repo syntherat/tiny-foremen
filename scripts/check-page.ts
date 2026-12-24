@@ -46,8 +46,9 @@ async function edits(): Promise<void> {
   for (let i = 0; i < EDITS; i++) for (const event of ['PreToolUse', 'PostToolUse']) await hook(event, { tool_name: 'Edit', tool_input: { file_path: path.join(project, FILES[i * 7 % FILES.length]!) } });
 }
 
-// The scene's insides, which only a check may look at.
-type Inside = { arms?: unknown; view: CityScene['city']; turn: number; sides: { list: unknown }[]; growth: { works: Map<string, unknown> }; crews: Map<string, unknown>; above: Record<'rain' | 'veil' | 'shadows' | 'flash', { displayList: unknown }>; growing: boolean; game: { loop: { frame: number } }; rotate(by: number): Promise<void> };
+// The scene's insides, which only a check may look at. The clouds' shadows are two pictures, for near and far.
+type Shown = { displayList: unknown };
+type Inside = { events: { once(name: string, then: () => void): unknown }; arms?: unknown; view: CityScene['city']; turn: number; sides: { list: unknown }[]; growth: { works: Map<string, unknown> }; crews: Map<string, unknown>; above: Record<'rain' | 'veil' | 'shadows' | 'flash', Shown | Shown[]>; growing: boolean; game: { loop: { frame: number } }; rotate(by: number): Promise<void> };
 declare global { interface Window { city: Inside } }
 
 // One page, turned so many quarters. What it gives back watches the city grow in it.
@@ -63,7 +64,9 @@ async function watch(browser: Browser, name: string, turns: number): Promise<() 
     console.log(`ok  ${what} (${name})`);
   };
   const whole = async (what: string) => {
-    const lost = await page.evaluate(() => { const { above, sides, turn } = window.city; return (['rain', 'veil', 'shadows', 'flash'] as const).filter(k => above[k].displayList !== sides[turn]!.list); });
+    // A side just turned to gets its sky with the next frame, before that is drawn: look after it.
+    await page.evaluate(() => new Promise<void>(done => { window.city.events.once('postupdate', () => done()); }));
+    const lost = await page.evaluate(() => { const { above, sides, turn } = window.city; return (['rain', 'veil', 'shadows', 'flash'] as const).filter(k => [above[k]].flat().some(o => o.displayList !== sides[turn]!.list)); });
     fine();
     assert.deepEqual(lost, [], `the sky is over the side in view (${name})`);
     const frame = () => page.evaluate(() => window.city.game.loop.frame), before = await frame();

@@ -4,6 +4,7 @@ import { type CityPlan } from '../../shared/city/cityPlan.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import type { TownMap } from '../../shared/town.ts';
 import { planWorld } from '../../shared/city/planWorld.ts';
+import type { AirportSite, ViewAirport } from '../../shared/city/airportSite.ts';
 import { CAPACITY, capacityOf } from '../../shared/city/capacity.ts';
 import { catalogue } from '../../shared/city/catalogue.ts';
 import type { City } from './rebuild/rebuild.ts';
@@ -47,6 +48,8 @@ function railwayOf(plan: CityPlan, city: City, level: number, whole: boolean): P
   return { lines, ends: reach.ends, routes: plan.lines.map(({ name, colour, stops }, n) => ({ name, colour, stops: tracksOf(n) ? new Set(stops.filter(s => there.has(plan.sites[s]!.rect))).size : 0, ...(reach.ways[n] ? { way: { ...reach.ways[n]!, tracks: tracksOf(n) as 1 | 2 } } : {}) })), bridges: bridges.filter(crossed), stations: sorted.flatMap(({ s, stage }) => stage === undefined ? [] : [{ ...s, stage }]),
     later: { lines: reach.later.map(line), crossings: bridges.filter(c => !crossed(c)), stations: sorted.flatMap(({ s, stage }) => stage === undefined ? [s] : []) } };
 }
+
+const airportView = ({ way: _, ...a }: AirportSite): ViewAirport => a as ViewAirport;
 
 // The city with a name for every station its railway has reached. Those it had, it keeps.
 export function withNames(plan: CityPlan, city: City, level: number): City {
@@ -93,6 +96,7 @@ export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' |
       ...(CAPACITY[kind] ? { people: room(kind, rect.w * rect.h, level.get(id) ?? 0) } : {}),
     })),
     ...(city.harbour && town.harbour ? { harbour: { ...city.harbour, design: town.harbour, level: town.levels?.harbour ?? 1 } } : {}),
+    ...(city.airport ? { airport: airportView(city.airport) } : {}),
     townLevel: town.levels?.town ?? 0, savings: city.savings ?? 0,
     ...(city.savings === undefined ? { guessed: true as const } : {}), ...(city.utilities ? { utilities: true as const } : {}),
   };

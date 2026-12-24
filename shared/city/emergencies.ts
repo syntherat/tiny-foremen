@@ -153,7 +153,7 @@ export class Emergencies {
   // Can a vehicle stop here, away from every folder, junction, level crossing, stop and car park?
   private calm(p: Path | undefined): p is Path {
     const { lanes, bars, parkers } = this.road;
-    return !!p && p.kind === 'street' && !lanes.junctions.has(p.cell) && !this.near.has(p.cell) && !this.stood.has(p.cell) && !bars?.on(p.cell) && !bars?.back(p.to) && !parkers.door(p) && !lanes.blind.has(p.to)
+    return !!p && p.kind === 'street' && !lanes.junctions.has(p.cell) && !this.near.has(p.cell) && !this.stood.has(p.cell) && !bars?.on(p.cell) && !bars?.back(p.to) && !parkers.door(p) && !this.road.works.on(p) && !lanes.blind.has(p.to)
       && !this.road.cars.some(c => c.haul?.kerb?.cell === p.cell); // nor where a lorry is about to call
   }
   // Of those that can come there and home again, the nearest, and how far it is.

@@ -3,6 +3,8 @@
 // same code serves every side, every zoom, and the 3D quarter turn.
 import type { Biome, Terrain } from '../../shared/terrain.ts';
 import type { Rect } from '../../shared/town.ts';
+import { placedAt } from '../../shared/city/airportSite.ts';
+import { clearAirfield, paintAirfield } from './airfield.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import type { LevelCell } from '../../shared/city/levelCrossings.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
@@ -13,6 +15,7 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 type Run = { points: { x: number; y: number }[]; lines: Map<number, Path2D>; box: Box; wet: boolean; double: boolean; line: number };
 
 const STONE: Record<Biome, string> = { meadow: '#b9b2a2', autumn: '#b8a890', boreal: '#a9b0b8', desert: '#d0ad78', tropics: '#c2bba4', blossom: '#c3bcba' };
+const MOWN: Record<Biome, string> = { meadow: '#92ad5e', autumn: '#b3a35e', boreal: '#88a27f', desert: '#c9b67c', tropics: '#86b75c', blossom: '#9dba74' }; // the airport's grass
 const CROPS = [['#8a6a45', '#7a5b3a'], ['#9fb552', '#86a043'], ['#d8b95a', '#c5a448'], ['#7fa65a', '#6b9349']] as const; // soil, young, ripe, green
 // The railway, in tiles (a cell is three): half the gap between two tracks, and widths.
 // (A street is three wide: two tracks together stay well inside that, or the railway looks like a road.)
@@ -69,6 +72,7 @@ export class Flats {
     const hit = (r: Rect) => r.x < seen.x1 && r.x + r.w > seen.x0 && r.y < seen.y1 && r.y + r.h > seen.y0;
     const { fields, stone, landings } = this.scenery;
     for (const f of fields) if (hit(f.rect)) this.field(c, f.rect, CROPS[f.crop]!, f.alongX, sharp);
+    this.airfield(c, seen, sharp);
     c.fillStyle = STONE[this.biome];
     for (const p of stone) c.fillRect(p.x, p.y, 1, 1);
     // Footpaths from the street down to each ferry.
@@ -81,6 +85,18 @@ export class Flats {
     }
     this.track(c, seen, sharp);
     if (sharp > 5) for (const { at, to } of this.scenery.ends) if (hit({ x: at.x - 2, y: at.y - 2, w: 4, h: 4 })) this.buffer(c, at, to);
+  }
+
+  // The airport's ground, drawn in its own cells and turned into its place. cleared: only where the snow is taken off it.
+  airfield(c: Pen, seen: Box, sharp: number, cleared = false) {
+    const { airport: site } = this.scenery, r = site?.rect;
+    if (!site?.now?.ground || (r!.x - 1) * CELL > seen.x1 || (r!.x + r!.w + 1) * CELL < seen.x0 || (r!.y - 1) * CELL > seen.y1 || (r!.y + r!.h + 1) * CELL < seen.y0) return;
+    const at = placedAt(site), o = at.tile({ x: 0, y: 0 }), x = at.tile({ x: 1, y: 0 }), y = at.tile({ x: 0, y: 1 }), a = at.back({ x: seen.x0 / CELL, y: seen.y0 / CELL }), b = at.back({ x: seen.x1 / CELL, y: seen.y1 / CELL });
+    c.save();
+    c.transform(x.x - o.x, x.y - o.y, y.x - o.x, y.y - o.y, o.x, o.y);
+    c.beginPath(); c.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y)); c.clip();
+    if (cleared) clearAirfield(c, at.airport, site.now.ground, site.now.raw); else paintAirfield(c, at.airport, site.now.ground, MOWN[this.biome], sharp > 5, site.now.raw);
+    c.restore();
   }
 
   // Where a line ends for now: a heap of gravel, and a red and white beam on two posts across the rails.

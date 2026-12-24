@@ -2,6 +2,8 @@
 // side. Only the designs a city uses are fetched, and only what's on screen goes to the graphics
 // card at full size; the rest shows a quarter-size copy, which is also what's drawn from far away.
 import * as Phaser from 'phaser';
+import { isAirPicture } from '../../shared/city/airportWorks.ts';
+import { buildingOf } from './models.ts';
 
 export type Picture = { width: number; height: number; originX: number; originY: number; windows: number[][]; seen?: string }; // seen: of a stadium, which seats and spots of its pitch can be seen (shared/city/stands.ts)
 export type Art = { manifest: Record<string, Picture>; url: (id: string) => string };
@@ -14,7 +16,9 @@ const A_FRAME = 2; //    full pictures sent to it in one frame
 export class Pictures {
   readonly art: Art;
   private readonly scene: Phaser.Scene;
-  private readonly images = new Map<string, HTMLImageElement>();
+  private readonly images = new Map<string, HTMLImageElement | HTMLCanvasElement>();
+  private readonly unmade = new Set<string>(); // of the airport, that could not be made here
+  onRoof?: (id: string, roof: string) => void; //   where snow lies on one made here
   private readonly near = new Map<string, number>(); // full pictures on the card -> last used
   private readonly spots = new Map<string, string>(); // id -> its far sheet
   private sheets = 0;
@@ -24,20 +28,31 @@ export class Pictures {
 
   constructor(scene: Phaser.Scene, art: Art) { this.scene = scene; this.art = art; }
 
-  has(id: string): boolean { return id in this.art.manifest; }
+  // The airport's own are made here when they are needed (models.ts).
+  has(id: string): boolean { return id in this.art.manifest || (isAirPicture(id) && !this.unmade.has(id)); }
 
   // Fetch these and make their small copies.
   async load(ids: string[]): Promise<void> {
     await Promise.all(ids.filter(id => !this.images.has(id)).map(async id => {
+      if (!(id in this.art.manifest)) return this.make(id);
       const image = new Image();
       image.src = this.art.url(id);
       this.images.set(id, image);
       await image.decode();
     }));
     const height = (id: string) => this.art.manifest[id]!.height;
-    for (const id of ids.filter(id => !this.spots.has(id)).sort((a, b) => height(b) - height(a))) this.shrink(id);
+    for (const id of ids.filter(id => !this.spots.has(id) && this.has(id)).sort((a, b) => height(b) - height(a))) this.shrink(id);
     for (const sheet of this.dirty) sheet.refresh();
     this.dirty.clear();
+  }
+
+  private readonly making = new Map<string, Promise<void>>();
+  private make(id: string): Promise<void> {
+    let going = this.making.get(id);
+    if (!going) this.making.set(id, going = buildingOf(id).then(({ canvas, roof, ...info }) => {
+      this.images.set(id, canvas); this.art.manifest[id] = info; if (roof) this.onRoof?.(id, roof);
+    }, (err: unknown) => { console.warn('could not draw', id, err); this.unmade.add(id); }));
+    return going;
   }
 
   private shrink(id: string): void {
@@ -64,7 +79,8 @@ export class Pictures {
     if (!this.near.has(id)) {
       if (this.sent >= A_FRAME) return undefined;
       this.sent++;
-      this.scene.textures.addImage(key, this.images.get(id)!);
+      const image = this.images.get(id)!;
+      if (image instanceof HTMLCanvasElement) this.scene.textures.addCanvas(key, image); else this.scene.textures.addImage(key, image);
     }
     this.near.set(id, now);
     return key;
@@ -87,5 +103,5 @@ export class Pictures {
     return this.probe.getImageData(0, 0, 1, 1).data[3]! > 60;
   }
 
-  image(id: string): HTMLImageElement { return this.images.get(id)!; }
+  image(id: string): HTMLImageElement | HTMLCanvasElement { return this.images.get(id)!; }
 }

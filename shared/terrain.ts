@@ -25,7 +25,16 @@
 import { noise } from './noise.ts';
 
 // An island: its shape, hills and lakes come from its seed. radius: tiles from centre to coast, roughly.
-export type Isle = { seed: number; cx: number; cy: number; radius: number };
+// wider: it was made bigger, with room for the city's airport (server/city/airport.ts).
+export type Isle = { seed: number; cx: number; cy: number; radius: number; wider?: Wider };
+// In tiles. The whole island is made bigger, to one round shape that holds the island as it was and this rectangle, with
+// land all round both. What was dry before stays so, and the rectangle is flat and dry. round: that shape. keep: places
+// that stay open sea, each so far round (the harbour, ferries, road bridges): there the new coast has a bay. map: its size.
+export type Wider = { x: number; y: number; w: number; h: number; round: { x: number; y: number; r: number }; keep: [number, number, number][]; map: { w: number; h: number } };
+const WAVES = [[46, 26], [18, 11], [6, 2.5]] as const; // how long and how deep the new coast's bays are
+const STRAIT = 20, BRINK = 5, SOFT_BAY = 14; // tiles of sea kept before another island, and before the edge of the map; how gently the coast turns into a bay
+const CORNER = 110; // tiles: how round the coast goes in a corner of the map
+const SLOPE = 12; // tiles in which a hill beside the flat field comes up
 
 // The first island, and those the town has spread to since (server/town/isles.ts), in
 // the order they were opened. They share its biome. New ones only ever rise out of
@@ -178,13 +187,15 @@ const recent: Terrain[] = [];
 export function terrainOf(map: { world: World; width: number; height: number }): Terrain {
   const { world: w, width, height } = map;
   const found = recent.find((t) => t.width === width && t.height === height && t.world.seed === w.seed
-    && t.world.cx === w.cx && t.world.cy === w.cy && t.world.radius === w.radius && t.world.modern === w.modern && sameIsles(t.world.isles, w.isles));
+    && t.world.cx === w.cx && t.world.cy === w.cy && t.world.radius === w.radius && t.world.modern === w.modern && sameLand(t.world.wider, w.wider) && sameIsles(t.world.isles, w.isles));
   if (found) return found;
   const terrain = new Terrain(w, width, height);
   recent.unshift(terrain);
   recent.length = Math.min(recent.length, 4);
   return terrain;
 }
+
+const sameLand = (a?: Wider, b?: Wider): boolean => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b));
 
 function sameIsles(a: Isle[] = [], b: Isle[] = []): boolean {
   return a === b || (a.length === b.length && a.every((isle, i) => {
@@ -223,7 +234,7 @@ function cornerAt(
   dy: number,
 ): { water: number; height: number } {
   const { seed } = world;
-  const sea = coastAt(world, dx, dy);
+  const sea = oldCoastAt(world, dx, dy), now = world.wider ? coastAt(world, dx, dy) : sea;
   const open = clamp((Math.hypot(dx, dy) - OPEN_CENTRE) / 8); // 0 at the centre, 1 further out
 
   // Hills: wide swells, with ridges on them; none by the coast or the centre.
@@ -232,7 +243,8 @@ function cornerAt(
   const inland = clamp(-sea * 5 - 0.3);
   const rise = (swell - hillEdge) * open * inland;
   // Eases towards MAX_HEIGHT instead of stopping dead at it, so big hills have peaks, not flat tops.
-  const height = rise > 0.004 ? MAX_HEIGHT * (1 - Math.exp(-(4 + rise * 420) / MAX_HEIGHT)) : 0;
+  const far = world.wider ? apart(world.wider, world.cx + dx, world.cy + dy) : Infinity;
+  const height = rise > 0.004 ? MAX_HEIGHT * (1 - Math.exp(-(4 + rise * 420) / MAX_HEIGHT)) * clamp((far - 6) / SLOPE) : 0;
   if (height > 0) return { water: -1, height };
 
   // Lakes: the lowest hollows. Rivers: a winding line where a wide noise crosses its middle.
@@ -242,7 +254,9 @@ function cornerAt(
   const river = !water.hasRiver ? -1 : (RIVER - Math.abs(smooth(seed + 7, dx / 38, dy / 38) * 0.88 + smooth(seed + 8, dx / 9, dy / 9) * 0.12 - 0.5)) * 9;
   const foot = clamp((hillEdge - 0.02 - swell) / 0.05); // 0 at a hill's foot, 1 away from it
   const inner = Math.max(lake, river) - (1 - open) * 2 - (1 - foot) * 1.5;
-  return { water: Math.max(sea * 6, Math.min(1, inner)), height: 0 };
+  if (far <= 0) return { water: -1, height: 0 };
+  // Land that was sea: no lakes of its own, and one that ran out into the sea there ends in a round shore.
+  return { water: Math.max(now * 6, Math.min(1, inner - (now === sea ? 0 : Math.max(0, sea * world.radius) * 0.4) - Math.max(0, 8 - far) * 0.3)), height: 0 };
 }
 
 // Inside its coast (a lake there isn't sea)?
@@ -254,7 +268,7 @@ export function isOnIsle(isle: Isle, x: number, y: number): boolean {
 export function seaBetween(isle: Isle, x: number, y: number): number {
   const dx = x - isle.cx, dy = y - isle.cy;
   const past = Math.hypot(dx, dy) - isle.radius * COAST_WOBBLE;
-  return past > 0 ? past : coastAt(isle, dx, dy) * isle.radius; // well clear of it: no need for the slow part
+  return past > 0 && !isle.wider ? past : coastAt(isle, dx, dy) * isle.radius; // well clear of it: no need for the slow part
 }
 
 // The island a corner belongs to: the one it's on (the oldest, so that a new one never
@@ -263,7 +277,7 @@ function nearestIsle<T extends Isle>(isles: T[], x: number, y: number): T {
   let best = isles[0]!, least = Infinity;
   for (const isle of isles) {
     const dx = x - isle.cx, dy = y - isle.cy;
-    if (Math.hypot(dx, dy) / isle.radius - COAST_WOBBLE >= least) continue; // can't be nearer
+    if (!isle.wider && Math.hypot(dx, dy) / isle.radius - COAST_WOBBLE >= least) continue; // can't be nearer
     const sea = coastAt(isle, dx, dy);
     if (sea <= 0) return isle;
     if (sea < least) [best, least] = [isle, sea];
@@ -272,7 +286,30 @@ function nearestIsle<T extends Isle>(isles: T[], x: number, y: number): T {
 }
 
 // Above 0 is sea: past the radius, give or take a wobble that makes bays and headlands.
-function coastAt(world: Isle, dx: number, dy: number): number {
+function coastAt(world: Isle & Pick<World, 'isles'>, dx: number, dy: number): number {
+  const old = oldCoastAt(world, dx, dy), wide = world.wider;
+  if (!wide || old <= 0) return old;
+  const x = world.cx + dx, y = world.cy + dy, { round, keep, map } = wide;
+  const plain = Math.hypot(x - round.x, y - round.y) - round.r;
+  if (plain > 24) return old;
+  let waves = 0;
+  WAVES.forEach(([long, deep], n) => { waves += (smooth(world.seed + 14 + n, dx / long, dy / long) - 0.5) * deep; });
+  // Land all round the rectangle too, however deep a bay is there.
+  const beside = apart(wide, x, y);
+  let sea = Math.min(plain + waves, beside - 14 + waves * 0.4);
+  const stay = (by: number) => { const k = Math.max(0, SOFT_BAY - Math.abs(sea - by)) / SOFT_BAY; sea = Math.max(sea, by) + k * k * SOFT_BAY / 4; };
+  stay(BRINK + Math.max(0, 9 + waves * 0.9) * clamp((beside - 14) / 40) - rim(Math.min(x, map.w - x), Math.min(y, map.h - y), beside));
+  for (const o of world.isles ?? []) if (Math.hypot(x - o.cx, y - o.cy) < o.radius * COAST_WOBBLE + STRAIT + SOFT_BAY) stay(STRAIT - oldCoastAt(o, x - o.cx, y - o.cy) * o.radius);
+  for (const [a, b, r] of keep) { const near = r - Math.hypot(x - a, y - b); if (near > -SOFT_BAY) stay(near); }
+  return Math.min(old, sea / world.radius);
+}
+
+// Tiles from two sides of the map that meet, round the corner between them rather than into it.
+const rim = (x: number, y: number, beside: number): number => { const c = CORNER * clamp((beside - 14) / 60); return x < c && y < c ? c - Math.hypot(c - x, c - y) : Math.min(x, y); }; // less so beside the airport
+// Tiles from that land; 0 on it.
+const apart = (r: Wider, x: number, y: number): number => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h));
+
+function oldCoastAt(world: Isle, dx: number, dy: number): number {
   const wobble = (smooth(world.seed + 9, dx / 22, dy / 22) - 0.5) * 0.42 + (smooth(world.seed + 10, dx / 7, dy / 7) - 0.5) * 0.12;
   return Math.hypot(dx, dy) / world.radius - 1 + wobble;
 }

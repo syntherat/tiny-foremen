@@ -27,6 +27,17 @@ const ACTION_BY_TOOL: Record<string, WorldEventKind> = {
   mcp__ccd_turn__update_plan: 'plan',
 };
 
+// A connected service's tools (MCP servers, connectors, plugins that bring them) are called
+// mcp__<server>__<tool>. A call to one is a flight. The Claude app's own (mcp__ccd_...) aren't services.
+export function serviceCall(tool: string): { service: string; what: string } | undefined {
+  const [, server, what] = /^mcp__(.+?)__(.+)$/.exec(tool) ?? [];
+  if (!server || !what || /^ccd(_|$)/.test(server)) return undefined;
+  const words = (s: string) => s.replace(/[-_]+/g, ' ').trim();
+  // Some connectors go by a long code instead of a name.
+  const name = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(server) ? 'connected service' : words(server.replace(/^claude_ai_/, '').replace(/^plugin_(.+)_\1$/, '$1').replace(/^plugin_/, ''));
+  return { service: name, what: words(what) };
+}
+
 type RawHook = Record<string, unknown>;
 
 function text(value: unknown): string | undefined {
@@ -44,7 +55,7 @@ function relativeFile(project: string, filePath: string | undefined): string | u
 
 // Work out which kind of world event a hook is, or null to ignore it.
 function kindOf(raw: RawHook): WorldEventKind | null {
-  const toolAction = ACTION_BY_TOOL[text(raw.tool_name) ?? ''] ?? null;
+  const tool = text(raw.tool_name) ?? '', toolAction = ACTION_BY_TOOL[tool] ?? (serviceCall(tool) ? 'flight' : null);
 
   switch (raw.hook_event_name) {
     case 'SessionStart':
@@ -109,6 +120,12 @@ export function claudeToWorldEvent(
   if (kind === 'research') {
     event.command = text(input.query) ?? text(input.url);
     event.cargo = 'small'; // a search or a page: a fast little boat
+  }
+  if (kind === 'flight') {
+    // Only the service and the tool's name: never what was asked.
+    const call = serviceCall(text(raw.tool_name) ?? '')!;
+    event.service = call.service;
+    event.command = `${call.service}: ${call.what}`;
   }
   if (kind === 'plan') {
     const change = planChangeOf(text(raw.tool_name) ?? '', input);

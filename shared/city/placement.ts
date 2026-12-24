@@ -57,6 +57,7 @@ export class Placement {
     this.plan = plan;
     this.styles = styles;
     this.zones = plan.zone.slice();
+    this.protectedCells = new Set(plan.low); // where planes come in low
     this.lots = [...plan.plots];
     for (const s of plan.sites) {
       const spec = reserved[s.kind];

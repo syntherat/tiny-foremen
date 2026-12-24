@@ -22,6 +22,7 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | `shared/city/trips.ts` | the way to a place from everywhere |
 | `shared/city/drivers.ts` | the agents' own cars |
 | `shared/city/buses.ts` | the buses' lines and stops ([buses.md](buses.md)) |
+| `shared/city/dropOff.ts` | cars, taxis and people before an airport's doors ([airport.md](airport.md)) |
 | `client/city/traffic.ts` | shows the cars near the camera |
 | `scripts/render-vehicles.ts` | draws the sheet, then the review pictures |
 | `scripts/render/vehicles.{html,ts}` | the review page |
@@ -87,6 +88,10 @@ heading the same way, so a car never jumps.
 - On a slope a car tilts with the road, and is drawn over every piece of road it touches.
 - Zoomed out, a small copy of the picture sheet is used, so cars do not shimmer.
 - While the view turns, cars wait where they are.
+
+## Road works
+
+Where a street is dug up lane by lane ([building-works.md](building-works.md#road-works)), cars take turns past it in the open lane, by lights. `RoadWorks` in `shared/city/roadWorks.ts` decides who may go in; `drivers.ts` stops a car before the works and moves it over, `traffic.ts` keeps cars from stopping, parking or pulling aside there.
 
 ## The day
 

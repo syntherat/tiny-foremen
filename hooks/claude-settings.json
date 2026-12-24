@@ -2,9 +2,9 @@
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
     "SessionEnd": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
-    "PreToolUse": [{ "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit|Bash|WebSearch|WebFetch|TodoWrite|TaskCreate|TaskUpdate|mcp__ccd_turn__update_plan", "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
-    "PostToolUse": [{ "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit|Bash|WebSearch|WebFetch|TodoWrite|TaskCreate|TaskUpdate|mcp__ccd_turn__update_plan", "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
-    "PostToolUseFailure": [{ "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit|Bash|WebSearch|WebFetch|TodoWrite|TaskCreate|TaskUpdate|mcp__ccd_turn__update_plan", "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
+    "PreToolUse": [{ "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit|Bash|WebSearch|WebFetch|TodoWrite|TaskCreate|TaskUpdate|mcp__.*", "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
+    "PostToolUse": [{ "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit|Bash|WebSearch|WebFetch|TodoWrite|TaskCreate|TaskUpdate|mcp__.*", "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
+    "PostToolUseFailure": [{ "matcher": "Read|Grep|Glob|Edit|Write|NotebookEdit|Bash|WebSearch|WebFetch|TodoWrite|TaskCreate|TaskUpdate|mcp__.*", "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
     "PermissionRequest": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
     "SubagentStart": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],
     "SubagentStop": [{ "hooks": [{ "type": "http", "url": "http://127.0.0.1:4000/hooks/claude", "timeout": 2 }] }],

@@ -39,6 +39,8 @@ export class Snow {
   private pack?: { sheet: Phaser.Textures.CanvasTexture; x: number; y: number; row: number };
   private sheets = 0;
   constructor(scene: Phaser.Scene) { this.scene = scene; }
+  private readonly made = new Map<string, string>(); // the roofs of pictures made in the page (models.ts)
+  roof(id: string, roof: string): void { this.made.set(id, roof); }
 
   // How white the lanes are: a thin cover, once enough lies.
   lanes(cells: number[]): number { return Math.min(1, Math.max(0, (cells.reduce((n, c) => n + this.onLanes(c), 0) / cells.length - LANES) / (1 - LANES))); }
@@ -55,7 +57,7 @@ export class Snow {
     }
     if (!this.roofs) return;
     const sheets = new Set<Phaser.Textures.CanvasTexture>();
-    for (const id of this.wanted.splice(0, A_FRAME)) { const s = this.paint(id, this.roofs[id]); if (s) sheets.add(s); }
+    for (const id of this.wanted.splice(0, A_FRAME)) { const s = this.paint(id, this.made.get(id) ?? this.roofs[id]); if (s) sheets.add(s); }
     for (const s of sheets) s.refresh();
   }
 

@@ -15,6 +15,7 @@ How Claude Code's hooks become agents at work in the city. Who they are and how 
 | `PreToolUse` Bash, a build | build | goes to the pasture, tends the animals (🐑) |
 | `PreToolUse` Bash, an install | install | goes to the harbour's quay, or the depot while there is no harbour (⚓) |
 | `PreToolUse` WebSearch, WebFetch | research | the same (⚓) |
+| `PreToolUse` `mcp__...`, a connected service's tool | flight | types it where it stands while a plane takes the question away and brings the answer (✈️, [airport.md](airport.md)); the Claude app's own `mcp__ccd_...` tools aren't flights |
 | `PreToolUse` TodoWrite, TaskCreate, TaskUpdate, `update_plan` | plan | goes to the farmland (🌱) |
 | `PreToolUse` Bash, anything else | run | types it where it stands (⌨️) |
 | `PostToolUse` / `PostToolUseFailure` | done (`ok` true / false) | finishes; a failure shows ❌ |

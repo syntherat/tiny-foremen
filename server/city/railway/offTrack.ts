@@ -26,9 +26,9 @@ export function offTrack(plan: CityPlan, first: City, town: TownMap, files = tow
   const homes = new Set(touching.filter(s => s.use === 'support').map(s => s.id));
   const now = new Map<string, string>(); // a stadium's car parks come after it
   let n = 0, city: City = { ...first, sites: first.sites.filter(s => !homes.has(ofStadium(s.id) ?? s.id)).map(s => { const of = ofStadium(s.id); if (s.use === 'support') now.set(s.id, 'support-' + ++n); return { ...s, id: of ? s.id.replace(of, now.get(of) ?? of) : now.get(s.id) ?? s.id }; }) }; // their numbers have no gaps
-  // Folders' buildings, with their additions, and structures: all together, or else each that can. The hall stays.
+  // Folders' buildings, with their additions and car parks, and structures: all together, or else each that can. The hall stays.
   const root = first.addresses.find(a => !a.folder)?.id;
-  const ids = [...new Set(touching.filter(s => s.use !== 'support').map(s => ownerOf(s.id)))].filter(id => id !== root && (id.startsWith('structure-') || first.addresses.some(a => a.id === id)));
+  const ids = [...new Set(touching.filter(s => s.use !== 'support').flatMap(s => { const whose = first.parking.filter(l => l.lot === s.id).map(l => ownerOf(l.building)); return whose.length ? whose : [ownerOf(s.id)]; }))].filter(id => id !== root && (id.startsWith('structure-') || first.addresses.some(a => a.id === id)));
   const together = ids.length ? moved(plan, city, town, files, ids) : undefined;
   if (together) city = together;
   else for (const id of ids) city = moved(plan, city, town, files, [id]) ?? city;

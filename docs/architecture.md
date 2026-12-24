@@ -122,6 +122,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `server/town/planned.ts` | lays out and grows a town on its master plan, with the outside road and the depot (see `town.md`, "Modern towns") |
 | `shared/modernBridges.ts` | where a modern town's roads cross water, and the kind of bridge for each (see `world.md`, "Modern bridges") |
 | `shared/work.ts` | work counted from events, and the levels it gives buildings, districts, the town and the harbour (see `town.md`) |
+| `shared/city/{airport,airportSite,airportWorks,airportLights,taxiways,tower,dropOff}.ts`, `server/city/airport.ts` | the airport (see `airport.md`) |
 | `shared/grid.ts` | walkable tiles, cheapest paths (A*, keeps to the ways) |
 | `shared/walk.ts` | the smooth line a worker walks along its path, and which way it faces |
 | `shared/daylight.ts` | the clock to the light: tint, phase, window glow |

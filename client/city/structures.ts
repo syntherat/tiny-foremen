@@ -19,15 +19,16 @@ const SHARP = 2; // pictures are twice the city's size
 const WHOLE: Shown['slices'] = []; // from afar a building is one picture
 const NEAR = 0.45; // zoomed in further than this, full pictures
 
-export type Standing = { id: string; design: string; turn: number; rect: Rect; over?: boolean; flat?: boolean }; // flat: cars drive over it; an id with a # is a part of what comes before it; as the plan has it, in tiles; over: a roof or bridge above what stands there too
+export type Standing = { id: string; design: string; turn: number; rect: Rect; over?: boolean | number; flat?: boolean }; // flat: cars drive over it; an id with a # is a part of what comes before it; as the plan has it, in tiles; over: a roof or bridge above what stands there too, and by how much more than others
 const FADED = 0.22; // how solid a building in the way stays
 const TALL = 60; //    pixels above its land: hides the street behind it
 const HIDES = 6; //    spots hidden, 8 pixels apart, before it counts as in the way
 const STAYS = 800; //  milliseconds it stays faded after it last hid somebody
-const KEPT = 0.4; //   of a building's height stands from the start when it's an upgrade
-const SWAP = [0.2, 0.28] as const; // when an upgrade's new look takes over from the old one
+const KEPT = 24; //    pixels of the old building are left above its land when the new one takes over
+export const DOWN = [0.1, 0.36] as const; // when the old one is taken down, from the top
+const SWAP = [0.37, 0.43] as const, AGAIN = [0.46, 0.88] as const; // when the new one takes over, and when it rises
 const FLOOR = 11; //   pixels: a floor's height
-export type Building = { id: string; fresh: boolean; big?: boolean; was?: Standing | undefined }; // big: a large project (shared/city/bigWorks.ts)
+export type Building = { id: string; fresh: boolean; big?: boolean; was?: Standing | undefined; quick?: number; takes?: number; old?: Standing }; // big: a large project (shared/city/bigWorks.ts), or a small one that takes the place of another, in so many seconds (quick); old: what is taken down for it first
 type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold?: Scaffold; big?: BigSite };
 type View = { left: number; top: number; right: number; bottom: number };
 type Shown = { sharp: number; id: string; alpha: number; wish: number; hid: number; share: number; cut: number; there: number; // share: of its height that stands, cut: as its pictures have it, there: 0 gone to 1
@@ -41,6 +42,7 @@ function footprint({ rect: { x, y, w, h }, box, at }: Shown): Rect {
 
 const inside = (r: Rect, x: number, y: number): boolean => { const t = tileAt(x, y); return t.x >= r.x && t.x < r.x + r.w && t.y >= r.y && t.y < r.y + r.h; };
 
+let made = 0;
 export class Structures {
   private readonly scene: Phaser.Scene;
   private readonly pictures: Pictures;
@@ -63,12 +65,12 @@ export class Structures {
 
   // These are going up.
   start(building: Building[]): void {
-    for (const { id, fresh, big, was } of building) {
+    for (const { id, fresh, big, quick, takes, was, old: before } of building) {
       const shown = this.shown.find(s => s.id === id);
       if (!shown) continue;
       const half = (shown.rect.w + shown.rect.h) * TILE_W / 8, tall = Math.max(10, shown.at.y - shown.box.top - half * 0.6);
       const old = was && was.design + '-' + this.by.picture(was.turn) !== shown.picture ? this.add({ ...was, id: 'was:' + id }) : undefined;
-      this.sites.set(id, { shown, was: old, fresh, ...(big ? { big: new BigSite(this.scene, id, shown.picture.slice(0, shown.picture.lastIndexOf('-')), Number(shown.picture.slice(shown.picture.lastIndexOf('-') + 1)), shown.rect, tall, this.flat) } : { scaffold: new Scaffold(this.scene, footprint(shown), tall, fresh, this.flat) }) });
+      this.sites.set(id, { shown, was: old, fresh, ...(big ? { big: new BigSite(this.scene, id, shown.picture.slice(0, shown.picture.lastIndexOf('-')), Number(shown.picture.slice(shown.picture.lastIndexOf('-') + 1)), shown.rect, tall, this.flat, before && { design: before.design, turn: this.by.picture(before.turn), rect: this.by.rect(before.rect) }, quick, takes) } : { scaffold: new Scaffold(this.scene, footprint(shown), Math.max(tall, old ? old.at.y - old.box.top - (old.rect.w + old.rect.h) * TILE_W / 8 * 0.6 : 0), fresh, this.flat, old ? [DOWN[0], AGAIN[1]] : RISE) }) });
       for (const s of this.partsOf(id)) s.share = 0;
       this.build(id, 0, 0);
     }
@@ -80,9 +82,9 @@ export class Structures {
     const plot = this.plots.get(s.id), fit = plot ? fitBeside(plot, this.tracks) : { x: 0, y: 0, size: 1 }, back = this.by.step(fit), sharp = SHARP / fit.size; // sharp: its picture's pixels to one of the city's
     const rect = this.by.rect(s.rect), at = iso(rect.x + rect.w / 2 + back.x, rect.y + rect.h / 2 + back.y), info = pictures.art.manifest[picture]!;
     const { key, frame, scale } = pictures.far(picture);
-    const left = at.x - info.originX / sharp, top = at.y - info.originY / sharp;
-    const far = scene.add.image(left, top, key, frame).setOrigin(0).setScale(scale / sharp).setDepth(s.flat ? this.flat + 0.32 : rect.x + rect.y + (rect.w + rect.h) / 2 + (s.over ? 0.3 : 0));
-    const shown: Shown = { sharp, id: s.id, alpha: 1, wish: 1, hid: -Infinity, share: 1, cut: 1, there: 1, slices: [], lit: [], picture, far, near: [], rect, lift: s.over ? 0.3 : 0, ...(s.flat ? { ground: this.flat + 0.32 } : {}), at, box: { left, top, right: left + info.width / sharp, bottom: top + info.height / sharp } };
+    const lift = s.over === true ? 0.3 : s.over || 0, left = at.x - info.originX / sharp, top = at.y - info.originY / sharp;
+    const far = scene.add.image(left, top, key, frame).setOrigin(0).setScale(scale / sharp).setDepth(s.flat ? this.flat + 0.32 : rect.x + rect.y + (rect.w + rect.h) / 2 + lift);
+    const shown: Shown = { sharp, id: s.id, alpha: 1, wish: 1, hid: -Infinity, share: 1, cut: 1, there: 1, slices: [], lit: [], picture, far, near: [], rect, lift, ...(s.flat ? { ground: this.flat + 0.32 } : {}), at, box: { left, top, right: left + info.width / sharp, bottom: top + info.height / sharp } };
     this.shown.push(shown);
     return shown;
   }
@@ -95,20 +97,26 @@ export class Structures {
     if (!site) return;
     if (site.big && p < 1) { // its own pictures, till it stands; what was there first makes way
       site.shown.share = 0;
-      if (site.was) site.was.there = Math.max(0, 1 - p * 80);
+      if (p <= 0 && site.was) return; // not its turn yet: the old one stands
       site.big.update(p, tint);
+      if (site.was) site.was.there = site.big.old ? site.big.drawn ? 0 : 1 : Math.max(0, 1 - p * 80);
       return;
     }
-    const { shown: s, was, fresh, scaffold } = site, k = Math.max(0, Math.min(1, (p - RISE[0]) / (RISE[1] - RISE[0])));
-    if (fresh) s.share = k;
+    const { shown: s, was, fresh, scaffold } = site, [from, to] = was ? AGAIN : RISE, k = Math.max(0, Math.min(1, (p - from) / (to - from)));
+    const land = (q: Shown) => (q.rect.w + q.rect.h) * TILE_W / 8;
+    let high = (s.box.bottom - s.box.top) * k;
+    if (fresh) { s.share = k; high -= land(s); }
     else if (was) {
       const over = Math.max(0, Math.min(1, (p - SWAP[0]) / (SWAP[1] - SWAP[0])));
-      s.share = KEPT + (1 - KEPT) * k;
+      const kept = (q: Shown) => Math.min(0.8, (land(q) * 2 + KEPT) / (q.box.bottom - q.box.top));
+      was.share = 1 - (1 - kept(was)) * Math.max(0, Math.min(1, (p - DOWN[0]) / (DOWN[1] - DOWN[0])));
+      s.share = kept(s) + (1 - kept(s)) * k;
       s.there = Math.min(1, over * 2);
       was.there = Math.min(1, 2 - over * 2);
+      const q = over < 0.5 ? was : s;
+      high = q.share * (q.box.bottom - q.box.top) - land(q);
     }
-    const height = s.box.bottom - s.box.top;
-    scaffold?.update(p, fresh || was ? s.share * height - (s.rect.w + s.rect.h) * TILE_W / 8 : height * k, time);
+    scaffold?.update(p, high, time);
     if (p < 1) return;
     s.share = s.there = 1;
     for (const part of this.partsOf(id)) part.share = 1;
@@ -116,6 +124,15 @@ export class Structures {
     site.big?.done();
     if (was) { this.shown.splice(this.shown.indexOf(was), 1); this.drop(was); }
     this.sites.delete(id);
+  }
+
+  // Its builders and machines are drawn with it (siteLife.ts).
+  manned(id: string): boolean { return !!this.sites.get(id)?.big; }
+
+  // Where the old building comes down just now: the top of what still stands.
+  falls(id: string, p: number): { x: number; y: number; half: number } | undefined {
+    const was = this.sites.get(id)?.was;
+    return was && !this.sites.get(id)!.big && p > DOWN[0] && p < DOWN[1] ? { x: was.at.x, y: was.box.bottom - was.share * (was.box.bottom - was.box.top) + (was.rect.w + was.rect.h) * TILE_W / 8, half: (was.rect.w + was.rect.h) * TILE_W / 8 } : undefined;
   }
 
   // Where its builders stand, along the two sides towards you; they move on now and then.
@@ -346,7 +363,7 @@ export class Structures {
   private trimmed(s: Shown, key: string): string {
     const plot = this.plots.get(s.id), bed = plot && bedAt(plot, this.tracks).map(p => ({ ...this.by.point(p), reach: p.reach }));
     if (!bed?.length) return key;
-    const name = `trim:${this.by.turn}:${s.id}:${s.picture}`, { textures } = this.scene;
+    const name = `trim:${this.own}:${s.id}:${s.picture}`, { textures } = this.scene;
     if (textures.exists(name)) return name;
     const { width, height } = this.pictures.art.manifest[s.picture]!, t = textures.createCanvas(name, width, height)!;
     t.context.drawImage(this.pictures.image(s.picture), 0, 0);
@@ -362,6 +379,7 @@ export class Structures {
     return name;
   }
   private readonly trims = new Set<string>();
+  private readonly own = ++made; // the old and the new drawing of a city are there together for a moment: neither may throw away the other's pictures
 
   private cut(s: Shown, whole: string): void {
     const key = this.trimmed(s, whole);
@@ -372,8 +390,9 @@ export class Structures {
     const slices = slicesOf(s.rect, s.lift);
     slices.forEach(({ from: across, depth: stands }, n) => {
       const x0 = across * half, depth = s.ground ?? stands;
-      const cutAt = (sx: number) => Math.round((info.originX + (sx - s.at.x) * s.sharp) / 2) * 2;
+      const cutAt = (sx: number) => Math.max(0, Math.min(info.width, Math.round((info.originX + (sx - s.at.x) * s.sharp) / 2) * 2)); // a plot can be wider than its picture
       const from = n ? cutAt(x0) : 0, to = n < slices.length - 1 ? cutAt(x0 + CELL * half) : info.width;
+      if (to <= from) return;
       const name = `${from}-${to}`;
       if (!texture.has(name)) texture.add(name, 0, from, 0, to - from, info.height);
       s.near.push(this.scene.add.image(s.box.left + from / s.sharp, s.box.top, key, name).setOrigin(0).setScale(1 / s.sharp).setAlpha(s.alpha * s.there).setDepth(depth));

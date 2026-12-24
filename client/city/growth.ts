@@ -20,10 +20,11 @@ export type Work = {
   cells?: number[]; // streets, hydrants: the cells, in the order they're laid or put up
   station?: { was?: StationPiece | undefined }; // a station's house or part of its great roof, and what was there
   span?: { now: SeaBridge; was?: SeaBridge | undefined }; // a railway bridge over the sea, and the one it takes the place of
+  air?: 'new' | 'gone'; // a building of the airport (airportWorks.ts)
   old?: Scenery; //   streets, harbour and car parks: as they were
 };
 
-const NEW = 18, UPGRADE = 11, HARBOUR = 18, HYDRANT = 3.5; // seconds
+const NEW = 18, UPGRADE = 11, REPLACE = 45, HOUSE = 17, HARBOUR = 18, HYDRANT = 3.5; // seconds
 const GAP = 1500, AT_ONCE = 8, MOST = 40, MOST_CELLS = 150;
 const HOUSES = 20; // stations with a crew at a time: when a line opens the rest just stand
 const ORDER = ['folder', 'annex', 'structure', 'yard', 'depot', 'parking', 'support']; // what agents earned first
@@ -33,6 +34,7 @@ export class Growth {
 
   // The large projects under way in this view (shared/city/bigWorks.ts), those already going up too.
   resume(view: CityView, had?: ReadonlyMap<string, ViewSite>): void {
+    this.airport(view);
     for (const s of view.sites) {
       const seconds = s.since === undefined ? undefined : secondsFor(s.design), was = had?.get(s.id);
       if (!seconds || this.works.get(s.id)?.since === s.since || Date.now() - s.since! >= seconds * 1000) continue;
@@ -40,8 +42,14 @@ export class Growth {
     }
   }
 
+  private airport(view: CityView): void {
+    const jobs = new Map((view.airport?.now?.jobs ?? []).map(j => ['air:' + j.id, j]));
+    for (const [id, w] of this.works) if (w.air && jobs.get(id)?.kind !== w.air) this.works.delete(id);
+    for (const [id, j] of jobs) if (!this.works.has(id)) this.works.set(id, { id, kind: 'new', start: 0, seconds: j.seconds, since: j.since, air: j.kind });
+  }
+
   // A new view of the city: what of it is to be built?
-  add(before: CityView, after: CityView, old: Scenery, now: Scenery, time: number): void {
+  add(before: CityView, after: CityView, old: Scenery, now: Scenery, time: number, dug: number[] = []): void { // dug: street cells with road works of their own (roadSite.ts)
     // A car park whose road has been paved is paved too.
     const wasLook = surfaceOf(old.streets, before.cols), look = surfaceOf(now.streets, after.cols), at = (s: ViewSite) => [s.design, { x: s.rect.x * CELL, y: s.rect.y * CELL, w: s.rect.w * CELL, h: s.rect.h * CELL }, TURN_OF[s.front]] as const;
     const had = new Map(before.sites.map(s => [s.id, s])), list: Work[] = [], here = new Set(after.sites.map(s => s.id));
@@ -51,7 +59,7 @@ export class Growth {
       const was = had.get(s.id);
       if (this.works.has(s.id) || s.use === 'event') continue; // the festival ground is just there
       if (!was) list.push({ id: s.id, kind: 'new', start: 0, seconds: NEW });
-      else if (was.design !== s.design || was.level < s.level || JSON.stringify(was.rect) !== JSON.stringify(s.rect) || wasLook(...at(was)) !== look(...at(s))) list.push({ id: s.id, kind: 'upgrade', start: 0, seconds: UPGRADE, was, old });
+      else if (was.design !== s.design || was.level < s.level || JSON.stringify(was.rect) !== JSON.stringify(s.rect) || wasLook(...at(was)) !== look(...at(s))) list.push({ id: s.id, kind: 'upgrade', start: 0, seconds: was.design !== s.design && s.use !== 'parking' ? REPLACE : UPGRADE, was, old }); // another building: the old one is taken down first
     }
     const uses = new Map(after.sites.map(s => [s.id, ORDER.indexOf(s.use)])), earned = (w: Work) => uses.get(w.id)! + (w.kind === 'upgrade' ? -0.5 : 0);
     list.sort((a, b) => earned(a) - earned(b));
@@ -59,12 +67,12 @@ export class Growth {
     // Stations: a crew for each house that changes, and for the great roof.
     const stood = new Map(old.stations.map(p => [pieceKey(p), p])), houses = now.stations.filter(p => isHouse(p.id) || /-(shed\d|wing$)/.test(p.id)).map(p => ({ p, id: pieceKey(p), was: stood.get(pieceKey(p)) }));
     for (const id of this.works.keys()) if (this.works.get(id)!.station && !now.stations.some(p => pieceKey(p) === id)) this.works.delete(id);
-    for (const { id, was } of houses.filter(h => h.was?.id !== h.p.id && !this.works.has(h.id)).slice(0, HOUSES)) this.works.set(id, { id, kind: was ? 'upgrade' : 'new', start: time + 1500, seconds: was ? UPGRADE : NEW, station: { was } });
+    for (const { id, was } of houses.filter(h => h.was?.id !== h.p.id && !this.works.has(h.id)).slice(0, HOUSES)) this.works.set(id, { id, kind: was ? 'upgrade' : 'new', start: time + 1500, seconds: was ? HOUSE : NEW, station: { was } });
 
     const paved = now.stations.flatMap(p => { const id = pieceKey(p), was = stood.get(id); return was?.id === p.id && !this.works.has(id) && wasLook(p.id, was.rect, was.turn) !== look(p.id, p.rect, p.turn) ? [{ id, was }] : []; });
     for (const { id, was } of paved.slice(0, HOUSES)) this.works.set(id, { id, kind: 'upgrade', start: time + 1500, seconds: UPGRADE, station: { was }, old });
 
-    const cells = newCells(before.cols, old, now);
+    const cells = newCells(before.cols, old, now).filter(i => !dug.includes(i));
     if (cells.length && cells.length <= MOST_CELLS && !this.works.has('streets')) this.works.set('streets', { id: 'streets', kind: 'upgrade', start: time, seconds: Math.min(14, 2 + cells.length * 0.35), cells, old });
     // Fire hydrants, once their streets are there: the crew goes from one to the next nearest.
     const stands = new Set((before.hydrants ?? []).map(hydrantKey)), fresh = (after.hydrants ?? []).filter(h => !stands.has(hydrantKey(h))).map(h => h.cell);
@@ -126,6 +134,6 @@ function newCells(cols: number, old: Scenery, now: Scenery): number[] {
 
 // Does this change what the city looks like? Edits and files alone don't.
 export function looksOf(v: CityView): string {
-  const { sites, streets, hydrants, levels, bridges, ferries, harbour, townLevel } = v;
-  return JSON.stringify([sites.map(({ id, design, rect, front, level }) => [id, design, rect, front, level]), streets, hydrants, levels, bridges, ferries.length, harbour, townLevel]);
+  const { sites, streets, hydrants, levels, bridges, ferries, harbour, townLevel, airport: a } = v;
+  return JSON.stringify([sites.map(({ id, design, rect, front, level }) => [id, design, rect, front, level]), streets, hydrants, levels, bridges, ferries.length, harbour, townLevel, a && [a.kind, a.shape, a.rect, a.turn, a.level, a.now?.stage, a.now?.ground, a.now?.jobs.map(j => j.id)]]);
 }

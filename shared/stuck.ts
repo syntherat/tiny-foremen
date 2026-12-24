@@ -12,7 +12,7 @@ export const SLOW_MS = 3 * 60_000;
 export type StuckReason = 'failing' | 'slow';
 
 // The kinds that start a tool call (the matching 'done' ends it).
-const STARTS_A_CALL = new Set<WorldEventKind>(['read', 'edit', 'test', 'build', 'install', 'research', 'plan', 'run']);
+const STARTS_A_CALL = new Set<WorldEventKind>(['read', 'edit', 'test', 'build', 'install', 'research', 'flight', 'plan', 'run']);
 
 type Track = {
   fails: number; // failed tool calls in a row

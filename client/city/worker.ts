@@ -3,11 +3,12 @@
 import { wildsOf, type WildKind } from '../../shared/wilds.ts';
 import { cuttings } from '../../shared/city/cuttings.ts';
 import { sceneryOf, type Scenery } from '../../shared/city/scenery.ts';
-import { Terrain } from '../../shared/terrain.ts';
+import { Terrain, type Biome } from '../../shared/terrain.ts';
+import { treesAt } from '../../shared/city/airportWorks.ts';
 import { Turn, TurnedTerrain } from '../../shared/city/turned.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import { gridOf, paintLand, shoreAt } from '../groundPainter.ts';
-import { paintHills, type HillPictures } from '../hills.ts';
+import { free, paintHills, SHARP, shrunk, SMALLER, type HillPicture, type HillPictures, type Shadow } from '../hills.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
 import { PALETTES } from '../palette.ts';
 import { Flats } from './flats.ts';
@@ -16,6 +17,7 @@ import { LESS, paintHillSnow, paintSnow } from './snowPainter.ts';
 
 export const SQUARE = 512; // pixels a side
 export const STEP = 510; //   from one square to the next: they overlap a little, so no seam shows
+const PLANTED: Record<Biome, WildKind> = { meadow: 'tree', autumn: 'tree', boreal: 'pine', desert: 'palm', tropics: 'palm', blossom: 'tree' }; // round the airport
 const FINE = 2; // points of the land's colours per tile, each way
 
 export type Wild = { x: number; y: number; kind: WildKind; variant: number; up: number };
@@ -26,7 +28,8 @@ export type Ask = { kind: 'start'; view: CityView; epoch: number } | { kind: 'pl
 export type Answer = { kind: 'ready'; wilds: Wild[]; scenery: Scenery; epoch: number } | { kind: 'hills'; turn: number; hills: HillPictures | undefined }
   | { kind: 'square'; key: string; pixels?: ImageData | undefined; snow?: ImageData[] | undefined; ms: number } | { kind: 'hillsnow'; turn: number; sheets: ImageData[] };
 
-type Side = { by: Turn; order?: { depth: number; plant?: number; strip?: number }[]; hills?: HillPictures | undefined; sheets?: OffscreenCanvas[]; white?: { sheets: ImageData[]; canvases: OffscreenCanvas[] } | undefined; shadow?: OffscreenCanvas };
+type SmallHills = { strips: HillPicture[]; sheets: OffscreenCanvas[]; shadow: { canvas: OffscreenCanvas; left: number; top: number }[] };
+type Side = { by: Turn; order?: { depth: number; plant?: number; strip?: number }[]; hills?: SmallHills; white?: OffscreenCanvas[] };
 let terrain: Terrain, view: CityView, grid: Float32Array, flats: Flats, plants: Plants | undefined;
 let raw: Terrain; // before the cuttings: the city is planned on it
 const sides = new Map<number, Side>();
@@ -40,19 +43,37 @@ const sideOf = (turn: number): Side => {
 };
 // In memory, like the canvas they are drawn on.
 const onCanvas = (pixels: ImageData) => { const c = new OffscreenCanvas(pixels.width, pixels.height); c.getContext('2d', { willReadFrequently: true })!.putImageData(pixels, 0, 0); return c; };
-function whiteOf(side: Side) {
-  const hills = hillsOf(side);
-  if (!side.white && hills) { const sheets = paintHillSnow(hills, view.world.seed); side.white = { sheets, canvases: sheets.map(onCanvas) }; }
-  return side.white;
+// The shadow lies on the whole land, but most of it is empty: only the blocks with something in them.
+const BLOCK = 128; // of its pixels, so that blocks begin on whole pixels of every square seen from afar
+function shadowOf({ pixels, left, top }: Shadow): SmallHills['shadow'] {
+  const blocks: SmallHills['shadow'] = [], all = new Uint32Array(pixels.data.buffer);
+  for (let y = 0; y < pixels.height; y += BLOCK) for (let x = 0; x < pixels.width; x += BLOCK) {
+    const w = Math.min(BLOCK, pixels.width - x), h = Math.min(BLOCK, pixels.height - y);
+    if (!Array.from({ length: h }, (_, v) => (y + v) * pixels.width + x).some(at => all.subarray(at, at + w).some(p => p))) continue;
+    const canvas = new OffscreenCanvas(w, h);
+    canvas.getContext('2d', { willReadFrequently: true })!.putImageData(pixels, -x, -y);
+    blocks.push({ canvas, left: left + x * 4, top: top + y * 4 });
+  }
+  return blocks;
 }
-function hillsOf(side: Side): HillPictures | undefined {
-  if (!side.sheets) {
-    side.hills = paintHills(new TurnedTerrain(terrain, side.by));
-    side.sheets = side.hills?.sheets.map(onCanvas) ?? [];
-    if (side.hills) side.shadow = onCanvas(side.hills.shadow.pixels);
+// The hills of a side at full sharpness are up to 200 MB. So a painter keeps only small ones, for looking from afar, and
+// paints the full ones again when they are wanted: for the page once, and for the snow on them.
+const smaller = (sheet: ImageData) => { const small = shrunk(sheet); free(sheet); return onCanvas(small); };
+const hillsFrom = <Sheet>(side: Side, keep: (sheet: ImageData) => Sheet) => paintHills(new TurnedTerrain(terrain, side.by), keep);
+function hillsOf(side: Side): SmallHills {
+  if (!side.hills) {
+    const hills = hillsFrom(side, smaller);
+    side.hills = { strips: hills?.strips ?? [], sheets: hills?.sheets ?? [], shadow: hills ? shadowOf(hills.shadow) : [] };
+    if (hills) free(hills.shadow.pixels);
   }
   return side.hills;
 }
+function snowOn(side: Side): ImageData[] {
+  const hills = hillsFrom(side, sheet => sheet), sheets = hills ? paintHillSnow(hills, view.world.seed) : [];
+  if (hills) free(...hills.sheets, hills.shadow.pixels);
+  return sheets;
+}
+const whiteOf = (side: Side): OffscreenCanvas[] => side.white ??= snowOn(side).map(smaller);
 
 self.onmessage = ({ data: ask }: MessageEvent<Ask>) => {
   if (ask.kind === 'start') {
@@ -64,10 +85,11 @@ self.onmessage = ({ data: ask }: MessageEvent<Ask>) => {
     const scenery = sceneryOf(view, raw);
     flats = new Flats(scenery, terrain);
     const wilds = wildsOf(terrain).filter(w => !scenery.bare[w.y * view.width + w.x]).map(w => ({ ...w, up: terrain.heightAt(w.x + 0.5, w.y + 0.5) }));
+    if (scenery.airport) for (const [i, t] of treesAt(scenery.airport).entries()) wilds.push({ x: t.x - 0.5, y: t.y - 0.5, kind: t.large ? PLANTED[terrain.biome] : i % 2 ? 'bush' : PLANTED[terrain.biome], variant: (i * 389) % 1000, up: 0 });
     answer({ kind: 'ready', wilds, scenery, epoch: ask.epoch });
   } else if (ask.kind === 'plants') plants = ask.plants;
-  else if (ask.kind === 'hills') answer({ kind: 'hills', turn: ask.turn, hills: hillsOf(sideOf(ask.turn)) });
-  else if (ask.kind === 'hillsnow') answer({ kind: 'hillsnow', turn: ask.turn, sheets: whiteOf(sideOf(ask.turn))?.sheets ?? [] });
+  else if (ask.kind === 'hills') { const hills = hillsFrom(sideOf(ask.turn), sheet => sheet); answer({ kind: 'hills', turn: ask.turn, hills }, hills ? [...hills.sheets, hills.shadow.pixels].map(p => p.data.buffer) : []); }
+  else if (ask.kind === 'hillsnow') { const sheets = snowOn(sideOf(ask.turn)); answer({ kind: 'hillsnow', turn: ask.turn, sheets }, sheets.map(p => p.data.buffer)); }
   else {
     const t = performance.now(), pixels = ask.snow === 'only' ? undefined : square(ask), snow = ask.snow && whiten(ask);
     answer({ kind: 'square', key: ask.key, pixels, snow, ms: performance.now() - t }, [pixels, ...snow ?? []].flatMap(p => p ? [p.data.buffer] : []));
@@ -120,7 +142,8 @@ function whiten({ turn, scale: whole, cx, cy, far }: Ask & { kind: 'square' }): 
     brush.globalCompositeOperation = 'destination-out';
     brush.setTransform(i.x - z.x, i.y - z.y, j.x - z.x, j.y - z.y, z.x, z.y);
     brush.strokeStyle = 'rgba(0,0,0,0.85)';
-    flats.beds(brush, { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+    const seen = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    flats.beds(brush, seen); flats.airfield(brush, seen, 0, true);
     if (far) standing(side, left, top, scale, n ? 'cut' : 'white', treesWhite()?.[n]);
     brush.setTransform(1, 0, 0, 1, 0, 0);
     return brush.getImageData(0, 0, size, size);
@@ -136,21 +159,21 @@ function treesWhite(): OffscreenCanvas[] | undefined {
 
 // From far away: the hills and every tree, back to front. how: as they are; or cut out of the snow, the hills with their own on them or bare.
 function standing(side: Side, left: number, top: number, scale: number, how: 'plain' | 'white' | 'cut' = 'plain', onTrees?: OffscreenCanvas) {
-  const plain = how === 'plain', pen = plain ? ground : brush, hills = hillsOf(side), size = (plain ? SQUARE : SQUARE / LESS) * scale, white = how === 'white' ? whiteOf(side)?.canvases : undefined;
+  const plain = how === 'plain', pen = plain ? ground : brush, hills = hillsOf(side), size = (plain ? SQUARE : SQUARE / LESS) * scale, white = how === 'white' ? whiteOf(side) : undefined;
   pen.setTransform(1 / scale, 0, 0, 1 / scale, -left / scale, -top / scale);
-  if (plain && hills && side.shadow) pen.drawImage(side.shadow, hills.shadow.left, hills.shadow.top, side.shadow.width * 4, side.shadow.height * 4);
+  if (plain) for (const { canvas: c, left: x, top: y } of hills.shadow) if (x < left + size && y < top + size && x + c.width * 4 > left && y + c.height * 4 > top) pen.drawImage(c, x, y, c.width * 4, c.height * 4);
   side.order ??= [
-    ...(hills?.strips.map((s, i) => ({ depth: s.depth, strip: i })) ?? []),
+    ...hills.strips.map((s, i) => ({ depth: s.depth, strip: i })),
     // No grass or flowers: from here they're smaller than a pixel.
     ...Array.from({ length: (plants?.wilds.length ?? 0) / 6 }, (_, i) => i).filter(i => !plants!.small[plants!.wilds[i * 6 + 3]!])
       .map(i => { const p = side.by.tile({ x: plants!.wilds[i * 6]!, y: plants!.wilds[i * 6 + 1]! }); return { depth: p.x + p.y + 0.1, plant: i }; }),
   ].sort((a, b) => a.depth - b.depth);
   for (const { plant, strip } of side.order) {
     if (strip !== undefined) {
-      const s = hills!.strips[strip]!, x = s.left / 2, y = s.top / 2, w = s.w / 2, h = s.h / 2;
+      const s = hills.strips[strip]!, x = s.left / SHARP, y = s.top / SHARP, sx = s.sheetX / SMALLER, sy = s.sheetY / SMALLER, sw = Math.ceil(s.w / SMALLER), sh = Math.ceil(s.h / SMALLER), w = sw * SMALLER / SHARP, h = sh * SMALLER / SHARP;
       if (x < left + size && x + w > left && y < top + size && y + h > top) {
-        pen.drawImage(side.sheets![s.sheet]!, s.sheetX, s.sheetY, s.w, s.h, x, y, w, h);
-        if (white) { pen.globalCompositeOperation = 'source-over'; pen.drawImage(white[s.sheet]!, s.sheetX, s.sheetY, s.w, s.h, x, y, w, h); pen.globalCompositeOperation = 'destination-out'; }
+        pen.drawImage(hills.sheets[s.sheet]!, sx, sy, sw, sh, x, y, w, h);
+        if (white) { pen.globalCompositeOperation = 'source-over'; pen.drawImage(white[s.sheet]!, sx, sy, sw, sh, x, y, w, h); pen.globalCompositeOperation = 'destination-out'; }
       }
       continue;
     }

@@ -6,6 +6,7 @@
 //   per district (modern towns)       the work of its buildings         its roads and public places
 //   the whole project                 every edit                        the bridges, the next island
 //   the whole project + outside trips edits, web research, installs     the harbour
+//   the whole project + flights       edits, calls to connected services the airport
 //
 // A level goes from 0 to MAX_LEVEL. Work only goes up, so levels only go up too.
 // The server counts work from the same events that move the workers (server/project.ts),
@@ -25,10 +26,17 @@ export const DISTRICT_STEPS = [0, 40, 150, 500, 1200];
 export const TOWN_STEPS = [0, 50, 200, 600, 1500];
 export const TRIP_WORK = 3; // an outside trip (research, install) counts as this many edits for the harbour
 
+// The airport is a late reward: its steps are far apart. A young project has one only once it has called a
+// connected service (an MCP tool); a big old one has a proper airport whether it ever did or not.
+export const AIRPORT_STEPS = [0, 1, 800, 2500, 6000, 12000, 20000];
+const AIRPORT_FILES = [0, Infinity, 300, 1000, 3000, 5000]; // a project this big has one that far along from the first day (no more than 5000 are counted: server/town/scan.ts)
+export const FLIGHT_WORK = 3; // a flight counts as this many edits for the airport
+
 export type Work = {
   folders: Record<string, number>; // folder ('' for the root) -> edits of its files
   total: number; //                   every edit in the project
   trips: number; //                   web research and installs
+  flights?: number; //                calls to connected services; none yet if missing
 };
 
 export type Levels = {
@@ -48,6 +56,14 @@ export function levelFor(work: number, steps: number[]): number {
   return level;
 }
 
+// The airport's level, 0 (none) to 6 (shared/city/airport.ts).
+// files: how many the project has.
+export function airportLevel(work: Pick<Work, 'total' | 'flights'>, files = 0): number {
+  const flights = work.flights ?? 0, points = work.total + FLIGHT_WORK * flights;
+  const level = Math.max(AIRPORT_STEPS.findLastIndex((n) => points >= n), AIRPORT_FILES.findLastIndex((n) => files >= n));
+  return level > 1 || flights > 0 ? Math.max(1, level) : 0;
+}
+
 export function folderOf(file: string): string {
   const slash = file.lastIndexOf('/');
   return slash < 0 ? '' : file.slice(0, slash);
@@ -61,6 +77,7 @@ export function countWork(work: Work, event: WorldEvent): Work | undefined {
     return { ...work, folders: { ...work.folders, [folder]: (work.folders[folder] ?? 0) + 1 }, total: work.total + 1 };
   }
   if (event.kind === 'research' || event.kind === 'install') return { ...work, trips: work.trips + 1 };
+  if (event.kind === 'flight') return { ...work, flights: (work.flights ?? 0) + 1 };
   return undefined;
 }
 
@@ -71,7 +88,7 @@ export function workWithout(a: Work, b: Work): Work {
     const left = n - (b.folders[folder] ?? 0);
     if (left > 0) folders[folder] = left;
   }
-  return { folders, total: Math.max(0, a.total - b.total), trips: Math.max(0, a.trips - b.trips) };
+  return { folders, total: Math.max(0, a.total - b.total), trips: Math.max(0, a.trips - b.trips), ...(a.flights ? { flights: Math.max(0, a.flights - (b.flights ?? 0)) } : {}) };
 }
 
 // The town with this work, and the levels it gives: on each building (`level`) and in `levels`.

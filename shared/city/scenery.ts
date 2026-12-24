@@ -12,6 +12,8 @@ import { ROAD_PIECES, STREET_PICTURES, streetsOf, type Street } from '../modernR
 import { noise } from '../noise.ts';
 import type { Terrain } from '../terrain.ts';
 import type { ModernStructureKind, Point, Rect, RoadUpgrade, TownMap, Way, YardKind } from '../town.ts';
+import { now as there } from './airport.ts';
+import { placedAt, type ViewAirport } from './airportSite.ts';
 import { CELL, OPEN, type Zone } from './cityPlan.ts';
 import { flyover, type Flyover } from './flyover.ts';
 import { filled } from './pond.ts';
@@ -61,6 +63,7 @@ export type Scenery = {
   seaBridges: SeaBridge[]; // the railway's over the sea; none on an older plan's
   landings: Landing[];
   fields: Field[];
+  airport?: ViewAirport; // and what stands there now
   stone: Point[]; //      tiles paved up to the harbour, where a street stops
   bare: Uint8Array; //    per tile: 1 where nothing wild grows
 };
@@ -144,6 +147,9 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     for (let y = Math.max(0, s.rect.y - 5); y < Math.min(v.rows, s.rect.y + s.rect.h + 5); y++) for (let x = Math.max(0, s.rect.x - 5); x < Math.min(v.cols, s.rect.x + s.rect.w + 5); x++) grade = Math.max(grade, v.levels[v.district[cell(x, y)] ?? -1] ?? 0);
     if (grade > 0) approaches.push({ grade, around: s.name === 'Central' ? 8 : 0, from: [...court.doors, ...court.streets, ...(court.parking ? around(court.parking.rect).filter(i => built.has(i)) : [])] });
   }
+
+  // The way to the airport is paved too, better as it grows; an airstrip's may be dirt.
+  if (v.airport && v.airport.level > 1) approaches.push({ grade: v.airport.level > 3 ? 2 : 1, around: 0, from: placedAt(v.airport).street(v.cols).filter(i => built.has(i)) });
 
   // A car park beside a bend can have its drive one cell past the street: the street runs on to it, if that is free.
   const besideRails = (i: number) => touched.has(i) && !onRails(tiles({ ...at(i), w: 1, h: 1 })) && offFlyovers(i) && !taken.has(i) && v.open[i] !== OPEN.park && v.open[i] !== OPEN.reserved && flat(i); // the track only passes its corner
@@ -365,6 +371,13 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   if (harbour) clear(harbour.area);
   for (const s of signals) clear({ x: Math.floor(s.x) - 1, y: Math.floor(s.y) - 1, w: 3, h: 3 });
 
+  // Its airport, as far as it is used: around that the land stays wild till it grows.
+  if (v.airport?.now?.ground) {
+    const { now } = v.airport, at = placedAt(v.airport);
+    for (const l of at.airport.land) if (there(l, now.ground)) { const a = at.tile(l), b = at.tile({ x: l.x + l.w, y: l.y + l.h }), x = Math.floor(Math.min(a.x, b.x)), y = Math.floor(Math.min(a.y, b.y)); clear({ x, y, w: Math.ceil(Math.max(a.x, b.x)) - x, h: Math.ceil(Math.max(a.y, b.y)) - y }); }
+    for (const r of at.airport.roads) if (there(r, now.ground)) for (let k = 1; k < r.points.length; k++) for (let i = 0; i <= 20; i++) { const a = r.points[k - 1]!, b = r.points[k]!, p = at.tile({ x: a.x + (b.x - a.x) * i / 20, y: a.y + (b.y - a.y) * i / 20 }); clear({ x: Math.floor(p.x) - 1, y: Math.floor(p.y) - 1, w: 3, h: 3 }); }
+  }
+
   // Farmland nobody has built on is worked: fields of two or three cells a side.
   const fields: Field[] = v.sites.filter(s => s.id === 'yard-farmland').map(s => ({ rect: tiles(s.rect), crop: 2, alongX: true }));
   const free = (x: number, y: number) => {
@@ -386,7 +399,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     fields.push({ rect, crop: Math.floor(noise(x, y, v.world.seed + 304) * 4), alongX: noise(x, y, v.world.seed + 305) < 0.5 });
     clear(rect);
   }
-  return { streets, ways, junctions, barriers, buses, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, fronts, houses, seaBridges: v.lines.some(l => l.laid) ? seaBridgesOf(laid, terrain, v.townLevel, v.world.seed) : [], signals, landings, fields, stone, bare };
+  return { ...(v.airport?.now?.ground ? { airport: v.airport } : {}), streets, ways, junctions, barriers, buses, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, fronts, houses, seaBridges: v.lines.some(l => l.laid) ? seaBridgesOf(laid, terrain, v.townLevel, v.world.seed) : [], signals, landings, fields, stone, bare };
 }
 
 // The plan's cells a place in tiles covers.

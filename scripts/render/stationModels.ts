@@ -21,11 +21,11 @@ type Tone = { shape: StationShape; frame: number; accent: number; wall: number; 
 
 // ---------- curved roofs: a line of points across, given a thickness and run along a length ----------
 
-const clear = (tint: number, opacity = 0.42) => new THREE.MeshStandardMaterial({ color: tint, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, roughness: 0.25 });
-const solid = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, side: THREE.DoubleSide });
+export const clear = (tint: number, opacity = 0.42) => new THREE.MeshStandardMaterial({ color: tint, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, roughness: 0.25 });
+export const solid = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, side: THREE.DoubleSide });
 
 // along 'x': the points are (z, y). along 'z': (x, y).
-function sheet(points: Point[], thick: number, from: number, to: number, material: THREE.Material, along: 'x' | 'z' = 'x'): THREE.Mesh {
+export function sheet(points: Point[], thick: number, from: number, to: number, material: THREE.Material, along: 'x' | 'z' = 'x'): THREE.Mesh {
   const at: number[] = [], index: number[] = [], put = ([a, b]: Point, l: number) => along === 'x' ? at.push(l, b, a) : at.push(a, b, l);
   const under = points.map(([a, b], i): Point => {
     const p = points[Math.max(0, i - 1)]!, q = points[Math.min(points.length - 1, i + 1)]!, n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
@@ -50,11 +50,11 @@ function sheet(points: Point[], thick: number, from: number, to: number, materia
   return new THREE.Mesh(g, material);
 }
 
-const curve = (f: (t: number) => Point, n = 28): Point[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
-const part = (points: Point[], a: number, b: number) => points.slice(Math.round(a * (points.length - 1)), Math.round(b * (points.length - 1)) + 1);
+export const curve = (f: (t: number) => Point, n = 28): Point[] => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+export const part = (points: Point[], a: number, b: number) => points.slice(Math.round(a * (points.length - 1)), Math.round(b * (points.length - 1)) + 1);
 
 // A thin rod between two places.
-function rod(a: [number, number, number], b: [number, number, number], r: number, color: number): THREE.Mesh {
+export function rod(a: [number, number, number], b: [number, number, number], r: number, color: number): THREE.Mesh {
   const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), m = cylinder(r, from.distanceTo(to), color, 0, 0, 0, 6);
   m.position.copy(from);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
@@ -274,7 +274,7 @@ function wing(tone: Tone): THREE.Group {
 }
 
 // The flat end of a roof running along z: from the ground up to its line.
-function face(line: Point[], z: number, material: THREE.Material): THREE.Mesh {
+export function face(line: Point[], z: number, material: THREE.Material): THREE.Mesh {
   const at: number[] = [], index: number[] = [];
   line.forEach(([x, y], i) => { at.push(x, 0.03, z, x, y - 0.01, z); if (i) { const n = i * 2; index.push(n - 2, n, n + 1, n - 2, n + 1, n - 1); } });
   const g = new THREE.BufferGeometry();

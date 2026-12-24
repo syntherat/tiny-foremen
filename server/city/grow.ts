@@ -52,7 +52,7 @@ export function placementOf(saved: CityPlan, city: City): Placement {
     p.addresses.set(a.folder, a.site);
     if (a.how !== 'own') p.shared.set(a.id, a.site);
   }
-  p.protectedCells = new Set(city.kept.cells);
+  p.protectedCells = new Set([...city.kept.cells, ...(plan.low ?? []).filter(i => !p.occupied.has(i))]);
   p.noDoors = new Set(city.kept.doors);
   return p;
 }
@@ -97,7 +97,7 @@ export function follow(saved: CityPlan, city: City, town: TownMap, files: string
   // Work only ever goes up, also when the town's own count was started over (`tiny-foremen fresh`).
   const counted = town.work ?? noWork(), folders = { ...city.work.folders };
   for (const [f, n] of Object.entries(counted.folders)) folders[f] = Math.max(n, folders[f] ?? 0);
-  const work = { folders, total: Math.max(counted.total, city.work.total), trips: Math.max(counted.trips, city.work.trips) };
+  const work = { folders, total: Math.max(counted.total, city.work.total), trips: Math.max(counted.trips, city.work.trips), ...(counted.flights ? { flights: counted.flights } : {}) };
   const editsOf = (f: string) => folders[f] ?? 0;
 
   const gone = city.addresses.filter(a => !listed.has(a.folder));

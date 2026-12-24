@@ -54,6 +54,7 @@ uninstalling and troubleshooting.
 | run tests | the testing ground, which flashes green or red 🧪 |
 | run a build | the pasture, tending the animals 🐑 |
 | search the web or install packages | a ship comes in to the harbour ⚓ (a new modern town has no harbour at first: a truck drives out over the bridge and back while the worker waits at the depot 🚚, until the agents have done enough work to build the harbour) |
+| call a connected service (an MCP tool) | a plane leaves the airport with the question and comes back with the answer ✈️ |
 | write a to-do list | crops on the farmland, ripe when done 🌱 |
 | any other command | typed where the worker stands ⌨️ |
 | ask for your permission | a hand goes up and a bell chimes ✋ |
@@ -69,6 +70,7 @@ There's more to find:
 - **All your projects**, each a city of its own. Press `C` and pick one to travel there.
 - **Day, night and weather**: the light follows your clock, and failing tests bring rain. The cities have weather of their own too, by climate and season: clouds, fog, showers, and snow that turns roofs, trees and land white while snowploughs clear the streets. Umbrellas go up in the rain, cars slow down in a storm, and parks fill in the heat.
 - **Match day**: a city with a stadium plays football at weekends and on some evenings, with thousands in the stands, a real score and floodlights, and the streets and the stadium's own car park fill before and after ([more](docs/events.md#match-day))
+- **An airport**: a village airstrip with your first call to a connected service, or a proper airport at once for a big project; it grows into a great hub with runways, jets, a control tower and all its lights at night ([more](docs/airport.md)).
 - **Towns that last**: what's built never moves, also after a restart.
 - **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets start as gravel and are paved as their district grows, then get stop signs, zebra crossings, street lights that cast warm pools of light at night, and traffic lights. At level 4, main roads get two lanes each way where there is room to merge. Busy crossings can earn a roundabout or a flyover. These upgrades stay in place as the town grows. The workers are characters of their own, with faces and moves for each task; the yards are a sports pitch and modern farms, and towns earn water towers, playgrounds, wind turbines, stadiums and TV towers. Towns saved by an older version are laid out afresh once. The agents build the harbour once they've done enough work, and it grows from a jetty, with modern ships. When the home island runs short of land, the agents build a bridge to the next island, and it grows grander with the town's work: two lanes, then four, then a landmark span. Cars and trucks drive the streets by your clock, with rush hours, quiet nights and weekends: they stop at signs and lights, and park. Workers with a long way to go drive there, and everybody pulls over for them. `tiny-foremen backup` copies your saved towns somewhere safe at any time.
 
@@ -81,7 +83,9 @@ come down and everybody waits ([more](docs/trains.md)). Now and then a car break
 feels ill or a litter bin burns, and the police, an ambulance or a fire engine comes to help ([more](docs/emergency.md#small-emergencies)). Buses go from homes by Central to work and back, and yellow
 ones take the children to school ([more](docs/buses.md)). Trucks bring goods from farms and
 workshops to warehouses and on to the shops: click one to see what it carries ([more](docs/goods.md)). Tippers, mixers and
-flatbeds drive to the big building sites ([more](docs/building-works.md)). Townspeople wait at the stops and on the platforms, get on, and
+flatbeds drive to the big building sites ([more](docs/building-works.md)). An old building is taken
+down before a new one takes its place, and streets are resurfaced one lane at a time, while cars
+take turns past the works. Townspeople wait at the stops and on the platforms, get on, and
 get off somewhere else ([more](docs/riders.md)). At the top right are its savings, which grow with every edit: click them
 for the day's income and costs ([more](docs/money.md)). The keys are:
 

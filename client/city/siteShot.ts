@@ -6,11 +6,12 @@ import '../../scripts/render/scale.ts';
 import '../../scripts/render/districts.ts';
 import '../../scripts/render/cityBuildings.ts';
 import '../../scripts/render/towerModels.ts';
+import '../../scripts/render/airportModels.ts';
 import { light, place } from '../../scripts/render/build.ts';
 import { cityModels } from '../../scripts/render/cityModels.ts';
 import { box, group, MADE } from '../../scripts/render/made.ts';
 import { columns, footing, hoarding, hoist, MOVING, pit, scaffolding, slabOf } from '../../scripts/render/siteModels.ts';
-import { risen, secondsFor, stepAt, within } from '../../shared/city/bigWorks.ts';
+import { fallen, risen, secondsFor, stepAt, within } from '../../shared/city/bigWorks.ts';
 import { allOver, heapsOf, SWINGS, type Box, type Place } from '../../shared/city/siteWork.ts';
 import { BOWLS } from '../../shared/city/stands.ts';
 import { noise } from '../../shared/noise.ts';
@@ -24,7 +25,8 @@ export type Picture = { picture: ImageBitmap; originX: number; originY: number }
 export type Shot = Picture & { over?: Picture; jobs: Jobs }; // over: what stands before the people and machines: the fence towards us, a stadium's near side
 // The parts that move, side by side in one picture. A frame is `part:heading`: a quarter turn each, or for what swings, SWINGS to a round.
 export type Sheet = { picture: ImageBitmap; frames: Record<string, readonly [x: number, y: number, w: number, h: number, midX: number, midY: number]> };
-export type Ask = { design: string; turn: number; w: number; d: number; p: number; luck: number }; // turn: the picture's; w, d: its plot in cells, as the model has it
+export type Ask = { design: string; turn: number; w: number; d: number; p: number; luck: number; old?: { design: string; turn: number; x: number; z: number; down: number } };
+// turn: the picture's; w, d: its plot in cells, as the model has it; old: what is taken down first, where its middle is from the plot's, as it is seen, and how far that is
 
 const SHARP = 2, PX = TILE_W * CELL * SHARP / Math.SQRT2, PAD = 4, FLOOR = 0.37;
 const UP = Math.PI / 6, ROUND = Math.PI / 4, VIEW = new THREE.Vector3(Math.cos(UP) * Math.sin(ROUND), Math.sin(UP), Math.cos(UP) * Math.cos(ROUND));
@@ -42,7 +44,7 @@ export class SiteShots {
   constructor() { this.renderer.setPixelRatio(1); this.renderer.setClearColor(0, 0); this.renderer.localClippingEnabled = true; }
 
   draw(ask: Ask): Promise<Shot> {
-    const shot = this.last.then(async () => this.shoot(ask, await this.model(ask.design)));
+    const shot = this.last.then(async () => this.shoot(ask, await this.model(ask.design), ask.old && await this.model(ask.old.design).catch((err: unknown) => { console.warn('no model of what stood there:', err); return undefined; })));
     this.last = shot.catch(() => {});
     return shot;
   }
@@ -107,7 +109,7 @@ export class SiteShots {
     return got;
   }
 
-  private shoot({ design, turn, w, d, p, luck }: Ask, model: Model): Shot {
+  private shoot({ design, turn, w, d, p, luck, old }: Ask, model: Model, before?: Model): Shot {
     const scene = new THREE.Scene(), site = new THREE.Group(), seen = new THREE.Group(), temporary: THREE.Object3D[] = [site, seen];
     light(scene);
     site.rotation.y = turn * Math.PI / 2;
@@ -118,7 +120,37 @@ export class SiteShots {
     const [a, b] = turn % 2 ? [D, W] : [W, D], jobs: Jobs = {}; // a, b: as W and D, the way it is seen
     const pile = () => { for (const [name, x] of [['site-rods', 0.32], ['site-planks', 0.75]] as const) { const o = MADE[name]!(); o.position.set(-a + x, 0.012, b - 0.24); seen.add(o); } }; // what the crane fetches
     let high = 0.3;
-    if (step === 'digging' || step === 'footing') {
+    if (old) { // the walls go first, from the top, then the frame they hung on
+      const { down } = old, up = fallen(down);
+      site.add(hoarding(w - 0.02, d - 0.02));
+      if (!before || up.frame * before.high < FLOOR) site.add(pit(w - 0.1, d - 0.1));
+      if (before && up.frame * before.high >= FLOOR) {
+        const walls = up.walls * before.high, frame = up.frame * before.high, there = new THREE.Group(), { planes } = before;
+        there.position.set(old.x, 0, old.z); there.rotation.y = old.turn * Math.PI / 2;
+        for (const q of Object.values(planes)) q.set(new THREE.Vector3(0, -1, 0), 99);
+        planes.walls.set(new THREE.Vector3(0, -1, 0), Math.max(0.012, walls));
+        for (const o of before.grass) o.visible = true;
+        there.add(before.whole);
+        seen.add(there);
+        const floors = floorsOf(before, Math.max(0, walls - FLOOR), frame).filter(f => f.y > 0);
+        for (const [i, { y, bodies }] of floors.entries()) for (const b of bodies) {
+          const next = floors[i + 1];
+          there.add(slabOf(b.mesh, y), columns(b.mesh, y, next ? next.y - y : 0.17, !next));
+          if (!next && y + 0.1 > walls && !jobs.deck) { there.updateMatrixWorld(true); jobs.deck = { up: y + 0.045, spots: spotsOn(b).map(s => { const v = new THREE.Vector3(s.x, 0, s.z).applyMatrix4(there.matrixWorld); return { x: v.x, z: v.z }; }) }; }
+        }
+        const net = around(before, Math.max(0.1, walls - 0.05)) ?? around(before, Math.max(0.1, walls - 0.15));
+        if (net && walls > FLOOR * 0.5) {
+          there.updateMatrixWorld(true);
+          net.applyMatrix4(there.matrixWorld);
+          const s = scaffolding(net.max.x - net.min.x, net.max.z - net.min.z, Math.max(0, walls - FLOOR * 4), walls + FLOOR * 0.8);
+          s.position.set((net.max.x + net.min.x) / 2, 0, (net.max.z + net.min.z) / 2); seen.add(s);
+        }
+        high = Math.max(walls, frame) + 0.3;
+      }
+      // What came down, along the fence towards us: more and more, till the tippers have it.
+      const n = Math.max(1, Math.min(4, Math.round(a))), k = Math.min(1, down * 3) * Math.min(1, (1 - down) * 6);
+      if (k > 0) for (let i = 0; i < n; i++) { const o = MADE['site-rubble']!(); o.position.set(-a + 0.45 + (2 * a - 0.9) * (n > 1 ? i / (n - 1) : 0.3), 0.012, b - 0.3); o.rotation.y = some(i, 3) * 6.28; o.scale.setScalar((0.5 + 0.35 * some(i, 4)) * (0.4 + 0.6 * k)); seen.add(o); }
+    } else if (step === 'digging' || step === 'footing') {
       site.add(pit(w - 0.1, d - 0.1), hoarding(w - 0.08, d - 0.08));
       if (step === 'footing' || d >= 4) stuff();
       const k = within(p, step);
@@ -155,8 +187,7 @@ export class SiteShots {
         pile();
         let top: Body | undefined;
         // Its floors: each needs one below it, so no frame round the top of a chimney; where two of its blocks meet there may be none.
-        const floors: { y: number; bodies: Body[] }[] = [];
-        for (let n = Math.floor(walls / FLOOR); n * FLOOR <= frame; n++) { const bodies = [0.1, 0.2, 0.02].map(up => standing(model, n * FLOOR + up).filter(on(floors.at(-1)?.bodies))).find(l => l.length); if (bodies) floors.push({ y: n * FLOOR, bodies }); }
+        const floors = floorsOf(model, walls, frame);
         for (const [i, { y, bodies }] of floors.entries()) for (const b of bodies) {
           const next = floors[i + 1], last = !next;
           if (y < walls - FLOOR) continue;
@@ -204,10 +235,10 @@ export class SiteShots {
       return { picture: this.canvas.transferToImageBitmap(), originX: Math.round((corner.x - camera.left) * PX), originY: Math.round((camera.top - corner.y) * PX) };
     };
     const shot = take(high + 0.45), beyond = (x: number, z: number) => [new THREE.Plane(new THREE.Vector3(1, 0, 0), -x), new THREE.Plane(new THREE.Vector3(0, 0, 1), -z)];
-    const pitch = BOWLS[design]?.pitch, stands = bowl && step === 'frame' && pitch;
+    const pitch = BOWLS[design]?.pitch, stands = !old && bowl && step === 'frame' && pitch;
     const over = step === 'clearing' ? undefined : stands ? take(high + 0.45, beyond((turn % 2 ? stands.d : stands.w) / 2 + 0.06, (turn % 2 ? stands.w : stands.d) / 2 + 0.06)) : take(0.26, beyond(a - 0.08, b - 0.08));
     // The building's own model stays for the next time, all else goes.
-    model.whole.removeFromParent(); model.low.removeFromParent();
+    model.whole.removeFromParent(); model.low.removeFromParent(); before?.whole.removeFromParent();
     for (const g of temporary) tidy(g);
     return { ...shot, ...(over ? { over } : {}), jobs };
   }
@@ -229,7 +260,7 @@ function spotsOn({ mesh, box: { min, max } }: Body): Place[] {
 }
 
 async function load(design: string): Promise<Model> {
-  const pieces = cityModels[design]!, holder = new THREE.Scene(), low = new THREE.Scene();
+  const pieces = cityModels[design] ?? [{ kit: 'made' as const, model: design }], holder = new THREE.Scene(), low = new THREE.Scene();
   for (const piece of pieces) { await place(piece, holder); await place(piece, low); }
   const down = () => new THREE.Plane(new THREE.Vector3(0, -1, 0), 99), planes = { walls: down(), front: down(), back: down(), ring: down() };
   const cut = (g: THREE.Object3D, by: THREE.Plane[], bare: boolean) => g.traverse(o => {
@@ -262,6 +293,12 @@ function upright(mesh: THREE.Mesh, { min, max }: THREE.Box3): boolean {
 function standing({ bodies }: Model, y: number): Body[] {
   const at = bodies.filter(b => b.box.min.y <= y && b.box.max.y > y), most = Math.max(0, ...at.map(b => b.area)), big = at.filter(b => b.area > most * 0.12);
   return big.filter((b, i) => !big.some((q, j) => j !== i && (q.area > b.area || q.area === b.area && j < i) && q.box.min.x <= b.box.min.x + 0.03 && q.box.max.x >= b.box.max.x - 0.03 && q.box.min.z <= b.box.min.z + 0.03 && q.box.max.z >= b.box.max.z - 0.03)); // not one inside another
+}
+// The floors between the top of the walls and the top of the frame, each with the parts of the building it is in.
+function floorsOf(model: Model, walls: number, frame: number): { y: number; bodies: Body[] }[] {
+  const floors: { y: number; bodies: Body[] }[] = [];
+  for (let n = Math.floor(walls / FLOOR); n * FLOOR <= frame; n++) { const bodies = [0.1, 0.2, 0.02].map(up => standing(model, n * FLOOR + up).filter(on(floors.at(-1)?.bodies))).find(l => l.length); if (bodies) floors.push({ y: n * FLOOR, bodies }); }
+  return floors;
 }
 const on = (under: Body[] | undefined) => ({ box: b }: Body): boolean => !under || under.some(({ box: u }) => { const x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2; return x > u.min.x && x < u.max.x && z > u.min.z && z < u.max.z; });
 function around(model: Model, y: number): THREE.Box3 | undefined {

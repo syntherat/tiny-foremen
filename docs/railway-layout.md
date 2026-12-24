@@ -32,6 +32,8 @@ It tries three sets of costs for eight rounds each and takes the best: one to tw
 | A crossing that can't be like that | Closes. Its two sides are joined along streets, planned streets or free land, squarely over the track, or by a flyover |
 | Flyover | 3 cells up, over the tracks, 3 cells down. It may curve. Nothing joins it half way, no door opens onto it, and it keeps a cell from stations |
 | Nobody is cut off | Every door, bridge and ferry landing that could be reached still can |
+| The airport | A layout that leaves no way from the airport's street to the town costs as much as a station with no place, and the track in the way gets dearer in the next round (`sealed()` in `relay.ts`) |
+| The old track | Its land and its gravel are free again for the new one |
 | Land for later | A plot with track, a flyover or a new street on it keeps its largest clear part with a street in front, or goes |
 | Freight | A freight line keeps its land and stays clear of buildings, though it is drawn only once its yard is built |
 | Lines | A line lists each station once |

@@ -97,6 +97,17 @@ test('web search and fetch -> research, installs -> install (both to the harbour
   assert.equal(build?.kind, 'build');
 });
 
+test('a call to a connected service -> flight, with the service and the tool but not what was asked', () => {
+  const call = (tool_name: string) => claudeToWorldEvent({ ...base, hook_event_name: 'PreToolUse', tool_name, tool_input: { query: 'secret plans' } });
+  assert.equal(call('mcp__claude_ai_Notion__notion-search')?.kind, 'flight');
+  assert.equal(call('mcp__claude_ai_Notion__notion-search')?.service, 'Notion');
+  assert.equal(call('mcp__plugin_render_render__list_services')?.command, 'render: list services');
+  assert.equal(call('mcp__a6833883-d404-42e0-a33f-e1afd6eb7c40__fetch')?.command, 'connected service: fetch');
+  assert.ok(!JSON.stringify(call('mcp__linear__list_issues')).includes('secret'));
+  assert.equal(call('mcp__ccd_session__start_session'), null, 'the app itself is no service');
+  assert.equal(claudeToWorldEvent({ ...base, hook_event_name: 'PostToolUse', tool_name: 'mcp__linear__list_issues' })?.kind, 'done');
+});
+
 test('to-do tools -> plan, with what they change', () => {
   const todo = claudeToWorldEvent({
     ...base, hook_event_name: 'PreToolUse', tool_name: 'TodoWrite',

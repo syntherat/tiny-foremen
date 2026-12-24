@@ -21,12 +21,14 @@ import { noise } from '../noise.ts';
 import type { Point, Rect } from '../town.ts';
 import { flavourOf, type Flavour } from '../masterPlan.ts';
 import { islesOf, type Terrain, type World } from '../terrain.ts';
+import { newAirport, Placed, withFore, type AirportLand, type NewAirport } from './airportSite.ts';
 import { drawnTrack } from './drawnTrack.ts';
 import { dist, Grid, HEAD, headingOf, ROAD, STEPS, type Dir, type RailState } from './planGrid.ts';
 import { groundSizes, opposite } from './stadiumGround.ts';
 
 export { CELL, ROAD } from './planGrid.ts';
 
+const UNDER_PLANES = 11; // cells from a runway's end within which no train runs
 export const HOME_GROW = 1.1; // and the main island this much wider again, a fifth more land: room for the stadium and its car parks
 export const CITY_GROW = 1.6; // worlds 1.6 times wider than today's, about 2.5 times the land
 export const PLAN_RULES = 3; //   bump when these rules change (2 and 4: once the railway is laid, railway/relay.ts); saved plans keep theirs
@@ -116,6 +118,8 @@ export type CityPlan = {
   // Only in a plan whose railway was laid again round its buildings (server/city/railway/relay.ts):
   laid?: { curve: Point[]; tracks: 1 | 2; line?: number }[]; // the finished tracks, each drawn once (line: the first one that runs on it); `lines` are the routes over them
   flyovers?: Flight[]; //                        streets over the railway, their cells joined to nothing else
+  low?: number[]; // cells its planes come in over: nothing is built there (airportSite.ts)
+  airport?: AirportLand | NewAirport; // the land kept for its airport: in a new city it is planned here (and says which airport); in an older one it is never saved with the plan, it comes from the city (server/city/spread.ts)
   home?: number; //      how much wider its main island is than the first cities' (planWorld.ts); none: as they were
 };
 
@@ -204,8 +208,10 @@ class Planner {
   private villages: Point[] = [];
   private sites: Site[] = [];
   private missing: SiteKind[] = [];
+  private own: { land: NewAirport; site: Site; fore: number[]; low: number[] } | undefined; // its airport, there before anything else
   private central: Site | undefined; // the central station, where every line meets
   private rail!: RailScale;
+  private low!: Uint8Array; //      where planes come in: 1 low, 2 lower still, so near its runway
   private approach!: Uint8Array; // ground kept clear of other sites beyond Central's ends
   private owner!: Int16Array; //    per cell: its centre, or -1
   private scaled!: Float64Array; // per cell: land distance to its centre, divided by the centre's size
@@ -225,13 +231,15 @@ class Planner {
     this.zone = new Int8Array(n).fill(-1);
     this.open = new Uint8Array(n);
     this.taken = new Uint8Array(n);
-    this.approach = new Uint8Array(n);
+    this.approach = new Uint8Array(n); this.low = new Uint8Array(n);
   }
 
   plan(hall?: HallReservation): CityPlan {
     const g = this.g;
+    this.keepAirport();
     this.placeCentres();
     this.zoneLand();
+    if (this.own) for (const i of this.g.cellsOf(this.own.site.rect)!) this.setZone(i, undefined);
     this.keepApart();
     this.placeVillages();
     this.placeSites();
@@ -246,6 +254,7 @@ class Planner {
     this.dropStubs();
     this.dropUnjoined(outside, ferried);
     this.joinStations();
+    for (const i of this.own?.fore ?? []) { this.open[i] = OPEN.none; this.taken[i] = 1; } // its street is laid here when it opens
     const plots: CityPlot[] = [];
     if (hall) {
       const area = g.cellsOf(hall.lot.rect);
@@ -264,7 +273,7 @@ class Planner {
     const { district, districts, joined } = this.makeDistricts();
     for (const p of plots) p.district = joined[g.at({ x: p.rect.x, y: p.rect.y })]!;
     return {
-      seed: this.seed, ...(this.world.homeGrow ? { home: this.world.homeGrow } : {}), rules: PLAN_RULES, cols: g.cols, rows: g.rows, flavour: this.flavour, personality: this.personality, wind: this.wind,
+      seed: this.seed, ...(this.world.homeGrow ? { home: this.world.homeGrow } : {}), ...(this.own ? { airport: this.own.land, low: this.own.low } : {}), rules: PLAN_RULES, cols: g.cols, rows: g.rows, flavour: this.flavour, personality: this.personality, wind: this.wind,
       centres: this.centres, villages: this.villages, zone: this.zone, open: this.open, isle: g.isle, district, road: g.road, rail: g.rail,
       districts, sites: this.sites, plots, parks, bridges, ferried, outside, missing: this.missing, lines, railScale: this.rail,
     };
@@ -282,7 +291,19 @@ class Planner {
     return !!z && zones.includes(z);
   }
   private free(i: number): boolean {
-    return this.g.buildable[i] === 1 && this.open[i] === OPEN.none && !this.approach[i]; // not where the railway runs into Central
+    return this.g.buildable[i] === 1 && this.open[i] === OPEN.none && !this.approach[i] && !this.low[i]; // not where the railway runs into Central
+  }
+
+  // The airport's land comes first of all, at the size it may once have: the town is laid out beside it.
+  private keepAirport(): void {
+    const { g, world } = this, { wider } = world;
+    if (!wider) return;
+    const land = newAirport(world, wider.map), placed = new Placed({ ...land, rect: { x: land.x, y: land.y, w: land.w, h: land.h } }), whole = withFore(land, placed.front);
+    const long = placed.airport.runways.reduce((a, b) => Math.hypot(b.b.x - b.a.x, b.b.y - b.a.y) > Math.hypot(a.b.x - a.a.x, a.b.y - a.a.y) ? b : a), end = (p: Point) => { const q = placed.point(p); return { x: Math.floor(q.x), y: Math.floor(q.y) }; };
+    const site = this.reserve({ kind: 'airport', rect: whole, runway: [end(long.a), end(long.b)] }), own = new Set(placed.land(g.cols)); // less than its rectangle where its runways make an L
+    this.own = { land, site, fore: g.cellsOf(whole)!.filter((i) => !own.has(i)), low: placed.low(g.cols, g.rows) };
+    for (const i of this.own.low) this.low[i] = 1;
+    for (const i of placed.low(g.cols, g.rows, UNDER_PLANES)) this.low[i] = 2;
   }
 
   // ---- Centres ---------------------------------------------------------------
@@ -308,8 +329,9 @@ class Planner {
     if (this.personality === 'technology metropolis') main *= 1.15;
     if (this.personality === 'farming region') main *= 0.75;
 
+    const away = this.own && g.distanceTo((i) => this.open[i] === OPEN.reserved), clear = (cells: number[], size: number) => { const out = away ? cells.filter((i) => away[i]! > RULES.airportFromDowntown + RING[0]! * size + 2) : cells; return out.length ? out : cells; };
     islesOf(this.world).forEach((isle, k) => {
-      const cells = landOf(k);
+      const cells = k ? landOf(k) : clear(landOf(k), main);
       if (cells.length < 200) return; // too small for a town of its own
       const middle = { x: isle.cx / 3, y: isle.cy / 3 };
       const at = best(cells, (i) => Math.min(room[i]!, 10) - dist(g.point(i), middle) / 6);
@@ -320,7 +342,7 @@ class Planner {
       if (k === 0 && (this.flavour === 'mixed' || this.flavour === 'metro') && cells.length >= 9000) {
         const reach = g.landDistance([at]);
         const far = RING[4]! * size + 14;
-        const second = best(cells.filter((i) => reach[i]! >= far && reach[i]! < Infinity), (i) => Math.min(room[i]!, 10) - reach[i]! / 20);
+        const second = best(clear(landOf(k), 0.55).filter((i) => reach[i]! >= far && reach[i]! < Infinity), (i) => Math.min(room[i]!, 10) - reach[i]! / 20);
         if (second >= 0) this.centres.push({ cell: g.point(second), size: 0.55, isle: 0 });
       }
     });
@@ -477,7 +499,7 @@ class Planner {
       this.harbour(dDown, dInd);
     }
     // The airport: far out or on another island, its runway pointing away from the towers.
-    this.airport(down(), homes());
+    if (!this.own) this.airport(down(), homes());
     // Heavy utilities: on the outskirts, well away from every home.
     for (const kind of ['powerPlant', 'waterTreatment', 'recycling'] as SiteKind[]) {
       const dHomes = homes(), dInd = industry();
@@ -814,7 +836,7 @@ class Planner {
       });
     };
     // share: what running on track already laid costs; lines keep apart rather than run together.
-    const costWith = (share: number) => (i: number) => Math.max(-0.6, (this.is(i, ['downtown']) ? 6 : 0) + (this.is(i, HOMES) ? 2 : 0) + (g.road[i] && !g.rail[i] ? 3 : 0) - (edge(i) ? 0.5 : 0) + (g.rail[i] ? share : 0));
+    const costWith = (share: number) => (i: number) => Math.max(-0.6, (this.is(i, ['downtown']) ? 6 : 0) + (this.is(i, HOMES) ? 2 : 0) + (g.road[i] && !g.rail[i] ? 3 : 0) - (edge(i) ? 0.5 : 0) + (g.rail[i] ? share : 0) + (this.low[i]! > 1 ? 40 : 0)); // no train passes under a plane that touches down
     const near = (p: Point, r: number) => {
       const out: Point[] = [];
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -1193,7 +1215,7 @@ class Planner {
         for (let dy = -h; dy <= 1; dy++) for (let dx = -w; dx <= 1; dx++) {
           const r = { x: p.x + dx, y: p.y + dy, w, h };
           const cells = g.cellsOf(r);
-          if (!cells || !cells.every((i) => g.buildable[i] && this.open[i] === OPEN.none && !g.rail[i] && !g.road[i])) continue;
+          if (!cells || !cells.every((i) => g.buildable[i] && this.open[i] === OPEN.none && !g.rail[i] && !g.road[i] && !this.low[i])) continue;
           const touches = cells.some((i) => STEPS.some(([, sx, sy]) => {
             const q = { x: (i % g.cols) + sx, y: Math.floor(i / g.cols) + sy };
             return g.inside(q) && g.rail[g.at(q)];

@@ -19,7 +19,7 @@ The sky of the cities. `shared/weather.ts` turns the last test runs and builds i
 
 | Part | How | Where |
 |---|---|---|
-| Clouds, mist, rain, snowflakes, lightning | over the city; one weather passes into the next in 5 seconds. Fewer of them, and no lightning flashes, if the computer asks for less motion | `client/city/sky.ts` |
+| Clouds, mist, rain, snowflakes, lightning | over the city; one weather passes into the next in 5 seconds. Fewer of them, and no lightning flashes, if the computer asks for less motion. Cloud shadows and mist are one picture that repeats, so from further away one four times as big takes over (`ACROSS`), and the sea never shows a pattern | `client/city/sky.ts` |
 | Dimmer light, lamps on in a storm | every picture's own tint, as at night | `client/city/sky.ts`, `night.ts` |
 | Wet streets, puddles, brighter pools under lamps | soak in 15 seconds, dry in 90 | `client/city/side.ts`, `night.ts` |
 | Snow on roofs, streets, the ground, hills, trees, gardens and bridges | below | `client/city/{snow,snowPainter,snowStrips,treeSnow,side}.ts` |

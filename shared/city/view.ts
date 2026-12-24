@@ -1,5 +1,6 @@
 // What the page needs to draw a new city, and how it travels: made by the server from the saved
 // plan and city (server/city/view.ts), read by client/city. Nothing is decided here or there.
+import type { ViewAirport } from './airportSite.ts';
 import type { Bay } from './bays.ts';
 import type { Hydrant } from './hydrants.ts';
 import type { HarbourDesign } from '../harbourDesign.ts';
@@ -17,6 +18,7 @@ export type ViewSite = {
   district?: number; //       which it counts with; -1: land of its own
   folders?: ViewFolder[]; //  whose building it is first, then the ones sharing it
   since?: number; //          a large project still going up: when it began, in ms (bigWorks.ts)
+  was?: Pick<ViewSite, 'design' | 'rect' | 'front'>; // and the building it takes the place of, which is taken down first
   people?: { residents: number; jobs: number; serves: number; need?: string }; // how many it has room for (capacity.ts)
 };
 export type Ferry = { from: number; to: number; approach: number[]; water: number[]; exit: number[] }; // from, to: street cells; the rest: tiles
@@ -49,6 +51,7 @@ export type CityView = Grids & {
   harbour?: { landing: Point; out: Point; design: HarbourDesign; level: number };
   townLevel: number;
   savings: number; //   coins (money.ts)
+  airport?: ViewAirport; // its land, and how far it has got (airport.ts)
   utilities?: true; //  it builds power, water and recycling when it needs them (utilities.ts)
   guessed?: true; //    the savings are what it would start with: they aren't kept yet
 };

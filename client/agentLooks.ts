@@ -2,11 +2,11 @@
 import type { WorldEvent } from '../shared/events.ts';
 import { progressOf } from '../shared/plan.ts';
 
-export type Activity = 'reading' | 'editing' | 'testing' | 'running' | 'docking' | 'planting' | 'tending';
+export type Activity = 'reading' | 'editing' | 'testing' | 'running' | 'docking' | 'flying' | 'planting' | 'tending';
 export type Goal = Activity | 'resting';
 
 export const ICON: Record<Activity, string> = {
-  reading: '📖', editing: '🔨', testing: '🧪', running: '⌨️', docking: '⚓', planting: '🌱', tending: '🐑',
+  reading: '📖', editing: '🔨', testing: '🧪', running: '⌨️', docking: '⚓', flying: '✈️', planting: '🌱', tending: '🐑',
 };
 
 export const SHOWS_RESULT = new Set<Goal>(['testing', 'tending', 'docking']); // ✅ when these pass, not just ❌ when they fail
@@ -18,6 +18,7 @@ export const ACTIVITY: Partial<Record<WorldEvent['kind'], Activity>> = {
   build: 'tending',
   install: 'docking',
   research: 'docking',
+  flight: 'flying',
   plan: 'planting',
   run: 'running',
 };
@@ -37,7 +38,7 @@ export function labelFor(event: WorldEvent): string {
     const text = now ? now.text : `plan: ${done} of ${total} done`;
     return text.length > 40 ? `${text.slice(0, 39)}…` : text;
   }
-  if (['test', 'build', 'install', 'run', 'research'].includes(event.kind)) {
+  if (['test', 'build', 'install', 'run', 'research', 'flight'].includes(event.kind)) {
     const command = (event.command ?? 'command').replace(/\s+/g, ' '); // one line, even for a heredoc
     return command.length > 40 ? `${command.slice(0, 39)}…` : command;
   }

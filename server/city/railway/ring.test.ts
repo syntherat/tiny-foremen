@@ -11,7 +11,7 @@ import { relay } from './relay.ts';
 const on = <T extends ReturnType<typeof small>>(town: T, seed: number) => ({ ...town, world: { ...town.world, seed } });
 
 test('the railway knows the street round a stadium, whichever way its ground lies', () => {
-  const lies = [172390, 1].map(seed => {
+  const lies = [42, 1].map(seed => {
     const town = on(today(small()), seed), { plan, city } = rebuild(town), view = viewOf(plan, city, town), { w, h } = plan.sites.find(s => s.kind === 'stadium')!.rect;
     plan.sites.filter(s => s.kind === 'station').sort((a, b) => b.rect.w * b.rect.h - a.rect.w * a.rect.h)[0]!.name = 'Central'; // the biggest is
     assert.equal(landOf(view, plan, terrainOf(view)).round.size, 2 * (w + h) + 4, `seed ${seed}: ${w} x ${h}`);

@@ -5,7 +5,10 @@
 import * as Phaser from 'phaser';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { cuttings } from '../../shared/city/cuttings.ts';
-import { pieceIds, sceneryOf } from '../../shared/city/scenery.ts';
+import { Lanes } from '../../shared/city/lanes.ts';
+import { workAt } from '../../shared/city/bigWorks.ts';
+import { pickWorks } from '../../shared/city/roadWorks.ts';
+import { pieceIds, sceneryOf, type Scenery } from '../../shared/city/scenery.ts';
 import { Riders } from '../../shared/city/riders.ts';
 import { isHouse, pieceKey } from '../../shared/city/stations.ts';
 import { Barriers } from '../../shared/city/barriers.ts';
@@ -16,10 +19,12 @@ import type { Rect } from '../../shared/town.ts';
 import { Terrain } from '../../shared/terrain.ts';
 import { iso, tileAt } from '../iso.ts';
 import { lightAt, mixColor, type Light, type LightMode } from '../../shared/daylight.ts';
-import { Card, detailsOf, type Details } from './card.ts';
+import { airportDetails, airportName, Card, detailsOf, type Details } from './card.ts';
+import { airportNext, airportStaged, isMain, REST } from '../../shared/city/airportWorks.ts';
 import { Labels, type Label } from './labels.ts';
 import { through, Windows } from './night.ts';
 import { SkyView } from './sky.ts';
+import { Planes } from './planes.ts';
 import { Smoke } from './smoke.ts';
 import { Stadiums } from './stadium.ts';
 import { Snow } from './snow.ts';
@@ -29,7 +34,8 @@ import { PALETTES } from '../palette.ts';
 import { loadPieces } from './art.ts';
 import { Flats } from './flats.ts';
 import { Pictures, type Art } from './pictures.ts';
-import { COARSEST, Side, standingOf, tilesOf, UP, type World } from './side.ts';
+import { RoadSite } from './roadSite.ts';
+import { COARSEST, Side, standingOf, stood, tilesOf, UP, type Dig, type World } from './side.ts';
 import { Structures } from './structures.ts';
 import { Agents, colourOf, kindOf } from './agents.ts';
 import { drawsOf, type Draw } from '../../shared/city/crowds.ts';
@@ -45,13 +51,14 @@ import { nameOf } from './ui/alertBook.ts';
 import type { Agent } from './agent.ts';
 import { Growth, looksOf, type Work } from './growth.ts';
 import { Crew } from '../crew.ts';
+import { free } from '../hills.ts';
 import { puff } from '../construction.ts';
 import { CrewMember, Townspeople } from './townspeople.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { DIFF_COLORS } from '../agentLooks.ts';
 import type { Floor, LiveTurn } from './turn.ts';
 import { whiteTrees } from './treeSnow.ts';
-import { Turn } from '../../shared/city/turned.ts';
+import { Turn, TURN_OF } from '../../shared/city/turned.ts';
 import { SQUARE, STEP, type Answer, type Ask, type Plants, type Wild } from './worker.ts';
 
 const MAX_ZOOM = 2.5;
@@ -84,7 +91,7 @@ export class CityScene extends Phaser.Scene {
   constructor(options: Options) {
     super('city');
     this.options = options;
-    const { view, painters } = options;
+    const { painters } = options, view = airportStaged(options.view, Date.now());
     this.raw = new Terrain(view.world, view.width, view.height);
     this.terrain = cuttings(this.raw, view);
     this.view = view;
@@ -147,8 +154,8 @@ export class CityScene extends Phaser.Scene {
 
   private hear(a: Answer): void {
     if (a.kind === 'ready') { if (a.epoch) this.surveyed?.(a); else this.tellWilds(a.wilds); }
-    else if (a.kind === 'hillsnow') { for (const s of [...this.sides, this.coming]) if (s?.by.turn === a.turn) s.setHillSnow(a.sheets); this.whitening.delete(a.turn); }
-    else if (a.kind === 'hills') { for (const side of this.unhilled(a.turn)) side.setHills(a.hills); }
+    else if (a.kind === 'hillsnow') { for (const s of [...this.sides, this.coming]) if (s?.by.turn === a.turn) s.setHillSnow(a.sheets); free(...a.sheets); this.whitening.delete(a.turn); }
+    else if (a.kind === 'hills') { for (const side of this.unhilled(a.turn)) side.setHills(a.hills); if (a.hills) free(...a.hills.sheets, a.hills.shadow.pixels); }
     else {
       this.painted.push([a.key, Math.round(a.ms)]);
       const [name, cx, cy] = a.key.split(':');
@@ -166,6 +173,9 @@ export class CityScene extends Phaser.Scene {
   private sideOf(key: string): Side | undefined { return [...this.sides, this.coming].find(s => s && key.startsWith(`${s.epoch}/${s.by.turn}:`)); }
 
   preload(): void {
+    // Phaser keeps a second copy of every picture drawn here, for reading single pixels, which nothing does: a GB in a
+    // big city. (Its getPixel, getPixels and setPixel need it.)
+    this.textures.on(Phaser.Textures.Events.ADD, (_key: string, t: Phaser.Textures.Texture) => { if (!(t instanceof Phaser.Textures.CanvasTexture)) return; if (t.imageData) free(t.imageData); Object.assign(t, { imageData: null, data: null, pixels: null, buffer: null }); });
     loadPieces(this, pieceIds(this.view, this.scenery), this.options.pieces);
     loadVehicles(this);
     loadTrains(this);
@@ -179,6 +189,7 @@ export class CityScene extends Phaser.Scene {
     this.windows = new Windows(this, this.pictures);
     this.above = new SkyView(this);
     this.snow = new Snow(this);
+    this.pictures.onRoof = (id, roof) => this.snow.roof(id, roof);
     this.snow.amount = this.options.sky ? 0 : lyingNow(this.terrain.biome, this.view.world.seed, this.now());
     this.labels = new Labels(this.options.page);
     this.options.page.classList.add('city-ui');
@@ -202,7 +213,7 @@ export class CityScene extends Phaser.Scene {
       this.agents = new Agents(this, this.options.page, view, this.scenery);
       this.cars = new Cars(this, view, this.scenery, this.options.traffic ?? 0, this.when());
       this.agents.traffic = this.cars.traffic;
-      this.cars.traffic.trucks.works = () => [...this.growth.works.values()].flatMap(w => { const s = w.since && this.view.sites.find(s => s.id === w.id); return s ? [{ id: s.id, design: s.design, p: this.growth.progress(w, this.time.now) }] : []; });
+      this.cars.traffic.trucks.works = () => [...this.growth.works.values()].flatMap(w => { const s = w.since && this.view.sites.find(s => s.id === w.id); return s ? [{ id: s.id, design: s.design, ...workAt(this.growth.progress(w, this.time.now), !!s.was) }] : []; });
       if (this.options.traffic) this.snow.onLanes = cell => this.cars!.traffic.ploughs.on(cell);
       if (this.options.emergency) { this.cars.traffic.emergencies.ask = this.options.emergency; this.cars.traffic.emergencies.next = 5; }
       this.bars = new Barriers(view.cols, this.scenery.barriers, this.scenery.track);
@@ -218,6 +229,8 @@ export class CityScene extends Phaser.Scene {
       this.arms = new CrossingArt(this, this.bars, UP);
       this.arms.unbuilt = cell => !!this.growth.works.get('streets')?.cells?.includes(cell);
       this.smoke = new Smoke(this, view);
+      if (view.airport) this.planes = new Planes(this, view);
+      this.agents.flies = { call: (who, colour) => this.planes?.call(who, colour), answer: who => this.planes?.answer(who) };
       this.stadiums = new Stadiums(this, view);
       this.lamps = new TrafficLights(this, this.scenery.junctions, view.cols, UP);
       this.name(side);
@@ -275,13 +288,14 @@ export class CityScene extends Phaser.Scene {
 
   private designsOf(world: World, turn: number): string[] {
     const { view, scenery } = world;
-    return [...Structures.designs(standingOf(world), new Turn(turn, view.width, view.height)), ...scenery.landings.map(l => `${l.id}-${(l.turn + turn) % 4}`)]
+    const leaving = [...this.growth.works.values()].flatMap(w => stood(w, view.cols).slice(0, 1)), gone = view.sites.flatMap(s => s.was ? [{ id: s.id, design: s.was.design, turn: TURN_OF[s.was.front], rect: s.was.rect }] : []); // what is taken down, which may be the last of its kind
+    return [...Structures.designs([...standingOf(world), ...leaving, ...gone], new Turn(turn, view.width, view.height)), ...scenery.landings.map(l => `${l.id}-${(l.turn + turn) % 4}`)]
       .filter((id, i, all) => this.pictures.has(id) && all.indexOf(id) === i);
   }
 
   // One side of the city. `calm`: a little of it each frame, so nothing stutters.
   private async sideAt(turn: number, calm: boolean): Promise<Side> {
-    const side = new Side(this, this.world, this.pictures, turn, square => this.paint({ kind: 'square', ...square }), this.growth, this.epoch);
+    const digs = [...this.digs], side = new Side(this, this.world, this.pictures, turn, square => this.paint({ kind: 'square', ...square }), this.growth, this.epoch, digs);
     side.show(false);
     side.setLight(this.light);
     const old = this.leaving[turn];
@@ -289,6 +303,7 @@ export class CityScene extends Phaser.Scene {
     old?.destroy();
     this.leaving[turn] = undefined;
     while (!side.draw(calm ? 5 : Infinity)) await new Promise(done => requestAnimationFrame(done));
+    for (const d of digs) if (!this.digs.includes(d)) side.pave(d.cells, true); // finished meanwhile
     return side;
   }
 
@@ -306,6 +321,7 @@ export class CityScene extends Phaser.Scene {
     this.pictures.tick();
     this.windows.tick();
     this.snow.tick();
+    if (!this.growing && Date.now() >= airportNext(this.view)) void this.setView(this.view); // the airport's works go on
     const side = this.sides[this.turn]!;
     const dt = Math.min(0.1, delta / 1000);
     this.weather(time, dt);
@@ -321,6 +337,7 @@ export class CityScene extends Phaser.Scene {
     this.arms?.update(this.turning ? 0 : dt, side, this.cameras.main, this.light);
     this.build(side, dt, time);
     this.smoke?.update(dt, side, this.cameras.main, this.light, this.above.wind, side.busy, this.now().getTime() / 1000, id => this.growth.works.has(id));
+    this.planes?.update(dt, side, this.cameras.main, this.light, this.now().getHours());
     this.stadiums?.update(dt, side, this.cameras.main, this.light, this.drawing(), this.now());
     this.track(dt);
     this.card.tick();
@@ -407,6 +424,7 @@ export class CityScene extends Phaser.Scene {
   private lamps?: TrafficLights;
   private folk?: Townspeople; // the people who live here (docs/townspeople.md)
   private stadiums?: Stadiums; // their lights (docs/events.md)
+  private planes?: Planes; // at the airport (docs/airport.md)
   private smoke?: Smoke; // over the chimneys (docs/land.md)
   private bars?: Barriers; // the level crossings
   private arms?: CrossingArt;
@@ -485,7 +503,7 @@ export class CityScene extends Phaser.Scene {
 
   // The city as the server has it now. New picture first, then crews build what's new in it.
   async setView(view: CityView): Promise<void> {
-    this.later = view;
+    this.later = airportStaged(view, Date.now());
     if (this.growing || !this.ready) return;
     this.growing = true;
     try { while (this.later) { const next = this.later; this.later = undefined; await this.grow(next); } }
@@ -506,7 +524,11 @@ export class CityScene extends Phaser.Scene {
     for (let turn = 0; turn < 4; turn++) await this.pictures.load(this.designsOf(world, turn));
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.view = view; this.scenery = scenery; this.world = world; this.epoch = epoch;
-    this.growth.add(before, view, old, scenery, this.time.now + 500);
+    // Some of the streets that change get road works; those under way go on, if their street is still the same.
+    const lanes = new Lanes(view, scenery), look = (s: Scenery) => new Map(s.streets.map(q => [q.cy * view.cols + q.cx, q.piece.id + q.piece.turn + (q.upgrade?.kind ?? '')])), [had, has] = [look(old), look(scenery)];
+    const kept = this.digs.filter(d => d.cells.every(i => had.get(i) === has.get(i))), fresh = this.options.traffic ? pickWorks(view, old, scenery, lanes, kept.map(d => d.cells)) : [];
+    this.digs = [...kept, ...fresh.map(cells => ({ cells, old }))];
+    this.growth.add(before, view, old, scenery, this.time.now + 500, this.digs.flatMap(d => d.cells));
     const gone = this.sides.splice(0), shown = gone[this.turn]!;
     this.making.clear();
     this.sides[this.turn] = shown; // until the new one is ready
@@ -523,11 +545,13 @@ export class CityScene extends Phaser.Scene {
     if (this.folk) { this.folk.setCity(view, this.agents); this.folk.strollers.closed = id => this.growth.works.has(id); }
     // Nobody parks where the crews still work.
     if (this.cars) this.cars.traffic.parkers.closed = p => this.growth.works.has(p.id.replace(/^[^@]+@([\d.]+),([\d.]+)$/, 'station-$1-$2')) || (p.kerb && !!this.growth.works.get('streets')?.cells?.includes(Number(p.id.slice(4))));
-    this.cars?.setCity(view, scenery);
+    this.cars?.setCity(view, scenery, lanes, cells => kept.some(d => d.cells[0] === cells[0]));
+    for (const cells of fresh) this.cars?.traffic.dig(cells);
     this.rails?.setCity(view, scenery);
     if (this.cars) this.folk?.strollers.carry(new Riders(this.cars.traffic, this.rails?.trains), scenery); // last: their buses and trains are there again
     this.lamps?.set(scenery.junctions, view.cols);
     this.smoke?.setCity(view);
+    if (view.airport) { if (this.planes) this.planes.setCity(view); else this.planes = new Planes(this, view); }
     this.stadiums?.setCity(view);
     this.drawn = -Infinity;
     if (side.by.turn === this.turn) {
@@ -535,6 +559,7 @@ export class CityScene extends Phaser.Scene {
       this.making.set(this.turn, Promise.resolve(side));
       side.setLight(this.light);
       side.show(true);
+      this.repair(side);
       this.agents.update(0, this.time.now, side, this.cameras.main); // everybody onto the new side before the old one goes
       this.cars?.update(0, this.time.now, side, this.cameras.main, this.light, this.when(), true);
       this.folk?.update(0, side, this.cameras.main, this.light, this.when(), true);
@@ -542,6 +567,7 @@ export class CityScene extends Phaser.Scene {
       this.lamps?.update(this.cars?.traffic.clock ?? this.time.now / 1000, side, this.cameras.main, this.light);
       this.above.onto(side);
       this.smoke?.onto(side);
+      this.planes?.onto(side);
       this.stadiums?.onto(side);
       if (this.hilled.has(shown)) { shown.handHills(side); this.hilled.add(side); }
       shown.destroy();
@@ -559,20 +585,40 @@ export class CityScene extends Phaser.Scene {
   // The card and the outline of what's picked, as it is now.
   private refresh(): void { if (this.picked) this.pick(this.picked.ids[0]); else this.sides[this.turn]!.look(undefined, this.streets); }
 
+  // ---------- road works ----------
+
+  private digs: Dig[] = [];
+  private readonly roadSites = new Map<string, RoadSite>();
+  private repair(side: Side): void {
+    const works = this.cars?.traffic.works.all ?? [];
+    for (const d of [...this.digs]) {
+      const s = works.find(s => s.cells[0] === d.cells[0]), key = 'road:' + d.cells[0];
+      let r = this.roadSites.get(key);
+      if (r && (!s || r.side !== side)) { r.destroy(); this.roadSites.delete(key); r = undefined; } // finished, or seen from another side now
+      if (!s) { for (const q of this.sides) if (q?.epoch === this.epoch) q.pave(d.cells, true); this.digs.splice(this.digs.indexOf(d), 1); continue; }
+      if (!r) this.roadSites.set(key, r = new RoadSite(this, s, side));
+      r.update(this.cars!.traffic.clock, this.light.tint, this.cameras.main);
+    }
+    for (const [key, r] of this.roadSites) if (!this.digs.some(d => 'road:' + d.cells[0] === key)) { r.destroy(); this.roadSites.delete(key); }
+  }
+
   private build(side: Side, dt: number, time: number): void {
     if (side.epoch !== this.epoch) return; // the new picture isn't up yet
+    this.repair(side);
     for (const w of this.growth.works.values()) {
       const p = this.growth.progress(w, time);
       side.build(w, p, time);
       let c = this.crews.get(w.id);
       if (c && c.side !== side) { c.crew.destroy(); this.crews.delete(w.id); c = undefined; } // seen from another side now
       if (p <= 0) continue;
-      const job = w.since ? null : side.job(w, p); // a large site has builders of its own (siteLife.ts)
+      const job = side.structures.manned(w.id) ? null : side.job(w, p); // a large site has builders of its own (siteLife.ts)
       if (!c && job) {
         const spot = job.spots?.[0];
         this.crews.set(w.id, c = { side, crew: new Crew(this, spot ? { x: Math.floor(spot.x), y: Math.floor(spot.y) } : job, 3, i => new CrewMember(this, i), 0.85) });
       }
       c?.crew.update(dt, job);
+      const top = side.structures.falls(w.id, p); // dust, where they take the old one down
+      if (top && Math.random() < dt * 3) puff(this, top.x + (Math.random() - 0.5) * top.half * 1.6, top.y + 4, 1e6, 0xd8cfbd, 6, 900, 1.1);
     }
     for (const w of this.growth.finished(time)) {
       for (const s of this.sides) if (s?.epoch === this.epoch) s.build(w, 1, time);
@@ -614,11 +660,18 @@ export class CityScene extends Phaser.Scene {
       if (own) put(s.id, own.path.split('/').pop() || view.name, own.path ? own.level * 1e4 + Math.min(9999, own.edits) : 1e6, own.path ? own.level > 2 ? 0.2 : 0.35 : 0, s.rect, { ...(own.path ? {} : { look: 'hall' as const }), more: others.length, works });
       else if (s.use === 'yard' || s.use === 'depot') put(s.id, s.name, 5e4, 0.5, s.rect, { look: 'yard' });
     }
+    if (view.airport?.level) put('airport', airportName(view.airport.level, view.name), 6e5, 0, view.airport.rect, { look: 'yard', works: view.airport.now?.stage !== REST }, this.airportBox(side));
     view.stations.forEach((s, n) => {
       const main = this.scenery.stations.findIndex((p, i) => isHouse(p.id) && this.stationOf(i) === n);
       put(main < 0 ? 'station-none-' + n : pieceKey(this.scenery.stations[main]!), s.name, 5e5, s.name === 'Central' ? 0 : 0.12, s.rect, { station: (s.routes ?? []).flatMap(r => view.routes?.[r]?.stops ? [view.routes[r].colour] : []) }, main < 0 ? undefined : side.structures.boxOf(pieceKey(this.scenery.stations[main]!)));
     });
     this.labels.set(list);
+  }
+
+  // Its name hangs over the building in its middle: the biggest that stands or goes up.
+  private airportBox(side: Side) {
+    const { now } = this.view.airport ?? {}, all = [...now?.standing ?? [], ...now?.jobs.filter(j => j.kind === 'new').map(j => j.piece) ?? []].sort((a, b) => Number(isMain(b)) - Number(isMain(a)) || b.w * b.d - a.w * a.d);
+    return all[0] && side.structures.boxOf('air:' + all[0].id);
   }
 
   // Pick what's at this place on the screen, or nothing.
@@ -634,6 +687,7 @@ export class CityScene extends Phaser.Scene {
     const { view } = this, site = view.sites.find(s => s.id === id);
     this.picked = undefined; this.lorry = undefined; this.lorryCard = '';
     if (site) this.picked = { ids: [site.id], rect: tilesOf(site.rect), details: detailsOf(site, view.name, tradeOf(site.id, this.cars?.traffic.trucks.jobsOf(site.id) ?? this.cars?.traffic.freight.jobs ?? [])) };
+    else if (view.airport?.level && (id === 'airport' || id?.startsWith('air:'))) this.picked = { ids: ['airport', ...[...view.airport.now?.standing ?? [], ...view.airport.now?.jobs.map(j => j.piece) ?? []].map(p => 'air:' + p.id)], rect: tilesOf(view.airport.rect), details: airportDetails(view.airport, view.name) };
     else if (id?.startsWith('station-')) {
       const { stations } = this.scenery, i = stations.findIndex(p => pieceKey(p) === id);
       if (i < 0) return this.pick(undefined);
@@ -666,7 +720,7 @@ export class CityScene extends Phaser.Scene {
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
       let arrive = () => {};
       const arrived = new Promise<void>(done => { arrive = done; });
-      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, light: this.light, puffs: [...this.smoke?.puffs(this.above.wind, this.light, from) ?? [], ...this.stadiums?.cards(this.light, from) ?? []], standing: this.stadiums?.standing(from) ?? [], stages: this.stadiums?.stages() ?? [], screens: this.stadiums?.screens(from, this.light) ?? [], snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []], bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
+      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, light: this.light, puffs: [...this.smoke?.puffs(this.above.wind, this.light, from) ?? [], ...this.stadiums?.cards(this.light, from) ?? []], standing: this.stadiums?.standing(from) ?? [], stages: this.stadiums?.stages() ?? [], screens: this.stadiums?.screens(from, this.light) ?? [], snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.planes?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []], bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
       // Underneath, the next side gets ready.
       this.turn = next;
       from.show(false);

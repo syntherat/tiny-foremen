@@ -22,6 +22,8 @@ import '../../scripts/render/signalModels.ts';
 import '../../scripts/render/starterModels.ts';
 import '../../scripts/render/towerModels.ts';
 import '../../scripts/render/oldStationModels.ts';
+import '../../scripts/render/airportModels.ts';
+import { isAirPicture } from '../../shared/city/airportWorks.ts';
 import { light, place } from '../../scripts/render/build.ts';
 import { isPane } from '../../scripts/render/windows.ts';
 import { cityModels } from '../../scripts/render/cityModels.ts';
@@ -91,7 +93,8 @@ function dim(material: THREE.Material): THREE.Material {
 }
 
 const placeOf = (p: { x: number; y: number }) => p.x.toFixed(1) + ',' + p.y.toFixed(1);
-const piecesOf = (id: string): Piece[] => cityModels[id] ?? [{ kit: id.slice(0, id.indexOf('-')) as Kit, model: id.slice(id.indexOf('-') + 1) }];
+const ofAirport = (id: string): Piece[] => { const [model, tilt] = id.split('~'); return [{ kit: 'made', model: model!, turn: Number(tilt ?? 0) / 90 }]; };
+const piecesOf = (id: string): Piece[] => isAirPicture(id) ? ofAirport(id) : cityModels[id] ?? [{ kit: id.slice(0, id.indexOf('-')) as Kit, model: id.slice(id.indexOf('-') + 1) }];
 
 // Which models a city needs: the page fetches these.
 export function modelsOf(world: Pick<World, 'view' | 'scenery'>, baseOf: (key: string) => Base): Placed[] {

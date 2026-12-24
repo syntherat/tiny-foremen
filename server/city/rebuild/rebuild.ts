@@ -22,6 +22,7 @@ import type { Suburb } from '../spread.ts';
 import type { Crossing } from './ferries.ts';
 import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
 import { hallParcel } from './hall.ts';
+import type { AirportSite } from '../../../shared/city/airportSite.ts';
 
 export type SiteUse = 'folder' | 'annex' | 'parking' | 'yard' | 'depot' | 'structure' | 'support';
 export type CitySite = {
@@ -55,6 +56,7 @@ export type City = {
   utilities?: { given: number }; //     power, water and recycling are on (docs/utilities.md); given: as above
   byLand?: { edits: number }; //        new homes, gardens and works go by the air and the land value (choices.ts); edits: its work when that was turned on
   savings?: number; //                 coins put by (money.ts); none until turned on for this city
+  airport?: AirportSite; //            its land, from the start, and how far it has got (airport.ts); none until turned on for this city
   stations?: Record<string, string>; // the names given so far, by where the station is (stationNames.ts)
 };
 export type Rebuilt = { plan: CityPlan; city: City; moved: { id: string; name: string }[]; losses: string[]; draft: Draft; carried: ReturnType<typeof carry> };

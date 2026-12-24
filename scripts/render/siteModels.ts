@@ -89,6 +89,37 @@ function mobileCrane(): THREE.Group {
   return g;
 }
 
+// ---- Road works (docs/building-works.md): what works in one lane, no wider than a lorry.
+// It takes the old road off: a drum between its tracks, and a belt that throws the pieces up into the tipper in front.
+function planer(): THREE.Group {
+  const g = group(slab(0.17, 0.1, 0.34, YELLOW, 0, 0.055, 0, 0.014), slab(0.175, 0.03, 0.3, DARK, 0, 0.06, 0, 0.006), slab(0.15, 0.03, 0.12, STEEL, 0, 0.155, -0.09, 0.008), slab(0.18, 0.05, 0.09, TRIM, 0, 0.006, -0.02, 0.004));
+  for (const z of [0.12, -0.13]) g.add(both(s => slab(0.035, 0.055, 0.1, DARK, s * 0.07, 0, z, 0.014)));
+  g.add(slab(0.1, 0.05, 0.04, DARK, -0.02, 0.155, 0.02, 0.004), both(s => slab(0.008, 0.12, 0.008, DARK, s * 0.075, 0.155, 0.05, 0.001)), both(s => slab(0.008, 0.12, 0.008, DARK, s * 0.075, 0.155, -0.04, 0.001)), slab(0.18, 0.01, 0.13, YELLOW, 0, 0.275, 0.005, 0.004));
+  g.add(beam([0, 0.07, 0.15], [0, 0.26, 0.42], 0.05, TRIM), beam([0, 0.095, 0.15], [0, 0.285, 0.42], 0.034, SOIL_DARK));
+  return g;
+}
+// It lays the new one: a hopper in front, which the tipper fills, and behind it the board that spreads the asphalt.
+function paver(): THREE.Group {
+  const g = group(tracks(0.22, 0.07), slab(0.15, 0.08, 0.2, YELLOW, 0, 0.05, -0.01, 0.01), slab(0.2, 0.04, 0.1, DARK, 0, 0.045, 0.14, 0.004), slab(0.17, 0.02, 0.08, ASPHALT, 0, 0.08, 0.14, 0.004));
+  g.add(both(s => slab(0.012, 0.05, 0.11, YELLOW, s * 0.1, 0.06, 0.14, 0.003)), slab(0.26, 0.035, 0.055, YELLOW, 0, 0.006, -0.16, 0.004), slab(0.262, 0.012, 0.06, DARK, 0, 0.04, -0.16, 0.002), both(s => beam([s * 0.08, 0.05, 0], [s * 0.1, 0.03, -0.15], 0.014, TRIM)));
+  g.add(slab(0.05, 0.05, 0.04, DARK, 0, 0.13, -0.06, 0.006), both(s => group(slab(0.008, 0.13, 0.008, DARK, s * 0.07, 0.13, 0.03, 0.001), slab(0.008, 0.13, 0.008, DARK, s * 0.07, 0.13, -0.1, 0.001))), slab(0.17, 0.01, 0.17, WHITE, 0, 0.26, -0.035, 0.004));
+  return g;
+}
+const ASPHALT = 0x3b3e47, ORANGE = 0xf0661e;
+const cone = (): THREE.Group => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.082, 10), new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.7 })), ring = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0155, 0.02, 10), new THREE.MeshStandardMaterial({ color: WHITE, roughness: 0.6 })); c.position.y = 0.049; ring.position.y = 0.05; return group(box(0.052, 0.009, 0.052, ORANGE, 0, 0, 0, 0.004), c, ring); };
+// Across the end of the closed lane: red and white boards, and a blue sign that sends the cars round. It faces +z.
+function barrier(): THREE.Group {
+  const g = group(both(s => group(box(0.012, 0.14, 0.012, TRIM, s * 0.095, 0, 0, 0), box(0.04, 0.014, 0.09, DARK, s * 0.095, 0, 0, 0.003))));
+  for (const y of [0.05, 0.105]) for (let i = 0; i < 6; i++) g.add(box(0.036, 0.034, 0.01, i % 2 ? WHITE : RED, (i - 2.5) * 0.036, y, 0.008, 0));
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 20), new THREE.MeshStandardMaterial({ color: 0x2f6fc0, roughness: 0.6 })); disc.rotation.x = Math.PI / 2; disc.position.set(0, 0.185, 0.008);
+  g.add(box(0.01, 0.07, 0.01, TRIM, 0, 0.13, 0, 0), disc, beam([0.018, 0.203, 0.014], [-0.014, 0.17, 0.014], 0.009, WHITE), beam([-0.016, 0.168, 0.014], [0.006, 0.168, 0.014], 0.008, WHITE), beam([-0.016, 0.168, 0.014], [-0.016, 0.19, 0.014], 0.008, WHITE));
+  return g;
+}
+// The light that lets one side through at a time, on a foot of its own. It faces +z.
+const roadLight = (go: boolean): THREE.Group => { const g = group(box(0.09, 0.03, 0.09, YELLOW, 0, 0, 0, 0.006), box(0.014, 0.2, 0.014, TRIM, 0, 0.03, 0, 0), box(0.05, 0.12, 0.034, DARK, 0, 0.2, 0, 0.006)); for (const [y, c] of [[0.288, go ? 0x5a2320 : 0xff3b30], [0.232, go ? 0x35d06a : 0x1f4a30]] as const) { const l = cylinder(0.018, 0.006, c, 0, 0, 0, 14, { emissive: c, emissiveIntensity: 0.5 }); l.rotation.x = Math.PI / 2; l.position.set(0, y, 0.016); g.add(l); } return g; };
+// What is left of a wall: grey and brick, in a heap.
+const rubble = (): THREE.Group => { const g = group(heap(0.24, 0.13, 0xa9a39a), heap(0.17, 0.1, 0xb08a78, 0.17, 0.06)); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.06 + 0.2 * ((i * 0.37) % 1), o = box(0.05, 0.03, 0.035, [CONCRETE, 0xb5654d, 0x8d8a84, WOOD][i % 4]!, Math.cos(a) * r, 0.11 * (1 - r / 0.28), Math.sin(a) * r, 0.002); o.rotation.set(i, i * 1.7, i * 0.6); g.add(o); } return g; };
+
 // A square lattice of rods along y.
 function lattice(high: number, wide: number, color: number, r = 0.012): THREE.Group {
   const g = group(), h = wide / 2, n = Math.max(1, Math.round(high / wide)), step = high / n, corners = [[-h, -h], [h, -h], [h, h], [-h, h]] as const;
@@ -187,6 +218,7 @@ export const MOVING = {
   bulldozer: [bulldozer, HEAVY], roller: [roller, HEAVY],
   'tipper-full': [() => tipper('full'), ROAD], 'tipper-empty': [() => tipper('empty'), ROAD], 'tipper-tipping': [() => tipper('tipping'), ROAD],
   mixer: [mixer, ROAD], pump: [pumpTruck, ROAD], arm: [pumpArm, ROAD], cage: [cage, 1],
+  planer: [planer, ROAD], paver: [paver, ROAD], cone: [cone, 1.25], barrier: [barrier, 1.25], 'light-stop': [() => roadLight(false), 1.25], 'light-go': [() => roadLight(true), 1.25],
 } satisfies Record<string, [make: () => THREE.Group, size: number]>;
 
 // ---- The ground
@@ -219,5 +251,6 @@ const rods = (): THREE.Group => { const g = group(); for (let i = 0; i < 7; i++)
 Object.assign(MADE, {
   'site-excavator': () => excavator(), 'site-excavator-up': () => excavator(false), 'site-bulldozer': bulldozer, 'site-roller': roller, 'site-tipper': () => tipper(), 'site-mixer': mixer, 'site-pump': () => pump(), 'site-crane': mobileCrane,
   'site-tower-crane': () => towerCrane(2, 1.5, -0.6, 1.1, 0.8), 'site-hut': () => hut(0x3f7fc4), 'site-pipes': pipes, 'site-planks': planks, 'site-rods': rods,
+  'road-planer': planer, 'road-paver': paver, 'road-cone': cone, 'road-barrier': barrier, 'road-stop': () => roadLight(false), 'road-go': () => roadLight(true), 'site-rubble': rubble,
   'site-soil': () => group(heap(0.24, 0.2, SOIL), heap(0.16, 0.13, SOIL_DARK, 0.2, 0.05)), 'site-sand': () => heap(0.17, 0.12, 0xe3c98e), 'site-footing': () => footing(2.44, 2.28),
 });

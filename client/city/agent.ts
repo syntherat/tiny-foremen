@@ -26,7 +26,7 @@ const WORK = 0.8; //      seconds anything it does shows for, at least
 const MOOD = 1.6; //      seconds it shows a feeling, at least
 const PUZZLED = 4, AT_IT = 6; // seconds a stuck one stops to think, and goes on with it
 const RUNS = 11; //       tiles a second: faster, and nobody's legs keep up
-const MOVE: Record<Goal, Show> = { reading: 'read', testing: 'read', editing: 'work', running: 'type', docking: 'stand', planting: 'work', tending: 'work', resting: 'stand' };
+const MOVE: Record<Goal, Show> = { reading: 'read', testing: 'read', editing: 'work', running: 'type', docking: 'stand', flying: 'type', planting: 'work', tending: 'work', resting: 'stand' };
 const BOARDING = 0.7; //  seconds from the pier's end to the deck
 
 export type Look = { key: string; name: string; colour: number; who: Name; small: boolean }; // who: plays it

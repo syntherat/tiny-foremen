@@ -16,6 +16,7 @@ export type WorldEventKind =
   | 'build' // worker goes to the pasture (a shell command that builds)
   | 'install' // worker goes to the harbour, where a ship brings the packages
   | 'research' // worker goes to the harbour, where a ship brings what it found (a web search or fetch)
+  | 'flight' // a plane leaves the airport with a question for a connected service (an MCP tool), and is back with the answer
   | 'plan' //  worker goes to the farmland and sows its to-do list (see shared/plan.ts)
   | 'run' //   worker runs any other shell command where it stands
   | 'done' //  the read/edit/test/run just finished
@@ -29,8 +30,9 @@ export type WorldEvent = {
   agentId: string; // 'main' for the main agent, else the subagent's id
   agentType: string; // 'main', or a subagent name such as 'Explore'
   file?: string; // path relative to the project, for read/edit (and ask)
-  command?: string; // shell command, for test/build/run (and ask); the query or URL, for research
+  command?: string; // shell command, for test/build/run (and ask); the query or URL, for research; service and tool, for flight
   tool?: string; // for ask: the tool that needs permission, e.g. 'Bash'
+  service?: string; // for flight: the service it goes to, e.g. 'Notion'
   added?: number; // for edit: lines added and removed (see shared/diff.ts)
   removed?: number;
   cargo?: Cargo; // for install and research: how big the job is, which picks the ship

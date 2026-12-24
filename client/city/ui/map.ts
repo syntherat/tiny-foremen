@@ -6,6 +6,8 @@ import type { CityView } from '../../../shared/city/view.ts';
 import type { Zone } from '../../../shared/city/cityPlan.ts';
 import type { Point, Rect } from '../../../shared/town.ts';
 import { iso, tileAt } from '../../iso.ts';
+import { now as there, reachOf, type AirportLevel } from '../../../shared/city/airport.ts';
+import { placedAt, type ViewAirport } from '../../../shared/city/airportSite.ts';
 
 const PAPER = { sea: '#123a63', grid: '#1b4a78', land: '#184672', coast: '#8fb6d8', road: '#5f8db6', house: '#a9c8e4', folder: '#ffd23c', ink: '#ffffff', stop: '#ffd23c' };
 // The districts in the colours of a game board.
@@ -97,11 +99,22 @@ export class CityMap {
       g.fillStyle = DISTRICTS[zone][1];
       cells(i => view.isle[i]! >= 0 && view.zone[i] === n, 0.02);
     }
+    if (view.airport?.level) this.airport(g, view.airport, coloured ? '#fbf8ef' : PAPER.road);
     g.fillStyle = coloured ? '#fbf8ef' : PAPER.road; cells(i => !!view.road[i] && this.built.has(i), coloured ? 0.05 : -0.1);
     const houses = (mine: boolean) => { g.beginPath(); for (const s of view.sites) if (!!s.folders === mine) quad(s.rect, -0.1); g.fill(); };
     g.fillStyle = coloured ? 'rgba(18, 40, 70, .38)' : PAPER.house; houses(false);
     if (layers.folders && !coloured) g.fillStyle = PAPER.folder; else if (layers.districts && layers.folders) g.fillStyle = '#1f1d18';
     houses(true);
+  }
+
+  // The airport: its runways and aprons, as they are now.
+  private airport(g: CanvasRenderingContext2D, site: ViewAirport, colour: string): void {
+    const level = (site.now?.ground ?? site.level) as AirportLevel, placed = placedAt(site), { airport } = placed;
+    if (!level) return;
+    const on = (p: Point) => this.at(placed.tile(p));
+    g.fillStyle = g.strokeStyle = colour; g.lineCap = 'butt';
+    for (const a of airport.aprons) if (there(a, level)) { g.beginPath(); [{ x: a.x, y: a.y }, { x: a.x + a.w, y: a.y }, { x: a.x + a.w, y: a.y + a.h }, { x: a.x, y: a.y + a.h }].forEach((p, k) => { const q = on(p); if (k) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.globalAlpha = 0.55; g.fill(); g.globalAlpha = 1; }
+    for (const r of airport.runways) if (there(r, level)) { const e = reachOf(r, level), a = on(e.a), b = on(e.b); g.lineWidth = Math.max(1.6, r.wide * CELL * this.scale * 18); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
   }
 
   // A white line round these cells.

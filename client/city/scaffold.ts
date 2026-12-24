@@ -18,26 +18,41 @@ export class Scaffold {
   private readonly rect: Rect;
   private readonly tall: number;
   private readonly fresh: boolean;
+  private readonly span: readonly [number, number];
+  private readonly rubble?: Phaser.GameObjects.Graphics;
   private drawn = -1;
 
-  // tall: pixels from the ground to the building's top. fresh: a new building, not an upgrade.
-  constructor(scene: Phaser.Scene, rect: Rect, tall: number, fresh: boolean, flat: number) {
-    this.rect = rect; this.tall = tall; this.fresh = fresh;
+  // tall: pixels from the ground to the building's top. fresh: a new building, not an upgrade. span: when there is work
+  // on the walls; from before RISE where an old building is taken down first.
+  constructor(scene: Phaser.Scene, rect: Rect, tall: number, fresh: boolean, flat: number, span: readonly [number, number] = RISE) {
+    this.rect = rect; this.tall = tall; this.fresh = fresh; this.span = span;
     const { x, y, w, h } = rect;
     this.rope = scene.add.graphics().setDepth(flat + 0.8);
     this.back = scene.add.graphics().setDepth(x + y - 0.4);
     this.front = scene.add.graphics().setDepth(x + w + y + h - 0.45);
     if (tall > CRANE_FROM) this.crane = scene.add.graphics().setDepth(x + w + y + h - 0.42);
+    if (span !== RISE) this.rubble = scene.add.graphics().setDepth(x + w * 0.3 + y + h + 0.45);
     const c = [iso(x, y), iso(x + w, y), iso(x + w, y + h), iso(x, y + h)];
     this.rope.fillStyle(CONCRETE, fresh ? 1 : 0).fillPoints(c as Phaser.Math.Vector2[], true).lineStyle(1.2, 0xe8d9a8, 1).strokePoints(c as Phaser.Math.Vector2[], true, true);
     for (const p of c) this.rope.lineStyle(2, CRANE).lineBetween(p.x, p.y, p.x, p.y - 7);
   }
 
-  get objects(): Phaser.GameObjects.Graphics[] { return [this.rope, this.back, this.front, ...(this.crane ? [this.crane] : [])]; }
+  // What has come down, in a heap by the plot. It is gone before the new walls go up.
+  private heap(p: number): void {
+    const g = this.rubble!.clear(), k = Math.min(1, Math.max(0, (p - this.span[0]) / 0.2)) * Math.min(1, Math.max(0, (0.5 - p) / 0.06));
+    if (k <= 0) return;
+    const { x, y, w, h } = this.rect, c = iso(x + w * 0.3, y + h + 0.45), r = (9 + Math.min(9, (w + h) * 0.8)) * (0.5 + 0.5 * k), z = r * 0.62 * k;
+    g.fillStyle(0x8d877d).fillPoints([{ x: c.x - r, y: c.y }, { x: c.x - r * 0.5, y: c.y - z * 0.75 }, { x: c.x, y: c.y - z }, { x: c.x + r * 0.55, y: c.y - z * 0.6 }, { x: c.x + r, y: c.y + r * 0.1 }, { x: c.x, y: c.y + r * 0.42 }] as Phaser.Math.Vector2[], true);
+    g.fillStyle(0xa9a39a).fillPoints([{ x: c.x - r * 0.5, y: c.y - z * 0.75 }, { x: c.x, y: c.y - z }, { x: c.x + r * 0.1, y: c.y + r * 0.1 }, { x: c.x - r, y: c.y }] as Phaser.Math.Vector2[], true);
+    for (let i = 0; i < 12; i++) { const a = i * 2.4, d = r * (0.25 + 0.65 * ((i * 0.37) % 1)), px = c.x + Math.cos(a) * d, py = c.y + Math.sin(a) * d * 0.4 - z * (1 - d / r) * 0.8; g.fillStyle([0xb5654d, 0xc9c4ba, 0x74706a, PLANK][i % 4]!).fillRect(px - 2, py - 1.5, 4, 2.6); }
+  }
+
+  get objects(): Phaser.GameObjects.Graphics[] { return [this.rope, this.back, this.front, ...(this.crane ? [this.crane] : []), ...(this.rubble ? [this.rubble] : [])]; }
 
   // p: how far along. risen: pixels the walls reach now.
   update(p: number, risen: number, time: number): void {
-    const [from, to] = RISE, on = p > from - 0.06 && p < to + 0.08, fade = p < to ? 1 : Math.max(0, 1 - (p - to) / 0.08);
+    if (this.rubble) this.heap(p);
+    const [from, to] = this.span, on = p > from - 0.06 && p < to + 0.08, fade = p < to ? 1 : Math.max(0, 1 - (p - to) / 0.08);
     this.rope.setVisible(p > 0 && p < 1).setAlpha(p < 0.9 ? 1 : (1 - p) * 10);
     const up = Math.min(1, Math.max(0, (p - from + 0.06) / 0.06)), high = Math.ceil(Math.min(this.tall, risen + 16) * up / STOREY) * STOREY;
     for (const g of [this.back, this.front]) g.setVisible(on).setAlpha(fade);

@@ -39,9 +39,10 @@ export function carFor(key: string, colour: number): { kind: VehicleKind; paint:
   return near[luck % near.length]!;
 }
 
-type Dot = { x: number; y: number; z: number; at: number; left: Point; mid: number; path: Path }; // mid: tiles from the lane to the middle here
+type Dot = { x: number; y: number; z: number; at: number; left: Point; mid: number; path: Path; from: number }; // from: where its path begins; mid: tiles from the lane to the middle here
 type Other = { at: Point; way: Point; long: number; wide: number; path?: Path; s?: number }; // path, s: where it is in its lane
-type Roads = { lanes: Lanes; trips: Trips; places: Map<number, object> };
+type Works = { on(p: Path): boolean; over(p: Path, s: number): number; may(d: Drive, p: Path): boolean }; // where one lane is closed (roadWorks.ts)
+type Roads = { lanes: Lanes; trips: Trips; places: Map<number, object>; works?: Works | undefined };
 
 const EDGE = 0.17, WIDER = 0.14; // tiles
 export class Drive {
@@ -115,7 +116,7 @@ export class Drive {
       path.line.forEach((p, i) => {
         if (n && !i) return; // where the one before it ended
         const q = path.line[Math.max(0, i - 1)]!, r = path.line[Math.min(path.line.length - 1, i + 1)]!, d = Math.hypot(r.x - q.x, r.y - q.y) || 1, part = path.at[i]! / path.long, k = a < b ? Math.min(1, part * 2.2) : Math.max(0, 1 - (1 - part) * 2.2);
-        this.dots.push({ x: p.x, y: p.y, z: p.z, at: from + path.at[i]!, left: { x: (r.y - q.y) / d, y: -(r.x - q.x) / d }, mid: a + (b - a) * k * k * (3 - 2 * k), path });
+        this.dots.push({ x: p.x, y: p.y, z: p.z, at: from + path.at[i]!, left: { x: (r.y - q.y) / d, y: -(r.x - q.x) / d }, mid: a + (b - a) * k * k * (3 - 2 * k), path, from });
       });
       from += path.long;
     });
@@ -161,6 +162,11 @@ export class Drive {
 
   // ---------- what the others see ----------
 
+  // Is it on such a path, or will it be within so many tiles?
+  nears(is: (p: Path) => boolean, by: number): boolean {
+    for (let n = this.part(Math.max(0, this.s - this.long / 2)); n < this.parts.length; n++) { const p = this.parts[n]!; if (p.from > this.s + this.long / 2 + by || p.from > this.end) return false; if (is(p.path)) return true; }
+    return false;
+  }
   get here(): boolean { return this.stage !== 'coming' && this.stage !== 'gone'; }
   get body(): Other { return { ...this.pose(), long: this.long, wide: this.wide }; }
   // Is it about to come by here?
@@ -174,7 +180,7 @@ export class Drive {
   }
   // No room to go round anybody: a roundabout or the end of the street comes right after. With its lights on it can't
   // get out and run, so it also stays behind them before a bend or a turn, where it could get wedged in beside them.
-  private narrow(n: number): boolean { return this.parts.slice(n, n + 3).some(({ path: { kind, turn } }) => kind === 'round' || kind === 'back' || (!!this.rush && (kind === 'bend' || (kind === 'junction' && !!turn)))); }
+  private narrow(n: number): boolean { return this.parts.slice(n, n + 3).some(({ path, path: { kind, turn } }) => this.roads.works?.on(path) || kind === 'round' || kind === 'back' || (!!this.rush && (kind === 'bend' || (kind === 'junction' && !!turn)))); }
   // In front of it, where it can't go round them: they go first.
   behind(path: Path): boolean { const n = this.part(this.s); return this.parts.slice(n, n + 6).some((p, i) => p.path === path && this.narrow(n + i)); }
   wants(j: Junction): boolean {
@@ -205,8 +211,9 @@ export class Drive {
     const { dots } = this;
     let lo = 0, hi = dots.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dots[m]!.at <= s) lo = m; else hi = m; }
-    const a = dots[lo]!, b = dots[hi]!, t = Math.max(-1, Math.min(1, (s - a.at) / (b.at - a.at || 1))), mix = (p: number, q: number) => p + (q - p) * t, left = { x: mix(a.left.x, b.left.x), y: mix(a.left.y, b.left.y) };
-    return { x: mix(a.x, b.x) + left.x * side, y: mix(a.y, b.y) + left.y * side, z: mix(a.z, b.z), at: s, left, mid: mix(a.mid, b.mid), path: a.path };
+    const a = dots[lo]!, b = dots[hi]!, t = Math.max(-1, Math.min(1, (s - a.at) / (b.at - a.at || 1))), mix = (p: number, q: number) => p + (q - p) * t, left = { x: mix(a.left.x, b.left.x), y: mix(a.left.y, b.left.y) }, { works } = this.roads;
+    if (works) side += s > b.from ? works.over(b.path, s - b.from) : works.over(a.path, s - a.from);
+    return { x: mix(a.x, b.x) + left.x * side, y: mix(a.y, b.y) + left.y * side, z: mix(a.z, b.z), at: s, left, mid: works?.on(a.path) ? 0 : mix(a.mid, b.mid), path: a.path, from: a.from };
   }
   // How much it is out to go round somebody here, 0 to 1.
   private round(s: number): number {
@@ -266,6 +273,15 @@ export class Drive {
       if (d > reach) break;
       if (d > -BACK && j && path.kind !== 'over' && this.roads.lanes.junctions.get(this.parts[n - 1]!.path.cell) !== j && busy(j, this.inside(n, j))) { top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d))); break; }
     }
+    // One lane is closed ahead, and somebody comes the other way.
+    const { works } = this.roads;
+    if (works) for (let n = this.part(this.s) + 1; n < this.parts.length; n++) {
+      const { path, from } = this.parts[n]!, d = from - this.s - this.long / 2 - 0.3;
+      if (d > reach) break;
+      if (!works.on(path) || works.on(this.parts[n - 1]!.path)) continue;
+      if (d > -0.3 && !works.may(this, path)) top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d)), Math.max(0, d) / dt);
+      break;
+    }
     // A level crossing that closes: it stops there if it still can.
     this.barred = false;
     if (bars) for (let n = this.part(this.s) + 1; n < this.parts.length; n++) {
@@ -308,6 +324,8 @@ export class Drivers {
   readonly all: Drive[] = [];
   private roads: Roads;
   private readonly length: (kind: string, paint: Paint) => number;
+  set works(works: Works | undefined) { this.roads.works = works; }
+  get works(): Works | undefined { return this.roads.works; }
   constructor(lanes: Lanes, trips: Trips, length: (kind: string, paint: Paint) => number) { this.length = length; this.roads = { lanes, trips, places: new Map() }; }
 
   // A car for this agent, from one street cell to another.
@@ -323,7 +341,7 @@ export class Drivers {
     return d;
   }
   set(lanes: Lanes, trips: Trips): void {
-    this.roads = { lanes, trips, places: new Map() };
+    this.roads = { lanes, trips, places: new Map(), works: this.works };
     for (const d of this.all) if (!d.onto(this.roads)) d.stage = 'gone';
   }
   tick(dt: number, others: () => Other[], busy: (j: Junction, paths: Path[]) => boolean, bars?: Barriers): void {

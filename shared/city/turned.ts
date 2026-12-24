@@ -52,7 +52,7 @@ export class TurnedTerrain extends Terrain {
   private readonly by: Turn;
 
   constructor(from: Terrain, by: Turn) {
-    const centre = (isle: Isle): Isle => { const p = by.point({ x: isle.cx, y: isle.cy }); return { ...isle, cx: p.x, cy: p.y }; };
+    const centre = (isle: Isle): Isle => { const p = by.point({ x: isle.cx, y: isle.cy }); return { ...isle, cx: p.x, cy: p.y, ...(isle.wider ? { wider: { ...isle.wider, ...by.rect(isle.wider), round: { ...isle.wider.round, ...by.point(isle.wider.round) }, keep: isle.wider.keep.map(([x, y, r]) => { const q = by.point({ x, y }); return [q.x, q.y, r]; }), map: { w: by.size.width, h: by.size.height } } } : {}) }; };
     const { isles, ...home } = from.world, { width, height } = by.size;
     const world: World = { ...home, ...centre(home), ...(isles ? { isles: isles.map(centre) } : {}) };
     super(world, width, height);

@@ -15,9 +15,11 @@ const STEPS = 40; //         the light changes in so many steps: each one tints 
 const DARK = [0.5, 0.57, 0.7]; // the darkest a storm makes the day: red, green, blue
 const DROPS = 620, FLAKES = 900, FULL = 1440 * 900; // on a screen of this size
 const PATCH = 240; //        the clouds' picture, which repeats. No power of two: those get mipmaps, which draw a line where it does
+const ACROSS = 1.4; //      so many of it side by side at most: from further away a bigger one takes over, or you'd see it repeat
 const FLASH = { from: 7, to: 16, fade: 0.45, alpha: 0.26 };
 const FEW = matchMedia('(prefers-reduced-motion: reduce)');
 
+type Drift = [near: Phaser.GameObjects.TileSprite, far: Phaser.GameObjects.TileSprite];
 type Bit = { u: number; v: number; speed: number; size: number; sway: number; image?: Phaser.GameObjects.Image };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -26,8 +28,8 @@ export class SkyView {
   private readonly rain: Phaser.GameObjects.Graphics;
   private readonly veil: Phaser.GameObjects.Rectangle;
   private readonly flash: Phaser.GameObjects.Rectangle;
-  private readonly shadows: Phaser.GameObjects.TileSprite;
-  private readonly mist: Phaser.GameObjects.TileSprite[];
+  private readonly shadows: Drift;
+  private readonly mist: Drift[];
   private readonly drops = bits(DROPS);
   private readonly flakes = bits(FLAKES);
   private now?: Sky;
@@ -40,7 +42,7 @@ export class SkyView {
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    const tile = (key: string, depth: number) => scene.add.tileSprite(0, 0, 8, 8, key).setOrigin(0).setDepth(depth).setVisible(false);
+    const tile = (key: string, depth: number): Drift => { const one = () => scene.add.tileSprite(0, 0, 8, 8, key).setOrigin(0).setDepth(depth).setVisible(false); return [one(), one()]; };
     this.shadows = tile(patches(scene, 'city-shadows', '20,32,56', 0.5, 0.68), TOP);
     this.mist = [0, 1].map(i => tile(patches(scene, 'city-mist', '255,255,255', 0.2, 0.9), TOP + 0.2 + i / 10));
     this.veil = scene.add.rectangle(0, 0, 8, 8, 0xffffff).setOrigin(0).setDepth(TOP + 0.1).setVisible(false);
@@ -54,7 +56,7 @@ export class SkyView {
   onto(side: Pick<Side, 'take'>): void {
     if (side === this.side) return;
     this.side = side;
-    side.take([this.shadows, ...this.mist, this.veil, this.rain, this.flash, ...this.flakes.flatMap(f => f.image ? [f.image] : [])]);
+    side.take([...this.shadows, ...this.mist.flat(), this.veil, this.rain, this.flash, ...this.flakes.flatMap(f => f.image ? [f.image] : [])]);
   }
 
   // Towards this weather; the first time at once.
@@ -90,16 +92,21 @@ export class SkyView {
     this.spread(this.shadows, view, 7, 0.24 * day * bump(now.cloud), this.blown);
     const thick = now.fog + (now.snow ? Math.max(0, now.fall - 0.6) * 0.9 : now.fall * 0.12);
     this.veil.setVisible(thick > 0.01).setPosition(view.x, view.y).setSize(view.width, view.height).setFillStyle(through(0xdde4ea, light.tint), thick * 0.32);
-    this.mist.forEach((m, i) => { this.spread(m, view, 5 + i * 4, thick * 0.42, this.blown * (i ? -0.5 : 0.8) + i * 777); m.setTint(through(0xe6ebef, light.tint)); });
+    this.mist.forEach((m, i) => { this.spread(m, view, 5 + i * 4, thick * 0.42, this.blown * (i ? -0.5 : 0.8) + i * 777); for (const t of m) t.setTint(through(0xe6ebef, light.tint)); });
     this.falling(dt, view, zoom, now, light);
     this.lightning(dt, view, now);
   }
 
-  private spread(t: Phaser.GameObjects.TileSprite, view: Phaser.Geom.Rectangle, scale: number, alpha: number, along: number): void {
-    t.setVisible(alpha > 0.01);
-    if (alpha <= 0.01) return;
-    t.setPosition(view.x, view.y).setSize(view.width, view.height).setAlpha(alpha).setTileScale(scale, scale / 2);
-    t.setTilePosition((view.x - along) / scale % PATCH, (view.y - along / 2) / (scale / 2) % PATCH);
+  // Each step further out the picture is four times as big, one fading into the next.
+  private spread(drift: Drift, view: Phaser.Geom.Rectangle, scale: number, alpha: number, along: number): void {
+    const far = Math.max(0, Math.log(view.width / (PATCH * scale * ACROSS)) / Math.log(4)), step = Math.floor(far), next = Math.min(1, (far - step) / 0.4);
+    drift.forEach((t, i) => {
+      const seen = alpha * (i ? next : 1 - next), size = scale * 4 ** (step + i);
+      t.setVisible(seen > 0.01);
+      if (seen <= 0.01) return;
+      t.setPosition(view.x, view.y).setSize(view.width, view.height).setAlpha(seen).setTileScale(size, size / 2);
+      t.setTilePosition((view.x - along) / size % PATCH, (view.y - along / 2) / (size / 2) % PATCH);
+    });
   }
 
   private falling(dt: number, view: Phaser.Geom.Rectangle, zoom: number, { fall, snow, wind }: Sky, light: Light): void {

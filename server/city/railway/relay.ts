@@ -6,8 +6,9 @@
 // and saves nothing; the same city always gives the same railway.
 import { withStreets } from '../spread.ts';
 import { OPEN, type CityPlan, type CityPlot } from '../../../shared/city/cityPlan.ts';
-import { dense, drawnTrack } from '../../../shared/city/drawnTrack.ts';
-import { CELL, dist, neighbours, ROAD, STEPS } from '../../../shared/city/planGrid.ts';
+import { dense, bedCells, drawnTrack } from '../../../shared/city/drawnTrack.ts';
+import { CELL, dist, gridOf, neighbours, ROAD, STEPS } from '../../../shared/city/planGrid.ts';
+import { Placed, ROAD_UNDER } from '../../../shared/city/airportSite.ts';
 import { sceneryOf } from '../../../shared/city/scenery.ts';
 import { cells, frontage } from '../../../shared/city/siteFit.ts';
 import { smoothed } from '../../../shared/city/smoothTrack.ts';
@@ -38,7 +39,7 @@ export const TRIES: Omit<Costs, 'avoid'>[] = [
 
 const MOST = 300; // how much dearer a bad spot can get
 
-export type Lay = { stations: Stations; routes: Route[]; laid: Laid[]; streets: Streets; view: CityView; faults: Faults; detour: number; rings: number; badness: number };
+export type Lay = { stations: Stations; routes: Route[]; laid: Laid[]; streets: Streets; view: CityView; faults: Faults; detour: number; rings: number; wall?: number[] | undefined; badness: number };
 
 // One layout, and how good it is.
 export function lay(old: Land, costs: Costs): Lay {
@@ -70,7 +71,23 @@ export function lay(old: Land, costs: Costs): Lay {
   const long = (c: Point[]) => c.reduce((n, p, i) => i ? n + dist(p, c[i - 1]!) : 0, 0);
   const detour = routes.reduce((n, r) => n + Math.max(0, long(r.curve) - 1.25 * long(r.line.curve)), 0);
   const rings = routes.reduce((n, r) => n + r.rings, 0);
-  return { stations, routes, laid, streets, view: next, faults, detour, rings, badness: rings * 40 + detour * 0.6 + stations.stranded.length * 100 + stations.unserved * 15 + badness(faults, routes.filter(r => r.kept).length, streets.cutOff) };
+  const wall = sealed(plan, next, land.terrain, kept);
+  return { stations, routes, laid, streets, view: next, faults, detour, rings, wall, badness: (wall ? 100 : 0) + rings * 40 + detour * 0.6 + stations.stranded.length * 100 + stations.unserved * 15 + badness(faults, routes.filter(r => r.kept).length, streets.cutOff) };
+}
+
+// Whether the track shuts off the land of a new city's airport: no way from its street to one that is built, over free land and planned streets,
+// and not right behind a runway. The cells of track that shut it off, or nothing.
+function sealed(plan: CityPlan, view: CityView, terrain: Terrain, track: Set<number>): number[] | undefined {
+  const a = plan.airport; if (!a || !('kind' in a)) return undefined;
+  const { cols } = plan, { buildable } = gridOf(terrain), built = new Set(view.streets.built), taken = new Set(view.sites.flatMap(s => cells(s.rect, cols)));
+  const wall = new Set<number>();
+  const placed = new Placed({ kind: a.kind, shape: a.shape, turn: a.turn, rect: { x: a.x, y: a.y, w: a.w, h: a.h } }), seen = new Set(placed.street(cols)), own = new Set([...cells(a, cols), ...placed.low(cols, plan.rows, ROAD_UNDER)]);
+  for (const i of seen) for (const j of neighbours(i, cols, view.road.length)) {
+    if (built.has(j)) return undefined;
+    if (view.road[j] || !own.has(j) && (buildable[j] && !track.has(j) && !view.rail[j] && !taken.has(j))) seen.add(j);
+    else if (track.has(j) || view.rail[j]) wall.add(j);
+  }
+  return [...wall];
 }
 
 // Lays it, makes the spots that turned out badly dearer, and lays it again. The best round counts.
@@ -99,29 +116,33 @@ export class Search {
     };
     for (const id of l.faults.under) onTrack(view.sites.find(s => s.id === id)!.rect, 1, 40);
     for (const r of l.faults.later) onTrack(r, 0, 2);
+    for (const c of l.wall ?? []) dearer(c % cols, Math.floor(c / cols), 40);
     // The line itself ran over the spot it meant a station to have.
     for (const r of l.stations.stranded) for (const c of cells(r, cols)) dearer(c % cols, Math.floor(c / cols), 25);
     return l;
   }
 }
 
-export type Relaid = { plan: CityPlan; city: City; faults: Faults; plots: { kept: number; trimmed: number; lost: number }; moved: number; unserved: number; stranded: number; rings: number };
+export const better = (a: { badness?: number }, b: { badness?: number }): boolean => (a.badness ?? 0) < (b.badness ?? 0) - 0.01;
 
-// rounds: for each of TRIES. A fixed number, so the same city always gets the same railway.
-export function relay(saved: CityPlan, city: City, town: TownMap, rounds = 8): Relaid {
+export type Relaid = { plan: CityPlan; city: City; faults: Faults; plots: { kept: number; trimmed: number; lost: number }; moved: number; unserved: number; stranded: number; rings: number; badness?: number };
+
+// rounds: for each of TRIES. A fixed number, so the same city always gets the same railway. only: one of TRIES, when
+// each has a thread of its own (layer.ts); the best of those is what all of them here would give.
+export function relay(saved: CityPlan, city: City, town: TownMap, rounds = 8, only?: number): Relaid {
   const plan = withStreets(saved, city);
   if (!plan.lines.length) return { plan, city, faults: faultsOf(viewOf(plan, city, town), plan.plots, terrainOf(planWorld(plan))), plots: { kept: plan.plots.length, trimmed: 0, lost: 0 }, moved: 0, unserved: 0, stranded: 0, rings: 0 };
   if (plan.laid) throw Error('this railway was laid again already');
   const world = planWorld(plan), terrain = terrainOf(world), shown = viewOf(plan, city, town);
   // The land kept for a town hall isn't in the view, since nothing stands there yet, but no track or street may take it.
   const view: CityView = { ...shown, sites: [...shown.sites, ...city.sites.filter(s => s.reserved).map(({ id, use, design, kind, name, rect, front, door, district }) => ({ id, use, design, kind, name, rect, front, door, district, level: 0 }))] };
-  // Kept for the harbour and the ferries' footpaths. The rest of what was kept clear was the old track.
-  const oldTrack = drawnTrack(plan), tile = (i: number) => Math.floor(Math.floor(i / world.width) / CELL) * plan.cols + Math.floor(i % world.width / CELL);
+  // Kept for the harbour and the ferries' footpaths. The rest of what was kept clear was the old track and its gravel.
+  const oldTrack = new Set([...drawnTrack(plan), ...bedCells(plan)]), tile = (i: number) => Math.floor(Math.floor(i / world.width) / CELL) * plan.cols + Math.floor(i % world.width / CELL);
   const paths = city.ferries.flatMap(f => [...f.approach, ...f.exit]).map(tile), keep = new Set([...city.kept.cells.filter(i => !oldTrack.has(i)), ...paths]);
   const land = landOf(view, plan, terrain, [...keep].filter(i => !plan.road[i]));
-  const tries = TRIES.map(costs => new Search(land, costs));
+  const tries = (only === undefined ? TRIES : [TRIES[only]!]).map(costs => new Search(land, costs));
   for (const t of tries) for (let n = 0; n < rounds; n++) t.round();
-  const search = tries.reduce((a, b) => b.best!.badness < a.best!.badness - 0.01 ? b : a);
+  const search = tries.reduce((a, b) => better(b.best!, a.best!) ? b : a);
   const { stations, routes, laid, streets, view: made, faults } = search.best!;
 
   const next: CityPlan = { ...plan, rules: RELAID_RULES, road: made.road, rail: made.rail, laid, flyovers: streets.flyovers,
@@ -140,7 +161,7 @@ export function relay(saved: CityPlan, city: City, town: TownMap, rounds = 8): R
   after.crossings = levelCrossingsOf(next, after);
   // Where each station's house goes, for good: streets and buildings to come don't move it.
   next.sites = housed(next, viewOf(next, after, town, true), terrain);
-  return { plan: next, city: after, faults, plots: count, moved: moved.length, unserved: stations.unserved, stranded: stations.stranded.length, rings: search.best!.rings };
+  return { plan: next, city: after, faults, plots: count, moved: moved.length, unserved: stations.unserved, stranded: stations.stranded.length, rings: search.best!.rings, badness: search.best!.badness };
 }
 
 export function housed(plan: CityPlan, view: CityView, terrain: Terrain): CityPlan['sites'] {

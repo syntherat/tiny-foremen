@@ -22,9 +22,10 @@ import { noise } from '../shared/noise.ts';
 import { MAX_HEIGHT, type Terrain } from '../shared/terrain.ts';
 
 const FINE = 4; //               points per tile edge
-const SHARP = 2; //              texture pixels per world pixel, so it holds up zoomed in
+export const SHARP = 1; //       texture pixels per world pixel: as sharp as the ground's nearest squares (client/city/side.ts)
 const SHEET = 2048; //           texture pixels, width and height
 const GAP = 8; //                empty pixels between strips on a sheet, so they don't bleed into each other
+export const SMALLER = 2; //     for looking from afar they are this many times smaller; strips start on whole pixels of that too
 const LONGEST = 8; //            tiles in a strip; longer diagonals are cut up, as short strips waste less of a sheet
 
 const LIGHT = { x: -0.67, y: -0.335, z: 0.66 }; // as on the roofs, a bit lower: hills are gentler than roofs
@@ -51,13 +52,15 @@ let made = 0; // gives every set of textures its own name
 // The hills painted, with no Phaser needed: a background worker can do it (client/city/worker.ts).
 export type HillPicture = { depth: number; left: number; top: number; w: number; h: number; sheet: number; sheetX: number; sheetY: number };
 export type Shadow = { pixels: ImageData; left: number; top: number };
-export type HillPictures = { sheets: ImageData[]; strips: HillPicture[]; shadow: Shadow };
+export type HillPictures<Sheet = ImageData> = { sheets: Sheet[]; strips: HillPicture[]; shadow: Shadow };
 
-export function paintHills(terrain: Terrain): HillPictures | undefined {
+// `keep`: what to keep of each sheet, right after it is painted. They are 16 MB each, so a painter that wants small ones
+// never has more than one of them.
+export function paintHills<Sheet>(terrain: Terrain, keep: (sheet: ImageData) => Sheet): HillPictures<Sheet> | undefined {
   const surface = new Surface(terrain);
   const strips = stripsOf(terrain).map((tiles) => cut(surface, terrain, tiles));
   if (strips.length === 0) return undefined;
-  const sheets = paintSheets(strips);
+  const sheets = paintSheets(strips, keep);
   return { sheets, strips: strips.map(({ cells: _, ...s }) => s), shadow: paintShadow(surface, terrain) };
 }
 
@@ -131,7 +134,7 @@ function cut(surface: Surface, terrain: Terrain, tiles: Tile[]): Strip {
     left = Math.min(left, p.x); right = Math.max(right, p.x);
     top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
   }
-  left = Math.floor(left * SHARP); top = Math.floor(top * SHARP);
+  left = Math.floor(left * SHARP / SMALLER) * SMALLER; top = Math.floor(top * SHARP / SMALLER) * SMALLER;
   return {
     depth: depthOf(tiles[0]!.x, tiles[0]!.y), cells, left, top,
     w: Math.ceil(right * SHARP) - left + 1, h: Math.ceil(bottom * SHARP) - top + 1,
@@ -227,24 +230,26 @@ class Surface {
 
 // ---------- painting ----------
 
+const upTo = (n: number) => Math.ceil(n / SMALLER) * SMALLER;
+
 // Packs the strips on as few sheets as it takes (tallest first, row by row),
 // paints them, and returns the sheets.
-function paintSheets(strips: Strip[]): ImageData[] {
+function paintSheets<Sheet>(strips: Strip[], keep: (sheet: ImageData) => Sheet): Sheet[] {
   let sheet = 0, x = GAP, y = GAP, rowHeight = 0;
   const bottoms: number[] = []; // how much of each sheet is used
   for (const s of [...strips].sort((a, b) => b.h - a.h)) {
     if (x + s.w + GAP > SHEET) { x = GAP; y += rowHeight + GAP; rowHeight = 0; }
     if (y + s.h + GAP > SHEET) { sheet++; x = GAP; y = GAP; rowHeight = 0; }
     s.sheet = sheet; s.sheetX = x; s.sheetY = y;
-    x += s.w + GAP;
-    rowHeight = Math.max(rowHeight, s.h);
+    x += upTo(s.w) + GAP;
+    rowHeight = Math.max(rowHeight, upTo(s.h));
     bottoms[sheet] = y + rowHeight + GAP;
   }
   return bottoms.map((bottom, i) => {
     // Sides that are powers of two: only then does WebGL 1 shrink it smoothly, zoomed far out.
     const pixels = new ImageData(SHEET, 2 ** Math.ceil(Math.log2(bottom)));
     for (const s of strips) if (s.sheet === i) paintStrip(pixels, s);
-    return pixels;
+    return keep(pixels);
   });
 }
 
@@ -312,7 +317,29 @@ function addTexture(scene: Phaser.Scene, key: string, pixels: ImageData): string
   if (!texture) throw new Error(`could not make the texture ${key}`);
   texture.context.putImageData(pixels, 0, 0);
   texture.refresh();
+  letGo(texture);
   return key;
+}
+
+// The graphics card has the picture now: the page needs no second copy of it, 16 MB a sheet. Only for pictures nobody
+// draws on or reads again. Should the card ever lose them, the page loads again (client/city/app.ts).
+export function letGo(texture: Phaser.Textures.CanvasTexture): void { texture.canvas.width = texture.canvas.height = 1; }
+
+// Gives a big picture's memory back at once. Left to the browser, hundreds of MB of used ones pile up first.
+export function free(...pictures: ImageData[]): void { for (const { data } of pictures) (data.buffer as ArrayBuffer & { transfer?: (size: number) => ArrayBuffer }).transfer?.(0); }
+
+// A sheet SMALLER times smaller, each pixel the mean of those it stands for.
+export function shrunk({ data, width, height }: ImageData): ImageData {
+  const out = new ImageData(width / SMALLER, height / SMALLER), all = SMALLER * SMALLER;
+  for (let y = 0, to = 0; y < out.height; y++) for (let x = 0; x < out.width; x++, to += 4) {
+    let r = 0, g = 0, b = 0, a = 0;
+    for (let v = 0; v < SMALLER; v++) for (let u = 0, i = ((y * SMALLER + v) * width + x * SMALLER) * 4; u < SMALLER; u++, i += 4) {
+      const on = data[i + 3]!;
+      if (on) { r += data[i]! * on; g += data[i + 1]! * on; b += data[i + 2]! * on; a += on; }
+    }
+    if (a) { out.data[to] = r / a; out.data[to + 1] = g / a; out.data[to + 2] = b / a; out.data[to + 3] = a / all; }
+  }
+  return out;
 }
 
 // ---------- small sums ----------

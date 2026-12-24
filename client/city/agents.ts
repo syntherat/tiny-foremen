@@ -45,6 +45,7 @@ export class Agents {
   private readonly raised = new Map<number, { ramp: boolean; turn: number }>();
   private readonly wet = new Set<number>();
   private readonly sessions: string[] = [];
+  flies?: { call: (who: string, colour: number) => void; answer: (who: string) => void }; // the airport's tower
   bars?: Barriers; //    the level crossings: whoever is on foot waits there
   traffic?: Traffic; // the streets, with the cars the agents call (shared/city/drivers.ts)
   private readonly played = new Map<string, string>(playedBefore()); // who played which agent
@@ -102,6 +103,8 @@ export class Agents {
     const key = `${event.sessionId}:${event.agentId}`, lead = event.agentId === 'main', known = this.all.get(key), failing = this.stuck.reason(key, 0) === 'failing';
     this.stuck.record(key, event);
     if (event.kind === 'plan' && event.todos?.length && event.todos.every(t => t.status === 'completed')) this.listed.add(key); else if (event.kind !== 'done') this.listed.delete(key);
+    // Its plane: out with the question, back as soon as it is at something else.
+    if (event.kind === 'flight') { if (!instant) this.flies?.call(key, this.agentFor(event).look.colour); } else this.flies?.answer(key);
     switch (event.kind) {
       case 'enter': {
         const a = this.agentFor(event), boss = this.all.get(`${event.sessionId}:main`);

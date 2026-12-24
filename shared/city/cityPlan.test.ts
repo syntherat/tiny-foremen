@@ -290,9 +290,10 @@ test('a city has several lines going different ways, and no line circles the cit
       const d = Math.abs(Math.atan2(Math.sin(Math.atan2(a.y - mid.y, a.x - mid.x) - Math.atan2(b.y - mid.y, b.x - mid.x)), Math.cos(Math.atan2(a.y - mid.y, a.x - mid.x) - Math.atan2(b.y - mid.y, b.x - mid.x))));
       assert.ok(d > Math.PI / 12 || Math.hypot(a.x - b.x, a.y - b.y) > 12, `seed ${p.seed}: ${loops[i]!.name} and ${loops[j]!.name} turn at the same place`);
     }));
-    // No line circles the city: each stays within a wedge of the compass seen from Central.
+    // No line circles the city: each stays within a wedge of the compass seen from Central. (Turning round beside Central,
+    // as the short line to an airport close by does, is no circle: that is within 18 cells.)
     for (const l of loops) {
-      const angles = l.path.filter((q) => Math.hypot(q.x - mid.x, q.y - mid.y) > 10).map((q) => Math.atan2(q.y - mid.y, q.x - mid.x));
+      const angles = l.path.filter((q) => Math.hypot(q.x - mid.x, q.y - mid.y) > 18).map((q) => Math.atan2(q.y - mid.y, q.x - mid.x));
       if (angles.length === 0) continue;
       const covered = new Set(angles.map((a) => Math.floor(((a + Math.PI) / (Math.PI * 2)) * 12) % 12));
       assert.ok(covered.size <= 9, `seed ${p.seed}: ${l.name} goes most of the way round the city`);

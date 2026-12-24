@@ -6,6 +6,7 @@ import { pack } from '../../shared/city/view.ts';
 import type { TownMap } from '../../shared/town.ts';
 import { firstCity } from './first.ts';
 import { follow } from './grow.ts';
+import { withAirportLevel } from './airport.ts';
 import { withBays } from './bays.ts';
 import { hydrantsFor, withHydrants } from './hydrants.ts';
 import { chooseByLand } from './byLand.ts';
@@ -30,6 +31,8 @@ import { viewOf, withNames } from './view.ts';
 export type Answer = { project: string; ended: boolean; view?: string; planning?: boolean; problem?: string };
 type World = { id: string; plan: CityPlan; city: City; people: boolean; begun?: Begun; town?: TownMap }; // begun: its large projects; town: as it was last
 
+const BATCH = 8; // new shops, homes and the like at most each time: what more its work has earned comes with the next, so nobody waits
+
 let db: Store | undefined;
 const open = new Map<string, World>();
 const planning = new Map<string, Update>(); // new projects whose railway is being laid -> their latest town
@@ -45,10 +48,10 @@ function saved(db: Store, project: string): World | undefined {
 }
 
 // What a new city starts with: what the user has turned on for the others. The first one gets everything.
-type Joins = { people: boolean; goods: boolean; utilities: boolean; byLand: boolean };
+type Joins = { airport: boolean; people: boolean; goods: boolean; utilities: boolean; byLand: boolean };
 function joinsOf(db: Store): Joins {
   const others = allWorlds(db), cities = others.map(w => loadCity(db, w.id)), any = (has: (c: City) => unknown) => !others.length || cities.some(c => c && has(c));
-  return { people: !others.length || others.some(w => peopleOn(db, w.id)), goods: any(c => c.goods), utilities: any(c => c.utilities), byLand: any(c => c.byLand) };
+  return { airport: any(c => c.airport), people: !others.length || others.some(w => peopleOn(db, w.id)), goods: any(c => c.goods), utilities: any(c => c.utilities), byLand: any(c => c.byLand) };
 }
 
 function settle(db: Store, town: TownMap, plan: CityPlan, first: City, { people, goods, utilities, byLand }: Joins): World {
@@ -65,9 +68,11 @@ function settle(db: Store, town: TownMap, plan: CityPlan, first: City, { people,
   });
 }
 
-function step(db: Store, world: World, { town, files }: Update): World {
-  const grown = follow(world.plan, world.city, town, files);
-  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, (avoid, fronts) => support(world.plan, grown.city, undefined, undefined, avoid, fronts)) : { city: grown.city, built: [] };
+// first: the city is new, and its airport stands from the start; later it goes up in stages.
+function step(db: Store, world: World, { town, files }: Update, first = false): World {
+  const followed = follow(world.plan, world.city, town, files), opened = withAirportLevel(world.plan, followed.city, first ? undefined : Date.now());
+  const grown = { city: opened.city, changes: [...followed.changes, ...opened.changes] };
+  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, (avoid, fronts) => support(world.plan, grown.city, undefined, undefined, avoid, fronts, BATCH)) : { city: grown.city, built: [] };
   const named = withNames(world.plan, next, town.levels?.town ?? 0), levels = (c: City) => c.districts.map(d => d.id + ':' + d.level).join();
   // New bays come with what work built or raised, never by themselves.
   const laid = named.bays && (grown.changes.length || built.length || levels(named) !== levels(world.city)) ? withBays(world.plan, named, town) : named;
@@ -75,9 +80,9 @@ function step(db: Store, world: World, { town, files }: Update): World {
   const more = hydrantsFor(world.city, laid), ready = more || grown.changes.length || built.length ? withHydrants(world.plan, laid, town, more) : laid;
   const city = ready.savings === undefined ? ready : earned(world.city, ready, viewOf(world.plan, ready, town));
   // Large projects that begin with this.
-  const now = Date.now(), fresh = city === world.city ? [] : beginWorks(viewOf(world.plan, world.city, world.town ?? town), viewOf(world.plan, city, town), world.begun ?? {}, now);
-  updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built), ...(fresh.length ? [{ kind: BEGUN, data: { sites: fresh } }] : [])], now);
-  const after = { ...world, city, town, begun: { ...world.begun, ...Object.fromEntries(fresh.map(id => [id, now])) } };
+  const now = Date.now(), fresh = city === world.city ? { sites: [], was: {} } : beginWorks(viewOf(world.plan, world.city, world.town ?? town), viewOf(world.plan, city, town), world.begun ?? {}, now);
+  updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built), ...(fresh.sites.length ? [{ kind: BEGUN, data: fresh }] : [])], now);
+  const after = { ...world, city, town, begun: { ...world.begun, ...Object.fromEntries(fresh.sites.map(id => [id, { at: now, was: fresh.was[id] }])) } };
   open.set(town.project, after);
   return after;
 }
@@ -87,7 +92,7 @@ function step(db: Store, world: World, { town, files }: Update): World {
 function begin(db: Store, update: Update): undefined {
   const { town, files } = update, joins = joinsOf(db), { plan, city } = firstCity(town, files, joins.people);
   planning.set(town.project, update);
-  const here = import.meta.url, job: Job = { plan, city, town, fresh: files };
+  const here = import.meta.url, job: Job = { plan, city, town, fresh: files, airport: joins.airport };
   const layer = new Worker(new URL('./railway/layer' + here.slice(here.lastIndexOf('.')), here), { workerData: job });
   const end = (go: () => Omit<Answer, 'project' | 'ended'>) => {
     const answer = attempt(town.project, go);
@@ -96,7 +101,7 @@ function begin(db: Store, update: Update): undefined {
   };
   layer.once('message', (r: Relaid) => end(() => {
     const latest = planning.get(town.project)!; // it may have grown meanwhile
-    return { view: look(latest.town, step(db, settle(db, town, r.plan, r.city, joins), latest)) };
+    return { view: look(latest.town, step(db, settle(db, town, r.plan, r.city, joins), latest, true)) };
   }));
   layer.once('error', err => end(() => { throw err; }));
   return undefined;

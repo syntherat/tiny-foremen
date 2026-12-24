@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { buildModernTown } from '../server/town/planned.ts';
 import type { WorldEvent } from './events.ts';
 import {
-  BUILDING_STEPS, countWork, DISTRICT_STEPS, folderOf, levelFor, levelsChanged, MAX_LEVEL, noWork, TOWN_STEPS, TRIP_WORK, withLevels,
+  AIRPORT_STEPS, airportLevel, BUILDING_STEPS, countWork, DISTRICT_STEPS, FLIGHT_WORK, folderOf, levelFor, levelsChanged, MAX_LEVEL, noWork, TOWN_STEPS, TRIP_WORK, withLevels,
   workWithout, type Work,
 } from './work.ts';
 
@@ -62,6 +62,22 @@ test('the harbour counts outside trips too', () => {
   const levels = withLevels(town, work).levels!;
   assert.equal(levels.town, 0);
   assert.equal(levels.harbour, 1);
+});
+
+test('a young project has an airport once it has flown; a big one has a proper one anyway, and each step is a long way off', () => {
+  let work = edits(noWork(), 'src/app.ts', 5);
+  assert.equal(airportLevel(work), 0);
+  work = countWork(work, event('flight'))!;
+  assert.deepEqual([work.flights, work.total, work.trips], [1, 5, 0]);
+  assert.equal(airportLevel(work), 1);
+  const big = (total: number, flights = 0) => airportLevel({ total, flights });
+  assert.equal(big(AIRPORT_STEPS[2]! - 1), 0, 'not big enough, and it never flew');
+  assert.equal(big(AIRPORT_STEPS[2]!), 2);
+  assert.equal(big(AIRPORT_STEPS[3]!), 3);
+  assert.equal(big(0, Math.ceil(AIRPORT_STEPS[2]! / FLIGHT_WORK)), 2, 'flights alone get there too');
+  assert.equal(big(1e6), 6);
+  assert.ok(AIRPORT_STEPS[4]! > TOWN_STEPS[4]! * 3, 'later than everything else');
+  assert.equal(workWithout(work, noWork()).flights, 1);
 });
 
 test('the same town back when nothing changed; levelsChanged only for levels', () => {

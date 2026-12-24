@@ -29,7 +29,8 @@ export type Path = {
 };
 
 const STEP = 0.15;
-const LANE = 0.45, AVENUE = 0.8, DIVIDED = 1.95; //      tiles from a street's middle to its lane's
+export const LANE = 0.45;
+const AVENUE = 0.8, DIVIDED = 1.95; //      tiles from a street's middle to its lane's
 const CORNER = 0.5; //                                    the same at a bend: a car's nose swings out there
 const DECK = { wide: 0.5, small: 0.33 }, UP = 0.05; //    on a bridge, and how high its deck is
 const BAY = 0.42, ASIDE = 0.24; //                        beside a kerb bay: its lanes, and how far the middle line moves over
@@ -150,7 +151,7 @@ export class Lanes {
     const ahead = f.cells[0] === b, line = ahead ? f.line : [...f.line].reverse(), last = ahead ? f.cells.at(-1)! : f.cells[0]!, d = this.step(a, b), m = this.middle(b), start = line[0]!;
     // Only from its ends: nothing joins it half way.
     if (f.cells.at(ahead ? 0 : -1) !== b || Math.hypot(m.x - d.x * HALF - start.x, m.y - d.y * HALF - start.y) > 0.1) return [];
-    const out = this.ways.get(last)!.find(c => { const e = this.step(last, c), q = this.middle(last), end = line.at(-1)!; return Math.hypot(q.x + e.x * HALF - end.x, q.y + e.y * HALF - end.y) < 0.1; });
+    const out = this.ways.get(last)?.find(c => { const e = this.step(last, c), q = this.middle(last), end = line.at(-1)!; return Math.hypot(q.x + e.x * HALF - end.x, q.y + e.y * HALF - end.y) < 0.1; });
     const lane = line.map((p, i) => { const s = sideways(line, i); return { x: p.x + s.x * LANE, y: p.y + s.y * LANE, z: p.z }; });
     if (out === undefined) return [];
     // Its ends meet the gates, wherever the streets' lanes are there.

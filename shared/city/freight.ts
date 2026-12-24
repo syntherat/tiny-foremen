@@ -138,6 +138,7 @@ export class Freight {
   private outs: Path[] = [];
   private nets = new Map<Path, number>(); // the streets that hang together
   closed: ReadonlySet<string> = new Set(); // large building sites: nobody trades there yet
+  shut: (cell: number) => boolean = () => false; //  the street is dug up: no lorry stops there
   private readonly siteJobs = new Map<string, Job | undefined>();
   private sources: End[] = []; //          where what a site needs can come from, and its soil go to
   private has: (e: End) => boolean = () => false;
@@ -286,7 +287,7 @@ export class Freight {
 
   private pick(car: Car, comes: boolean, stood: Path | undefined): Job | undefined {
     // Not back to the door it stands at.
-    const net = this.nets.get(car.path), at = (e: End) => e.id === OUT.id ? this.outs[0] : this.docks.get(e.id)?.kerb, list = this.jobs.filter(j => j.by.includes(car.kind.id) && !this.closed.has(j.from.id) && !this.closed.has(j.to.id) && this.nets.get(at(j.from) ?? at(j.to)!) === net && (!comes || j.from.id === OUT.id) && (!stood || (this.docks.get(j.from.id)?.kerb !== stood && this.docks.get(j.to.id)?.kerb !== stood)));
+    const net = this.nets.get(car.path), at = (e: End) => e.id === OUT.id ? this.outs[0] : this.docks.get(e.id)?.kerb, list = this.jobs.filter(j => j.by.includes(car.kind.id) && !this.closed.has(j.from.id) && !this.closed.has(j.to.id) && ![j.from, j.to].some(e => { const dock = this.docks.get(e.id); return dock && this.shut(dock.kerb.cell); }) && this.nets.get(at(j.from) ?? at(j.to)!) === net && (!comes || j.from.id === OUT.id) && (!stood || (this.docks.get(j.from.id)?.kerb !== stood && this.docks.get(j.to.id)?.kerb !== stood)));
     if (!list.length) return undefined;
     const busy = new Map<Job, number>(), many = new Map<Step, number>(), here = car.path.line[0]!;
     for (const c of this.road.cars) if (c.haul) busy.set(c.haul.job, (busy.get(c.haul.job) ?? 0) + 1);
@@ -300,6 +301,7 @@ export class Freight {
   aim(car: Car, h: Haul): boolean {
     const { road } = this, end = h.leg === 'get' ? h.job.from : h.job.to, { bay: dock, kerb } = this.dockOf(h) ?? {};
     const place = !car.works && h.bay !== false && !h.halt && dock && road.parkers.free(dock, car) ? dock : undefined;
+    if (!place && end.id !== OUT.id && kerb && this.shut(kerb.cell)) return false;
     const far = end.id === OUT.id ? road.trips.to(this.outs, this.outs) : place ? road.trips.to(place, new Set(place.spaces.flatMap(s => s.in ? [s.in.lane.path] : []))) : kerb && road.trips.to(kerb, [kerb]);
     if (!far?.has(car.path)) return false;
     h.kerb = place || end.id === OUT.id ? undefined : kerb;

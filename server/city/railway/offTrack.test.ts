@@ -26,7 +26,7 @@ for (const [name, town] of [['a middling project', middling()], ['a crowded one'
     assert.ok(plan.laid);
     assert.deepEqual(onTrack(plan, city).map(s => s.name), []);
     assert.ok(city.sites.length >= before.sites.length, 'none is lost');
-    assert.equal(plan.home, HOME_GROW);
+    assert.ok(plan.home! >= HOME_GROW); // wider still with its airport's land
     // Everybody can walk from the hall to every building, both ways.
     const view = viewOf(plan, city, town), walking = new Walking(view, sceneryOf(view, terrainOf(view))), hall = walking.door(view.sites[0]!);
     for (const s of view.sites) assert.ok(walking.route(hall, walking.door(s)) && walking.route(walking.door(s), hall), `${s.id} can be reached`);
