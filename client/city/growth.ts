@@ -37,7 +37,7 @@ export class Growth {
     for (const id of this.works.keys()) if (had.has(id) && !here.has(id)) this.works.delete(id);
     for (const s of after.sites) {
       const was = had.get(s.id);
-      if (this.works.has(s.id)) continue;
+      if (this.works.has(s.id) || s.use === 'event') continue; // the festival ground is just there
       if (!was) list.push({ id: s.id, kind: 'new', start: 0, seconds: NEW });
       else if (was.design !== s.design || was.level < s.level || JSON.stringify(was.rect) !== JSON.stringify(s.rect) || wasLook(...at(was)) !== look(...at(s))) list.push({ id: s.id, kind: 'upgrade', start: 0, seconds: UPGRADE, was, old });
     }

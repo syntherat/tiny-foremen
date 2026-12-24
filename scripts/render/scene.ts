@@ -41,6 +41,8 @@ export type Piece = {
 export type Job = {
   id: string; // also the file name: <id>.png
   pieces: Piece[];
+  hides?: Piece[]; // not drawn themselves, but they hide what is behind them; the picture is as big as with them
+  seeThrough?: true; // they don't hide anything after all: only the size of the picture is theirs
   turn?: number; // the whole picture: quarter turns (N, E, S, W views), or eighths with `eighth`
   eighth?: number; // eighth turns, for the 8 directions a person walks in
   roofs?: boolean | 'low' | 'steep'; // only where snow can lie (shared/city/roofs.ts); low: on the ground of it too, as in a garden; steep: a tree's crown

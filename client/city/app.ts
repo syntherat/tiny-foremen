@@ -7,11 +7,12 @@ import type { Blueprint } from '../blueprint.ts';
 import { originOf } from '../modernBuildings.ts';
 import { api, fetchChart, setProject, setState } from '../projects.ts';
 import { eventsOn } from '../../shared/city/events.ts';
+import { viewAt, withFair } from '../../shared/city/fair.ts';
 import { TROUBLES } from '../../shared/city/emergencies.ts';
 import { sampleSky } from '../../shared/city/sky.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import type { WorldEvent } from '../../shared/events.ts';
-import { terrainOf } from '../../shared/terrain.ts';
+import { Terrain, terrainOf } from '../../shared/terrain.ts';
 import { projectLabel, type ProjectInfo } from '../../shared/town.ts';
 import type { Picture } from './pictures.ts';
 import { CityScene } from './scene.ts';
@@ -24,9 +25,9 @@ const PAINTERS = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >>
 
 // The city's clock: the real one. To try another: ?hour=8.5, &weekend=1, and &pace=60 for a minute a second;
 // ?event=match: the next day with one, 40 minutes before it starts, or &after=-10 minutes from its end (docs/events.md).
-function clockOf(search: string, view: CityView): () => Date {
+function clockOf(search: string, plain: CityView, land: Terrain): () => Date {
   const q = new URLSearchParams(search), hour = q.get('hour'), pace = Number(q.get('pace')) || 1, began = Date.now(), from = new Date();
-  const kind = q.get('event'), biome = kind ? terrainOf(view).biome : undefined;
+  const kind = q.get('event'), biome = kind ? land.biome : undefined, view = kind ? withFair(plain, land) : plain;
   for (let k = 0; biome && k < 366; k++) {
     const e = eventsOn(view, biome, new Date(from.getFullYear(), from.getMonth(), from.getDate() + k)).find(e => e.kind === kind && !e.off && (hour === null || new Date(e.starts).getHours() === Math.floor(Number(hour))));
     if (e) { const at = q.has('after') ? e.ends + (Number(q.get('after')) || 0) * 60e3 : e.starts - 40 * 60e3; return () => new Date(at + (Date.now() - began) * pace); }
@@ -50,15 +51,17 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
   // What happens before the city is there waits for it.
   const trouble = TROUBLES.find(k => k === new URLSearchParams(location.search).get('emergency')); // ?emergency=fire: one at once (docs/emergency.md)
   const sky = sampleSky(new URLSearchParams(location.search).get('weather') ?? ''); // ?weather=storm: always that (docs/weather.md)
+  const land = terrainOf(city.view), now = clockOf(location.search, city.view, land);
+  let plain = city.view; // the city itself: the scene shows the festival ground in it too, while something is on there
   let ready = false, first: WorldEvent[] = [], early: WorldEvent[] = [], version = city.version, desk: Desk | undefined;
   await new Promise<void>((resolve, reject) => {
     for (const p of painters) p.onerror = e => reject(new Error(e.message || 'the painter stopped'));
     const scene: CityScene = new CityScene({
-      view: city.view, painters, page, art: { manifest, url: id => `/art/city/${id}.webp` },
+      view: viewAt(plain, land, now()), painters, page, art: { manifest, url: id => `/art/city/${id}.webp` },
       // As much as belongs to the hour (docs/traffic.md); ?traffic=0.5 is half of it, 0 only parked cars.
       traffic: Number(new URLSearchParams(location.search).get('traffic') ?? 1) || 0, people: Number(new URLSearchParams(location.search).get('people') ?? 1) || 0, trains: new URLSearchParams(location.search).get('trains') !== '0', // ?trains=0: none
       ...(trouble ? { emergency: trouble } : {}), ...(sky ? { sky } : {}),
-      now: clockOf(location.search, city.view),
+      now,
       // The 3D models weigh more than the rest together: fetched once the city is there.
       live: async () => {
         const [{ LiveTurn }, { files }] = await Promise.all([import('./turn.ts'), import('../../scripts/render/build.ts')]);
@@ -95,13 +98,17 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
         return {
           plans: islands.sort((a, b) => Number(b.folder === city.folder) - Number(a.folder === city.folder) || b.used - a.used).map(p => ({
             name: projectLabel(p, islands), here: p.folder === city.folder, working: p.workers, needsYou: p.asking > 0,
-            view: async () => { if (p.folder === city.folder) return scene.city; const c = await fetchCity(p.folder, true); return typeof c === 'object' ? c.view : undefined; },
+            view: async () => { if (p.folder === city.folder) return plain; const c = await fetchCity(p.folder, true); return typeof c === 'object' ? c.view : undefined; },
             open: () => travel(p.folder, p.name),
           })),
           more: fog.filter(f => !f.hidden).sort((a, b) => b.used - a.used).map(f => ({ name: f.name, detail: f.folder, open: async () => { await setState(f.folder, 'started'); travel(f.folder, f.name); } })),
         };
       },
     });
+
+    // The festival ground comes and goes with what is on there.
+    let shown = scene.city;
+    setInterval(() => { const view = viewAt(plain, land, now()); if (ready && view !== shown) { shown = view; void scene.setView(view); } }, 20e3);
 
     // The new view, once at a time: the crews build what's new in it.
     let fetching = false;
@@ -112,7 +119,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
         for (let seen = 0; seen !== version;) {
           seen = version;
           const c = await fetchCity(city.folder);
-          if (typeof c === 'object') { version = seen = c.version; void scene.setView(c.view); }
+          if (typeof c === 'object') { version = seen = c.version; plain = c.view; shown = viewAt(plain, land, now()); void scene.setView(shown); }
         }
       } catch { /* the server stopped: it says its version again when it's back */ } finally { fetching = false; }
     };

@@ -23,7 +23,8 @@ type Rule = {
   stay?: number; //      minutes each stays, where people come and go all the time. Without it they stay to the end
   open?: true; //        in the open: called off in steady rain or hard frost
 };
-const SQUARE = ['Fountain', 'Monument'], MIDDLE = ['Town hall or headquarters', 'Monument', 'Fountain'];
+// On the festival ground (fair.ts), or on a square where a city has no room for one.
+const GROUND = 'Festival ground', SQUARE = [GROUND, 'Fountain', 'Monument'], MIDDLE = [GROUND, 'Town hall or headquarters', 'Monument', 'Fountain'];
 const RULES: Record<EventKind, Rule> = {
   match: { at: ['Stadium', 'Arena'], share: 0.3, most: 30000, early: 90, late: 50 },
   concert: { at: ['Stadium', 'Arena'], share: 0.25, most: 30000, early: 120, late: 60 },
@@ -38,7 +39,7 @@ const WET = 0.3, FROST = -8, USED = -15; // how hard it falls, and degrees, from
 
 // The year's festivals: the month, and which Saturday of it. The city's own is on a date of its own.
 const FESTIVALS: { name: string; month: number; week: number; at?: string[] }[] = [
-  { name: 'Flower festival', month: 3, week: 3, at: ['Botanic garden', ...SQUARE] }, { name: 'Midsummer fair', month: 5, week: 2 }, { name: 'Harvest fair', month: 9, week: 0 },
+  { name: 'Flower festival', month: 3, week: 3, at: [GROUND, 'Botanic garden', ...SQUARE] }, { name: 'Midsummer fair', month: 5, week: 2 }, { name: 'Harvest fair', month: 9, week: 0 },
 ];
 
 const DAY = 864e5, SUN = 0, WED = 3, FRI = 5, SAT = 6;
@@ -53,8 +54,8 @@ export function eventsOn(view: CityView, biome: Biome, when: Date): CityEvent[] 
   const out: CityEvent[] = [];
   // Always the first of its kind, the oldest: a new one doesn't move it. which: another one, where there is.
   const place = (kinds: string[], which = 0): ViewSite | undefined => { for (const k of kinds) { const all = view.sites.filter(s => s.kind === k); if (all.length) return all[Math.min(which, all.length - 1)]; } return undefined; };
-  const add = (kind: EventKind, name: string, from: number, hours: number, { at = RULES[kind].at, which = 0, busy = 1 } = {}) => {
-    const { share, most, open } = RULES[kind], site = place(at, which);
+  const add = (kind: EventKind, name: string, from: number, hours: number, { at = RULES[kind].at, which = 0, busy = 1, open = RULES[kind].open } = {}) => {
+    const { share, most } = RULES[kind], site = place(at, which);
     if (!site) return;
     const starts = new Date(day.getFullYear(), month, date, 0, Math.round(from * 60)).getTime(), seats = kind === 'match' || kind === 'concert' || kind === 'film' ? site.people?.serves || most : most;
     const sky = open && naturalSky(biome, seed, new Date(starts)), off = !sky ? undefined : sky.fall >= WET ? 'rain' : sky.warm < (biome === 'boreal' ? USED : FROST) ? 'frost' : undefined;
@@ -76,14 +77,17 @@ export function eventsOn(view: CityView, biome: Biome, when: Date): CityEvent[] 
     if (!home && weekday === WED && luck(705, week) < 0.45) add('match', baseball ? 'Evening baseball game' : sport ? 'Evening American football game' : 'Evening match', 19.75, 2);
   }
   if (concert) add('concert', 'Open-air concert', 20, 3);
+  // On the festival ground from May to September: the first, third and fifth Saturday, so never on the evening of one in the stadium.
+  const green = month >= 4 && month <= 8 && weekday === SAT && nth % 2 === 0 && !festival && !!place([GROUND]);
+  if (green) add('concert', 'Concert on the green', 19.5, 3.5, { at: [GROUND], open: true });
 
   // The cinema: every evening, fuller at the weekend.
   add('film', 'Film', 20, 2.25, { busy: weekday === FRI || weekday === SAT ? 1 : 0.5 });
   if (weekend) add('film', 'Afternoon film', 14.5, 2, { busy: 0.7 });
 
-  // Squares: the market on Saturday morning, and on some Fridays food stalls on another square.
-  if (weekday === SAT && !festival && !holiday) add('market', 'Saturday market', 9, 5);
-  if (weekday === FRI && !holiday && luck(706, week) < (month >= 3 && month <= 8 ? 0.8 : 0.35)) add('food', 'Street food evening', 18, 4.5, { which: 1 });
+  // The market on Saturday morning, and on some Fridays food stalls (on another square, without a festival ground). In December there is the winter market.
+  if (weekday === SAT && !festival && !holiday && !green) add('market', 'Saturday market', 9, 5);
+  if (weekday === FRI && month !== 11 && luck(706, week) < (month >= 3 && month <= 8 ? 0.8 : 0.35)) add('food', 'Street food evening', 18, 4.5, { which: 1 });
 
   // December: Fridays to Sundays, and every day in the last week before the 24th.
   if (month === 11 && date <= 23 && (date >= 17 || weekend || weekday === FRI)) add('winter', 'Winter market', 15, 7, { busy: weekend || weekday === FRI ? 1 : 0.6 });

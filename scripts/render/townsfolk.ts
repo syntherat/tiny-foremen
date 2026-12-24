@@ -4,13 +4,13 @@
 import * as THREE from 'three';
 import { ball, block, body, face, FORE, hair, hairline, hangs, HEAD, paint, put, ring, rod, TORSO, tube, UPPER, wrap, type Joints, type Person, type Ring } from './castModels.ts';
 import type { Pose } from './castMoves.ts';
-import { AWAY_FANS, HOME_FANS, type BallId, type GridId, type CrewId, type Folk as FolkId, type PlayerId, type PorterId } from '../../shared/city/folk.ts';
+import { AWAY_FANS, CROWD_IDS, HOME_FANS, type BallId, type BandId, type GridId, type CrewId, type Folk as FolkId, type PlayerId, type PorterId } from '../../shared/city/folk.ts';
 
 type Hair = 'short' | 'crop' | 'side' | 'long' | 'bun' | 'tail' | 'bob' | 'curls' | 'puffs' | 'bald' | 'scarf' | 'turban' | 'cap' | 'beanie' | 'sunhat' | 'helmet';
 type Clothes = 'tee' | 'shirt' | 'jumper' | 'jacket' | 'coat' | 'suit' | 'dress' | 'skirt' | 'tunic' | 'vest';
 type Thing = 'bag' | 'rucksack' | 'briefcase' | 'shopping' | 'stick' | 'phone' | 'hammer' | 'shovel' | 'plank';
 export type Folk = {
-  who: FolkId | CrewId | PorterId | PlayerId | BallId | GridId;
+  who: FolkId | CrewId | PorterId | PlayerId | BallId | GridId | BandId | BandId;
   skin: number; hair: number; head: Hair; hat?: number;
   wears: Clothes; top: number; over?: number; //      over: the jacket, the skirt or the vest
   legs: number; bare?: boolean; shorts?: boolean; shoes: number;
@@ -231,12 +231,40 @@ export function linger(f: Folk, t: number): Pose {
 // ---------- at a stadium ----------
 
 const SEATED: Pose = { legL: [1.45, 0.1], legR: [1.45, 0.1], shinL: 1.35, shinR: 1.35, up: -0.19 };
-export const FAN_MOVES: Record<'sit' | 'clap' | 'cheer' | 'dance', (t: number) => Pose> = {
+export const FAN_MOVES: Record<'sit' | 'clap' | 'cheer' | 'dance' | 'fist', (t: number) => Pose> = {
   sit: t => { const s = t < 0.5 ? 1 : -1; return { ...SEATED, armL: [0.55, 0.05], foreL: [0.6, -0.25], armR: [0.55, 0.05], foreR: [0.6, -0.25], head: [0.04, 0.22 * s, 0], torso: [0.05, 0, 0.02 * s] }; },
   clap: t => { const k = 0.5 - 0.5 * cos(t * PI * 2); return { ...SEATED, armL: [1.05, 0.12 + 0.2 * k], foreL: [0.95, -0.75 + 0.5 * k], armR: [1.05, 0.12 + 0.2 * k], foreR: [0.95, -0.75 + 0.5 * k], torso: [-0.03, 0, 0], head: [-0.05, 0, 0] }; },
   cheer: t => { const s = sin(t * PI * 2); return { armL: [2.75, 0.35 + 0.25 * s], foreL: [0.25, 0.1], armR: [2.75, 0.35 - 0.25 * s], foreR: [0.25, 0.1], legL: [0.06, 0.1], legR: [-0.04, 0.1], torso: [-0.06, 0, 0.07 * s], head: [-0.18, 0, 0.05 * s], up: 0.02 * abs(s) }; },
   dance: t => { const s = sin(t * PI * 2), c = cos(t * PI * 2); return { armL: [1.5 + 1.1 * s, 0.35], foreL: [0.9], armR: [1.5 - 1.1 * s, 0.35], foreR: [0.9], legL: [0.25 * max(0, s), 0.12], legR: [0.25 * max(0, -s), 0.12], shinL: 0.5 * max(0, s), shinR: 0.5 * max(0, -s), torso: [0.03, 0.3 * s, 0.12 * c], head: [0, -0.2 * s, -0.1 * c], up: -0.03 * abs(c) }; },
+  fist: t => { const s = 0.5 - 0.5 * cos(t * PI * 2); return { armR: [2.2 + 0.6 * s, 0.12], foreR: [0.9 - 0.75 * s], armL: [0.25, 0.14], foreL: [0.5], legL: [0.08, 0.1], legR: [-0.05, 0.1], shinL: 0.12 * s, torso: [-0.03, 0.12, 0.04], head: [-0.15, 0, 0.04], up: 0.015 * s }; },
 };
+// The band of a concert: each with what they play, and how they play it.
+export const BAND: Folk[] = [
+  { who: 'singer', skin: BROWN, hair: BLACK, head: 'puffs', wears: 'jacket', top: 0xf4f0e4, over: 0xe0476f, legs: 0x26262c, shoes: 0xf0eee8 },
+  { who: 'guitar', skin: FAIR, hair: GINGER, head: 'tail', wears: 'jacket', top: 0xe8e2d2, over: 0x2c2f3a, legs: 0x44546c, shoes: 0x2b2630 },
+  { who: 'bass', skin: DEEP, hair: BLACK, head: 'curls', wears: 'tee', top: 0xf2b63c, over: 0xf2b63c, legs: 0x2c2f3a, shoes: 0xc8584a },
+  { who: 'drummer', skin: TAN, hair: UMBER, head: 'crop', wears: 'tee', top: 0x3f8f86, over: 0x3f8f86, bare: true, legs: 0x2c2f3a, shoes: 0xf0eee8 },
+  { who: 'keys', skin: PALE, hair: SAND, head: 'short', wears: 'shirt', top: 0x8f6bd0, legs: 0x3a3d4a, shoes: 0x2b2630 },
+];
+// Who comes to a concert or a festival: townspeople with empty hands.
+export const CROWD: Folk[] = CROWD_IDS.map(id => { const { has: _, ...f } = FOLK.find(q => q.who === id)!; return f; });
+export function withInstrument(f: Folk): Person {
+  const p = townsperson(f), { torso, foreR, foreL } = p.joints;
+  if (f.who === 'singer') foreR.add(put(new THREE.Group().add(rod(0.011, 0.09, 0x2b2c36), ball(0, 0.055, 0, 0.022, 0.024, 0.022, 0x9aa2ac)), 0, -0.17, 0.03, [1.1, 0, 0]));
+  if (f.who === 'guitar' || f.who === 'bass') {
+    const color = f.who === 'bass' ? 0x2f5f9e : 0xc8382f;
+    torso.add(put(new THREE.Group().add(block(0, 0, 0, 0.17, 0.12, 0.035, color), block(-0.05, 0.03, 0, 0.09, 0.09, 0.034, color), block(0, 0, 0.02, 0.07, 0.07, 0.006, 0xf4f0e4), block(0.23, 0.005, 0.004, 0.32, 0.026, 0.02, 0x6b4527), block(0.41, 0.008, 0, 0.06, 0.045, 0.02, color)), 0.01, 0.1, 0.13, [0, 0, 0.38]));
+  }
+  if (f.who === 'drummer') for (const hand of [foreR, foreL]) hand.add(put(rod(0.006, 0.2, 0xe2c08a), 0, -0.17, 0.08, [1.4, 0, 0]));
+  return p;
+}
+export function playing(who: string, t: number): Pose {
+  const s = sin(t * PI * 2), c = cos(t * PI * 2), sway: Pose = { legL: [0.12, 0.12], legR: [-0.08, 0.12], shinL: 0.12 + 0.12 * abs(s), shinR: 0.1 + 0.12 * abs(c), up: -0.02 * abs(s), torso: [-0.05, 0.08 * s, 0.05 * s], head: [0.1 * c, 0, 0.05 * s] };
+  if (who === 'singer') return { ...sway, armR: [1.15, -0.1], foreR: [1.75, -0.35], armL: [1.5 + 0.9 * s, 0.6], foreL: [0.4] };
+  if (who === 'drummer') return { ...SEATED, armR: [1 + 0.45 * s, 0.25], foreR: [0.8 + 0.35 * s], armL: [1 - 0.45 * s, 0.25], foreL: [0.8 - 0.35 * s], torso: [0.12, 0.08 * s, 0], head: [0.14 * abs(c), 0.1 * s, 0] };
+  if (who === 'keys') return { ...sway, armR: [0.85 + 0.12 * s, 0.1], foreR: [0.65], armL: [0.85 - 0.12 * s, 0.1], foreL: [0.65], torso: [0.14, 0.05 * s, 0] };
+  return { ...sway, armR: [0.55 + 0.18 * s, 0.12], foreR: [1.25, -0.75], armL: [0.75, 0.45], foreL: [1.1, 0.1] };
+}
 export function sprint(t: number): Pose {
   const s = sin(t * PI * 2), c = cos(t * PI * 2);
   return { legL: [s * 0.85], legR: [-s * 0.85], shinL: 0.25 + 1.1 * max(0, c), shinR: 0.25 + 1.1 * max(0, -c), up: -0.03 + 0.03 * abs(c), armL: [-s * 0.8, 0.1], foreL: [1.3], armR: [s * 0.8, 0.1], foreR: [1.3], torso: [0.17, 0.12 * s, 0], head: [-0.1, 0, 0] };

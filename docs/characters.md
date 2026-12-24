@@ -39,6 +39,7 @@ to match. Softer colours than the twelve and no ring or label, so the agents sta
 |---|---|
 | `scripts/render/townsfolk.ts` | who there is (`FOLK`, `CREW`), put together from hair or hats, clothes and things to carry; how they walk and stand |
 | `scripts/render-townsfolk.ts fans players ballplayers gridders` | the audience, and the football, baseball and American football players of a stadium, half as sharp, each on a sheet of their own (`FANS`, `PLAYERS`, `BALLPLAYERS`, `GRIDDERS` in `townsfolk.ts`) |
+| `scripts/render-townsfolk.ts band crowd` | the five of the band with their instruments, and townspeople who cheer, dance and stroll at a concert or festival (`BAND`, `CROWD`; [events.md](events.md)) |
 | `scripts/render-townsfolk.ts` | draws everything: the three picture sheets and the review sheet (`--review`: only that) |
 | `scripts/render/folkSheet.{html,ts}` | the picture sheets, `client/public/art/cast/{townspeople,crew,porters}.{png,json}`: 8 ways round, shadow included |
 | `scripts/render/studio.ts` | the stage, cutting and packing, shared with the twelve's sheets |

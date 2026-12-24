@@ -4,10 +4,11 @@
 import { noise } from '../noise.ts';
 import { countAt, gameOf, momentAt, runsAt } from './baseball.ts';
 import { gridironOf, pointsAt, quarterAt, thrillAt } from './gridiron.ts';
+import type { FairKind } from './concert.ts';
 import type { FAN_SHOWS, PLAYER_SHOWS, PlayerId } from './folk.ts';
 import type { Seat } from './stands.ts';
 
-export type Show = { kind: 'match' | 'concert'; sport?: 'baseball' | 'gridiron'; // no sport: football
+export type Show = { kind: 'match' | 'concert' | 'fair'; fair?: FairKind; sport?: 'baseball' | 'gridiron'; // no sport: football
    minute: number; length: number; crowd: number; here: number; seed: number; name: string; home: string; away: string }; // minute: since it began, before that less than 0; here: how many of them are in, 0 to 1; name: who plays at a concert; home, away: the teams
 export type Doing = { show: keyof typeof FAN_SHOWS; t: number; jump: number }; // t: how far in the move, in rounds; jump: 0 to 1
 

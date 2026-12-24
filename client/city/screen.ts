@@ -10,6 +10,17 @@ const short = (name: string) => name.replace(/^The /, '').replace(/[^\p{L}\p{N}]
 // How many of this moment's have come in.
 const runs = (t: number, s: Show) => pitchAt(t, s.seed)?.runs ?? 0;
 
+// The wall of screens behind a band, in a square from 0 to 1: blocks of colour that go with the music, and now and then the name.
+const TONES = [[262, 60, 32], [285, 55, 38], [312, 55, 46], [342, 72, 58], [14, 88, 62], [38, 95, 64]] as const;
+export function paintWall(c: CanvasRenderingContext2D, s: Show, t: number): void {
+  const on = s.minute >= 0 && s.minute < s.length, across = 17, high = 6, turn = on ? Math.floor(t / 34) * 47 : 0;
+  c.fillStyle = '#16141f'; c.fillRect(0, 0, 1, 1);
+  for (let i = 0; i < across; i++) for (let k = 0; k < high; k++) {
+    const wave = on ? 1.7 * Math.sin(i * 0.75 + t * 1.3) + 0.9 * Math.sin(i * 0.3 - t * 2.1) + 0.8 * Math.abs(Math.sin(t * 3.6)) : 0.8 * Math.sin(i * 0.5), [h, sat, light] = TONES[Math.max(0, Math.min(5, Math.round(k + wave)))]!;
+    c.fillStyle = `hsl(${(h + turn) % 360} ${sat}% ${light}%)`; c.fillRect(i / across + 0.002, 1 - (k + 1) / high + 0.006, 1 / across - 0.004, 1 / high - 0.012);
+  }
+}
+
 export function paintScreen(c: CanvasRenderingContext2D, s: Show, t: number): void {
   const write = (text: string, x: number, y: number, size: number, most: number, colour = '#ffffff', weight = 800) => {
     c.font = `${weight} ${size}px ${FONT}`; c.fillStyle = colour; c.textAlign = 'center'; c.textBaseline = 'middle';

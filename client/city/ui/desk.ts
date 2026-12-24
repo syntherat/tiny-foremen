@@ -106,7 +106,7 @@ export class Desk {
       this.drawn = now;
       this.map = new CityMap(view, scene.facing);
       this.map.paint(this.mini, MINI.width, MINI.height, { left: 10, right: 10, top: 8, bottom: 40 }, { railway: true, folders: false, districts: false }, 1.6);
-      this.facts = `${SIZES[view.townLevel]}, ${count(view.sites.length, 'building')}`;
+      this.facts = `${SIZES[view.townLevel]}, ${count(view.sites.filter(s => s.use !== 'event').length, 'building')}`;
       this.say();
       this.crest.replaceChildren(storeys(view.townLevel));
       this.sheet?.draw?.();

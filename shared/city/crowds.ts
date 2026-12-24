@@ -5,9 +5,10 @@ import type { Biome } from '../terrain.ts';
 import type { Point, Rect } from '../town.ts';
 import type { Zone } from './cityPlan.ts';
 import { pull, type When } from './day.ts';
-import { crowdAt, eventsNow, type CityEvent } from './events.ts';
+import type { FairKind } from './concert.ts';
+import { crowdAt, eventsNow, type CityEvent, type EventKind } from './events.ts';
 import { bandOf, visitorsOf, type Show } from './audience.ts';
-import { BOWLS, rimOf, SPORTS, type Bowl } from './stands.ts';
+import { BOWLS, FAIR, FAIR_POLES, rimOf, SPORTS, type Bowl } from './stands.ts';
 import type { CityView, ViewSite } from './view.ts';
 
 export type Draw = {
@@ -16,24 +17,26 @@ export type Draw = {
   starts: number; show: Show; //                             what goes on inside (audience.ts)
   coming: number; going: number; //         people on foot on their way there, and home, at this moment
 };
-export const VENUES = new Set(['Stadium', 'Arena']); // nobody goes there while nothing is on
+export const VENUES = new Set(['Stadium', 'Arena', 'Festival ground']); // nobody goes there while nothing is on
 
 const FOOT = 0.6, WALK = 2.5; //   of all, how many come on foot; and minutes they would be on their way, at a true walking pace
 const MOST = 160; //               on foot at once, for one event
 const RUSH = { come: 0.012, go: 0.02 }; // of all, per minute, from which the streets are as full of them as can be
 const ROUND = 9, WANTED = 6, BUSIER = 0.3; // cells from it where cars look for a space; how much rather there; and how many more cars drive
 
+const FAIRS: Partial<Record<EventKind, FairKind>> = { market: 'market', food: 'food', festival: 'festival', winter: 'winter', newYear: 'concert' }; // how the festival ground is laid out for each
+
 // Those of now.
 // What is on changes with the minute, so it is looked up once for each.
 let last: { view: CityView; minute: number; events: CityEvent[] } | undefined;
 export function drawsOf(view: CityView, biome: Biome, now: Date): Draw[] {
   const minute = Math.floor(now.getTime() / 6e4);
-  if (last?.view !== view || last.minute !== minute) last = { view, minute, events: eventsNow(view, biome, now).filter(e => e.kind === 'match' || e.kind === 'concert') };
+  if (last?.view !== view || last.minute !== minute) last = { view, minute, events: eventsNow(view, biome, now).filter(e => e.kind === 'match' || e.kind === 'concert' || view.sites.some(s => s.id === e.site && s.design === FAIR)) };
   return last.events.flatMap(e => { const site = view.sites.find(s => s.id === e.site); return site ? [drawOf(e, site, now.getTime(), view.name, view.world.seed)] : []; });
 }
 export function drawOf(e: CityEvent, site: Pick<ViewSite, 'id' | 'rect'> & { design?: string }, now: number, city = 'Home', own = 0): Draw {
   const { here, coming, leaving } = crowdAt(e, now), walkers = (rate: number) => Math.min(MOST, Math.round(e.crowd * FOOT * rate * WALK));
-  const seed = (Math.floor(e.starts / 6e4) + own % 99991) % 99991, sport = SPORTS[site.design ?? ''], show: Show = { kind: e.kind === 'concert' ? 'concert' : 'match', ...(sport ? { sport } : {}), minute: (now - e.starts) / 6e4, length: (e.ends - e.starts) / 6e4, crowd: e.crowd, here, seed, name: bandOf(seed), home: city, away: visitorsOf(seed, sport) };
+  const seed = (Math.floor(e.starts / 6e4) + own % 99991) % 99991, sport = SPORTS[site.design ?? ''], show: Show = { kind: e.kind === 'concert' ? 'concert' : e.kind === 'match' ? 'match' : 'fair', ...(FAIRS[e.kind] ? { fair: FAIRS[e.kind]! } : {}), ...(sport ? { sport } : {}), minute: (now - e.starts) / 6e4, length: (e.ends - e.starts) / 6e4, crowd: e.crowd, here, seed, name: bandOf(seed), home: city, away: visitorsOf(seed, sport) };
   return { site: site.id, rect: site.rect, starts: e.starts, show, here, come: Math.min(1, coming / RUSH.come), go: Math.min(1, leaving / RUSH.go), coming: walkers(coming), going: walkers(leaving) };
 }
 
@@ -85,5 +88,6 @@ export const LAMPS: Record<string, Lamps> = {
   ballpark0: lamps('ballpark0', [[-4.55, 3.7, -0.6], [-2.9, 3.7, -3.75], [1.2, 3.7, -4.08], [4.35, 2.6, -2.3], [4.3, 2.6, 1.1], [0.9, 2.6, 4.2]]),
   football0: lamps('football0', [...both([-3, -1.8, -0.6, 0.6, 1.8, 3].map(x => [x, 1.8, 2.92])), ...[-3.92, 3.92].flatMap(x => [-1.7, -0.6, 0.6, 1.7].map(z => [x, 1.8, z] as [number, number, number]))]),
   scaleStadium: lamps('scaleStadium', both([[-3.64, 2.6, 2.68], [3.64, 2.6, 2.68]])),
+  [FAIR]: lamps(FAIR, FAIR_POLES.map(([x, z]) => [x, 0.95, z])),
   stands: lamps('stands', both([-2.4, -1.2, 0, 1.2, 2.4].map(x => [x, 1.34, 1.84])), true),
 };

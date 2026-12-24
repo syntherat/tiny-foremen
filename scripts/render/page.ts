@@ -33,6 +33,13 @@ async function renderJob(job: Job): Promise<Rendered> {
   light(scene);
   const group = new THREE.Group();
   for (const piece of job.pieces) await place(piece, group as unknown as THREE.Scene);
+  if (job.hides) {
+    const before = new THREE.Group();
+    for (const piece of job.hides) await place(piece, before as unknown as THREE.Scene);
+    const unseen = (m: THREE.Material) => { const c = m.clone(); c.colorWrite = false; c.transparent = false; if (job.seeThrough) c.depthWrite = false; return c; };
+    before.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; mesh.renderOrder = -1; mesh.material = Array.isArray(mesh.material) ? mesh.material.map(unseen) : unseen(mesh.material); });
+    group.add(before);
+  }
   group.rotation.y = ((job.turn ?? 0) * Math.PI) / 2 + ((job.eighth ?? 0) * Math.PI) / 4;
   scene.add(group);
   scene.updateMatrixWorld(true);

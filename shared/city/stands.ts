@@ -5,12 +5,15 @@ export type Bowl = {
   pitch: { w: number; d: number; up: number }; // always inside the lowest row
   rows: number; deep: number; rise: number; low: number; // of a row: how deep it is, how much higher than the one before; low: the first one's height
   tier?: { from: number; gap: number; up: number }; // from this row on it is the upper tier: so much further out, and higher
-} & ({ shape: 'oval'; inner: number; wide: number; wave: number } | { shape: 'box' | 'sides'; x: number; z: number } | Park); // inner: to the first row; wide: how much longer than broad; wave: how much its roof goes up and down; x, z: to the first row at the ends, and at the sides
+} & ({ shape: 'oval'; inner: number; wide: number; wave: number } | { shape: 'box' | 'sides' | 'lawn'; x: number; z: number } | Park); // inner: to the first row; wide: how much longer than broad; wave: how much its roof goes up and down; x, z: to the first row at the ends, and at the sides
 // A ballpark: home plate in one corner (-x, -z), two straight stands along the foul lines with a bend behind home, and
 // bleachers in a quarter circle round the outfield. x, z: the first row of the straight ones; to: where they end; bend: its radius
 // at the first row; foul: from there to the foul line; fence: from home plate; bleachers: rows like the others', the first one that far behind the fence.
 export type Park = { shape: 'park'; x: number; z: number; to: { x: number; z: number }; bend: number; foul: number; fence: number; bleachers: { rows: number; deep: number; rise: number; low: number; behind: number } };
+export const FAIR = 'fair0'; // the festival ground (fair.ts): a field with no stands at all
+export const FAIR_POLES: [x: number, z: number][] = [[-3.7, -2.75], [-1.25, -2.75], [1.25, -2.75], [3.7, -2.75], [3.7, 0], [3.7, 2.75], [1.25, 2.75], [-1.25, 2.75], [-3.7, 2.75], [-3.7, 0]]; // its strings of lights hang from these
 export const BOWLS: Record<string, Bowl> = {
+  [FAIR]: { shape: 'lawn', x: 3.9, z: 2.9, rows: 0, deep: 0.078, rise: 0.07, low: 0, pitch: { w: 7.7, d: 5.7, up: 0.02 } },
   ballpark0: { shape: 'park', x: -3.06, z: -2.59, to: { x: 3.7, z: 2.62 }, bend: 0.8, foul: 0.7, fence: 5, bleachers: { rows: 14, deep: 0.078, rise: 0.038, low: 0.24, behind: 0.06 },
     rows: 24, deep: 0.078, rise: 0.07, low: 0.16, tier: { from: 12, gap: -0.21, up: 0.28 }, pitch: { w: 6.3, d: 6.3, up: 0.06 } },
   football0: { shape: 'box', x: 2.5, z: 1.5, rows: 21, deep: 0.078, rise: 0.066, low: 0.18, tier: { from: 9, gap: 0.1, up: 0.14 }, pitch: { w: 4.6, d: 2.7, up: 0.08 } }, // for football only

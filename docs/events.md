@@ -1,7 +1,7 @@
 # Events
 
-What is on in a city, and when: `shared/city/events.ts`. On the page so far: **matches and concerts at a stadium**, see
-[Match day](#match-day). Films, markets and festivals are only rules yet.
+What is on in a city, and when: `shared/city/events.ts`. On the page: **matches and concerts at a stadium**, see
+[Match day](#match-day) and [Concerts](#concerts), and **concerts, festivals and markets on the [festival ground](#the-festival-ground)**. Films are only rules yet.
 
 Like the weather, events are worked out from the city's seed, the date and the hour, and from what the city has built. They are the
 same for everybody who looks. Nothing is saved, no city changes, nothing closes and no agent is held up.
@@ -15,18 +15,19 @@ same for everybody who looks. Nothing is saved, no city changes, nothing closes 
 | Baseball game | a ballpark, in place of football | April to October, every other weekend and some Wednesdays, at the same hours; not on the day of a concert | the same |
 | American football game | the Gridiron, in place of football | September to February, the same days and hours | the same |
 | Open-air concert | the same | two Saturdays in June and in July, 20:00; never at the Football ground | 25%, or its seats |
+| Concert on the green | the festival ground | the first, third and fifth Saturday from May to September, 19:30 to 23:00, not on a festival | 25%, 30,000 |
 | Film | cinema or theatre | every evening at 20:00, at weekends at 14:30 too | 3%, or its seats |
-| Saturday market | a fountain, else a monument | Saturday 9:00 to 14:00 | 6%, 900 |
-| Street food evening | another fountain, if there is one | some Fridays, most of them from April to September, 18:00 to 22:30 | 5%, 700 |
-| Festivals | the town hall, else a monument or fountain | a Saturday from 11:00 to 22:00 and its Sunday to 18:00: flowers in April (at the botanic garden), midsummer in June, harvest in October, and the city's own in July or August | 15%, 4,000 |
+| Saturday market | the festival ground, else a fountain or monument | Saturday 9:00 to 14:00, not on the day of a concert there | 6%, 900 |
+| Street food evening | the same, or another fountain | some Fridays, most of them from April to September, none in December, 18:00 to 22:30 | 5%, 700 |
+| Festivals | the festival ground, else the town hall, a monument or fountain | a Saturday from 11:00 to 22:00 and its Sunday to 18:00: flowers in April (at the botanic garden), midsummer in June, harvest in October, and the city's own in July or August | 15%, 4,000 |
 | Winter market | as festivals | December, Friday to Sunday 15:00 to 22:00; every day from the 17th to the 23rd | 6%, 1,200 |
 | New Year's Eve | as festivals | 22:00 to 0:45 | 25%, 6,000 |
 
 - A city without a place for an event doesn't have it. A small one has fewer people at it.
 - It is always the first of its kind (the oldest stadium, the oldest fountain), so building another doesn't move an event.
 - No match on a festival weekend, and no match, market or street food on 24 and 25 December.
-- Markets, street food and festivals are called off in steady rain or hard frost (below -8 degrees; -15 in a northern forest, where people are
-  used to it). It goes by the city's own weather, never by failed tests. Matches and concerts go on.
+- Markets, street food, festivals and concerts on the green are called off in steady rain or hard frost (below -8 degrees; -15 in a northern forest, where people are
+  used to it). It goes by the city's own weather, never by failed tests. Matches and concerts in a stadium go on.
 
 ## Who is there (`crowdAt()`)
 
@@ -51,8 +52,6 @@ From 90 minutes before a match (120 before a concert) until the last have left:
 | **The American football game** (Gridiron) | two halves, play by play, see [American football](#american-football) | `shared/city/gridiron.ts` |
 | **The big screen** (Local grandstands, Ballpark, Football ground) | teams, score and minute; for baseball the inning, the bases and balls, strikes and outs; `GOAL!` when there is one; at a concert who plays, with bars that move | `client/city/screen.ts` |
 | **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass | `LAMPS` in `crowds.ts`, `client/city/stadium.ts` |
-
-A concert has no stage yet: that comes with the festivals (15.3).
 
 ### Baseball
 
@@ -130,3 +129,35 @@ The bigger the stadium, the bigger the ground, and a small island gets a smaller
 
 To look: `?event=match` or `?event=concert`, with `&after=-100` (minutes from its end) and `&hour=19`. `?slow=20` slows a turn down.
 Tests: `shared/city/{crowds,audience}.test.ts`, and the command in `server/city/switch.test.ts`.
+
+## Concerts
+
+A stage with a band, a wall of screens and moving lights, and a crowd standing before it (`shared/city/concert.ts`). In a stadium:
+
+- The stage stands at the end that faces you, where the stadium is the same from both ends.
+- The seats behind it are closed, under dark covers (`seesStage()`): the audience is an arc from its sides round to the front, wider than half a circle.
+- On the grass 400 people and more, the most excited at the front, with stalls at the back and people who stroll there.
+- The five in the band walk on, play songs of about three minutes with verses and choruses, and walk off. The crowd jumps with the beat in a chorus, sways in a slow song and roars after each.
+
+## The festival ground
+
+The same outside, in the open air: 8 x 6 cells of free land beside a street, the nearest to the middle of the city (`shared/city/fair.ts`). It is put up three hours before
+its event and gone an hour and a half after it. **Nothing is built or saved**: the page adds it to its own view of the city (`viewAt()`), so the land stays free for buildings, and if
+one is built there the ground moves. A city without such land has its markets and festivals on a square, by the rules only, as nothing of them is drawn there.
+
+| Event | How it is laid out |
+|---|---|
+| Concert on the green, New Year's Eve | a big stage, a crowd of some hundred before it, food stalls and open land behind |
+| Festivals | stalls round an open lawn, tables, and a smaller stage |
+| Saturday market | four rows of stalls along two lanes |
+| Street food evening | food stalls on both sides, tables under umbrellas |
+| Winter market | a great tree with lights, stalls round it |
+
+- Up to 130 people stroll from stall to stall, others sell. Strings of lights hang round it, and after dark the ground is lit.
+- Only one thing at a time is held there.
+- Who comes walks there from home, as to a match. Its people wear everyday clothes (sheet `crowd`), a size nearer to the townspeople's than in a stadium.
+- The stage, stalls and tables are cut out once for every side by `node scripts/render-stages.ts` (`client/public/art/stages`), with what the near stand of each stadium hides. Their models: `scripts/render/eventModels.ts`.
+- Drawn as the audience in a stadium is (`client/city/audience.ts`): one picture, 14 times a second. It takes 0.1 ms in a middling frame, 2.3 ms in the slowest twentieth.
+
+To look: `?event=concert&after=-60&hour=19`, `?event=festival&after=-200`, `?event=market&after=-120`, `?event=food&after=-60`, `?event=winter&after=-60`.
+Tests: `shared/city/{concert,fair}.test.ts`.

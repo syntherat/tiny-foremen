@@ -50,5 +50,5 @@ export function stillOld(b: Building, city: { edits: number; across: number }): 
 // What looks right on a dirt street: the starters, what belongs on a farm or in a village, and what
 // is no building (yards, ponds, sports fields).
 const COUNTRY = new Set(['Barn', 'Silo', 'Farmhouse', 'Greenhouse', 'Church', 'Food plant']);
-const GROUNDS = new Set(['structure', 'yard', 'depot']);
+const GROUNDS = new Set(['structure', 'yard', 'depot', 'event']);
 export const fitsDirt = (s: { design: string; kind: string; use?: string }) => s.design.startsWith('starter-') || GROUNDS.has(s.use ?? '') || COUNTRY.has(s.kind);

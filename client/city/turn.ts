@@ -28,7 +28,8 @@ import { cityModels } from '../../scripts/render/cityModels.ts';
 import type { Kit, Piece } from '../../scripts/render/scene.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
 import { SIGNAL_GLOW, SOFT, through } from './night.ts';
-import type { Screen3, Standing3 } from './audience.ts';
+import { MADE } from '../../scripts/render/made.ts';
+import type { Screen3, Stage3, Standing3 } from './audience.ts';
 import type { Puffed } from './smoke.ts';
 import { PALETTES } from '../palette.ts';
 import type { Light } from '../../shared/daylight.ts';
@@ -54,7 +55,7 @@ function fitOf(from: number, to: number, long: number): [number, number, number,
   const xx = sum(s, 0, 0), xy = sum(s, 0, 1), yy = sum(s, 1, 1), d = xx * yy - xy * xy, row = (i: number): [number, number] => { const a = sum(t, i, 0), b = sum(t, i, 1); return [(a * yy - b * xy) / d, (b * xx - a * xy) / d]; };
   return [...row(0), ...row(1)];
 }
-type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; puffs: Puffed[]; standing: Standing3[]; screens: Screen3[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
+type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; light: Light; puffs: Puffed[]; standing: Standing3[]; stages: Stage3[]; screens: Screen3[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // hidden: x,z of buildings still going up. signals: as they shine now
 // People, boats, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
 // of so many headings all round (0 is +y, a quarter is +x); it shows the one for how it is seen now. lit: windows that shine.
 export type Shot = { frame: Phaser.Textures.Frame; originX: number; originY: number };
@@ -395,6 +396,17 @@ export class LiveTurn {
     return this.puffed = all;
   }
 
+  // The stage of a concert, and what stands behind the crowd.
+  private stage({ x, z, turn, up, layout }: Stage3): THREE.Group {
+    const g = new THREE.Group(), add = (model: string, at: { x: number; z: number }, turns: number, size = 1) => { const m = MADE[model]!(); m.position.set(at.x, up, at.z); m.rotation.y = turns * Math.PI / 2; m.scale.setScalar(size); g.add(m); };
+    const { place, things, over } = layout;
+    if (place) add('concert-stage', place, place.turn, place.size);
+    for (const s of things) add(s.model, s, s.turn, s.size);
+    if (over) add(over, { x: 0, z: 0 }, 0);
+    g.position.set(x, 0, z); g.rotation.y = turn * Math.PI / 2;
+    return g;
+  }
+
   // A stadium's big screen, as it is at this moment, or the light on its grass.
   private screen({ canvas, corners, shine }: Screen3): THREE.Mesh {
     const g = new THREE.BufferGeometry(), map = canvas && new THREE.CanvasTexture(canvas);
@@ -494,6 +506,7 @@ export class LiveTurn {
     (this.scene.background as THREE.Color).setHex(through(this.sea.getHex(), tint));
     const land = this.land(r), decks = this.decks(r);
     for (const s of r.standing) if (s.cards.length) land.add(this.crowd(s));
+    for (const s of r.stages) land.add(this.stage(s));
     for (const s of r.screens) land.add(this.screen(s));
     if (decks) land.add(decks); // it goes when the land goes
     const arms = this.arms(r.bars, tint), smoke = this.smoke(r.puffs);
