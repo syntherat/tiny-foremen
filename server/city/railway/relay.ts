@@ -6,10 +6,11 @@
 // and saves nothing; the same city always gives the same railway.
 import { withStreets } from '../spread.ts';
 import { OPEN, type CityPlan, type CityPlot } from '../../../shared/city/cityPlan.ts';
-import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
+import { dense, drawnTrack } from '../../../shared/city/drawnTrack.ts';
 import { CELL, dist, neighbours, ROAD, STEPS } from '../../../shared/city/planGrid.ts';
 import { sceneryOf } from '../../../shared/city/scenery.ts';
 import { cells, frontage } from '../../../shared/city/siteFit.ts';
+import { smoothed } from '../../../shared/city/smoothTrack.ts';
 import type { CityView } from '../../../shared/city/view.ts';
 import { terrainOf, type Terrain } from '../../../shared/terrain.ts';
 import type { Point, Rect, TownMap } from '../../../shared/town.ts';
@@ -51,7 +52,7 @@ export function lay(old: Land, costs: Costs): Lay {
   const laid = clear(shown.map(r => ({ curve: r.curve, tracks: r.line.tracks, line: plan.lines.indexOf(r.line) })));
   // The land of a track that isn't drawn yet is kept clear of buildings just the same.
   const later = routes.filter(r => !shown.includes(r));
-  for (const r of later) { const runs = clear([{ curve: r.curve, tracks: r.line.tracks }]); if (runs.length === 1) r.curve = runs[0]!.curve; }
+  for (const r of later) { const runs = clear([{ curve: r.curve, tracks: r.line.tracks }]); r.curve = runs.length === 1 ? runs[0]!.curve : smoothed(dense(r.curve)); }
   const rail = new Uint8Array(view.rail.length), road = view.road.slice();
   for (const r of shown) for (const p of r.path) rail[land.at(p.x, p.y)] = 1;
   // Streets not in use yet: none over the track unless it can be crossed well there, none beside a

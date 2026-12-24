@@ -4,10 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { crowded, small, today } from '../../../scripts/migration/fixtures.ts';
-import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
+import { dense, drawnTrack } from '../../../shared/city/drawnTrack.ts';
 import { sceneryOf } from '../../../shared/city/scenery.ts';
 import { HEAD } from '../../../shared/city/planGrid.ts';
 import { cells } from '../../../shared/city/siteFit.ts';
+import { SHARP, sharpest } from '../../../shared/city/smoothTrack.ts';
 import { terrainOf } from '../../../shared/terrain.ts';
 import { planWorld } from '../../../shared/city/planWorld.ts';
 import { follow } from '../grow.ts';
@@ -56,6 +57,7 @@ for (const [name, c] of [['a small town', pine], ['a crowded city', quarry]] as 
     assert.deepEqual(city2.work, city.work);
     checkCity(plan2, city2, { folders: new Set(town.buildings.map(b => b.folder)), edits: town.work?.folders ?? {} });
     assert.equal(faults.loose, 0);
+    for (const l of [...plan2.laid!, ...plan2.lines]) assert.ok(sharpest(dense(l.curve)) <= SHARP, `a bend of ${sharpest(dense(l.curve)).toFixed(0)} degrees`);
     assert.ok(faults.slanted.length <= 2 && faults.close.length <= 2);
     assert.ok(faults.places.length < old.places.length && faults.under.length <= old.under.length && faults.missed.length < old.missed.length);
     // Every door still reaches the hall along streets in use.

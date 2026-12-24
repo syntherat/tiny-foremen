@@ -17,6 +17,7 @@ import { loadCity, updateCity } from './persistence/cities.ts';
 import { inTransaction, openStore, type Store } from './persistence/store.ts';
 import { allWorlds, loadPlan, worldOf } from './persistence/worlds.ts';
 import type { Job } from './railway/layer.ts';
+import { gentlePlan } from './railway/gentle.ts';
 import type { Relaid } from './railway/relay.ts';
 import { earned, withSavings } from './money.ts';
 import type { City } from './rebuild/rebuild.ts';
@@ -38,7 +39,9 @@ const look = (town: TownMap, w: World) => JSON.stringify(pack(withBegun(viewOf(w
 
 function saved(db: Store, project: string): World | undefined {
   const found = worldOf(db, project);
-  return found && { id: found.id, people: peopleOn(db, found.id), plan: loadPlan<CityPlan>(db, found.id)!, city: loadCity(db, found.id)!, begun: begunOf(db, found.id) };
+  if (!found) return undefined;
+  const city = loadCity(db, found.id)!;
+  return { id: found.id, people: peopleOn(db, found.id), plan: gentlePlan(loadPlan<CityPlan>(db, found.id)!, city.sites), city, begun: begunOf(db, found.id) };
 }
 
 // What a new city starts with: what the user has turned on for the others. The first one gets everything.

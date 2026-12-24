@@ -15,6 +15,7 @@ The city plan lays its railway before any building stands, so tracks cross stree
 | Each station moves beside its line, where it isn't served well already | `stations.ts` |
 | Bad crossings close; what that cuts off is joined again | `streets.ts` |
 | Each stretch slides clear of the plots beside it, like a sprung rail | `slide.ts` |
+| No track turns on the spot: a bend sharper than 16 degrees within 0.6 of a cell is drawn afresh, gently, as clear of the plots as it can. Also for a saved city as it is read (its save stays as it is) | `shared/city/smoothTrack.ts`, `gentle.ts` |
 | What is still wrong, measured on what the page draws | `faults.ts` |
 | Bad spots are made dearer and it is laid again; the best round counts; plots are trimmed | `relay.ts` |
 

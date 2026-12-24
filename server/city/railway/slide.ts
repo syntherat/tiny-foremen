@@ -3,13 +3,13 @@
 import { laidTrack } from '../../../shared/city/laidTrack.ts';
 import { CELL } from '../../../shared/city/planGrid.ts';
 import type { Point, Rect } from '../../../shared/town.ts';
+import { BED, gentle } from './gentle.ts';
 
 export type Laid = { curve: Point[]; tracks: 1 | 2; line?: number }; // one finished run of track, in cells; line: whose it is, the first one's where lines share it
 
 // In cells: free air beside the bed, points this far apart, how far a track may slide, the finest
 // step of that, and how far along a slide fades out.
 const AIR = 0.06, APART = 0.1, FAR = 0.7, STEP = 0.02, FADE = 5;
-const BED = { 1: 0.5, 2: 1.03 }; // tiles from the middle to the edge
 const JUNCTION = 2.2; //            cells round a junction that stay put
 
 const gap = (r: Rect, x: number, y: number) => Math.hypot(x - Math.max(r.x, Math.min(r.x + r.w, x)), y - Math.max(r.y, Math.min(r.y + r.h, y)));
@@ -29,7 +29,7 @@ export function slide(lines: Laid[], plots: Rect[], stations: Rect[], streets: n
 
   return runs.map(({ points, tracks, line }, run) => {
     const n = points.length, half = BED[tracks] / CELL + AIR;
-    if (n < 12) return { curve: points, tracks, ...(line === undefined ? {} : { line }) };
+    if (n < 12) return { curve: gentle(points, tracks, beside), tracks, ...(line === undefined ? {} : { line }) };
     const across = points.map((_, i) => {
       const a = points[Math.max(0, i - 3)]!, b = points[Math.min(n - 1, i + 3)]!, d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       return { x: -(b.y - a.y) / d, y: (b.x - a.x) / d };
@@ -61,7 +61,8 @@ export function slide(lines: Laid[], plots: Rect[], stations: Rect[], streets: n
       if (low[i]! > high[i]!) low[i] = high[i] = (low[i]! + high[i]!) / 2; // too narrow: down the middle
     });
     const off = leastBending(low, high, fixed);
-    return { curve: points.map((p, i) => ({ x: p.x + across[i]!.x * off[i]!, y: p.y + across[i]!.y * off[i]! })), tracks, ...(line === undefined ? {} : { line }) };
+    // Beside a stretch that must stay, a slide may start too suddenly: never sharper than a train can turn.
+    return { curve: gentle(points.map((p, i) => ({ x: p.x + across[i]!.x * off[i]!, y: p.y + across[i]!.y * off[i]! })), tracks, beside), tracks, ...(line === undefined ? {} : { line }) };
   });
 }
 
