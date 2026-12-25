@@ -205,12 +205,18 @@ async function start(folder: string, chat?: string, copy?: boolean): Promise<voi
   void begun(id, terminal);
 }
 
-// The agent walks in once its program really runs. Closed meanwhile, its end may have been told before its beginning: so again.
+// The agent walks in once its program really runs.
 async function begun(id: string, terminal: vscode.Terminal): Promise<void> {
   const folder = from.get(id);
-  if (!folder || !await terminal.processId || !from.has(id)) return;
-  await ask(`/api/terminals/began?project=${encodeURIComponent(folder)}`, { id }).catch(err => log.appendLine(String(err)));
-  if (!from.has(id)) { from.set(id, folder); await gone(id); }
+  if (folder && await terminal.processId && from.has(id)) await say('began', id, folder);
+}
+
+// What the server is told of a session goes one after the other: an end that is heard before the beginning would leave its agent in the city.
+const saying = new Map<string, Promise<void>>(); // session -> the last that was said of it
+function say(what: 'began' | 'ended', id: string, folder: string): Promise<void> {
+  const said = (saying.get(id) ?? Promise.resolve()).then(() => ask(`/api/terminals/${what}?project=${encodeURIComponent(folder)}`, { id })).then(() => {}, err => log.appendLine(String(err))); // the server may have stopped before
+  saying.set(id, said);
+  return said;
 }
 
 // Claude Code can't say it itself when its terminal is closed under it: its agent leaves the city.
@@ -219,7 +225,7 @@ async function gone(id: string): Promise<void> {
   const folder = from.get(id);
   if (!folder) return;
   from.delete(id);
-  await ask(`/api/terminals/ended?project=${encodeURIComponent(folder)}`, { id }).catch(() => {}); // the server may have stopped before
+  await say('ended', id, folder);
 }
 
 async function show(folder: string, name: string): Promise<void> {
@@ -231,4 +237,4 @@ async function show(folder: string, name: string): Promise<void> {
 }
 
 // The editor closes, and its terminals with it.
-export async function deactivate(): Promise<void> { await Promise.all([...from.keys()].map(gone)); }
+export async function deactivate(): Promise<void> { for (const id of [...from.keys()]) void gone(id); await Promise.all(saying.values()); }
