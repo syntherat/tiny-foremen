@@ -54,6 +54,6 @@ first, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 | [world.md](world.md) | the natural island: land, water, hills, plants, structures, modern worlds and bridges | `shared/{terrain,wilds,route,curve,worldShape,masterPlan,modernBridges,outside}.ts`, `server/town/{settle,isles}.ts`, `client/{groundPainter,hills,nature,structures,modernBridges,crew,palette}.ts` |
 | [workers.md](workers.md) | how events become agents and what they do, the harbour, the bell | `server/adapters/`, `server/roster.ts`, `shared/{commands,diff,stuck,plan,harbour,harbourDesign,seaLanes,journey}.ts`, `client/{agentLooks,harbour,bell}.ts` |
 | [map.md](map.md) | all your projects: which ones have a city, the blueprint between them | `server/registry.ts`, `server/unexplored.ts`, `shared/chart.ts`, `client/{main,blueprint,projects}.ts`, `client/city/ui/drawer.ts` |
-| [art.md](art.md) | the art packs, how pieces are placed, credits, rendering the modern kits | `client/art.ts`, `client/public/art/`, `scripts/copy-art.ts`, `scripts/copy-rendered.ts`, `scripts/render-models.ts`, `scripts/render-scale.ts`, `scripts/render/` (`shrink.py` too) |
+| [art.md](art.md) | the art packs, how pieces are placed, credits, rendering the modern kits, the README's pictures | `client/art.ts`, `client/public/art/`, `scripts/copy-art.ts`, `scripts/copy-rendered.ts`, `scripts/render-models.ts`, `scripts/render-scale.ts`, `scripts/render/` (`shrink.py` too) |
 
 When a pull request changes how something works, it updates the matching doc too.

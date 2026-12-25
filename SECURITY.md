@@ -33,7 +33,7 @@ limit, not a vulnerability.
 |---|---|
 | Claude Code hook payloads (file paths, edits, commands) | to show what each agent is doing |
 | File names in the projects you start | to build the town |
-| Saved sessions in `~/.claude/projects/` | to list your projects, and to count the work done before |
+| Saved sessions in `~/.claude/projects/` | to list your projects, to count the work done before, and to show a project's chats when you open them |
 
 The server listens on `127.0.0.1` only, refuses requests addressed to any other name, and sends
 none of this to another machine. It has no login: any program running on your computer can

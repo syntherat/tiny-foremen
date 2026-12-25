@@ -1,18 +1,30 @@
-# Tiny Foremen
+<h1 align="center"><img src="docs/images/readme/heading.webp" alt="Tiny Foremen: your codebase is a city, your agents are the crew" width="100%"></h1>
 
-[![CI](https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml/badge.svg)](https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/tiny-foremen.svg)](https://www.npmjs.com/package/tiny-foremen)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+<p align="center">
+Watch Claude Code work, live, as little people in a city built from your project's folders.
+</p>
 
-Watch Claude Code agents work, live, as little workers in a town built from your codebase.
+<p align="center">
+<a href="https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml"><img src="https://github.com/syntherat/tiny-foremen/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="https://www.npmjs.com/package/tiny-foremen"><img src="https://img.shields.io/npm/v/tiny-foremen.svg" alt="npm version"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence: MIT"></a>
+</p>
 
-Made by [syntherat](https://github.com/syntherat).
+<p align="center">
+<a href="#quick-start">Quick start</a> ·
+<a href="#what-the-crew-does">The crew</a> ·
+<a href="#the-city">The city</a> ·
+<a href="#controls">Controls</a> ·
+<a href="#privacy">Privacy</a> ·
+<a href="docs/README.md">Docs</a> ·
+<a href="#contributing">Contributing</a>
+</p>
 
-![A city built from a project: folders are buildings with their names on them, and three agents read and edit files](docs/images/town.jpg)
+![A new agent called Rook is given a task, walks to the orders building, reads and edits a file, asks to push, gets a yes and has a nap](docs/images/readme/demo.webp)
 
-Every project gets its own island. Folders are buildings, files are desks inside them, and
-each agent is a worker who walks to the file it's reading or editing. It runs on your own
-computer, in a browser tab.
+Every project gets its own island. Folders are buildings, and each agent is a worker who walks to the
+folder it is reading or editing. The more work a folder gets, the bigger its building grows. It all runs on
+your own computer, in a browser tab.
 
 > [!NOTE]
 > **This is a very early version.** We're still exploring ideas and designs, so expect things to change.
@@ -30,106 +42,116 @@ You need [Node.js](https://nodejs.org) 24 or newer. In your project's folder, ru
 npx tiny-foremen
 ```
 
-Or install it once, and use the `tiny-foremen` command in any project:
+1. It opens http://127.0.0.1:4000. The first plan of a city takes a minute or two.
+2. If Claude Code's hooks are missing from `~/.claude/settings.json`, it lists them and asks before adding them (a backup is kept).
+3. Start a new Claude Code session in that project, and the lead walks in.
+
+To have the `tiny-foremen` command in any project, install it once:
 
 ```bash
 npm install -g tiny-foremen
 ```
 
-It opens http://127.0.0.1:4000. If Claude Code's hooks are missing from
-`~/.claude/settings.json`, it lists them and asks before adding them (a backup is kept). Then start
-a new Claude Code session in that project, and the lead walks in.
-
 No Claude Code at hand? [Run it from the source](CONTRIBUTING.md#setting-up) and send in a pretend
-team with `npm run demo`.
+team with `npm run demo`. Every command, settings, updating, uninstalling and troubleshooting:
+[docs/installation.md](docs/installation.md).
 
-More in [docs/installation.md](docs/installation.md): every command, settings, updating,
-uninstalling and troubleshooting.
+## What the crew does
 
-## What you'll see
+Every move Claude makes, somebody walks over and does it. There are twelve of them, each with a name and
+their own way of doing everything.
 
-| In Claude Code | In the town |
+<table>
+<tr>
+<td width="33%" align="center" valign="top"><img src="docs/images/readme/read.webp" alt="Moss reads a file at a building's door"><br><b>Reads a file</b> 📖</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/readme/edit.webp" alt="Moss builds at the door"><br><b>Edits a file</b> 🔨</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/readme/helper.webp" alt="Juno joins Moss"><br><b>Calls a subagent</b>: a helper comes</td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top"><img src="docs/images/readme/test.webp" alt="Moss at the sports pitch, running npm test"><br><b>Runs tests</b> on the testing ground 🧪</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/readme/ask.webp" alt="Moss holds up a hand: needs your OK"><br><b>Needs your permission</b>: a hand goes up, a bell chimes ✋</td>
+<td width="33%" align="center" valign="top"><img src="docs/images/readme/rest.webp" alt="Moss asleep: your turn"><br><b>Finishes its turn</b> and naps 💤</td>
+</tr>
+</table>
+
+| And when Claude Code | In the city |
 |---|---|
-| a session starts | the lead walks in: one of twelve characters, each with a name and their own way of doing everything |
-| a subagent starts | a helper joins it, another of the twelve; the label says its type |
-| read or edit a file | walk to its building's door, and read 📖 or build 🔨 |
-| run tests | the testing ground, which flashes green or red 🧪 |
-| run a build | the pasture, tending the animals 🐑 |
-| search the web or install packages | a ship comes in to the harbour ⚓ (a new modern town has no harbour at first: a truck drives out over the bridge and back while the worker waits at the depot 🚚, until the agents have done enough work to build the harbour) |
-| call a connected service (an MCP tool) | a plane leaves the airport with the question and comes back with the answer ✈️ |
-| write a to-do list | crops on the farmland, ripe when done 🌱 |
-| any other command | typed where the worker stands ⌨️ |
-| ask for your permission | a hand goes up and a bell chimes ✋ |
-| the turn ends | the lead rests 💤 |
-| new files and folders | buildings that go up stage by stage, on plots along planned streets |
-| a project you've worked on for long | opens as a grown town: its size, git history and the days you worked on it are measured by themselves |
-| lots of edits in a folder | its building goes up a level ★, and the crew builds the upgrade: a house becomes a shop or an office block, a farm gets silos and solar panels |
+| runs a build | the pasture, tending the animals 🐑 |
+| searches the web or installs packages | a ship comes in to the harbour, or a truck drives out and back until there is one ⚓ |
+| calls a connected service (an MCP tool) | a plane leaves with the question and comes back with the answer ✈️ |
+| writes a to-do list | crops on the farmland, ripe when done 🌱 |
+| runs any other command | typed where the worker stands ⌨️ |
+| makes new files and folders | new buildings go up, stage by stage |
+| edits a folder a lot | its building goes up a level ★ |
 
-![The lead builds at the door of one folder's building while a helper reads at the next, with townspeople walking by](docs/images/workers.jpg)
+## The city
 
-There's more to find:
+It starts as a village with gravel roads and grows with the work done in it. What is built stays, also after a restart.
+A project you have worked on for long opens as a grown city.
 
-- **Claude Code beside the city**: press `A` for a real terminal, start an agent with "New agent" and type to it while it works in the city. It needs the `claude` command ([more](docs/terminal.md)).
-- **Your Claude plan**: a water tower and a storage tank show what is left for 5 hours and for the week ([more](docs/terminal.md#the-plans-limits)).
-- **Your teammates build too**: commits you pull raise buildings, with a crew in red helmets and a board with their name ([more](docs/pulled-work.md)).
-- **Your chats**: press `H` to search everything said to Claude Code in this project, read it, and carry on where you stopped ([more](docs/chats.md)).
-- **In VS Code**: the city in a tab beside your code, with agents in the editor's own terminals ([more](docs/editor.md)).
-- **On your phone**: let your own phone in over Tailscale and see your cities, answer your agents and type to them from anywhere ([more](docs/phone.md)).
-- **All your projects**, each a city of its own. Press `C` and pick one to travel there. The pencil beside a city's name gives it a name of its own.
-- **Day, night and weather**: the light follows your clock, and failing tests bring rain. The cities have weather of their own too, by climate and season: clouds, fog, showers, and snow that turns roofs, trees and land white while snowploughs clear the streets. Umbrellas go up in the rain, cars slow down in a storm, and parks fill in the heat.
-- **Winter, Christmas and New Year**: it snows from 1 December to 10 January. From 19 to 26 December the city is decorated and Santa flies over now and then, and on the 25th fireworks write "Merry Christmas" in the sky. New Year has its own decorations, a countdown and golden fireworks ([docs/christmas.md](docs/christmas.md)).
-- **Match day**: a city with a stadium plays football at weekends and on some evenings, with thousands in the stands, a real score and floodlights, and the streets and the stadium's own car park fill before and after ([more](docs/events.md#match-day))
-- **An airport**: a village airstrip with your first call to a connected service, or a proper airport at once for a big project; it grows into a great hub with runways, jets, a control tower and all its lights at night ([more](docs/airport.md)).
-- **Towns that last**: what's built never moves, also after a restart.
-- **A modern world, coming in steps**: every town is laid out on a planned modern world, big from the start, with districts, streets and plots. Houses, shops, offices, towers, factories and farms suit each district (farmland, village, suburb, city, industry) and grow with the work done in them; streets start as gravel and are paved as their district grows, then get stop signs, zebra crossings, street lights that cast warm pools of light at night, and traffic lights. At level 4, main roads get two lanes each way where there is room to merge. Busy crossings can earn a roundabout or a flyover. These upgrades stay in place as the town grows. The workers are characters of their own, with faces and moves for each task; the yards are a sports pitch and modern farms, and towns earn water towers, playgrounds, wind turbines, stadiums and TV towers. Towns saved by an older version are laid out afresh once. The agents build the harbour once they've done enough work, and it grows from a jetty, with modern ships. When the home island runs short of land, the agents build a bridge to the next island, and it grows grander with the town's work: two lanes, then four, then a landmark span. Cars and trucks drive the streets by your clock, with rush hours, quiet nights and weekends: they stop at signs and lights, and park. Workers with a long way to go drive there, and everybody pulls over for them. `tiny-foremen backup` copies your saved towns somewhere safe at any time.
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/readme/airport.webp" alt="An airport with a wave-shaped terminal, jets at the gates and two runways"><br><b><a href="docs/airport.md">An airport</a></b>, from a village airstrip to a great hub</td>
+<td width="50%" align="center" valign="top"><img src="docs/images/readme/match.webp" alt="A full stadium and its car park beside the railway"><br><b><a href="docs/events.md#match-day">Match day</a></b>, with a real score and full streets</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/readme/night.webp" alt="The same city at night, its windows lit"><br><b>Day and night</b> by your own clock</td>
+<td width="50%" align="center" valign="top"><img src="docs/images/readme/storm.webp" alt="Offices in the rain with their lights on"><br><b><a href="docs/weather.md">Weather</a></b> by climate and season. Failing tests bring rain</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/images/readme/crossing.webp" alt="A modern train passes a level crossing with its barriers down"><br><b><a href="docs/trains.md">Trains</a></b> to a timetable, and everybody waits at the barriers</td>
+<td width="50%" align="center" valign="top"><img src="docs/images/readme/map.webp" alt="The city as a blueprint with its railway lines"><br><b><a href="docs/interface.md#the-map">A map</a></b> to find any folder, station or agent</td>
+</tr>
+</table>
+
+Look closer and there is more: [buses](docs/buses.md) and [their riders](docs/riders.md), [trucks with goods](docs/goods.md),
+[building sites and road works](docs/building-works.md), [small emergencies](docs/emergency.md#small-emergencies),
+[townspeople](docs/townspeople.md) and [the city's own money](docs/money.md).
+
+## More than a view
+
+| Also here | What you get |
+|---|---|
+| **[Claude Code beside the city](docs/terminal.md)** | press `A` for a real terminal, start agents and type to them while they work. Needs the `claude` command |
+| **[Your chats](docs/chats.md)** | press `H` to search everything said to Claude Code in this project, and carry on where you stopped |
+| **[Your plan's limits](docs/terminal.md#the-plans-limits)** | a water tower and a storage tank show what is left for 5 hours and for the week |
+| **[In VS Code](docs/editor.md)** | the city in a tab beside your code, with agents in the editor's own terminals |
+| **[On your phone](docs/phone.md)** | let your own phone in over Tailscale, and answer your agents from anywhere |
+| **[Teammates build too](docs/pulled-work.md)** | commits you pull raise buildings, with a crew in red helmets and a board with their name |
+| **[All your projects](docs/map.md)** | each a city of its own: press `C` and travel there |
 
 ## Controls
 
-Drag to move, scroll to zoom. Townspeople walk the streets by
-the time of day: busy mornings, quiet nights ([more](docs/townspeople.md)). Trains run round the railway and stop at every
-station, from steam engines in a young city to modern ones. Where they cross a street the lights flash, the barriers
-come down and everybody waits ([more](docs/trains.md)). Now and then a car breaks down, somebody
-feels ill or a litter bin burns, and the police, an ambulance or a fire engine comes to help ([more](docs/emergency.md#small-emergencies)). Buses go from homes by Central to work and back, and yellow
-ones take the children to school ([more](docs/buses.md)). Trucks bring goods from farms and
-workshops to warehouses and on to the shops: click one to see what it carries ([more](docs/goods.md)). Tippers, mixers and
-flatbeds drive to the big building sites ([more](docs/building-works.md)). An old building is taken
-down before a new one takes its place, and streets are resurfaced one lane at a time, while cars
-take turns past the works. Townspeople wait at the stops and on the platforms, get on, and
-get off somewhere else ([more](docs/riders.md)). At the top right are its savings, which grow with every edit: click them
-for the day's income and costs ([more](docs/money.md)). The keys are:
+Drag to move, scroll to zoom, click a building, a worker or a truck to see more.
 
 | Key | Does | Key | Does |
 |---|---|---|---|
-| `Q`, `E` | turn the city | `M`, `/` | its map (with views of its services, air and land value), find a folder |
+| `Q`, `E` | turn the city | `M`, `/` | the map, find a folder |
 | `F`, `V` | whole city, see the streets | `C` | all your cities |
-| `N`, `W` | light, follow an agent | `G` | go to who needs you |
-| `B` | the city's savings | `Esc` | close |
+| `N` | real time, day or night | `G` | go to who needs you |
+| `W` | follow the next agent | `T` | go to what is on today |
+| `A`, `H` | the terminal, the chats | `B`, `L` | the city's savings, your plan's limits |
+| `+`, `-` | zoom | `Esc` | close |
 
 ## Privacy
 
 The server listens on `127.0.0.1` only and sends nothing about your code to another machine,
 except to your own phone if you let it in ([how that is kept safe](docs/phone.md#safety)). It
-reads hook events, your projects' file names, and Claude Code's saved sessions (to find your projects
-and the work done before). More in [SECURITY.md](SECURITY.md).
+reads hook events, your projects' file names, and Claude Code's saved sessions (to find your projects,
+the work done before and your chats). More in [SECURITY.md](SECURITY.md).
 
 ## How it works
 
-Claude Code's hooks post each event to a small local Node server. The server works out which town
+Claude Code's hooks post each event to a small local Node server. The server works out which city
 it belongs to and pushes it to the page, which draws it with [Phaser](https://phaser.io). Working on
 the code needs no build step: Node runs the TypeScript directly.
 
 | Read | For |
 |---|---|
-| [Approved parking designs](docs/art.md#parking-comparison-sheets) | compare small lots, integrated bays, multi-storey garages and large retail sites |
-| [Workplace access and parking](docs/access-review.md) | compare compact sites, suites, ferry routes and parking linked to destinations in generated worlds |
-| [Compact buildings](docs/capacity.md#compact-buildings) | compare nine approved offices, workshops and mixed-use buildings from two angles |
-| [Plot capacity study](docs/capacity.md) | compare road access, zoning and separate addresses on three generated worlds |
-| [Migration comparison](docs/migration-review.md) | compare three synthetic towns with expanded plans, folder levels and outstanding differences |
-| [Cedar Bay test city](docs/test-city.md) | inspect a fictional project, compare original and upgraded buildings and explore its generated map |
-| [Harbour City preview](docs/showcase.md) | screenshots and controls for the separate demonstration city |
-| [Building catalogue](docs/buildings.md) | preview 138 approved designs across 40 kinds and the [modern city plan](docs/city-plan.md) |
-| [docs/architecture.md](docs/architecture.md) | the data flow and every file's job |
-| [docs/README.md](docs/README.md) | all the docs: the city, the land, agents, art |
+| [Architecture](docs/architecture.md) | the data flow and every file's job |
+| [How a city grows up](docs/growing-up.md) | from village to modern city |
+| [Building catalogue](docs/buildings.md) | 138 designs across 40 kinds |
+| [All the docs](docs/README.md) | the city, the land, the agents, the art |
 
 ## Contributing
 
@@ -139,7 +161,8 @@ pull request; [CONTRIBUTING.md](CONTRIBUTING.md) has the steps. Please also read
 
 ## Licence and credits
 
-Tiny Foremen is designed and made by [syntherat](https://github.com/syntherat). The code is [MIT](LICENSE). The art keeps its own licences:
+Tiny Foremen is designed and made by [syntherat](https://github.com/syntherat), its characters and the letters
+of its name too. The code is [MIT](LICENSE). This art is by others and keeps its own licence:
 
 | Art | By | Licence |
 |---|---|---|
