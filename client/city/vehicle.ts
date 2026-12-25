@@ -1,5 +1,6 @@
 // One vehicle on the screen: its picture for the way it's heading, and its lamps. Where it goes is
 // decided elsewhere; this only shows it.
+import { ART_AT } from '../artAt.ts';
 import * as Phaser from 'phaser';
 import type { Point } from '../../shared/town.ts';
 import { drawnAt, HEADINGS, rowId, SHARP, type Lamp, type Paint, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
@@ -31,7 +32,7 @@ function farSheet(scene: Phaser.Scene): string {
 
 export type Signals = { brake?: boolean; turn?: -1 | 0 | 1; hazard?: boolean; flash?: boolean }; // turn: which side it indicates, -1 left; hazard: both; flash: the lights on its roof
 
-export function loadVehicles(scene: Phaser.Scene, base = 'art/'): void {
+export function loadVehicles(scene: Phaser.Scene, base = ART_AT): void {
   scene.load.image(SHEET, base + 'kenney/vehicles/vehicles.png');
   scene.load.json(SHEET, base + 'kenney/vehicles/vehicles.json');
 }

@@ -1,5 +1,6 @@
 // The trains on the screen (docs/trains.md): a picture for every car near the camera, of all the trains there
 // are (shared/city/trains.ts), and the signals, which change with them.
+import { ART_AT } from '../artAt.ts';
 import * as Phaser from 'phaser';
 import type { Barriers } from '../../shared/city/barriers.ts';
 import type { When } from '../../shared/city/day.ts';
@@ -25,7 +26,7 @@ const WHITE = 0xfff1c4, RED = 0xff3a2a, GOODS = '#5b4636';
 type Car = { body: Phaser.GameObjects.Image; lit: Phaser.GameObjects.Image; pose: Pose };
 type Shown = { cars: Car[]; lamps: Phaser.GameObjects.Image[]; ends?: { at: Point; faces: Point; colour: number; wide: number }[]; key?: string };
 
-export function loadTrains(scene: Phaser.Scene, base = 'art/'): void { scene.load.json('trains', base + 'trains/trains.json'); }
+export function loadTrains(scene: Phaser.Scene, base = ART_AT): void { scene.load.json('trains', base + 'trains/trains.json'); }
 
 export class Rails {
   readonly trains: Trains;

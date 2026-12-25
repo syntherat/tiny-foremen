@@ -1,5 +1,6 @@
 // A project's city in the app: its picture (scene.ts), what the user holds on to (ui/desk.ts),
 // and what the server says is going on. 
+import { ART_AT } from '../artAt.ts';
 import * as Phaser from 'phaser';
 import type { Bell } from '../bell.ts';
 import { askLabel } from '../agentLooks.ts';
@@ -52,7 +53,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
   const page = document.body.appendChild(document.createElement('div'));
   page.className = 'city-page';
   const parent = document.getElementById('game')!;
-  const manifest = await (await fetch('/art/city/manifest.json')).json() as Record<string, Picture>;
+  const manifest = await (await fetch(ART_AT + 'city/manifest.json')).json() as Record<string, Picture>;
   const painters = Array.from({ length: PAINTERS }, () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: PHONE ? 'phone' : '' }));
 
   sheet.draw(city.view, 'streets');
@@ -68,7 +69,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
   await new Promise<void>((resolve, reject) => {
     for (const p of painters) p.onerror = e => reject(new Error(e.message || 'the painter stopped'));
     const scene: CityScene = new CityScene({
-      view: viewAt(plain, land, now()), painters, page, art: { manifest, url: id => `/art/city/${id}.webp` },
+      view: viewAt(plain, land, now()), painters, page, art: { manifest, url: id => `${ART_AT}city/${id}.webp` },
       // As much as belongs to the hour (docs/traffic.md); ?traffic=0.5 is half of it, 0 only parked cars.
       traffic: Number(new URLSearchParams(location.search).get('traffic') ?? 1) || 0, people: Number(new URLSearchParams(location.search).get('people') ?? 1) || 0, trains: new URLSearchParams(location.search).get('trains') !== '0', // ?trains=0: none
       ...(trouble ? { emergency: trouble } : {}), ...(sky ? { sky } : {}), ...(santa ? { santa } : {}),
@@ -76,7 +77,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
       // The 3D models weigh more than the rest together: fetched once the city is there.
       live: async () => {
         const [{ LiveTurn }, { files }] = await Promise.all([import('./turn.ts'), import('../../scripts/render/build.ts')]);
-        files.url = path => path.replace(/^\/assets\//, '/art/models/');
+        files.url = path => path.replace(/^\/assets\//, ART_AT + 'models/');
         return new LiveTurn(parent, key => originOf(scene, key).base);
       },
       onPlanned: () => sheet.draw(city.view, 'railway'),

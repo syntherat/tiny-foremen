@@ -3,6 +3,7 @@
 // card at full size; the rest shows a quarter-size copy, which is also what's drawn from far away.
 import * as Phaser from 'phaser';
 import { isAirPicture } from '../../shared/city/airportWorks.ts';
+import { artAt, bring } from '../artBundles.ts';
 import { PHONE } from '../device.ts';
 import { buildingOf } from './models.ts';
 import { addPixels, readied } from './sheets.ts';
@@ -36,11 +37,15 @@ export class Pictures {
   // The airport's own are made here when they are needed (models.ts).
   has(id: string): boolean { return id in this.art.manifest || (isAirPicture(id) && !this.unmade.has(id)); }
 
+  // These will be needed: a phone fetches them meanwhile.
+  soon(ids: string[]): void { bring(ids.filter(id => id in this.art.manifest).map(id => this.art.url(id))); }
+
   // Fetch these and make their small copies. calm: a little of it each frame, so nothing stutters.
   async load(ids: string[], calm = false): Promise<void> {
     if (!PHONE) return this.get(ids, calm);
     const missing = ids.filter(id => !this.spots.has(id)), tall = (id: string) => this.art.manifest[id]?.height ?? Infinity;
     missing.sort((a, b) => tall(b) - tall(a));
+    this.soon(missing);
     for (let i = 0; i < missing.length; i += AT_ONCE) {
       const some = missing.slice(i, i + AT_ONCE);
       await this.get(some, calm);
@@ -51,7 +56,7 @@ export class Pictures {
   private async get(ids: string[], calm: boolean): Promise<void> {
     await Promise.all(ids.filter(id => !this.images.has(id)).map(async id => {
       if (!(id in this.art.manifest)) return this.make(id);
-      if (PHONE) { this.images.set(id, await createImageBitmap(await (await fetch(this.art.url(id))).blob())); return; }
+      if (PHONE) { this.images.set(id, await createImageBitmap(await artAt(this.art.url(id)))); return; }
       const image = new Image();
       image.src = this.art.url(id);
       this.images.set(id, image);

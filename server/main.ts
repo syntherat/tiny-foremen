@@ -31,6 +31,7 @@ import { Registry } from './registry.ts';
 import { CityKeeper } from './city/keeper.ts';
 import { Phone } from './phone.ts';
 import { pageServer } from './page.ts';
+import { sendJson, sendText } from './send.ts';
 import { Door } from './terminal/door.ts';
 import { PlanLimits } from './terminal/limits.ts';
 import { Terminals } from './terminal/terminals.ts';
@@ -183,16 +184,12 @@ function handleClaudeHook(raw: Record<string, unknown>): void {
   openProject(folder).receive(event);
 }
 
-function sendJson(res: http.ServerResponse, status: number, data: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(data));
-}
-
 // A city's view, or 202 while its first plan is being made, or 404 if it has none.
 async function sendCity(res: http.ServerResponse, folder: string, town?: TownMap): Promise<void> {
   const city = registry.has(folder) ? await cities.look(folder, town) : undefined;
   if (city === 'planning') sendJson(res, 202, { planning: true });
   else if (!city) sendJson(res, 404, { error: 'no new city there' });
-  else res.writeHead(200, { 'Content-Type': 'application/json' }).end(`{"folder":${JSON.stringify(folder)},"called":${JSON.stringify(registry.cityOf(folder) ?? '')},"version":${city.version},"view":${city.view}}`);
+  else await sendText(res, 200, 'application/json', `{"folder":${JSON.stringify(folder)},"called":${JSON.stringify(registry.cityOf(folder) ?? '')},"version":${city.version},"view":${city.view}}`);
 }
 
 // The requests about one town.
@@ -329,7 +326,7 @@ const server = http.createServer(async (req, res) => {
     if (!isOurs(req) || !door.holdsKey(req)) sendJson(res, 403, { error: 'this page has no key' }); // the answer has the phone's
     else if (req.method === 'GET') sendJson(res, 200, await phone.state(folder));
     else {
-      try { sendJson(res, 200, await phone.turn((JSON.parse(await readBody(req)) as { on?: unknown }).on === true, folder)); } catch (err) { sendJson(res, 400, { error: (err as Error).message }); }
+      try { sendJson(res, 200, await phone.turn((JSON.parse(await readBody(req)) as { on?: unknown }).on === true, folder)); if (phone.key) page.forPhone(); } catch (err) { sendJson(res, 400, { error: (err as Error).message }); }
     }
     return;
   }
@@ -365,17 +362,15 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Vite answers only this computer's names. Those that get here were checked above; its line for live edits, which would load
-  // the page again each time a phone wakes up, is not for them.
-  if (who === 'phone') req.headers.host = `127.0.0.1:${PORT}`;
-  servePage(req, res); // everything else is the browser page
+  page.serve(req, res); // everything else is the browser page
 });
 
 const terminals = new Terminals(broadcastTerminals, (folder, id) => handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }), PORT), limits = new PlanLimits(), door = new Door(terminals, limits, phone, server);
 process.on('exit', () => terminals.closeAll());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit());
 
-const servePage = await pageServer(server);
+const page = await pageServer(server);
+if (phone.key) page.forPhone();
 
 server.listen(PORT, HOST, () => {
   console.log(`Tiny Foremen on http://${HOST}:${PORT}`);

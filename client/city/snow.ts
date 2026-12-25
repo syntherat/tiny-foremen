@@ -1,5 +1,6 @@
 // Snow on the roofs and along the streets (docs/weather.md): a few patches first, then they grow and more come. Each picture gets two
 // layers of them, laid over it as its lit windows are; how much lies says how clearly each shows.
+import { ART_AT } from '../artAt.ts';
 import * as Phaser from 'phaser';
 import { noise } from '../../shared/noise.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
@@ -74,7 +75,7 @@ export class Snow {
     this.late = false; this.painted = 0;
     if (this.amount > 0 && !this.roofs && !this.fetching) {
       this.fetching = true;
-      fetch('/art/city/roofs.json').then(r => r.json()).then((roofs: Record<string, string>) => { this.roofs = roofs; }).catch(() => { setTimeout(() => { this.fetching = false; }, 30e3); });
+      fetch(ART_AT + 'city/roofs.json').then(r => r.json()).then((roofs: Record<string, string>) => { this.roofs = roofs; }).catch(() => { setTimeout(() => { this.fetching = false; }, 30e3); });
     }
     if (!this.roofs) return;
     for (const name of this.wanted.splice(0, A_FRAME)) { const id = name.slice(1); this.paint(name, id, this.made.get(id) ?? this.roofs[id]); }

@@ -12,6 +12,7 @@
 //
 // One shared texture keeps GPU memory small and lets Phaser draw a whole forest
 // in one go. Its sides are powers of two, because only such textures get mipmaps.
+import { ART_AT } from './artAt.ts';
 
 import * as Phaser from 'phaser';
 import { lighten } from './iso.ts';
@@ -165,7 +166,7 @@ const rawKey = (file: string) => `kenney/nature/${file}`;
 
 export function loadNature(scene: Phaser.Scene): void {
   for (const file of NATURE) {
-    if (!raw.has(file)) scene.load.image(rawKey(file), `art/kenney/nature/${file}.png`);
+    if (!raw.has(file)) scene.load.image(rawKey(file), `${ART_AT}kenney/nature/${file}.png`);
   }
 }
 

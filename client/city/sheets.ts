@@ -1,6 +1,7 @@
 // Big sheets on the graphics card, filled piece by piece while the city runs: only the new piece is sent, and the page keeps
 // no copy. (A canvas is sent whole each time something is drawn on it, 16 MB a sheet, and stays in memory a second time.)
 // Should the card ever lose them, the page loads again (client/city/app.ts).
+import { artAt } from '../artBundles.ts';
 import * as Phaser from 'phaser';
 
 type Wrapper = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper & { flipY: boolean; generateMipmap(): void };
@@ -37,7 +38,7 @@ const canTurn = (): Promise<boolean> => able ??= (async () => {
   } catch { return false; }
 })();
 // From its file: made from an image on the page, it would be decoded while the page waits.
-export async function readied(url: string): Promise<ImageBitmap | undefined> { return await canTurn() ? createImageBitmap(await (await fetch(url)).blob(), turned) : undefined; }
+export async function readied(url: string): Promise<ImageBitmap | undefined> { return await canTurn() ? createImageBitmap(await artAt(url), turned) : undefined; }
 
 export class Sheets {
   private readonly scene: Phaser.Scene;

@@ -1,8 +1,9 @@
 // Draws the large projects off the page's own thread, so nothing stutters (siteShot.ts).
+import { ART_AT } from '../artAt.ts';
 import { files } from '../../scripts/render/build.ts';
 import { SiteShots, type Ask } from './siteShot.ts';
 
-files.url = path => path.replace(/^\/assets\//, '/art/models/');
+files.url = path => path.replace(/^\/assets\//, ART_AT + 'models/');
 const shots = new SiteShots();
 const fail = (n: number) => (err: unknown) => self.postMessage({ n, problem: String(err) });
 self.onmessage = ({ data: { n, ask } }: MessageEvent<{ n: number; ask: Ask | { sheet: number } }>) => {

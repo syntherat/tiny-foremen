@@ -37,6 +37,7 @@ import { christmas, decorOf } from '../../shared/city/season.ts';
 import { lying, lyingNow, naturalSky, Results, sayingOfSky, withResults, type Sky } from '../../shared/city/sky.ts';
 import { NATURE_ATLAS, prepareNature, wildLook } from '../nature.ts';
 import { PALETTES } from '../palette.ts';
+import { bundle } from '../artBundles.ts';
 import { loadPieces } from './art.ts';
 import { Flats } from './flats.ts';
 import { Pictures, type Art } from './pictures.ts';
@@ -196,13 +197,15 @@ export class CityScene extends Phaser.Scene {
     loadPieces(this, pieceIds(this.view, this.scenery), this.options.pieces);
     loadVehicles(this);
     loadTrains(this);
+    bundle(this);
+    this.pictures = new Pictures(this, this.options.art);
+    if (PHONE) this.pictures.soon(Structures.designs(standingOf({ view: this.view, scenery: this.scenery }), new Turn(this.turn, this.view.width, this.view.height)));
   }
 
   async create(): Promise<void> {
     this.mark('art');
     const { view } = this, { painters } = this.options;
     this.cameras.main.setBackgroundColor(PALETTES[this.terrain.biome].sea);
-    this.pictures = new Pictures(this, this.options.art);
     this.windows = new Windows(this, this.pictures);
     this.above = new SkyView(this);
     this.snow = new Snow(this);

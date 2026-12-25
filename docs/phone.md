@@ -53,19 +53,37 @@ A screen that is touched and has no mouse (`TOUCH`) also gets the lighter city. 
 | fewer helpers | one painter, one worker for 3D models, gone when idle |
 | at most 2 pixels to a point | sharp, without the third that many phones have (`DENSE`) |
 
-Measured in Chrome at a phone's size, as the memory's footprint some 8 seconds after the city was ready (development page, which takes more than the installed one):
+Measured in Chrome at a phone's size, as the memory's footprint some 8 seconds after the city was ready:
 
 | City | Page | Graphics card |
 |---|---|---|
 | 1,771 buildings, before | 3.4 GB | 2.0 GB |
-| 1,771 buildings, now | 1.4 GB | 0.9 GB |
-| 243 buildings, now | 1.2 GB | 0.9 GB |
+| 1,771 buildings, now | 1.2 GB | 0.9 GB |
+| the same, close to a building | 1.5 GB | 1.2 GB |
 
-It moves at 60 pictures a second there. **Not measured on a real phone yet**: how much an iPhone allows a page is not known, and it reloads one that takes too much.
+It moves at 60 pictures a second there. Memory on a real phone is not measured yet; a phone reloads a page that takes too much.
+
+## Opening it
+
+What is nothing on the computer itself is slow over a phone's line. So the phone gets a page of its own making (`server/packedPage.ts`):
+
+| Part | On the computer, from the source | On the phone |
+|---|---|---|
+| Code | 633 files, 31 MB | 11 files, 2 MB, packed |
+| The city | 1.5 MB | 0.2 MB, packed (`server/send.ts`) |
+| Pictures | one request each, some 640 | in about 20 bundles (`client/artBundles.ts`), the buildings' already on the way while the land is loaded |
+| The next time | asks for everything again | keeps code and art: their addresses have a version in them |
+
+Opening a city of 243 buildings, on a line of 25 Mbit/s with 40 ms each way and a computer slowed down three times: 33 seconds before, 11 now;
+the second time 26 before, 8 now. What is left is mostly the phone working the city out.
+
+The page is packed by itself, in 1 to 2 seconds, when a phone opens it and something in `client/` or `shared/` has changed since
+(`scripts/pack-page.ts`; kept in `phone-page` in the data folder). If the source has a mistake, the phone gets the page from before.
+The npm package's page is made the same way.
 
 ## Files
 
-`server/phone.ts` (and its test, with a made-up `tailscale`), `shared/phone.ts`, `client/device.ts`, `client/city/phone.css`,
+`server/{phone,packedPage,send}.ts` (and tests, with a made-up `tailscale`), `scripts/pack-page.ts`, `shared/phone.ts`, `client/{device,artAt,artBundles}.ts`, `client/city/phone.css`,
 `client/city/ui/{phoneSheet,qr}.ts`. The code maker is our own; its test holds codes that the reader in macOS read back right, so try a reader
 again after a change to it.
 

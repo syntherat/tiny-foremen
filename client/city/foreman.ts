@@ -2,11 +2,12 @@
 // A sheet is fetched when somebody first plays them; until it's here they can't be seen.
 //
 //   foreman.show('walk', 2, dt)   goes on with a move, turned one of 8 ways (0 = N, clockwise, as client/art.ts)
+import { ART_AT } from '../artAt.ts';
 import type * as Phaser from 'phaser';
 import { frameAt, type Name, type Sheet, type Show } from '../../shared/city/people.ts';
 
 export const UNIT = 22; // pixels to a person's height, about
-export const ART = { from: 'art/' }; // where the page keeps its art (art.ts)
+export const ART = { from: ART_AT }; // where the page keeps its art (art.ts)
 // What floats up beside them as they feel something (their sheet says what), and in what colour.
 const SIGNS: Record<string, [text: string, colour: string]> = { '♥': ['♥\uFE0E', '#e2453c'], '♪': ['♪', '#5a4fa8'], '✦': ['✦', '#e09a12'], '#': ['!!', '#c8433a'], '!': ['!', '#e07a12'], '?': ['?', '#3a6ea8'], '...': ['• • •', '#3c4250'], z: ['z', '#3a6ea8'] };
 const FEELS = new Set<Show>(['cheer', 'upset', 'stuck', 'rest', 'emote']);

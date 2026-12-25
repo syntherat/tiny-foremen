@@ -13,7 +13,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
+import { version } from '../server/packedPage.ts';
+import { packPage } from './pack-page.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = path.join(ROOT, 'dist');
@@ -23,12 +24,7 @@ fs.rmSync(DIST, { recursive: true, force: true });
 
 execFileSync(process.execPath, [at('node_modules/typescript/bin/tsc'), '-p', at('tsconfig.build.json')], { stdio: 'inherit' });
 
-await build({
-  configFile: false,
-  root: at('client'),
-  logLevel: 'warn',
-  build: { outDir: path.join(DIST, 'client'), emptyOutDir: false, target: 'es2023', chunkSizeWarningLimit: 3000 }, // Phaser is big
-});
+await packPage(path.join(DIST, 'client'), version([at('client', 'public')]), true);
 
 fs.cpSync(at('hooks'), path.join(DIST, 'hooks'), { recursive: true });
 fs.mkdirSync(path.join(DIST, 'licenses'));
