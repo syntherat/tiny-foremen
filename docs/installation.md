@@ -12,7 +12,7 @@
 Developed on macOS; the tests also run on Linux. Tried on Windows 11 (Intel/AMD) from the source, as the npm package in PowerShell, cmd and Git Bash,
 and as the VS Code extension, with a pretend `claude` and with the real one (2.1.358, from npm). Not tried on Windows: an ARM computer, the phone.
 
-On Windows a folder has one city however its name is written: `C:\Dev\Shop` and `c:\dev\shop` are the same (`server/folders.ts`).
+On Windows a folder has one city however its name is written: `C:\Dev\Shop` and `c:\dev\shop` are the same (`server/folders.ts`). A name in a link is only compared with the started projects, never looked up on the disk.
 
 ## Install
 

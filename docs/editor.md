@@ -36,6 +36,7 @@ A new folder's city takes a minute or two to plan the first time.
 - The key to the terminals ([terminal.md](terminal.md#safety)) is read from the data folder and given to the page behind the `#`, as in a browser.
 - The page can ask the editor for five things (`shared/editor.ts`): say it is ready, start an agent, show a terminal, show a file, open a web link.
   It never says what to run: the extension asks the server for that, with the key (`POST /api/terminals` with `elsewhere`).
+  Once the program runs, the extension says so (`/api/terminals/began`), and only then the agent walks in.
 - Only files inside the project are shown, also behind links (`editor/inside.ts`).
 - The page listens only to an editor's tab, not to any other site that shows it in a frame (`client/editor.ts`).
 - The extension is off in folders the user has not trusted, and only for folders on this computer.

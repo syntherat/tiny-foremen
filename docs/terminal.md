@@ -70,10 +70,10 @@ page (xterm.js) ──WebSocket /terminal──> server ──a terminal without
 
 - `server/terminal/terminals.ts` runs them, 12 at most. It keeps each screen (`@xterm/headless`), so a reload or a second page
   gets it as it is. A terminal has one size: with several pages open, that of the page you click in; the others are sent the screen again. A page that can't keep up is cut off, comes back and gets the screen afresh.
-- The session's id is chosen by the server, so its hooks tell which agent in the city it is. When it ends, however it ends, the
+- The session's id is chosen by the server, so its hooks tell which agent in the city it is. Its files go by the folder its own first hook names: a project opened through a link has another name there. When it ends, however it ends, the
   agent leaves.
 - What a Claude session left in the server's surroundings is not passed on (`claudeEnv`), or an agent would take itself for a part of it.
-- The agents run inside the server: stopping Tiny Foremen stops them.
+- The agents run inside the server: stopping Tiny Foremen stops them, and once it is stopping no new one starts.
 - `client/city/ui/work.ts` is the panel, the cards and the buttons; `terminalView.ts` (with xterm.js) loads with the first terminal.
   The page's parts go by the width the panel leaves them (`@container city` in `city.css`), not by the window's.
 
@@ -82,6 +82,7 @@ page (xterm.js) ──WebSocket /terminal──> server ──a terminal without
 | `GET /api/terminals` | what runs in a project (only with the key), and what is missing to start one |
 | `POST /api/terminals` | start one: `{id}`; with `{chat, copy}` carry on an old one ([chats.md](chats.md)) |
 | `POST /api/terminals/close` | `{id}`: stop it, or put an ended one away |
+| `POST /api/terminals/began`, `/ended` | `{id}`: from the editor, that an agent in one of its own terminals runs, or is over |
 | `POST /api/terminals/key` | open the link with the key in the user's browser |
 | `POST /hooks/limits` | the plan's limits, from the status line |
 | `event: terminals` on the event stream | the list, or the limits, are other ones now |

@@ -52,7 +52,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 
 | Method and path | What |
 |---|---|
-| `POST /hooks/claude` | a Claude Code hook payload |
+| `POST /hooks/claude` | a Claude Code hook payload. Ignored from other sites' pages |
 | `GET /api/map` | the project's town (`TownMap`): its files and work, for scripts such as `scripts/demo.ts` |
 | `GET /api/city` | the project's city: `{folder, version, view}`; 202 while its first plan is being made, 404 without one. `?look=1`: as last saved, without opening the project |
 | `GET /api/events` | the SSE stream (see below) |

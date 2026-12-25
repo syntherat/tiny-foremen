@@ -96,8 +96,8 @@ export class TerminalView {
       else if (m.type === 'end') this.term.options.cursorBlink = false;
       else {
         this.drawn = false;
-        this.term.reset(); this.term.resize(m.cols, m.rows);
-        this.term.write(m.data, () => { if (this.gone) return; this.drawn = true; if (this.first) this.fill(); this.first = false; });
+        this.term.resize(m.cols, m.rows); // wiped in the text itself: what waits to be drawn is in the new screen already
+        this.term.write('\x1bc' + m.data, () => { if (this.gone) return; this.drawn = true; if (this.first) this.fill(); this.first = false; });
       }
     };
     line.onclose = e => { if (!this.gone && e.code < LINE) this.again = window.setTimeout(() => this.call(), AGAIN); };

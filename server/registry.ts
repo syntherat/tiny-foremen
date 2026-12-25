@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjectState } from '../shared/chart.ts';
 import { tidyName } from '../shared/town.ts';
-import { swapIn } from './folders.ts';
+import { sameName, swapIn } from './folders.ts';
 import { DIR, savedProjects } from './town/saved.ts';
 
 type Saved = { version: 1; started: Record<string, { visited: number }>; hidden: string[]; names?: Record<string, string> }; // names: those the user gave
@@ -45,6 +45,12 @@ export class Registry {
 
   has(folder: string): boolean {
     return this.started.has(folder);
+  }
+
+  // The started project a page means, however it writes the name. Only compared, never looked up: any website can make a browser ask,
+  // and looking up \\somewhere\x makes Windows call that computer.
+  named(asked: string): string {
+    return this.has(asked) ? asked : this.folders().find(f => sameName(f, path.resolve(asked))) ?? asked;
   }
 
   isHidden(folder: string): boolean {

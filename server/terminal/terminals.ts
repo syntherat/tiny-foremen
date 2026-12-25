@@ -26,6 +26,7 @@ export class Terminals {
   private readonly all = new Map<string, Running>();
   private readonly changed: (folder: string) => void;
   private pty: PtyModule | null | undefined;
+  private leaving = false;
 
   private readonly ended: (folder: string, id: string) => void;
   private readonly port: number | undefined;
@@ -66,6 +67,7 @@ export class Terminals {
   start(folder: string, old?: Old): string {
     const same = old && !old.copy ? this.all.get(old.id) : undefined;
     if (same?.info.ended === undefined && same) return same.info.id;
+    if (this.leaving) throw new Error('Tiny Foremen is stopping');
     const pty = this.module();
     if (!pty) throw new Error('the terminal does not work on this computer');
     const { id, file, args, cwd } = this.recipe(folder, old);
@@ -139,7 +141,9 @@ export class Terminals {
   }
 
   // For the end of the server. On Windows it has to wait for them: an agent that ends while Node itself ends can hold it for good.
+  // A new one would be left behind, so from here on none is started.
   async closeAll(): Promise<void> {
+    this.leaving = true;
     const left = process.platform === 'win32' ? [...this.all.values()].filter(t => t.info.ended === undefined) : [];
     const over = left.map(t => new Promise<void>(done => t.pty.onExit(() => done())));
     for (const id of [...this.all.keys()]) this.close(id);

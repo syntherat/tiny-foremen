@@ -121,7 +121,7 @@ function setState(folder: unknown, state: unknown): string | null {
 
 // The user names a city: every page of it shows that at once.
 function callCity(asked: unknown, name: unknown): string | null {
-  const folder = typeof asked === 'string' ? folderName(asked) : '';
+  const folder = typeof asked === 'string' ? registry.named(asked) : '';
   if (!registry.has(folder)) return 'it is not started yet';
   if (typeof name !== 'string') return 'not a name';
   registry.call(folder, name);
@@ -216,7 +216,11 @@ async function townRequest(route: string, project: Project, req: http.IncomingMe
 }
 
 // Claude Code does not send SessionStart to an address, only to a command: for sessions started here the server says it.
-const began = (folder: string, id: string): void => { if (!open.get(folder)?.has(id)) handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionStart' }); };
+const began = (folder: string, id: string): void => {
+  if (open.get(folder)?.has(id)) return;
+  handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionStart' });
+  projectBySession.delete(id); // its own first hook says where it is: behind a link that is another name, and its files go by that one
+};
 const ended = (folder: string, id: string): void => { handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }); };
 
 async function terminalRequest(route: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -233,9 +237,10 @@ async function terminalRequest(route: string, url: URL, req: http.IncomingMessag
     if (route === 'POST /api/terminals') {
       const { chat, copy = false, elsewhere } = JSON.parse(await readBody(req) || '{}') as { chat?: unknown; copy?: unknown; elsewhere?: unknown }; // elsewhere: in an editor's terminal (docs/editor.md)
       const begin = (old?: Parameters<Terminals['start']>[1]) => {
-        const answer = elsewhere === true ? terminals.recipe(folder, old) : { id: terminals.start(folder, old) };
-        began(folder, answer.id);
-        sendJson(res, 200, answer);
+        if (elsewhere === true) return sendJson(res, 200, terminals.recipe(folder, old)); // the editor says when it runs
+        const id = terminals.start(folder, old);
+        began(folder, id);
+        sendJson(res, 200, { id });
       };
       if (chat === undefined) return begin();
       const id = String(chat), old = await chats.where({ folder, started: registry.folders() }, id);
@@ -244,8 +249,10 @@ async function terminalRequest(route: string, url: URL, req: http.IncomingMessag
       if (copy !== true && open.get(folder)?.has(id) && !terminals.list(folder).some(t => t.id === id)) throw new Error('this chat is still open somewhere else');
       return begin({ id, ...old, copy: copy === true });
     }
-    if (route === 'POST /api/terminals/ended') { // one in an editor's terminal
-      ended(folder, String((JSON.parse(await readBody(req)) as { id?: unknown }).id));
+    if (route === 'POST /api/terminals/began' || route === 'POST /api/terminals/ended') { // one in an editor's terminal
+      const { id } = JSON.parse(await readBody(req)) as { id?: unknown };
+      if (typeof id !== 'string' || !id) throw new Error('which one?');
+      if (route.endsWith('began')) began(folder, id); else ended(folder, id);
       return sendJson(res, 200, { ok: true });
     }
     if (route === 'POST /api/terminals/close') {
@@ -286,7 +293,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   const route = `${req.method} ${url.pathname}`, asked = url.searchParams.get('project');
-  if (asked) url.searchParams.set('project', folderName(asked));
+  if (asked) url.searchParams.set('project', registry.named(asked));
 
   if (route === 'GET /health') {
     sendJson(res, 200, { ok: true, version: VERSION, agents: terminals.running } satisfies Health);
@@ -364,7 +371,8 @@ const server = http.createServer(async (req, res) => {
 
   if (route === 'POST /hooks/claude') {
     try {
-      handleClaudeHook(JSON.parse(await readBody(req)));
+      const hook = JSON.parse(await readBody(req)) as Record<string, unknown>;
+      if (isOurs(req)) handleClaudeHook(hook); // Claude Code is no website, and says none
     } catch (err) {
       console.warn('bad hook payload:', (err as Error).message);
     }

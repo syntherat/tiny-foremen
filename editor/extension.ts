@@ -202,6 +202,15 @@ async function start(folder: string, chat?: string, copy?: boolean): Promise<voi
   terminals.set(id, terminal); from.set(id, folder);
   terminal.show();
   tellRunning();
+  void begun(id, terminal);
+}
+
+// The agent walks in once its program really runs. Closed meanwhile, its end may have been told before its beginning: so again.
+async function begun(id: string, terminal: vscode.Terminal): Promise<void> {
+  const folder = from.get(id);
+  if (!folder || !await terminal.processId || !from.has(id)) return;
+  await ask(`/api/terminals/began?project=${encodeURIComponent(folder)}`, { id }).catch(err => log.appendLine(String(err)));
+  if (!from.has(id)) { from.set(id, folder); await gone(id); }
 }
 
 // Claude Code can't say it itself when its terminal is closed under it: its agent leaves the city.

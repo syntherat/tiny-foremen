@@ -128,6 +128,7 @@ test('an old chat goes on under its own id, or in a copy under a new one', async
     assert.deepEqual(all.list(project).map(t => t.ended), [undefined, undefined]);
   } finally {
     await all.closeAll();
+    assert.throws(() => all.start(project), /stopping/, 'nothing starts any more once the server ends');
     delete process.env.TINY_FOREMEN_CLAUDE;
   }
 });
@@ -169,8 +170,13 @@ test('only a page of ours with the key gets to a terminal', async () => {
   const { file, args } = programOf(PRETEND);
   assert.deepEqual([recipe.file, recipe.cwd, recipe.args.slice(0, args.length + 2)], [file, project, [...args, '--session-id', recipe.id]]);
   assert.equal((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals.length, 1);
-  await until(async () => await workers() === 2, 'both arrive, the one in the editor too, though Claude Code sends no SessionStart');
-  const over = `${here}/api/terminals/ended?project=${encodeURIComponent(project)}`, which = { method: 'POST', body: JSON.stringify({ id: recipe.id }) };
+  await until(async () => await workers() === 1, 'the first arrives, though Claude Code sends no SessionStart');
+  const over = `${here}/api/terminals/ended?project=${encodeURIComponent(project)}`, begun = over.replace('ended', 'began'), which = { method: 'POST', body: JSON.stringify({ id: recipe.id }) };
+  assert.equal(await workers(), 1, 'the one in the editor is only prepared');
+  assert.equal((await fetch(begun, which)).status, 403);
+  assert.equal((await fetch(begun, { method: 'POST', headers: mine, body: '{}' })).status, 400);
+  assert.equal((await fetch(begun, { ...which, headers: mine })).status, 200);
+  assert.equal(await workers(), 2, 'and arrives when the editor says it runs');
   assert.equal((await fetch(over, which)).status, 403);
   assert.equal((await fetch(over, { ...which, headers: mine })).status, 200);
   await until(async () => await workers() === 1, 'it leaves');
@@ -204,4 +210,22 @@ test('only a page of ours with the key gets to a terminal', async () => {
 
   assert.equal((await fetch(`${here}/api/terminals/close?project=${encodeURIComponent(project)}`, { method: 'POST', headers: mine, body: JSON.stringify({ id }) })).status, 200);
   assert.deepEqual((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals, []);
+
+  const now = await workers(), stranger = { method: 'POST', body: JSON.stringify({ session_id: 'stranger', cwd: project, hook_event_name: 'SessionStart' }) };
+  await fetch(here + '/hooks/claude', { ...stranger, headers: { Origin: 'https://example.com' } });
+  assert.equal(await workers(), now, 'a website sends nobody in');
+  await fetch(here + '/hooks/claude', stranger);
+  assert.equal(await workers(), now + 1, 'Claude Code does');
+
+  // A project opened through a link: Claude Code says the folder's real name, and its files must still be found.
+  const link = path.join(dir, 'Orchard by another way');
+  fs.symlinkSync(project, link, 'junction'); // the kind Windows lets everybody make
+  await fetch(here + '/api/projects', { method: 'POST', body: JSON.stringify({ folder: link }) });
+  const linked = `project=${encodeURIComponent(link)}`, real = fs.realpathSync(project), { id: byLink } = await (await fetch(`${here}/api/terminals?${linked}`, { ...elsewhere, headers: mine })).json() as Recipe;
+  await fetch(here + '/hooks/claude', { method: 'POST', body: JSON.stringify({ session_id: byLink, cwd: real, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: path.join(real, 'a.ts') } }) });
+  const stream = (await fetch(`${here}/api/events?${linked}`)).body!.pipeThrough(new TextDecoderStream()).getReader();
+  let told = '';
+  await until(async () => { told += (await stream.read()).value ?? ''; return told.includes('event: snapshot') && told.includes('event: projects'); }, 'who is there');
+  await stream.cancel();
+  assert.match(told, /"kind":"read"[^}]*"file":"a\.ts"/);
 });
