@@ -1,7 +1,7 @@
 // Build the extension for VS Code and editors built on it (docs/editor.md) into editor/dist/, with the whole of Tiny Foremen
 // in it, so nothing else has to be installed. Its terminal part is made for each kind of computer: this one's goes in.
 //
-// Usage:  npm run build:editor     then   npx @vscode/vsce package   in editor/dist/
+// Usage:  npm run build:editor     and   npm run pack:editor   for the files the stores take (scripts/pack-editor.ts)
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { builtinModules } from 'node:module';
@@ -23,8 +23,10 @@ await build({
   },
 });
 fs.cpSync(at('dist'), path.join(OUT, 'app'), { recursive: true });
-fs.writeFileSync(path.join(OUT, 'app', 'package.json'), '{ "type": "module" }\n');
 for (const part of PARTS) if (fs.existsSync(at('node_modules', part))) fs.cpSync(at('node_modules', part), path.join(OUT, 'app', 'node_modules', part), { recursive: true, filter: f => !f.endsWith('.map') });
-for (const file of ['package.json', 'README.md', 'icon.png']) fs.copyFileSync(at('editor', file), path.join(OUT, file));
+// One version for everything: the project's own.
+const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+fs.writeFileSync(path.join(OUT, 'package.json'), JSON.stringify({ ...read(at('editor', 'package.json')), version: read(at('package.json')).version }, null, 2) + '\n');
+for (const file of ['README.md', 'icon.png']) fs.copyFileSync(at('editor', file), path.join(OUT, file));
 fs.copyFileSync(at('LICENSE'), path.join(OUT, 'LICENSE'));
 console.log('built editor/dist/');

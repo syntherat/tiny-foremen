@@ -49,6 +49,8 @@ export class Terminals {
     return this.pty;
   }
 
+  get running(): number { return [...this.all.values()].filter(t => t.info.ended === undefined).length; }
+
   list(folder: string): TerminalInfo[] { return [...this.all.values()].filter(t => t.folder === folder).map(t => t.info); }
 
   // What to run for a new session in this folder, or an old one carried on (`copy`: in a copy, the old one stays as it is). Its hooks
@@ -66,7 +68,7 @@ export class Terminals {
     const pty = this.module();
     if (!pty) throw new Error('the terminal does not work on this computer');
     const { id, file, args, cwd } = this.recipe(folder, old);
-    if ([...this.all.values()].filter(t => t.info.ended === undefined).length >= MOST) throw new Error(`${MOST} agents are running already`);
+    if (this.running >= MOST) throw new Error(`${MOST} agents are running already`);
     const { Terminal } = require('@xterm/headless') as typeof import('@xterm/headless'), { SerializeAddon } = require('@xterm/addon-serialize') as typeof import('@xterm/addon-serialize');
     if (same) this.close(same.info.id);
     const screen = new Terminal({ cols: COLS, rows: ROWS, scrollback: KEPT, allowProposedApi: true }), copy = new SerializeAddon();

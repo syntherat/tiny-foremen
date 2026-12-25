@@ -17,6 +17,7 @@ import { cityName, type CityView } from '../../shared/city/view.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import type { PulledNews } from '../../shared/pulled.ts';
 import { Terrain, terrainOf } from '../../shared/terrain.ts';
+import type { Health } from '../../shared/version.ts';
 import { cityLabel, projectLabel, type ProjectInfo } from '../../shared/town.ts';
 import { wishes } from './fireworks.ts';
 import type { Picture } from './pictures.ts';
@@ -152,7 +153,16 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
     };
 
     const source = new EventSource(api('/api/events')); // reconnects by itself
-    source.onopen = () => { desk?.online(true); void work.renew(); };
+    // Back after an update: the page is from the old version, so it starts again.
+    let running = '';
+    const whichOne = async () => {
+      const { version: now } = await (await fetch('/health')).json() as Health;
+      if (!now || now === running) return;
+      if (running) { location.reload(); return; }
+      running = now;
+      await readyThen(async () => desk?.is(now));
+    };
+    source.onopen = () => { desk?.online(true); void work.renew(); whichOne().catch(() => { /* gone again: it asks once more when it is back */ }); };
     source.addEventListener('terminals', () => void work.renew());
     source.onerror = () => desk?.online(false);
     source.onmessage = message => {

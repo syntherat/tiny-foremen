@@ -2,9 +2,10 @@
 // build failed, a session is done. Each goes by itself once it's no longer so. And what teammates did, once it is pulled.
 import type { WorldEvent } from '../../../shared/events.ts';
 import type { PulledNews } from '../../../shared/pulled.ts';
+import { older } from '../../../shared/version.ts';
 
-export type Alert = { id: string; kind: 'asks' | 'whose' | 'failed' | 'pulled' | 'done'; agent: string; title: string; detail: string; at: number };
-const ORDER = { asks: 0, whose: 1, failed: 2, pulled: 3, done: 4 };
+export type Alert = { id: string; kind: 'asks' | 'whose' | 'failed' | 'pulled' | 'new' | 'done'; agent: string; title: string; detail: string; at: number };
+const ORDER = { asks: 0, whose: 1, failed: 2, pulled: 3, new: 4, done: 5 };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const short = (s: string) => { const line = s.replace(/\s+/g, ' ').trim(); return line.length > 60 ? line.slice(0, 59) + '…' : line; };
 
@@ -19,6 +20,11 @@ export function pulledAlerts(news: PulledNews, sites: { going: number; all: numb
       detail: sites.going ? `${plural(sites.going, 'building')} ${sites.going === 1 ? 'goes' : 'go'} up` : sites.all ? `${plural(sites.all, 'building')} went up` : `Work on ${plural(last.files, 'file')} counted` });
   }
   return out;
+}
+
+// Tiny Foremen itself is a newer one than this browser saw last. Nothing seen yet is a first visit, not an update.
+export function newAlerts(version: string, seen: string): Alert[] {
+  return older(seen, version) ? [{ id: 'new/' + version, kind: 'new', agent: '', title: `Updated to ${version}`, detail: 'Tiny Foremen has something new', at: 0 }] : [];
 }
 
 export class AlertBook {

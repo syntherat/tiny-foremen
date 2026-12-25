@@ -136,7 +136,8 @@ Drag to move, scroll to zoom, click a building, a worker or a truck to see more.
 ## Privacy
 
 The server listens on `127.0.0.1` only and sends nothing about your code to another machine,
-except to your own phone if you let it in ([how that is kept safe](docs/phone.md#safety)). It
+except to your own phone if you let it in ([how that is kept safe](docs/phone.md#safety)). Installed from npm, it asks npm at the start
+whether there is a newer version ([more](docs/releasing.md)). It
 reads hook events, your projects' file names, and Claude Code's saved sessions (to find your projects,
 the work done before and your chats). More in [SECURITY.md](SECURITY.md).
 

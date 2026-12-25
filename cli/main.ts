@@ -34,6 +34,7 @@
 //
 // PORT=5000 tiny-foremen  uses another port (and points the hooks there).
 // NO_OPEN=1 tiny-foremen  doesn't open the browser.
+// NO_UPDATE_CHECK=1 tiny-foremen  doesn't ask npm for a newer version.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -56,6 +57,9 @@ import { forgetCity, undoForget } from '../server/city/afresh.ts';
 import { setStadiums } from '../server/city/stadiums.ts';
 import { setPeople } from '../server/city/people.ts';
 import { switchRailway, undoRailway } from '../server/city/railway/switch.ts';
+import { VERSION } from '../server/version.ts';
+import { behind, type Health } from '../shared/version.ts';
+import { fromNpm, newer } from './newer.ts';
 import { mergeHooks, missingHooks, ourHooks, type Settings } from './hooks.ts';
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -108,14 +112,17 @@ async function start(project: string): Promise<void> {
     console.error(`not a folder: ${project}`);
     process.exit(1);
   }
-  if (await running()) {
+  const there = await health();
+  if (there) {
     // One server shows every project: start this one there, and open its town.
     console.log(`Tiny Foremen is already running on ${PAGE}.`);
+    if (behind(there, VERSION)) console.log(`It is an older version (${there.version ?? 'before 0.2.0'}, this is ${VERSION}): stop it and run this again for the new one.`);
     const answer = await fetch(`${PAGE}/api/projects`, { method: 'POST', body: JSON.stringify({ folder: project }) });
     if (!answer.ok) console.warn('It could not start this project. If it is an older version, stop it and run this again.');
     if (!process.env.NO_OPEN) openPage(withKey(`${PAGE}/?project=${encodeURIComponent(project)}`, readKey()));
     return;
   }
+  if (fromNpm(fileURLToPath(import.meta.url)) && !process.env.NO_UPDATE_CHECK) void newer(VERSION).then(v => { if (v) console.log(`Tiny Foremen ${v} is out (this is ${VERSION}). To update: npm install -g tiny-foremen@latest`); });
   await offerHooks({ always: false });
   // The server reads the project from its command line, as `npm start -- path` gives it.
   process.argv = [process.argv[0]!, process.argv[1]!, project];
@@ -310,13 +317,15 @@ async function offerHooks({ always }: { always: boolean }): Promise<void> {
   console.log(`Added.${fs.existsSync(BACKUP) ? ` Backup: ${BACKUP}.` : ''} New Claude Code sessions will show up.`);
 }
 
-async function running(): Promise<boolean> {
+async function health(): Promise<Health | undefined> {
   try {
-    return (await fetch(`${PAGE}/health`, { signal: AbortSignal.timeout(500) })).ok;
+    const res = await fetch(`${PAGE}/health`, { signal: AbortSignal.timeout(500) });
+    return res.ok ? await res.json() as Health : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
+async function running(): Promise<boolean> { return !!await health(); }
 
 async function waitUntilRunning(): Promise<boolean> {
   for (let i = 0; i < 40; i++) {

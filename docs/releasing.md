@@ -1,0 +1,61 @@
+# Releasing and updates
+
+One release on GitHub sends a new version to npm, the VS Code Marketplace and Open VSX.
+
+## How an update reaches people
+
+| Installed from | It arrives |
+|---|---|
+| VS Code Marketplace, Open VSX | by itself, unless the user switched that off. The editor then asks to restart its extensions |
+| `npm install -g` | when the user runs `npm install -g tiny-foremen@latest`. `tiny-foremen` says so at the start when there is a newer one |
+| `npx tiny-foremen` | npx may keep an older copy; `npx tiny-foremen@latest` never does |
+| a `.vsix` file | when the user installs the next one |
+
+Saved cities are in the data folder, not in the program: every version must read what older ones saved.
+
+## After an update
+
+- **The server.** It goes on when the editor closes, so the old one would still run. The new extension puts its own in its place (`renew` in
+  `editor/extension.ts`): at once if no agent runs in the server's own terminals, else it asks first. Agents in the editor's terminals go on.
+  It never replaces a newer one, nor one that was started outside the editor: then it only says so.
+- **An open page** loads itself again when the server that comes back is another version (`client/city/app.ts`).
+- **What is new.** An alert, "Updated to 0.2.0", leads to that release's page on GitHub, until it is read or put away. Each browser is told once.
+- **Hooks.** A new version of the extension looks once whether some are missing, and asks.
+
+`GET /health` says which version runs, and how many agents would stop with it.
+
+`tiny-foremen`, installed from npm, asks npm's registry at the start for the newest version number. Nothing is sent along;
+`NO_UPDATE_CHECK=1` leaves it out. The source and the extension never ask.
+
+## Making a release
+
+There is one version, in `package.json`; the extension gets the same.
+
+1. `npm version minor --no-git-tag-version` (or `patch`), and get it onto `main`.
+2. Optional: Actions, "Publish", "Run workflow" checks and packs everything and publishes nothing. The files are under "Artifacts".
+3. On GitHub: Releases, "Draft a new release", a new tag `v` and the version (`v0.2.0`) on `main`, and what is new as its text: that is what the alert leads to.
+4. "Publish release". `.github/workflows/publish.yml` checks the tag, runs the tests, packs, and publishes to all three.
+
+If one store fails, run only the failed job again: versions that are there already are left alone.
+
+## Setting it up, once
+
+No passwords or tokens are kept on GitHub: each store trusts the file `publish.yml` in `syntherat/tiny-foremen`. Renaming either means telling all three.
+
+| Store | To do |
+|---|---|
+| npm | the package's Settings, "Trusted Publisher", GitHub Actions: `syntherat`, `tiny-foremen`, `publish.yml`, no environment; allow `npm publish`. A new entry lapses if nothing is published within 2 days |
+| VS Code Marketplace | at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), make the publisher `syntherat`; then "Trusted Publishing", "Create": the same owner, repository and workflow, no environment |
+| Open VSX | an [Eclipse account](https://accounts.eclipse.org/user/register) with the GitHub name in it; log in at [open-vsx.org](https://open-vsx.org) with GitHub, then with Eclipse in the settings, and agree to the publisher agreement; make the namespace `syntherat` (`npx ovsx create-namespace syntherat -p <token>`) and ask to own it; then add the same at "Trusted publishers" |
+
+The Marketplace's pages don't say whether the very first version can come this way. If it is refused, upload the six files by hand once, from the release page.
+
+## The files for the stores
+
+`npm run pack:editor` makes one `.vsix` of 74 to 77 MB for each kind of computer (Mac, Linux and Windows, each Intel/AMD and ARM) in `vsix/`, in
+about four minutes; `npm run pack:editor -- darwin-arm64` only one. The part that runs terminals differs; it comes from npm as `package-lock.json` has it.
+
+## Files
+
+`.github/workflows/publish.yml`, `scripts/pack-editor.ts`, `shared/version.ts`, `server/version.ts`, `cli/newer.ts` (and tests),
+`editor/extension.ts`, `newAlerts` in `client/city/ui/alertBook.ts`.

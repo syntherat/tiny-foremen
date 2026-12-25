@@ -1,6 +1,6 @@
 {
   "name": "tiny-foremen",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Watch Claude Code agents work as characters in a town built from your codebase.",
   "keywords": [
     "claude-code",
@@ -37,6 +37,7 @@
     "demo": "node scripts/demo.ts",
     "build": "node scripts/build.ts",
     "build:editor": "node scripts/build-editor.ts",
+    "pack:editor": "node scripts/pack-editor.ts",
     "prepack": "npm run check && npm test && npm run build",
     "render": "node scripts/render-models.ts",
     "plans": "node scripts/render-plans.ts"

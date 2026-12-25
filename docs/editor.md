@@ -24,6 +24,8 @@ editor's own Node, so nothing else has to be installed. It goes on when the edit
 those too, and adds them as `tiny-foremen hooks --yes` does, with a backup. What the server says is in
 `editor-server.log` in the data folder. The setting `tinyForemen.port` is for a port other than 4000.
 
+After an update of the extension, the server it started before is replaced by the new one ([releasing.md](releasing.md#after-an-update)).
+
 A new folder's city takes a minute or two to plan the first time.
 
 ## Safety
@@ -41,14 +43,14 @@ A new folder's city takes a minute or two to plan the first time.
 npm run build:editor
 ```
 
-puts it into `editor/dist/`. This makes the file to install, about 74 MB, nearly all of it the art:
+puts it into `editor/dist/`. This makes the file to install, about 74 MB, nearly all of it the art, for a Mac with an Apple chip:
 
 ```bash
-cd editor/dist && npx @vscode/vsce package --no-dependencies --out tiny-foremen.vsix
+npm run pack:editor -- darwin-arm64
 ```
 
-Raise `version` in `editor/package.json` first, so an editor that has the extension takes the new one. In VS Code: Extensions, the three dots, "Install from VSIX". The part that runs terminals in the browser is made for each kind of
-computer, and the file has the one of the computer it was built on; a store needs one file for each.
+It is in `vsix/` then. In VS Code: Extensions, the three dots, "Install from VSIX". The part that runs terminals in the browser is made for
+each kind of computer, so there is a file for each; without a name it makes all six. How they get to the stores: [releasing.md](releasing.md).
 
 ## Files
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorldEvent } from '../../../shared/events.ts';
 import type { ViewSite } from '../../../shared/city/view.ts';
-import { AlertBook, pulledAlerts } from './alertBook.ts';
+import { AlertBook, newAlerts, pulledAlerts } from './alertBook.ts';
 import { saying } from './money.ts';
 import { search } from './search.ts';
 import { minutes, remedy, verdict } from './services.ts';
@@ -55,6 +55,11 @@ test('a pull says whose work it was and what goes up, till it is put away; an ad
   const book = new AlertBook();
   book.tell(event('ask', { tool: 'Edit', file: 'a.ts' }), 1);
   assert.deepEqual(book.with(pulledAlerts({ ...news, ask: [{ who: 'w', name: 'Robin', address: 'r@x.test', commits: 1 }] }, { going: 0, all: 0 }, '')).map(a => a.kind), ['asks', 'whose', 'pulled']);
+});
+
+test('an update is told once, and a first visit is none', () => {
+  assert.deepEqual(newAlerts('0.2.0', '0.1.0').map(a => a.title), ['Updated to 0.2.0']);
+  for (const [now, seen] of [['0.2.0', ''], ['0.2.0', '0.2.0'], ['0.1.0', '0.2.0'], ['', '']] as const) assert.deepEqual(newAlerts(now, seen), []);
 });
 
 test('alerts call an agent by the name of who plays it', () => {

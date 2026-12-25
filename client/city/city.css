@@ -110,7 +110,7 @@
 .city-alerts p { overflow-wrap: anywhere; }
 .city-alerts :is(p, time) { color: var(--quiet); }
 .city-alerts time { align-self: start; font-size: 13px; }
-.city-alerts :is(.asks > .city-button, .pulled > .city-button:not(.only), .choice) { grid-column: 2 / 4; justify-self: start; margin: 8px 0 3px; height: 34px; }
+.city-alerts :is(.asks > .city-button, :is(.pulled, .new) > .city-button:not(.only), .choice) { grid-column: 2 / 4; justify-self: start; margin: 8px 0 3px; height: 34px; }
 .city-ui .city-alerts .city-button.only { position: absolute; right: 6px; bottom: 6px; width: 30px; height: 30px; background: none; box-shadow: none; }
 @media (hover: hover) { .city-ui .city-alerts .city-button.only:hover { background: #ece7d8; } }
 .city-alerts article:not(.asks) > div { padding-right: 4px; }

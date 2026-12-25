@@ -10,6 +10,7 @@
 //   Browser     --/api/phone--------> let the user's phone in over Tailscale (phone.ts)
 //   Browser     --/api/terminals, /terminal--> Claude Code in a terminal on the page (terminal/door.ts)
 //   A script    --GET  /api/map------> a project's files and work (scripts/demo.ts)
+//   Anyone here --GET  /health-------> its version, and how many agents run in its terminals
 //   Browser     --GET  /-------------> the page (page.ts)
 //
 // Only projects the user started have a city (registry.ts); hooks from any other
@@ -37,10 +38,12 @@ import { PlanLimits } from './terminal/limits.ts';
 import { Terminals } from './terminal/terminals.ts';
 import { loadTown } from './town/saved.ts';
 import { workedIn } from './unexplored.ts';
+import { VERSION } from './version.ts';
 import { Chats } from './chats/chats.ts';
 import type { Chart, ProjectState } from '../shared/chart.ts';
 import type { ProjectInfo, TownMap } from '../shared/town.ts';
 import type { WorldEvent } from '../shared/events.ts';
+import type { Health } from '../shared/version.ts';
 
 const HOST = '127.0.0.1'; // local only: hook payloads include your code and commands
 const PORT = Number(process.env.PORT ?? 4000);
@@ -277,7 +280,7 @@ const server = http.createServer(async (req, res) => {
   const route = `${req.method} ${url.pathname}`;
 
   if (route === 'GET /health') {
-    sendJson(res, 200, { ok: true });
+    sendJson(res, 200, { ok: true, version: VERSION, agents: terminals.running } satisfies Health);
     return;
   }
 

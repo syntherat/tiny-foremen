@@ -7,6 +7,7 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import { fromPage, type FromEditor } from '../shared/editor.ts';
 import { KEY_HEADER, type Recipe } from '../shared/terminal.ts';
+import { behind, type Health } from '../shared/version.ts';
 import { inside } from './inside.ts';
 import { frame } from './frame.ts';
 
@@ -29,6 +30,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('tinyForemen.newAgent', () => guarded(async () => { const folder = shown || await choose(); if (folder && await ready(context, folder)) await start(folder); })),
     vscode.commands.registerCommand('tinyForemen.stop', () => guarded(() => stop(context))),
     vscode.window.onDidCloseTerminal(t => { for (const [id, own] of terminals) if (own === t) { terminals.delete(id); void gone(id); } tellRunning(); }));
+  // After an update, as soon as this window is the one in use: several would do it all at once.
+  let looked = false;
+  const look = ({ focused }: vscode.WindowState) => { if (focused && !looked) { looked = true; void guarded(() => renewed(context)); } };
+  subscriptions.push(vscode.window.onDidChangeWindowState(look));
+  look(vscode.window.state);
 }
 
 const port = (): number => vscode.workspace.getConfiguration('tinyForemen').get<number>('port', 4000);
@@ -47,9 +53,10 @@ async function choose(): Promise<string | undefined> {
 
 // ---------- the server ----------
 
-async function running(): Promise<boolean> {
-  try { return Array.isArray(await (await fetch(`${server()}/api/projects`, { signal: AbortSignal.timeout(2000) })).json() as unknown); } catch { return false; }
+async function started(): Promise<{ folder: string }[] | undefined> {
+  try { const all = await (await fetch(`${server()}/api/projects`, { signal: AbortSignal.timeout(2000) })).json() as unknown; return Array.isArray(all) ? all as { folder: string }[] : undefined; } catch { return undefined; }
 }
+const running = async (): Promise<boolean> => !!await started();
 
 function key(): string {
   try { return fs.readFileSync(path.join(DIR, 'terminal-key'), 'utf8').trim(); } catch { throw new Error('its key is missing: stop Tiny Foremen and start it again'); }
@@ -65,28 +72,70 @@ async function ask<T>(where: string, body: object): Promise<T> {
 // The server runs in the editor's own Node, by itself: it goes on when the editor is closed, for a browser and the phone.
 const env = (): NodeJS.ProcessEnv => ({ ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(port()), NO_OPEN: '1' });
 
+const commandOf = (context: vscode.ExtensionContext): string => path.join(context.extensionPath, 'app', 'cli', 'main.js');
+const versionOf = (context: vscode.ExtensionContext): string => (context.extension.packageJSON as { version: string }).version;
+
 async function ready(context: vscode.ExtensionContext, folder: string): Promise<boolean> {
+  await renewed(context, folder);
+  const mine = versionOf(context);
   if (!await running()) {
     if (await vscode.window.showInformationMessage('Tiny Foremen is not running.', { modal: true, detail: 'Start it? It runs on this computer only, and goes on when the editor is closed ("Tiny Foremen: Stop" ends it).' }, 'Start') !== 'Start') return false;
-    const command = path.join(context.extensionPath, 'app', 'cli', 'main.js');
-    await hooks(command);
-    fs.mkdirSync(DIR, { recursive: true });
-    const out = fs.openSync(path.join(DIR, 'editor-server.log'), 'w', 0o600);
-    const child = spawn(process.execPath, [command, folder], { env: env(), cwd: os.homedir(), detached: true, stdio: ['ignore', out, out] });
-    fs.closeSync(out);
-    child.unref();
-    let ended = false;
-    child.once('exit', () => { ended = true; }); child.once('error', err => { ended = true; log.appendLine(String(err)); });
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Starting Tiny Foremen' }, async () => {
-      for (const until = Date.now() + WAIT; !await running();) {
-        if (ended || Date.now() > until) throw new Error(`it did not start: ${path.join(DIR, 'editor-server.log')} says why`);
-        await new Promise(done => setTimeout(done, 200));
-      }
-    });
-    await context.globalState.update('server', child.pid);
-  }
+    await hooks(commandOf(context));
+    await launch(context, folder, 'Starting Tiny Foremen');
+  } else if (context.globalState.get('hooks') !== mine) await hooks(commandOf(context)); // a new version may need more of them
+  await context.globalState.update('hooks', mine);
   await ask('/api/projects', { folder });
   return true;
+}
+
+async function launch(context: vscode.ExtensionContext, folder: string, title: string): Promise<void> {
+  fs.mkdirSync(DIR, { recursive: true });
+  const out = fs.openSync(path.join(DIR, 'editor-server.log'), 'w', 0o600);
+  const child = spawn(process.execPath, [commandOf(context), folder], { env: env(), cwd: os.homedir(), detached: true, stdio: ['ignore', out, out] });
+  fs.closeSync(out);
+  child.unref();
+  let ended = false;
+  child.once('exit', () => { ended = true; }); child.once('error', err => { ended = true; log.appendLine(String(err)); });
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, async () => {
+    for (const until = Date.now() + WAIT; !await running();) {
+      if (ended || Date.now() > until) throw new Error(`it did not start: ${path.join(DIR, 'editor-server.log')} says why`);
+      await new Promise(done => setTimeout(done, 200));
+    }
+  });
+  await context.globalState.update('server', child.pid);
+}
+
+// The server goes on when the editor closes, so after an update of the extension the old one still runs, from a folder the editor
+// will delete. The new one takes its place: at once if no agent runs in it, else when the user says so. Only one that was started
+// here, and never for an older one (two editors can have different versions).
+let renewing: Promise<void> | undefined, later = false;
+function renewed(context: vscode.ExtensionContext, opening?: string, sure = false): Promise<void> { return renewing ??= renew(context, opening, sure).finally(() => { renewing = undefined; }); }
+async function renew(context: vscode.ExtensionContext, opening: string | undefined, sure: boolean): Promise<void> {
+  const all = later ? undefined : await started(), mine = versionOf(context);
+  if (!all) return;
+  const there = await (await fetch(`${server()}/health`, { signal: AbortSignal.timeout(2000) })).json() as Health;
+  if (!behind(there, mine)) return;
+  const pid = await own(context), folder = all.map(p => p.folder).find(f => fs.existsSync(f)) ?? opening;
+  if (!pid) {
+    if (opening) { later = true; void vscode.window.showInformationMessage(`An older Tiny Foremen is running that was not started from this editor. Stop it and open the city again for version ${mine}.`); }
+    return;
+  }
+  if (!folder) return;
+  if (there.agents !== 0 && !sure) {
+    const detail = `${there.agents === undefined ? 'Agents' : there.agents === 1 ? 'The agent' : `The ${there.agents} agents`} in terminals of a browser or the phone would stop. Their chats stay, and can be carried on.`;
+    const text = `Tiny Foremen was updated to ${mine}. Restart it now?`;
+    if (!opening) { // nobody waits for it: a note in the corner, for whenever it suits
+      void vscode.window.showInformationMessage(`${text} ${detail}`, 'Restart').then(answer => { if (answer) void guarded(() => renewed(context, undefined, true)); });
+      return;
+    }
+    if (await vscode.window.showInformationMessage(text, { modal: true, detail }, 'Restart') !== 'Restart') { later = true; return; }
+  }
+  process.kill(pid, 'SIGTERM');
+  for (const until = Date.now() + WAIT; await running();) {
+    if (Date.now() > until) throw new Error('the old version did not stop');
+    await new Promise(done => setTimeout(done, 200));
+  }
+  await launch(context, folder, `Updating Tiny Foremen to ${mine}`);
 }
 
 // Without them Claude Code tells the city nothing. The command itself says what is missing, and keeps a backup.
@@ -99,12 +148,13 @@ async function hooks(command: string): Promise<void> {
 
 // Only one that was started here.
 async function stop(context: vscode.ExtensionContext): Promise<void> {
-  const pid = context.globalState.get<number>('server');
-  if (!pid || !await running() || !await ours(pid)) { void vscode.window.showInformationMessage('Tiny Foremen was not started from the editor, so it is not stopped from here.'); return; }
+  const pid = await own(context);
+  if (!pid || !await running()) { void vscode.window.showInformationMessage('Tiny Foremen was not started from the editor, so it is not stopped from here.'); return; }
   if (await vscode.window.showWarningMessage('Stop Tiny Foremen?', { modal: true, detail: 'Agents in terminals of a browser or the phone stop too. Their chats stay.' }, 'Stop') !== 'Stop') return;
   process.kill(pid, 'SIGTERM');
   await context.globalState.update('server', undefined);
 }
+async function own(context: vscode.ExtensionContext): Promise<number | undefined> { const pid = context.globalState.get<number>('server'); return pid && await ours(pid) ? pid : undefined; }
 const ours = (pid: number) => new Promise<boolean>(done => process.platform === 'win32' ? done(true) : execFile('ps', ['-o', 'command=', '-p', String(pid)], (err, out) => done(!err && out.includes(path.join('app', 'cli', 'main.js')))));
 
 // ---------- the city ----------

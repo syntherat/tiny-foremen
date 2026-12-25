@@ -153,8 +153,10 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `client/agentLooks.ts` | the agents' colours, icons and bubble texts |
 | `client/{groundPainter,hills,nature,harbour,depot,structures,crew}.ts` | land, plants, harbour, depot, structures and the builders, drawn for the city |
 | `cli/main.ts` | the `tiny-foremen` command: offers the hooks, starts the server, opens the page |
+| `cli/newer.ts`, `server/version.ts`, `shared/version.ts` | which version this is, and whether there is a newer one ([releasing.md](releasing.md)) |
 | `cli/hooks.ts` | what's missing from a settings file, and merging our hooks in (found by URL) |
 | `scripts/demo.ts` | fakes a Claude session (same JSON as real hooks) |
+| `scripts/pack-editor.ts` | the extension's files for the stores, one for each kind of computer ([releasing.md](releasing.md)) |
 | `scripts/build.ts`, `tsconfig.build.json` | builds the npm package's files into `dist/` |
 | `scripts/copy-art.ts` | copies the plants and rocks used out of Kenney's Nature Kit |
 | `scripts/copy-rendered.ts` | copies the rendered pictures the page uses into `client/public/art/kenney/` |
@@ -184,6 +186,6 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 - Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).
 - The npm package holds only `dist/` (`npm run build`): the command and the server as plain JavaScript, since
   Node won't run TypeScript inside `node_modules`, and the page bundled with Phaser. Its few dependencies are for the terminal ([terminal.md](terminal.md)): `ws`, `@xterm/headless`, `@xterm/addon-serialize` and, optional, `@lydell/node-pty`.
-  To release: raise `version` in `package.json` (`npm version`), then `npm publish`, which checks, tests and builds first.
+  Releases and updates: [releasing.md](releasing.md).
 - Server code doesn't hot-reload: restart it after changing `server/` or `shared/`.
   Client code reloads in the page by itself (Vite).

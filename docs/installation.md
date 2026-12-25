@@ -63,6 +63,7 @@ Running from the source, use `npm start --` in place of `tiny-foremen`, from the
 |---|---|
 | `PORT=5000` | another port (default 4000); the hooks are pointed there too |
 | `NO_OPEN=1` | don't open the browser |
+| `NO_UPDATE_CHECK=1` | don't ask npm at the start whether there is a newer version |
 | `TINY_FOREMEN_DIR=/some/folder` | keep towns somewhere other than `~/.claude/tiny-foremen` |
 
 ## Claude Code hooks
@@ -86,7 +87,8 @@ project's root: one path per line, a folder ends in `/`, `#` starts a comment.
 npm install -g tiny-foremen@latest
 ```
 
-From the source: `git pull`, then `npm install`. Restart the server either way.
+Restart the server afterwards. `tiny-foremen` says at the start when npm has a newer version. From the source: `git pull`, then `npm install`,
+and restart. The VS Code extension updates itself, and its server too ([releasing.md](releasing.md)).
 
 ## Uninstall
 
