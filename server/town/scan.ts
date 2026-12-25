@@ -25,7 +25,7 @@ function listWithGit(project: string): string[] | null {
     const out = execFileSync(
       'git',
       ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
-      { cwd: project, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] },
+      { cwd: project, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
     );
     // ls-files can list deleted-but-tracked files; keep only ones that exist.
     return out.split('\0').filter((f) => f !== '' && fs.existsSync(path.join(project, f)));

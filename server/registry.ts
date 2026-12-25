@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjectState } from '../shared/chart.ts';
 import { tidyName } from '../shared/town.ts';
+import { swapIn } from './folders.ts';
 import { DIR, savedProjects } from './town/saved.ts';
 
 type Saved = { version: 1; started: Record<string, { visited: number }>; hidden: string[]; names?: Record<string, string> }; // names: those the user gave
@@ -91,7 +92,7 @@ export class Registry {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const draft = `${this.file}.${process.pid}.tmp`; // swapped in whole, like the towns (town/saved.ts)
       fs.writeFileSync(draft, JSON.stringify(saved, null, 2));
-      fs.renameSync(draft, this.file);
+      swapIn(draft, this.file);
     } catch (err) {
       console.warn('could not save the list of projects:', (err as Error).message);
     }

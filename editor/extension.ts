@@ -9,6 +9,7 @@ import { fromPage, type FromEditor } from '../shared/editor.ts';
 import { KEY_HEADER, type Recipe } from '../shared/terminal.ts';
 import { behind, type Health } from '../shared/version.ts';
 import { inside } from './inside.ts';
+import { listener } from './listener.ts';
 import { frame } from './frame.ts';
 
 const DIR = process.env.TINY_FOREMEN_DIR || path.join(os.homedir(), '.claude', 'tiny-foremen');
@@ -91,7 +92,7 @@ async function ready(context: vscode.ExtensionContext, folder: string): Promise<
 async function launch(context: vscode.ExtensionContext, folder: string, title: string): Promise<void> {
   fs.mkdirSync(DIR, { recursive: true });
   const out = fs.openSync(path.join(DIR, 'editor-server.log'), 'w', 0o600);
-  const child = spawn(process.execPath, [commandOf(context), folder], { env: env(), cwd: os.homedir(), detached: true, stdio: ['ignore', out, out] });
+  const child = spawn(process.execPath, [commandOf(context), folder], { env: env(), cwd: os.homedir(), detached: true, windowsHide: true, stdio: ['ignore', out, out] });
   fs.closeSync(out);
   child.unref();
   let ended = false;
@@ -140,7 +141,7 @@ async function renew(context: vscode.ExtensionContext, opening: string | undefin
 
 // Without them Claude Code tells the city nothing. The command itself says what is missing, and keeps a backup.
 async function hooks(command: string): Promise<void> {
-  const run = (...args: string[]) => new Promise<string>((done, fail) => execFile(process.execPath, [command, 'hooks', ...args], { env: env() }, (err, out, wrong) => { if (err) fail(new Error(wrong || err.message)); else done(out); }));
+  const run = (...args: string[]) => new Promise<string>((done, fail) => execFile(process.execPath, [command, 'hooks', ...args], { env: env(), windowsHide: true }, (err, out, wrong) => { if (err) fail(new Error(wrong || err.message)); else done(out); }));
   if (!/missing/i.test(await run())) return;
   const answer = await vscode.window.showInformationMessage('Let Claude Code tell the city what it does?', { modal: true, detail: 'This adds Tiny Foremen\'s hooks to your Claude Code settings (~/.claude/settings.json). Your other hooks stay, and a backup is kept.' }, 'Add them', 'Not now');
   if (answer === 'Add them') await run('--yes');
@@ -155,7 +156,8 @@ async function stop(context: vscode.ExtensionContext): Promise<void> {
   await context.globalState.update('server', undefined);
 }
 async function own(context: vscode.ExtensionContext): Promise<number | undefined> { const pid = context.globalState.get<number>('server'); return pid && await ours(pid) ? pid : undefined; }
-const ours = (pid: number) => new Promise<boolean>(done => process.platform === 'win32' ? done(true) : execFile('ps', ['-o', 'command=', '-p', String(pid)], (err, out) => done(!err && out.includes(path.join('app', 'cli', 'main.js')))));
+// The number may be another program's by now. Windows does not tell what a program was started with, but which one listens at our port.
+const ours = (pid: number) => new Promise<boolean>(done => process.platform === 'win32' ? execFile('netstat', ['-ano', '-p', 'TCP'], { windowsHide: true }, (err, out) => done(!err && listener(out, port()) === pid)) : execFile('ps', ['-o', 'command=', '-p', String(pid)], (err, out) => done(!err && out.includes(path.join('app', 'cli', 'main.js')))));
 
 // ---------- the city ----------
 

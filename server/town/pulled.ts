@@ -17,6 +17,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { noNews, type PulledNews } from '../../shared/pulled.ts';
 import { folderOf } from '../../shared/work.ts';
+import { swapIn } from '../folders.ts';
 import { inside } from './past.ts';
 import { DIR, savedFile } from './saved.ts';
 
@@ -67,7 +68,7 @@ export class Pulled {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const draft = `${this.file}.${process.pid}.tmp`;
       fs.writeFileSync(draft, JSON.stringify(this.saved));
-      fs.renameSync(draft, this.file);
+      swapIn(draft, this.file);
       return true;
     } catch (err) { console.warn('could not save what was pulled:', (err as Error).message); return false; }
   }
@@ -213,5 +214,5 @@ async function log(at: string, which: string[]): Promise<Commit[] | undefined> {
 
 // What git says, or undefined: no git, no repository, no commits yet, or too slow.
 async function git(at: string, ...args: string[]): Promise<string | undefined> {
-  try { return (await run('git', args, { cwd: at, encoding: 'utf8', timeout: 30_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })).stdout; } catch { return undefined; }
+  try { return (await run('git', args, { cwd: at, encoding: 'utf8', timeout: 30_000, maxBuffer: 256 * 1024 * 1024, windowsHide: true, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })).stdout; } catch { return undefined; }
 }

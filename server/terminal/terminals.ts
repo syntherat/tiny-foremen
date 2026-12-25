@@ -5,12 +5,13 @@ import { createRequire } from 'node:module';
 import type { SerializeAddon as Serializer } from '@xterm/addon-serialize';
 import type { Terminal as Screen } from '@xterm/headless';
 import type { Recipe, TerminalInfo, ToPage } from '../../shared/terminal.ts';
-import { claudeEnv, findClaude, statusLine } from './claude.ts';
+import { claudeEnv, findClaude, programOf, statusLine } from './claude.ts';
 
 const COLS = 80, ROWS = 30; // until a page says how big it is
 const KEPT = 3000; //          lines above the screen
 const MOST = 12; //            at once: each is a whole Claude Code
 const TITLE = 80;
+const LONGEST = 3000; //       ms the server waits for its agents when it ends
 
 type Pty = { onData(told: (data: string) => void): void; onExit(told: (e: { exitCode: number }) => void): void; write(data: string): void; resize(cols: number, rows: number): void; kill(): void };
 type PtyModule = { spawn(file: string, args: string[], options: { name: string; cols: number; rows: number; cwd: string; env: Record<string, string> }): Pty };
@@ -56,10 +57,10 @@ export class Terminals {
   // What to run for a new session in this folder, or an old one carried on (`copy`: in a copy, the old one stays as it is). Its hooks
   // carry the same id, so its agent in the city is known by it. An editor runs it in a terminal of its own (docs/editor.md).
   recipe(folder: string, old?: Old): Recipe {
-    const file = findClaude();
-    if (!file) throw new Error('Claude Code is not installed');
-    const id = old && !old.copy ? old.id : crypto.randomUUID();
-    return { id, file, cwd: old?.cwd ?? folder, args: [...!old ? ['--session-id', id] : old.copy ? ['--resume', old.id, '--fork-session', '--session-id', id] : ['--resume', id], ...this.port ? ['--settings', JSON.stringify({ statusLine: statusLine(this.port) })] : []] };
+    const found = findClaude();
+    if (!found) throw new Error('Claude Code is not installed');
+    const { file, args } = programOf(found), id = old && !old.copy ? old.id : crypto.randomUUID();
+    return { id, file, cwd: old?.cwd ?? folder, args: [...args, ...!old ? ['--session-id', id] : old.copy ? ['--resume', old.id, '--fork-session', '--session-id', id] : ['--resume', id], ...this.port ? ['--settings', JSON.stringify({ statusLine: statusLine(this.port) })] : []] };
   }
 
   start(folder: string, old?: Old): string {
@@ -76,12 +77,14 @@ export class Terminals {
     const t: Running = { folder, info: { id, title: old?.title ?? '' }, screen, copy, watchers: new Set(), pty: pty.spawn(file, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd, env: claudeEnv() }) };
     this.all.set(id, t);
     screen.onTitleChange(title => {
+      if (title.endsWith(file)) return; // Windows' own, before the program gives one
       const words = title.replace(/^[^\p{L}\p{N}]+/u, '').slice(0, TITLE); // without the little star that turns while it works
       if (words && words !== t.info.title) { t.info = { ...t.info, title: words }; this.changed(folder); }
     });
     t.pty.onData(data => { screen.write(data); this.tell(t, { type: 'output', data }); });
     t.pty.onExit(({ exitCode }) => {
       t.info = { ...t.info, ended: exitCode };
+      if (process.platform === 'win32') t.pty.kill(); // or a thread of node-pty's stays for each that ended by itself
       this.tell(t, { type: 'end', code: exitCode });
       this.ended(folder, id);
       if (this.all.has(id)) this.changed(folder);
@@ -96,26 +99,33 @@ export class Terminals {
   watch(id: string, send: (m: ToPage) => void): (() => void) | undefined {
     const t = this.all.get(id);
     if (!t) return undefined;
-    const w: Watcher = { send, early: [] };
+    const w: Watcher = { send };
     t.watchers.add(w);
-    // Told once all that came before is on the screen, and nothing of what comes after.
+    this.show(t, w);
+    return () => { t.watchers.delete(w); };
+  }
+
+  // Told once all that came before is on the screen, and nothing of what comes after.
+  private show(t: Running, w: Watcher): void {
+    w.early = [];
     t.screen.write('', () => {
-      send({ type: 'screen', data: t.copy.serialize(), cols: t.screen.cols, rows: t.screen.rows });
-      if (t.info.ended !== undefined && !w.early!.some(m => m.type === 'end')) send({ type: 'end', code: t.info.ended });
-      for (const m of w.early!) send(m);
+      w.send({ type: 'screen', data: t.copy.serialize(), cols: t.screen.cols, rows: t.screen.rows });
+      if (t.info.ended !== undefined && !w.early!.some(m => m.type === 'end')) w.send({ type: 'end', code: t.info.ended });
+      for (const m of w.early!) w.send(m);
       w.early = undefined;
     });
-    return () => { t.watchers.delete(w); };
   }
 
   input(id: string, data: string): void { const t = this.all.get(id); if (t && t.info.ended === undefined) t.pty.write(data); }
 
-  resize(id: string, cols: number, rows: number): void {
+  // `by`: the page that asks, by what it is told with. The others get the screen again in the new size, or they would draw for their old one.
+  resize(id: string, cols: number, rows: number, by?: Watcher['send']): void {
     const t = this.all.get(id), fit = (n: number, least: number, most: number) => Math.max(least, Math.min(most, Math.floor(n)));
     if (!t || t.info.ended !== undefined || !Number.isFinite(cols) || !Number.isFinite(rows)) return;
     const c = fit(cols, 20, 400), r = fit(rows, 5, 200);
     if (c === t.screen.cols && r === t.screen.rows) return;
     t.screen.resize(c, r); t.pty.resize(c, r);
+    for (const w of t.watchers) if (w.send !== by && !w.early) this.show(t, w);
   }
 
   // Stops it if it still runs. The conversation itself is Claude Code's, and stays.
@@ -128,5 +138,11 @@ export class Terminals {
     this.changed(t.folder);
   }
 
-  closeAll(): void { for (const id of [...this.all.keys()]) this.close(id); }
+  // For the end of the server. On Windows it has to wait for them: an agent that ends while Node itself ends can hold it for good.
+  async closeAll(): Promise<void> {
+    const left = process.platform === 'win32' ? [...this.all.values()].filter(t => t.info.ended === undefined) : [];
+    const over = left.map(t => new Promise<void>(done => t.pty.onExit(() => done())));
+    for (const id of [...this.all.keys()]) this.close(id);
+    if (left.length) await Promise.race([Promise.all(over), new Promise(done => setTimeout(done, LONGEST))]);
+  }
 }

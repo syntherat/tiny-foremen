@@ -104,7 +104,8 @@ test('people walk over it on its footway, as high as the road is', () => {
 });
 
 test('a bridge is fully open before the ship is there, and nobody is on it when it moves', () => {
-  const sea = new Sea(1e6), walking = new Walking(v, opens), traffic = new Traffic(v, opens, new Lanes(v, opens), 2, () => 1.3, 3, NOON), folk = new Strollers(v, walking, NOON, 2), lifts = new Lifts(), l = liftOf(opening)!;
+  let seed = 7; const luck = () => (seed = seed * 16807 % 2147483647) / 2147483647; // the same ships each time: one that comes along with those below makes one opening of two
+  const sea = new Sea(1e6, luck), walking = new Walking(v, opens), traffic = new Traffic(v, opens, new Lanes(v, opens), 2, () => 1.3, 3, NOON), folk = new Strollers(v, walking, NOON, 2), lifts = new Lifts(), l = liftOf(opening)!;
   sea.set(fleetOf(v, terrain, opens), DAY); lifts.set([opening]);
   // Its own ships, and more, so that it has much to do.
   const extra: Pass[] = [80, 190, 215, 380, 540].map(t => ({ from: 1e6 + t, to: 1e6 + t + 14 }));

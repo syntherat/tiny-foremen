@@ -99,6 +99,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `editor/` | the extension for VS Code: the city in a tab, agents in its terminals ([editor.md](editor.md)) |
 | `server/packedPage.ts` | packs the page for the phone when the source has changed ([phone.md](phone.md#opening-it)) |
 | `server/send.ts` | answers with text and JSON, packed for the phone |
+| `server/folders.ts` | one name for a folder on Windows, paths with `/`, and putting a saved file in place while a scanner has it open |
 | `server/localHost.ts` | is a request meant for this computer? Others are refused |
 | `server/phone.ts` | your own phone, let in over Tailscale: who asks, its key, on and off (`/api/phone`) |
 | `server/registry.ts` | which projects are started or hidden, kept on disk |

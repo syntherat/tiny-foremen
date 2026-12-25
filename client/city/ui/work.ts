@@ -2,7 +2,7 @@
 // city a panel with the real Claude Code of one of them. The panel is shut until somebody opens it.
 import type { ChatPart, ChatRow } from '../../../shared/chats.ts';
 import type { Limits, TerminalState } from '../../../shared/terminal.ts';
-import { SMALL, TOUCH } from '../../device.ts';
+import { SMALL, TOUCH, WINDOWS } from '../../device.ts';
 import { EDITOR, editor, onEditor, tellEditor } from '../../editor.ts';
 import { api } from '../../projects.ts';
 import { ask, onKey, terminalKey } from '../../terminalKey.ts';
@@ -15,7 +15,7 @@ import type { TerminalView } from './terminalView.ts';
 const STEP = 40; // pixels wider or narrower by keyboard
 const EVERY = 400; //                       ms between looks at who is there
 const MOST = 6, FEW = 4; //                 cards, and on a phone
-const INSTALL = 'curl -fsSL https://claude.ai/install.sh | bash';
+const [INSTALL, WHERE] = WINDOWS ? ['irm https://claude.ai/install.ps1 | iex', 'PowerShell'] : ['curl -fsSL https://claude.ai/install.sh | bash', 'the Terminal app'];
 
 export class Work {
   readonly toggle = button('terminal', 'Terminal', 'A', () => this.show(!this.open));
@@ -173,7 +173,7 @@ export class Work {
     if (!state.open) this.message('Typing is locked', ...this.locked());
     else if (card || old) this.chat(this.chosen, card, old);
     else if (state.problem === 'no-terminal' && !EDITOR) this.message('No terminal on this computer', 'The part that runs it is missing or does not work here. Run "npm install" again, then restart Tiny Foremen.');
-    else if (state.problem === 'no-claude') this.message('Claude Code is not installed yet', 'The terminal needs the claude command. Run this once in the Terminal app:', el('code', '', INSTALL), button('check', 'I installed it', '', () => void this.renew()));
+    else if (state.problem === 'no-claude') this.message('Claude Code is not installed yet', `The terminal needs the claude command. Run this once in ${WHERE}:`, el('code', '', INSTALL), button('check', 'I installed it', '', () => void this.renew()));
     else this.message('No agent here yet', `A new agent is a real Claude Code in this project. You type to it ${EDITOR ? `in ${editor.editor}'s own terminal` : 'here'}, and it walks into the city.`, button('plus', 'New agent', '', () => void this.start()));
   }
 

@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { folderName, sameName } from './folders.ts';
 
 const RECORDS = path.join(os.homedir(), '.claude', 'projects');
 const HEAD_BYTES = 256 * 1024; // "cwd" is in a session's first few lines
@@ -30,9 +31,9 @@ export function workedIn(records = RECORDS, temporary = TEMPORARY): WorkedIn[] {
     const cwd = cwdOf.get(dir) ?? firstCwd(sessions);
     if (!cwd) continue;
     cwdOf.set(dir, cwd);
-    const folder = cwd.replace(WORKTREE, '');
-    if (folder === os.homedir() || folder === path.parse(folder).root) continue;
-    if (temporary.some((t) => folder === t || folder.startsWith(t + path.sep))) continue;
+    const folder = folderName(cwd.replace(WORKTREE, ''));
+    if (sameName(folder, os.homedir()) || folder === path.parse(folder).root) continue;
+    if (temporary.some((t) => sameName(folder, t) || sameName(folder.slice(0, t.length + 1), t + path.sep))) continue;
     if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) continue;
     const used = Math.max(0, ...sessions.map((s) => fs.statSync(s, { throwIfNoEntry: false })?.mtimeMs ?? 0));
     found.set(folder, Math.max(found.get(folder) ?? 0, used));

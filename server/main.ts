@@ -33,6 +33,7 @@ import { CityKeeper } from './city/keeper.ts';
 import { Phone } from './phone.ts';
 import { pageServer } from './page.ts';
 import { sendJson, sendText } from './send.ts';
+import { folderName } from './folders.ts';
 import { Door } from './terminal/door.ts';
 import { PlanLimits } from './terminal/limits.ts';
 import { Terminals } from './terminal/terminals.ts';
@@ -48,7 +49,7 @@ import type { Health } from '../shared/version.ts';
 const HOST = '127.0.0.1'; // local only: hook payloads include your code and commands
 const PORT = Number(process.env.PORT ?? 4000);
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
-const FIRST = path.resolve(process.argv[2] ?? process.cwd());
+const FIRST = folderName(path.resolve(process.argv[2] ?? process.cwd()));
 
 const CLOSE_QUIET_EVERY_MS = 60_000;
 
@@ -109,7 +110,7 @@ const STATES: ProjectState[] = ['started', 'fog', 'hidden'];
 function setState(folder: unknown, state: unknown): string | null {
   if (typeof folder !== 'string' || !path.isAbsolute(folder)) return 'not a folder';
   if (!STATES.includes(state as ProjectState)) return 'no such state';
-  const resolved = path.resolve(folder);
+  const resolved = folderName(path.resolve(folder));
   if (state === 'started') {
     if (!fs.statSync(resolved, { throwIfNoEntry: false })?.isDirectory()) return 'not a folder';
   } else closeProject(resolved);
@@ -119,8 +120,9 @@ function setState(folder: unknown, state: unknown): string | null {
 }
 
 // The user names a city: every page of it shows that at once.
-function callCity(folder: unknown, name: unknown): string | null {
-  if (typeof folder !== 'string' || !registry.has(folder)) return 'it is not started yet';
+function callCity(asked: unknown, name: unknown): string | null {
+  const folder = typeof asked === 'string' ? folderName(asked) : '';
+  if (!registry.has(folder)) return 'it is not started yet';
   if (typeof name !== 'string') return 'not a name';
   registry.call(folder, name);
   sendProjectsIfChanged();
@@ -213,6 +215,8 @@ async function townRequest(route: string, project: Project, req: http.IncomingMe
   await sendCity(res, project.folder);
 }
 
+// Claude Code does not send SessionStart to an address, only to a command: for sessions started here the server says it.
+const began = (folder: string, id: string): void => { if (!open.get(folder)?.has(id)) handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionStart' }); };
 const ended = (folder: string, id: string): void => { handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }); };
 
 async function terminalRequest(route: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -228,7 +232,11 @@ async function terminalRequest(route: string, url: URL, req: http.IncomingMessag
   try {
     if (route === 'POST /api/terminals') {
       const { chat, copy = false, elsewhere } = JSON.parse(await readBody(req) || '{}') as { chat?: unknown; copy?: unknown; elsewhere?: unknown }; // elsewhere: in an editor's terminal (docs/editor.md)
-      const begin = (old?: Parameters<Terminals['start']>[1]) => sendJson(res, 200, elsewhere === true ? terminals.recipe(folder, old) : { id: terminals.start(folder, old) });
+      const begin = (old?: Parameters<Terminals['start']>[1]) => {
+        const answer = elsewhere === true ? terminals.recipe(folder, old) : { id: terminals.start(folder, old) };
+        began(folder, answer.id);
+        sendJson(res, 200, answer);
+      };
       if (chat === undefined) return begin();
       const id = String(chat), old = await chats.where({ folder, started: registry.folders() }, id);
       if (!old) throw new Error('the folder of this chat is gone');
@@ -277,7 +285,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const route = `${req.method} ${url.pathname}`;
+  const route = `${req.method} ${url.pathname}`, asked = url.searchParams.get('project');
+  if (asked) url.searchParams.set('project', folderName(asked));
 
   if (route === 'GET /health') {
     sendJson(res, 200, { ok: true, version: VERSION, agents: terminals.running } satisfies Health);
@@ -376,12 +385,14 @@ const server = http.createServer(async (req, res) => {
 });
 
 const terminals = new Terminals(broadcastTerminals, ended, PORT), limits = new PlanLimits(), door = new Door(terminals, limits, phone, server);
-process.on('exit', () => terminals.closeAll());
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit());
+let leaving = false;
+process.on('exit', () => void terminals.closeAll());
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { if (!leaving) { leaving = true; void terminals.closeAll().then(() => process.exit()); } });
 
 const page = await pageServer(server);
 if (phone.key) page.forPhone();
 
+server.keepAliveTimeout = 60e3; // not Node's 5 s: after a busy moment it would cut off a hook that is on its way
 server.listen(PORT, HOST, () => {
   console.log(`Tiny Foremen on http://${HOST}:${PORT}`);
   console.log(`  first project:  ${FIRST}`);

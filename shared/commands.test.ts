@@ -72,6 +72,12 @@ test('install commands, and how big each is', () => {
   }
 });
 
+test('commands as they are written on Windows', () => {
+  for (const c of ['npm.cmd test', '.\\gradlew.bat test', '& "C:\\tools\\pytest.exe" -q', 'npx.cmd vitest run']) assert.equal(isTestCommand(c), true, c);
+  for (const c of ['npm.cmd run build', '.\\gradlew.bat build', '.\\node_modules\\.bin\\tsc.cmd']) assert.equal(isBuildCommand(c), true, c);
+  assert.equal(isInstallCommand('npm.cmd ci'), true);
+});
+
 test('build commands (installs are not builds)', () => {
   for (const c of ['cargo build --release', 'go build ./...', 'npx tsc', 'make', 'npm run build', 'docker build .', 'mvn install']) {
     assert.equal(isBuildCommand(c), true, c);

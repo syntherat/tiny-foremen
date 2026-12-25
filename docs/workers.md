@@ -7,7 +7,7 @@ How Claude Code's hooks become agents at work in the city. Who they are and how 
 
 | Claude Code event | `WorldEvent` | The worker |
 |---|---|---|
-| `SessionStart` | enter | the lead arrives at Central station |
+| `SessionStart` | enter | the lead arrives at Central station. Claude Code sends it to commands only, not to an address: the server says it for sessions started from the city, any other lead arrives with its first tool |
 | `SubagentStart` | enter | a helper arrives at Central station |
 | `PreToolUse` Read, Grep, Glob | read | goes to the door of the file's folder, reads (📖) |
 | `PreToolUse` Edit, Write, NotebookEdit | edit | goes to the door of the file's folder, builds (🔨) |

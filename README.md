@@ -44,7 +44,7 @@ npx tiny-foremen
 
 1. It opens http://127.0.0.1:4000. The first plan of a city takes a minute or two.
 2. If Claude Code's hooks are missing from `~/.claude/settings.json`, it lists them and asks before adding them (a backup is kept).
-3. Start a new Claude Code session in that project, and the lead walks in.
+3. Start a new Claude Code session in that project and give it something to do: the lead walks in.
 
 To have the `tiny-foremen` command in any project, install it once:
 

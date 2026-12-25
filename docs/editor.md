@@ -24,6 +24,9 @@ editor's own Node, so nothing else has to be installed. It goes on when the edit
 those too, and adds them as `tiny-foremen hooks --yes` does, with a backup. What the server says is in
 `editor-server.log` in the data folder. The setting `tinyForemen.port` is for a port other than 4000.
 
+Stop, and an update, end only the server that was started from the editor. Its process number may belong to another program by then, so it is
+looked at first: on Mac and Linux what it was started with, on Windows whether it is the one that listens at our port (`editor/listener.ts`).
+
 After an update of the extension, the server it started before is replaced by the new one ([releasing.md](releasing.md#after-an-update)).
 
 A new folder's city takes a minute or two to plan the first time.
@@ -54,7 +57,7 @@ each kind of computer, so there is a file for each; without a name it makes all 
 
 ## Files
 
-`editor/{extension,frame,inside}.ts` (and a test), `editor/package.json`, `scripts/build-editor.ts`, `shared/editor.ts` (and its test), `client/editor.ts`,
+`editor/{extension,frame,inside,listener}.ts` (and a test), `editor/package.json`, `scripts/build-editor.ts`, `shared/editor.ts` (and its test), `client/editor.ts`,
 and the places that use it: `client/city/ui/{work,terminalView}.ts`, `client/city/card.ts`, `server/terminal/terminals.ts` (`recipe`), `server/main.ts`.
 
-Tried in VS Code 1.151 on a Mac with a made-up project and a pretend `claude`. Not tried: Cursor, Windows, Linux, the real Claude Code.
+Tried in VS Code 1.151 on a Mac and on Windows 11 with a made-up project and a pretend `claude`, on Windows also with the real one. Not tried: Cursor, Linux.

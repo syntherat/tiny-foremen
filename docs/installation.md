@@ -9,7 +9,10 @@
 | A modern browser | the city is drawn there |
 | [Claude Code](https://claude.com/claude-code) | for real workers |
 
-Developed on macOS; the tests also run on Linux. Windows hasn't been tested.
+Developed on macOS; the tests also run on Linux. Tried on Windows 11 (Intel/AMD) from the source, as the npm package in PowerShell, cmd and Git Bash,
+and as the VS Code extension, with a pretend `claude` and with the real one (2.1.358, from npm). Not tried on Windows: an ARM computer, the phone.
+
+On Windows a folder has one city however its name is written: `C:\Dev\Shop` and `c:\dev\shop` are the same (`server/folders.ts`).
 
 ## Install
 
@@ -24,6 +27,9 @@ Or install the `tiny-foremen` command, for any folder:
 ```bash
 npm install -g tiny-foremen
 ```
+
+In PowerShell, Windows may say that "running scripts is disabled on this system": that is so for every command of npm's. Add `.cmd` to it
+(`npx.cmd tiny-foremen`, `tiny-foremen.cmd`), or use the Command Prompt.
 
 ### From the source
 

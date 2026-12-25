@@ -17,6 +17,7 @@ on in a copy. Earlier conversations: [chats.md](chats.md).
 ## What it needs
 
 - The `claude` command ([Claude Code](https://code.claude.com/docs)). The panel says so if it isn't there. It has a sign-in of its own.
+  On Windows both kinds are found: `claude.exe`, and npm's `claude.cmd`, of which the program behind it is started (`programOf`).
 - The hooks ([installation.md](installation.md)), for the agent to be seen in the city.
 - `@lydell/node-pty`, the part that makes a real terminal. npm installs it for macOS, Linux and Windows; it is optional, and
   without it the rest of Tiny Foremen works as before.
@@ -31,7 +32,7 @@ A water tower for the 5 hours and a storage tank for the week, in the bar at the
 - They count for the whole account Claude Code is signed in to, also what was used elsewhere. But sessions elsewhere don't pass them on: the tanks
   change with the next answer of an agent here. Before the first one there are no tanks.
 - Only the two percentages and their times are passed on, to this computer's server, and kept in `~/.claude/tiny-foremen/limits.json`. A page gets them with the key only.
-- On Windows it needs Git Bash or `node` in the PATH, like Claude Code's own status lines.
+- On Windows it needs `node` in the PATH. Claude Code runs status lines in Git Bash there, or in PowerShell if there is none; yours is run in the same one.
 
 `server/terminal/limits.ts` keeps them, `client/city/ui/tanks.ts` draws them. Of what two sessions say the newer counts: an idle one repeats its old numbers.
 
@@ -41,6 +42,7 @@ A water tower for the 5 hours and a storage tank for the week, in the bar at the
 |---|---|
 | `H`, `A`, `L` | chats, terminal, the plan's limits |
 | `F6`, `Shift` and `F6` | to the next part: chats, city, terminal. In the terminal it is the way out, as Tab and Esc are Claude Code's there |
+| `Ctrl` and `V`, `Ctrl` and `C` | on Windows, in the terminal: paste, and copy what is marked. With nothing marked `Ctrl` and `C` goes to Claude Code |
 | Arrows up and down, Enter | in the chats: from the search down the list, and open one |
 | Arrows left and right | on the panel's left edge: wider, narrower |
 | `Esc` | shuts the panel you are in, but not a terminal |
@@ -67,7 +69,7 @@ page (xterm.js) ──WebSocket /terminal──> server ──a terminal without
 ```
 
 - `server/terminal/terminals.ts` runs them, 12 at most. It keeps each screen (`@xterm/headless`), so a reload or a second page
-  gets it as it is. A page that can't keep up is cut off, comes back and gets the screen afresh.
+  gets it as it is. A terminal has one size: with several pages open, that of the page you click in; the others are sent the screen again. A page that can't keep up is cut off, comes back and gets the screen afresh.
 - The session's id is chosen by the server, so its hooks tell which agent in the city it is. When it ends, however it ends, the
   agent leaves.
 - What a Claude session left in the server's surroundings is not passed on (`claudeEnv`), or an agent would take itself for a part of it.

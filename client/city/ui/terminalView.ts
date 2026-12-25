@@ -5,7 +5,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
-import { TOUCH } from '../../device.ts';
+import { TOUCH, WINDOWS } from '../../device.ts';
 import { el } from './parts.ts';
 import { TERMINAL_PATH, type FromPage, type ToPage } from '../../../shared/terminal.ts';
 
@@ -31,6 +31,7 @@ export class TerminalView {
   private again = 0;
   private gone = false;
   private drawn = false;
+  private first = true; // the screen that comes is the first on this line
 
   constructor(holder: HTMLElement, key: string, id: string) {
     this.holder = holder; this.key = key; this.id = id;
@@ -42,6 +43,7 @@ export class TerminalView {
     this.term.onResize(({ cols, rows }) => { if (this.drawn) this.send({ type: 'size', cols, rows }); });
     // Shift and Enter: a new line, as Claude Code knows it from other terminals.
     this.term.attachCustomKeyEventHandler(e => {
+      if (WINDOWS && this.copies(e)) return false; // the browser's own then
       if (e.key !== 'Enter' || !e.shiftKey) return true;
       if (e.type === 'keydown') this.send({ type: 'input', data: '\x1b\r' });
       e.preventDefault();
@@ -49,7 +51,18 @@ export class TerminalView {
     });
     this.watch = new ResizeObserver(() => this.fill());
     this.watch.observe(holder);
+    this.term.textarea!.addEventListener('focus', () => this.fill()); // the page in use says how big it is, if there are several
     this.call();
+  }
+
+  // Copying and pasting have no key of their own on Windows: as in its own terminal, Ctrl and V pastes, and Ctrl and C copies what is
+  // marked. With nothing marked it goes to Claude Code.
+  private copies(e: KeyboardEvent): boolean {
+    if (!e.ctrlKey || e.shiftKey || e.altKey) return false;
+    if (e.key.toLowerCase() === 'v') return true;
+    if (e.key.toLowerCase() !== 'c' || !this.term.hasSelection()) return false;
+    if (e.type === 'keydown') setTimeout(() => this.term.clearSelection());
+    return true;
   }
 
   // What Claude Code needs and a phone's keyboard hasn't got. They leave the keyboard as it is, up or down.
@@ -75,6 +88,7 @@ export class TerminalView {
 
   private call(): void {
     const line = this.line = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${TERMINAL_PATH}`);
+    this.first = true;
     line.onopen = () => this.send({ type: 'hello', key: this.key, id: this.id });
     line.onmessage = message => {
       const m = JSON.parse(message.data as string) as ToPage;
@@ -83,7 +97,7 @@ export class TerminalView {
       else {
         this.drawn = false;
         this.term.reset(); this.term.resize(m.cols, m.rows);
-        this.term.write(m.data, () => { if (this.gone) return; this.drawn = true; this.fill(); });
+        this.term.write(m.data, () => { if (this.gone) return; this.drawn = true; if (this.first) this.fill(); this.first = false; });
       }
     };
     line.onclose = e => { if (!this.gone && e.code < LINE) this.again = window.setTimeout(() => this.call(), AGAIN); };

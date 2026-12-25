@@ -83,7 +83,7 @@ export type SavesManifest = { created: number; files: { name: string; bytes: num
 // Every file a backup of the saves takes, relative to the saves folder.
 function saveFiles(dir: string): string[] {
   const towns = path.join(dir, 'towns');
-  const list = fs.existsSync(towns) ? fs.readdirSync(towns).filter((n) => n.endsWith('.json')).sort().map((n) => path.join('towns', n)) : [];
+  const list = fs.existsSync(towns) ? fs.readdirSync(towns).filter((n) => n.endsWith('.json')).sort().map((n) => `towns/${n}`) : [];
   if (fs.existsSync(path.join(dir, 'projects.json'))) list.unshift('projects.json');
   return list;
 }

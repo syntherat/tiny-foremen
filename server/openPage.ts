@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 export function openPage(page: string): void {
   const [command, args] =
     process.platform === 'darwin' ? ['open', [page]]
-    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', page]]
+    : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', page]] // not cmd's start: an & ends the link there
     : ['xdg-open', [page]];
   spawn(command, args, { stdio: 'ignore', detached: true }).on('error', () => console.log(`Open ${page}`)).unref();
 }

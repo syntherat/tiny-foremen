@@ -3,7 +3,6 @@
 //   ~/.claude/projects/<folder>/<session>.jsonl      one JSON object a line, only ever added to
 //
 // Nearly all of such a file is what tools gave back. Those lines are known by how they begin, and never read.
-import path from 'node:path';
 import type { ChatItem } from '../../shared/chats.ts';
 
 const LONGEST = 20_000, STEP = 170; //  letters kept of a message, and of a step
@@ -69,13 +68,13 @@ export function said(text: string): string {
 // A step in a few words.
 export function stepOf(tool: string, input: Record<string, unknown>, cwd: string): string {
   const word = (k: string) => typeof input[k] === 'string' ? (input[k] as string) : '', file = word('file_path') || word('notebook_path') || word('path');
-  const short = file && cwd && file.startsWith(cwd + path.sep) ? file.slice(cwd.length + 1) : file, cut = (s: string) => { const line = s.trim().split('\n')[0]!; return line.length > STEP ? line.slice(0, STEP) + '...' : line; };
+  const short = file && cwd && file.startsWith(cwd) && /[/\\]/.test(file[cwd.length] ?? '') ? file.slice(cwd.length + 1).replaceAll('\\', '/') : file, cut = (s: string) => { const line = s.trim().split('\n')[0]!; return line.length > STEP ? line.slice(0, STEP) + '...' : line; };
   switch (tool) {
     case 'Read': return cut(`Read ${short}`);
     case 'Write': return cut(`Wrote ${short}, ${lines(word('content'))} lines`);
     case 'Edit': { const [less, more] = changed(word('old_string'), word('new_string')); return cut(`Changed ${short}  +${more} -${less}`); }
     case 'MultiEdit': case 'NotebookEdit': return cut(`Changed ${short}`);
-    case 'Bash': return cut(`Ran ${word('description') || word('command')}`);
+    case 'Bash': case 'PowerShell': return cut(`Ran ${word('description') || word('command')}`);
     case 'Grep': case 'Glob': return cut(`Looked for ${word('pattern')}`);
     case 'WebSearch': return cut(`Searched the web for ${word('query')}`);
     case 'WebFetch': return cut(`Opened ${word('url')}`);

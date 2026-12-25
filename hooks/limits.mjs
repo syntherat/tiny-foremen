@@ -17,8 +17,14 @@ const sent = five_hour || seven_day ? fetch(`http://127.0.0.1:${Number(process.a
 }).catch(() => {}) : undefined;
 
 const own = ownLine(told.workspace?.project_dir ?? told.cwd ?? process.cwd());
-if (own) process.stdout.write(spawnSync(own, { shell: true, input: text, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }).stdout ?? '');
+if (own) process.stdout.write(run(own, { input: text, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }).stdout ?? '');
 await sent;
+
+// In the shell Claude Code runs it in: on Windows Git Bash, which says so in MSYSTEM, or PowerShell if there is none.
+function run(line, options) {
+  if (process.platform !== 'win32') return spawnSync(line, { ...options, shell: true });
+  return process.env.MSYSTEM ? spawnSync('bash', ['-c', line], options) : spawnSync('powershell', ['-NoProfile', '-Command', `[Console]::InputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8; ${line}`], options);
+}
 
 // The nearest settings win, as in Claude Code.
 function ownLine(folder) {

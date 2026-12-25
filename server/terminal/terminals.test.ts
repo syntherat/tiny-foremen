@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -9,18 +10,21 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 import { KEY_HEADER, type Recipe, type TerminalState, type ToPage } from '../../shared/terminal.ts';
-import { claudeEnv, findClaude } from './claude.ts';
+import { claudeEnv, findClaude, programOf } from './claude.ts';
 import { fits, readKey } from './key.ts';
 import { Terminals } from './terminals.ts';
 
-const PRETEND = fileURLToPath(new URL('../../scripts/pretend-claude.mjs', import.meta.url));
+const WINDOWS = process.platform === 'win32', PRETEND = fileURLToPath(new URL('../../scripts/pretend-claude.mjs', import.meta.url));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foremen-terminal-')), project = path.join(dir, 'Orchard');
 fs.mkdirSync(project);
 const until = async (so: () => boolean | Promise<boolean>, what: string) => { for (let i = 0; i < 400; i++) { if (await so()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail(`waited too long: ${what}`); };
 let server: ChildProcess | undefined;
-after(() => { server?.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(async () => {
+  if (server?.kill()) await once(server, 'exit');
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10 }); // Windows keeps a folder something still runs in
+});
 
-test('claude is found where installers put it, and only if it can be run', () => {
+test('claude is found where installers put it, and only if it can be run', { skip: WINDOWS }, () => {
   const bin = path.join(dir, 'bin'), file = path.join(bin, 'claude');
   fs.mkdirSync(bin);
   assert.equal(findClaude({ PATH: '' }, [bin]), undefined);
@@ -29,6 +33,21 @@ test('claude is found where installers put it, and only if it can be run', () =>
   fs.chmodSync(file, 0o755);
   assert.equal(findClaude({ PATH: '' }, [bin]), file);
   assert.equal(findClaude({ PATH: `relative:${bin}` }, []), file);
+});
+
+test('on Windows, claude is a program or a script of npm\'s that starts one', { skip: !WINDOWS }, () => {
+  const bin = path.join(dir, 'my bin é'), shim = path.join(bin, 'claude.cmd'), put = (last: string) => fs.writeFileSync(shim, `@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\n${last}\r\n`);
+  fs.mkdirSync(bin);
+  assert.equal(findClaude({ PATH: bin }, []), undefined);
+  put('"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*');
+  assert.equal(findClaude({ PATH: `relative;${bin}` }, []), shim);
+  assert.deepEqual(programOf(shim), { file: path.join(bin, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), args: [] });
+  put('endLocal & "%_prog%"  "%dp0%\\node_modules\\claude-code\\cli.js" %*');
+  assert.deepEqual(programOf(shim), { file: process.execPath, args: [path.join(bin, 'node_modules', 'claude-code', 'cli.js')] });
+  put('something else');
+  assert.deepEqual(programOf(shim), { file: shim, args: [] });
+  fs.writeFileSync(path.join(bin, 'claude.exe'), '');
+  assert.equal(findClaude({ PATH: bin }, []), path.join(bin, 'claude.exe'));
 });
 
 test('agents take nothing over from a Claude session the server was started in', () => {
@@ -56,15 +75,24 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
     await until(() => words(first).includes('> '), 'the first screen');
     assert.equal(first[0]!.type, 'screen');
     all.resize(id, 97, 31);
-    all.input(id, 'size\r');
-    await until(() => words(first).includes('97x31'), 'its size');
+    // Asked until it knows: on Windows what is typed can get there before the new size does.
+    for (let i = 0; i < 40 && !words(first).includes('97x31'); i++) { all.input(id, 'size\r'); await new Promise(r => setTimeout(r, 250)); }
+    assert.ok(words(first).includes('97x31'), 'its size');
     all.input(id, 'paint the door\r');
     await until(() => all.list(project)[0]?.title === 'paint the door', 'its title');
+    await until(() => words(first).includes('SizePicker'), 'its answer, which can come after the title');
     all.watch(id, m => second.push(m));
     await until(() => second.length > 0, 'the screen for the second page');
     const seen = second[0]!;
     assert.ok(seen.type === 'screen' && seen.cols === 97 && seen.data.includes('97x31') && seen.data.includes('SizePicker'), 'it gets all that was there');
     assert.deepEqual(all.list('/another/project'), []);
+    const sizes = (list: ToPage[]) => list.flatMap(m => m.type === 'screen' ? [m.cols] : []), third: ToPage[] = [], asks = (m: ToPage) => { third.push(m); };
+    all.watch(id, asks);
+    await until(() => sizes(third).length === 1, 'a third page');
+    all.resize(id, 60, 20, asks);
+    await until(() => sizes(second).length === 2, 'the other page hears of the new size');
+    assert.deepEqual(sizes(second), [97, 60]);
+    assert.deepEqual(sizes(third), [97], 'and the one that asked does not');
     all.input(id, 'crash\r');
     await until(() => all.list(project)[0]?.ended === 3, 'its end');
     assert.deepEqual(first.at(-1), { type: 'end', code: 3 });
@@ -75,7 +103,7 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
     assert.ok(told > before);
     assert.equal(all.watch(id, () => {}), undefined);
   } finally {
-    all.closeAll();
+    await all.closeAll();
     delete process.env.TINY_FOREMEN_CLAUDE;
   }
 });
@@ -90,6 +118,7 @@ test('an old chat goes on under its own id, or in a copy under a new one', async
     assert.equal(all.start(project, { ...old, copy: false }), id, 'never twice at once');
     assert.equal(all.list(project)[0]!.title, 'Paint the door');
     await screen(id, 'goes on with 11111111');
+    assert.equal(all.list(project)[0]!.title, 'Paint the door', 'not the name of the program');
     const copy = all.start(project, { ...old, copy: true });
     assert.notEqual(copy, id);
     await screen(copy, 'in a copy');
@@ -98,7 +127,21 @@ test('an old chat goes on under its own id, or in a copy under a new one', async
     assert.equal(all.start(project, { ...old, copy: false }), id, 'again, after it ended');
     assert.deepEqual(all.list(project).map(t => t.ended), [undefined, undefined]);
   } finally {
-    all.closeAll();
+    await all.closeAll();
+    delete process.env.TINY_FOREMEN_CLAUDE;
+  }
+});
+
+test('on Windows the server ends only after its agents: Node could wait for them for good', { skip: !WINDOWS }, async () => {
+  process.env.TINY_FOREMEN_CLAUDE = PRETEND;
+  const over: string[] = [], all = new Terminals(undefined, (_, id) => over.push(id));
+  try {
+    const ids = [all.start(project), all.start(project)], seen = new Set<string>();
+    for (const id of ids) all.watch(id, m => { if (m.type !== 'end' && m.data.includes('> ')) seen.add(id); });
+    await until(() => seen.size === 2, 'both run');
+    await all.closeAll();
+    assert.deepEqual(over.sort(), ids.sort());
+  } finally {
     delete process.env.TINY_FOREMEN_CLAUDE;
   }
 });
@@ -123,11 +166,10 @@ test('only a page of ours with the key gets to a terminal', async () => {
   const elsewhere = { method: 'POST', body: JSON.stringify({ elsewhere: true }) }, workers = async () => (await (await fetch(here + '/api/projects')).json() as { workers: number }[])[0]!.workers;
   assert.equal((await fetch(list, elsewhere)).status, 403, 'not told without the key');
   const recipe = await (await fetch(list, { ...elsewhere, headers: mine })).json() as Recipe;
-  assert.deepEqual([recipe.file, recipe.cwd, recipe.args.slice(0, 2)], [PRETEND, project, ['--session-id', recipe.id]]);
+  const { file, args } = programOf(PRETEND);
+  assert.deepEqual([recipe.file, recipe.cwd, recipe.args.slice(0, args.length + 2)], [file, project, [...args, '--session-id', recipe.id]]);
   assert.equal((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals.length, 1);
-  await until(async () => await workers() === 1, 'the first one arrives');
-  await fetch(`${here}/hooks/claude`, { method: 'POST', body: JSON.stringify({ session_id: recipe.id, cwd: project, hook_event_name: 'SessionStart' }) });
-  await until(async () => await workers() === 2, 'the one in the editor arrives');
+  await until(async () => await workers() === 2, 'both arrive, the one in the editor too, though Claude Code sends no SessionStart');
   const over = `${here}/api/terminals/ended?project=${encodeURIComponent(project)}`, which = { method: 'POST', body: JSON.stringify({ id: recipe.id }) };
   assert.equal((await fetch(over, which)).status, 403);
   assert.equal((await fetch(over, { ...which, headers: mine })).status, 200);

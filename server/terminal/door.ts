@@ -70,7 +70,7 @@ export class Door {
         leave = this.terminals.watch(id, send);
         if (!leave) ws.close(4004, 'no such terminal');
       } else if (m.type === 'input' && typeof m.data === 'string') this.terminals.input(id, m.data);
-      else if (m.type === 'size') this.terminals.resize(id, m.cols, m.rows);
+      else if (m.type === 'size') this.terminals.resize(id, m.cols, m.rows, send);
     });
   }
 }

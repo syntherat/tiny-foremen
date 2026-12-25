@@ -108,7 +108,7 @@ const tailscale: Run = async args => {
   const program = [...inPath, ...PLACES].find(f => fs.statSync(f, { throwIfNoEntry: false })?.isFile());
   if (!program) return undefined;
   // The Mac app is its own command, if it is told so.
-  return new Promise(done => execFile(program, args, { timeout: WAIT, encoding: 'utf8', env: { ...process.env, TAILSCALE_BE_CLI: '1' } }, (err, out, wrong) => {
+  return new Promise(done => execFile(program, args, { timeout: WAIT, encoding: 'utf8', windowsHide: true, env: { ...process.env, TAILSCALE_BE_CLI: '1' } }, (err, out, wrong) => {
     done({ ok: !err, text: (err ? wrong.trim() || out.trim() || err.message : out).slice(0, err ? 400 : undefined) });
   }));
 };

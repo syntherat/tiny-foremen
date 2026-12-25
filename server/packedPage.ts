@@ -63,5 +63,5 @@ export function version(from: string[], without = ''): string {
 // In a program of its own: it takes a second or two, and the agents' events don't wait for it.
 const run: Pack = (outDir, art) => new Promise((done, fail) => {
   const { NODE_ENV: _, ...env } = process.env;
-  execFile(process.execPath, [path.join(ROOT, 'scripts', 'pack-page.ts'), outDir, art], { env, timeout: WAIT }, (err, _out, wrong) => { if (err) fail(new Error(wrong.trim() || err.message)); else done(); });
+  execFile(process.execPath, [path.join(ROOT, 'scripts', 'pack-page.ts'), outDir, art], { env, timeout: WAIT, windowsHide: true }, (err, _out, wrong) => { if (err) fail(new Error(wrong.trim() || err.message)); else done(); });
 });
