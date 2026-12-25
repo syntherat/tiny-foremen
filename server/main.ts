@@ -34,6 +34,7 @@ import { Phone } from './phone.ts';
 import { pageServer } from './page.ts';
 import { sendJson, sendText } from './send.ts';
 import { folderName } from './folders.ts';
+import { takeOldNames } from './oldNames.ts';
 import { Door } from './terminal/door.ts';
 import { PlanLimits } from './terminal/limits.ts';
 import { Terminals } from './terminal/terminals.ts';
@@ -53,6 +54,7 @@ const FIRST = folderName(path.resolve(process.argv[2] ?? process.cwd()));
 
 const CLOSE_QUIET_EVERY_MS = 60_000;
 
+takeOldNames();
 const registry = new Registry();
 registry.set(FIRST, 'started');
 

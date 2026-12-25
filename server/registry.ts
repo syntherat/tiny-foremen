@@ -17,7 +17,8 @@ import { tidyName } from '../shared/town.ts';
 import { sameName, swapIn } from './folders.ts';
 import { DIR, savedProjects } from './town/saved.ts';
 
-type Saved = { version: 1; started: Record<string, { visited: number }>; hidden: string[]; names?: Record<string, string> }; // names: those the user gave
+export type SavedList = { version: 1; started: Record<string, { visited: number }>; hidden: string[]; names?: Record<string, string> }; // names: those the user gave
+export const listFile = (dir = DIR): string => path.join(dir, 'projects.json');
 
 export class Registry {
   private started = new Map<string, { visited: number }>(); // in the order they were started
@@ -26,9 +27,9 @@ export class Registry {
   private file: string;
 
   constructor(dir = DIR) {
-    this.file = path.join(dir, 'projects.json');
+    this.file = listFile(dir);
     try {
-      const saved = JSON.parse(fs.readFileSync(this.file, 'utf8')) as Saved;
+      const saved = JSON.parse(fs.readFileSync(this.file, 'utf8')) as SavedList;
       this.started = new Map(Object.entries(saved.started));
       this.hidden = new Set(saved.hidden);
       this.names = new Map(Object.entries(saved.names ?? {}));
@@ -93,7 +94,7 @@ export class Registry {
 
   // Never throws: a list that can't be saved still works until the server stops.
   private save(): void {
-    const saved: Saved = { version: 1, started: Object.fromEntries(this.started), hidden: [...this.hidden], ...(this.names.size ? { names: Object.fromEntries(this.names) } : {}) };
+    const saved: SavedList = { version: 1, started: Object.fromEntries(this.started), hidden: [...this.hidden], ...(this.names.size ? { names: Object.fromEntries(this.names) } : {}) };
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const draft = `${this.file}.${process.pid}.tmp`; // swapped in whole, like the towns (town/saved.ts)

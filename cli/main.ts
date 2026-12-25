@@ -42,6 +42,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { folderName } from '../server/folders.ts';
+import { takeOldNames } from '../server/oldNames.ts';
 import { openPage } from '../server/openPage.ts';
 import { readKey, withKey } from '../server/terminal/key.ts';
 import { DIR, forgetTown, loadTown } from '../server/town/saved.ts';
@@ -137,6 +138,7 @@ async function fresh(project: string): Promise<void> {
     console.error(`Tiny Foremen is running on ${PAGE}. Stop it first, then run this again.`);
     process.exit(1);
   }
+  takeOldNames();
   console.log(forgetTown(project)
     ? `Forgot the town of ${project}. It will be laid out afresh next time.`
     : `No saved town for ${project}.`);
@@ -239,6 +241,7 @@ async function stadium(on: boolean): Promise<void> {
 async function rebuildCity(project: string, undo: boolean): Promise<void> {
   const name = path.basename(project);
   if (!await stoppedAndSure(undo ? `Put the city of ${name} back as it was before it was rebuilt?` : `Plan the city of ${name} again from the start? Its buildings and streets will stand in other places. A copy is kept.`)) return;
+  takeOldNames();
   try {
     const copy = (undo ? undoForget : forgetCity)(DIR, project);
     console.log(undo ? `Done, from ${copy}` : `Done. The city database is copied to ${copy}\nThe next time ${name} is opened its city is planned again, which takes a minute or two.\nTo go back: tiny-foremen city rebuild undo ${project}`);
