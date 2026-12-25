@@ -8,7 +8,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import { KEY_HEADER, type TerminalState, type ToPage } from '../../shared/terminal.ts';
+import { KEY_HEADER, type Recipe, type TerminalState, type ToPage } from '../../shared/terminal.ts';
 import { claudeEnv, findClaude } from './claude.ts';
 import { fits, readKey } from './key.ts';
 import { Terminals } from './terminals.ts';
@@ -118,6 +118,20 @@ test('only a page of ours with the key gets to a terminal', async () => {
   const { id } = await (await fetch(list, { method: 'POST', headers: mine })).json() as { id: string };
   assert.equal((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals[0]!.id, id);
   assert.deepEqual((await (await fetch(list)).json() as TerminalState).terminals, [], 'not told without the key');
+
+  // In an editor's terminal: told what to run, and that it is over. Nothing runs here.
+  const elsewhere = { method: 'POST', body: JSON.stringify({ elsewhere: true }) }, workers = async () => (await (await fetch(here + '/api/projects')).json() as { workers: number }[])[0]!.workers;
+  assert.equal((await fetch(list, elsewhere)).status, 403, 'not told without the key');
+  const recipe = await (await fetch(list, { ...elsewhere, headers: mine })).json() as Recipe;
+  assert.deepEqual([recipe.file, recipe.cwd, recipe.args.slice(0, 2)], [PRETEND, project, ['--session-id', recipe.id]]);
+  assert.equal((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals.length, 1);
+  await until(async () => await workers() === 1, 'the first one arrives');
+  await fetch(`${here}/hooks/claude`, { method: 'POST', body: JSON.stringify({ session_id: recipe.id, cwd: project, hook_event_name: 'SessionStart' }) });
+  await until(async () => await workers() === 2, 'the one in the editor arrives');
+  const over = `${here}/api/terminals/ended?project=${encodeURIComponent(project)}`, which = { method: 'POST', body: JSON.stringify({ id: recipe.id }) };
+  assert.equal((await fetch(over, which)).status, 403);
+  assert.equal((await fetch(over, { ...which, headers: mine })).status, 200);
+  await until(async () => await workers() === 1, 'it leaves');
 
   // The plan's limits: from the status line, to a page with the key only.
   const limits = (origin?: string) => fetch(`${here}/hooks/limits`, { method: 'POST', headers: origin ? { origin } : {}, body: JSON.stringify({ session_id: 'x', five_hour: { used_percentage: origin ? 99 : 38, resets_at: Date.now() / 1000 + 600 } }) });

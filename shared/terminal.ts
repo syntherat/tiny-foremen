@@ -1,6 +1,7 @@
 // What the server and the page say to each other about terminals (docs/terminal.md).
 
 export type TerminalInfo = { id: string; title: string; ended?: number }; // id: the session's; ended: how it ended, once it has
+export type Recipe = { id: string; file: string; args: string[]; cwd: string }; // a session to be run in an editor's terminal: its id, and the command
 // used: percent of it. until: ms, when it is full again. The plan's, of the account Claude Code is signed in to.
 export type Limit = { used: number; until: number };
 export type Limits = { hours?: Limit; week?: Limit; at: number }; // at: when Claude Code said so

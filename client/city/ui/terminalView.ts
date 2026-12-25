@@ -1,5 +1,6 @@
 // One terminal on the page: it draws what the server's terminal shows and sends what is typed (docs/terminal.md).
 // Loaded with the first terminal that is opened.
+import { visit } from '../../editor.ts';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
@@ -17,10 +18,10 @@ const COLOURS = {
 };
 
 // Only web pages, never the other kinds of links a program could print.
-const visit = (_: MouseEvent, link: string) => { if (/^https?:\/\//i.test(link)) window.open(link, '_blank', 'noopener,noreferrer'); };
+const follow = (_: MouseEvent, link: string) => { if (/^https?:\/\//i.test(link)) visit(link); };
 
 export class TerminalView {
-  private readonly term = new Terminal({ fontFamily: 'Menlo, Consolas, "DejaVu Sans Mono", monospace', fontSize: TOUCH ? 12 : 13, lineHeight: 1.15, scrollback: 3000, theme: COLOURS, linkHandler: { activate: visit }, macOptionIsMeta: true });
+  private readonly term = new Terminal({ fontFamily: 'Menlo, Consolas, "DejaVu Sans Mono", monospace', fontSize: TOUCH ? 12 : 13, lineHeight: 1.15, scrollback: 3000, theme: COLOURS, linkHandler: { activate: follow }, macOptionIsMeta: true });
   private readonly fit = new FitAddon();
   private readonly watch: ResizeObserver;
   private readonly holder: HTMLElement;
@@ -34,7 +35,7 @@ export class TerminalView {
   constructor(holder: HTMLElement, key: string, id: string) {
     this.holder = holder; this.key = key; this.id = id;
     this.term.loadAddon(this.fit);
-    this.term.loadAddon(new WebLinksAddon(visit));
+    this.term.loadAddon(new WebLinksAddon(follow));
     this.term.open(holder);
     if (TOUCH) this.keys(holder);
     this.term.onData(data => this.send({ type: 'input', data }));

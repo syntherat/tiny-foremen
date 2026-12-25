@@ -96,6 +96,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 |---|---|
 | `server/main.ts` | the server: routes, the projects, which project a hook belongs to |
 | `server/page.ts` | serves the page: through Vite from the source, as built files in the npm package and to the phone |
+| `editor/` | the extension for VS Code: the city in a tab, agents in its terminals ([editor.md](editor.md)) |
 | `server/packedPage.ts` | packs the page for the phone when the source has changed ([phone.md](phone.md#opening-it)) |
 | `server/send.ts` | answers with text and JSON, packed for the phone |
 | `server/localHost.ts` | is a request meant for this computer? Others are refused |

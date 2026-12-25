@@ -281,14 +281,12 @@ async function offerHooks({ always }: { always: boolean }): Promise<void> {
 
   console.log(`Claude Code hooks missing from ${SETTINGS}:`);
   for (const line of missing) console.log(`  ${line}`);
-  if (!process.stdin.isTTY) {
+  const sure = always && process.argv.includes('--yes'); // an editor asked already (docs/editor.md)
+  if (!sure && !process.stdin.isTTY) {
     console.log('Run `tiny-foremen hooks` to add them.');
     return;
   }
-  const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await prompt.question('Add them? Your other hooks stay, and a backup is kept. [y/N] ');
-  prompt.close();
-  if (!/^y(es)?$/i.test(answer.trim())) {
+  if (!sure && !await ask('Add them? Your other hooks stay, and a backup is kept.')) {
     console.log('Left as is. Run `tiny-foremen hooks` any time.');
     return;
   }

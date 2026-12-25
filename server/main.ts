@@ -210,6 +210,8 @@ async function townRequest(route: string, project: Project, req: http.IncomingMe
   await sendCity(res, project.folder);
 }
 
+const ended = (folder: string, id: string): void => { handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }); };
+
 async function terminalRequest(route: string, url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const folder = url.searchParams.get('project') ?? '';
   if (!registry.has(folder)) return sendJson(res, 404, { error: 'it is not started yet' });
@@ -222,13 +224,18 @@ async function terminalRequest(route: string, url: URL, req: http.IncomingMessag
   if (!door.holdsKey(req)) return sendJson(res, 403, { error: 'this page has no key' });
   try {
     if (route === 'POST /api/terminals') {
-      const { chat, copy = false } = JSON.parse(await readBody(req) || '{}') as { chat?: unknown; copy?: unknown };
-      if (chat === undefined) return sendJson(res, 200, { id: terminals.start(folder) });
+      const { chat, copy = false, elsewhere } = JSON.parse(await readBody(req) || '{}') as { chat?: unknown; copy?: unknown; elsewhere?: unknown }; // elsewhere: in an editor's terminal (docs/editor.md)
+      const begin = (old?: Parameters<Terminals['start']>[1]) => sendJson(res, 200, elsewhere === true ? terminals.recipe(folder, old) : { id: terminals.start(folder, old) });
+      if (chat === undefined) return begin();
       const id = String(chat), old = await chats.where({ folder, started: registry.folders() }, id);
       if (!old) throw new Error('the folder of this chat is gone');
       // Two at once would write into the same conversation.
       if (copy !== true && open.get(folder)?.has(id) && !terminals.list(folder).some(t => t.id === id)) throw new Error('this chat is still open somewhere else');
-      return sendJson(res, 200, { id: terminals.start(folder, { id, ...old, copy: copy === true }) });
+      return begin({ id, ...old, copy: copy === true });
+    }
+    if (route === 'POST /api/terminals/ended') { // one in an editor's terminal
+      ended(folder, String((JSON.parse(await readBody(req)) as { id?: unknown }).id));
+      return sendJson(res, 200, { ok: true });
     }
     if (route === 'POST /api/terminals/close') {
       terminals.close(String((JSON.parse(await readBody(req)) as { id?: unknown }).id));
@@ -365,7 +372,7 @@ const server = http.createServer(async (req, res) => {
   page.serve(req, res); // everything else is the browser page
 });
 
-const terminals = new Terminals(broadcastTerminals, (folder, id) => handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }), PORT), limits = new PlanLimits(), door = new Door(terminals, limits, phone, server);
+const terminals = new Terminals(broadcastTerminals, ended, PORT), limits = new PlanLimits(), door = new Door(terminals, limits, phone, server);
 process.on('exit', () => terminals.closeAll());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit());
 

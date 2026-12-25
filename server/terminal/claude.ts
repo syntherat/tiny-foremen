@@ -17,7 +17,8 @@ export function findClaude(env: NodeJS.ProcessEnv = process.env, usual = USUAL):
 
 // For sessions started here only, on their command line: the user's settings stay as they are (hooks/limits.mjs).
 export function statusLine(port: number): { type: 'command'; command: string } {
-  const node = process.platform === 'win32' ? 'node' : `"${process.execPath}"`; // PowerShell takes a quoted program for words
+  // PowerShell takes a quoted program for words. Started from an editor, this is the editor's program, which is Node only if it is told so.
+  const node = process.platform === 'win32' ? 'node' : `${process.versions.electron ? 'ELECTRON_RUN_AS_NODE=1 ' : ''}"${process.execPath}"`;
   return { type: 'command', command: `${node} "${fileURLToPath(new URL('../../hooks/limits.mjs', import.meta.url)).replaceAll('\\', '/')}" ${port}` };
 }
 
@@ -35,7 +36,7 @@ function isProgram(file: string): boolean {
 export function claudeEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const inside = 'CLAUDECODE' in env || 'CLAUDE_CODE_ENTRYPOINT' in env, out: Record<string, string> = {};
   for (const [name, value] of Object.entries(env)) {
-    if (value === undefined || (name.startsWith('CLAUDE') && name !== 'CLAUDE_CONFIG_DIR') || (inside && name.startsWith('ANTHROPIC_'))) continue;
+    if (value === undefined || name === 'ELECTRON_RUN_AS_NODE' || (name.startsWith('CLAUDE') && name !== 'CLAUDE_CONFIG_DIR') || (inside && name.startsWith('ANTHROPIC_'))) continue;
     out[name] = value;
   }
   if (!out.LC_ALL && !out.LC_CTYPE && !out.LANG) out.LANG = 'en_US.UTF-8';

@@ -1,5 +1,6 @@
 // What a building is, beside the city: its folder, level and people. Only what's saved.
 import { secondsFor } from '../../shared/city/bigWorks.ts';
+import { EDITOR, editor, tellEditor } from '../editor.ts';
 import { button, el, storeys } from './ui/parts.ts';
 import { BUILDING_STEPS, MAX_LEVEL } from '../../shared/work.ts';
 import { LEVEL_NAMES, now as there, type AirportLevel } from '../../shared/city/airport.ts';
@@ -7,7 +8,7 @@ import { placedAt, type ViewAirport } from '../../shared/city/airportSite.ts';
 import { REST } from '../../shared/city/airportWorks.ts';
 import type { ViewSite } from '../../shared/city/view.ts';
 
-export type Details = { title: string; kind: string; lines: [string, string][]; folders?: string[]; level?: number; next?: { left: number; share: number }; routes?: number[]; site?: string }; // next: edits to go to the next level, and how far it is
+export type Details = { title: string; kind: string; lines: [string, string][]; folders?: string[]; level?: number; next?: { left: number; share: number }; routes?: number[]; site?: string; path?: string }; // next: edits to go to the next level, and how far it is
 
 const many = (n: number, one: string, more = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`;
 const NEEDS: Record<string, string> = { shops: 'shoppers', schools: 'pupils', health: 'patients', entertainment: 'visitors' };
@@ -37,6 +38,7 @@ export function detailsOf(s: ViewSite, town: string, trades: [string, string][] 
   return {
     site: s.id, title: own ? nameOf(own.path, town) : s.name, kind: own && s.name !== s.kind ? `${s.name}, ${s.kind.toLowerCase()}` : s.kind,
     lines, level: s.use === 'support' ? s.people && s.level : own?.level,
+    ...(own ? { path: own.path || '.' } : {}),
     ...(own && own.level < MAX_LEVEL ? { next: nextOf(own.level, own.edits) } : {}),
     ...(others.length ? { folders: others.map(f => nameOf(f.path, town)) } : {}),
   };
@@ -95,6 +97,8 @@ export class Card {
     if (d.site) {
       const cell = row('Here now', ''), follow = button('follow', '', '', () => { const a = this.site && this.work.here(this.site); if (a) this.work.follow(a.key); });
       this.site = d.site;
+      const { path } = d;
+      if (EDITOR && path) this.root.append(button('folder', `Show in ${editor.editor}`, '', () => tellEditor({ type: 'open', path })));
       this.root.append(follow);
       this.worker = { cell, button: follow, was: '-' };
       this.tick();

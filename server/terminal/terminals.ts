@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import type { SerializeAddon as Serializer } from '@xterm/addon-serialize';
 import type { Terminal as Screen } from '@xterm/headless';
-import type { TerminalInfo, ToPage } from '../../shared/terminal.ts';
+import type { Recipe, TerminalInfo, ToPage } from '../../shared/terminal.ts';
 import { claudeEnv, findClaude, statusLine } from './claude.ts';
 
 const COLS = 80, ROWS = 30; // until a page says how big it is
@@ -16,6 +16,8 @@ type Pty = { onData(told: (data: string) => void): void; onExit(told: (e: { exit
 type PtyModule = { spawn(file: string, args: string[], options: { name: string; cols: number; rows: number; cwd: string; env: Record<string, string> }): Pty };
 type Watcher = { send: (m: ToPage) => void; early?: ToPage[] | undefined }; // early: what came while its first screen was being made
 type Running = { folder: string; info: TerminalInfo; pty: Pty; screen: Screen; copy: Serializer; watchers: Set<Watcher> };
+
+type Old = { id: string; cwd: string; title: string; copy: boolean };
 
 const require = createRequire(import.meta.url);
 
@@ -49,20 +51,27 @@ export class Terminals {
 
   list(folder: string): TerminalInfo[] { return [...this.all.values()].filter(t => t.folder === folder).map(t => t.info); }
 
-  // A new session in this folder, or an old one carried on (`copy`: in a copy, the old one stays as it is). Its hooks carry the same id,
-  // so its agent in the city is known by it.
-  start(folder: string, old?: { id: string; cwd: string; title: string; copy: boolean }): string {
+  // What to run for a new session in this folder, or an old one carried on (`copy`: in a copy, the old one stays as it is). Its hooks
+  // carry the same id, so its agent in the city is known by it. An editor runs it in a terminal of its own (docs/editor.md).
+  recipe(folder: string, old?: Old): Recipe {
+    const file = findClaude();
+    if (!file) throw new Error('Claude Code is not installed');
+    const id = old && !old.copy ? old.id : crypto.randomUUID();
+    return { id, file, cwd: old?.cwd ?? folder, args: [...!old ? ['--session-id', id] : old.copy ? ['--resume', old.id, '--fork-session', '--session-id', id] : ['--resume', id], ...this.port ? ['--settings', JSON.stringify({ statusLine: statusLine(this.port) })] : []] };
+  }
+
+  start(folder: string, old?: Old): string {
     const same = old && !old.copy ? this.all.get(old.id) : undefined;
     if (same?.info.ended === undefined && same) return same.info.id;
-    const pty = this.module(), claude = findClaude();
+    const pty = this.module();
     if (!pty) throw new Error('the terminal does not work on this computer');
-    if (!claude) throw new Error('Claude Code is not installed');
+    const { id, file, args, cwd } = this.recipe(folder, old);
     if ([...this.all.values()].filter(t => t.info.ended === undefined).length >= MOST) throw new Error(`${MOST} agents are running already`);
     const { Terminal } = require('@xterm/headless') as typeof import('@xterm/headless'), { SerializeAddon } = require('@xterm/addon-serialize') as typeof import('@xterm/addon-serialize');
     if (same) this.close(same.info.id);
-    const id = old && !old.copy ? old.id : crypto.randomUUID(), args = [...!old ? ['--session-id', id] : old.copy ? ['--resume', old.id, '--fork-session', '--session-id', id] : ['--resume', id], ...this.port ? ['--settings', JSON.stringify({ statusLine: statusLine(this.port) })] : []], screen = new Terminal({ cols: COLS, rows: ROWS, scrollback: KEPT, allowProposedApi: true }), copy = new SerializeAddon();
+    const screen = new Terminal({ cols: COLS, rows: ROWS, scrollback: KEPT, allowProposedApi: true }), copy = new SerializeAddon();
     screen.loadAddon(copy as never);
-    const t: Running = { folder, info: { id, title: old?.title ?? '' }, screen, copy, watchers: new Set(), pty: pty.spawn(claude, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd: old?.cwd ?? folder, env: claudeEnv() }) };
+    const t: Running = { folder, info: { id, title: old?.title ?? '' }, screen, copy, watchers: new Set(), pty: pty.spawn(file, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd, env: claudeEnv() }) };
     this.all.set(id, t);
     screen.onTitleChange(title => {
       const words = title.replace(/^[^\p{L}\p{N}]+/u, '').slice(0, TITLE); // without the little star that turns while it works

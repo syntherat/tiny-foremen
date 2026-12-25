@@ -71,6 +71,7 @@ There's more to find:
 - **Your Claude plan**: a water tower and a storage tank show what is left for 5 hours and for the week ([more](docs/terminal.md#the-plans-limits)).
 - **Your teammates build too**: commits you pull raise buildings, with a crew in red helmets and a board with their name ([more](docs/pulled-work.md)).
 - **Your chats**: press `H` to search everything said to Claude Code in this project, read it, and carry on where you stopped ([more](docs/chats.md)).
+- **In VS Code**: the city in a tab beside your code, with agents in the editor's own terminals ([more](docs/editor.md)).
 - **On your phone**: let your own phone in over Tailscale and see your cities, answer your agents and type to them from anywhere ([more](docs/phone.md)).
 - **All your projects**, each a city of its own. Press `C` and pick one to travel there. The pencil beside a city's name gives it a name of its own.
 - **Day, night and weather**: the light follows your clock, and failing tests bring rain. The cities have weather of their own too, by climate and season: clouds, fog, showers, and snow that turns roofs, trees and land white while snowploughs clear the streets. Umbrellas go up in the rain, cars slow down in a storm, and parks fill in the heat.

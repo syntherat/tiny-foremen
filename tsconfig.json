@@ -6,7 +6,7 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["es2023", "dom"],
-    "types": ["node"],
+    "types": ["node", "vscode"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
@@ -15,5 +15,5 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["shared", "server", "client", "scripts", "cli"]
+  "include": ["shared", "server", "client", "scripts", "cli", "editor"]
 }

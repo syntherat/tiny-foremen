@@ -3,6 +3,7 @@
 import type { ChatPart, ChatRow } from '../../../shared/chats.ts';
 import type { Limits, TerminalState } from '../../../shared/terminal.ts';
 import { SMALL, TOUCH } from '../../device.ts';
+import { EDITOR, editor, onEditor, tellEditor } from '../../editor.ts';
 import { api } from '../../projects.ts';
 import { ask, onKey, terminalKey } from '../../terminalKey.ts';
 import { cardsOf, session, STATE, type Card, type Person } from './crewCards.ts';
@@ -57,12 +58,16 @@ export class Work {
     addEventListener('keydown', e => { if (e.key.toLowerCase() === 'a' && !e.metaKey && !e.ctrlKey && !e.altKey && !this.toggle.hidden && !page.querySelector('.city-sheet') && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select'))) { e.preventDefault(); this.show(!this.open); } });
     sides.add('right', this.panel, () => { this.toggle.setAttribute('aria-pressed', String(this.open)); this.tick(); this.draw(); if (!this.open) this.toggle.blur(); else if (this.view?.screen || !document.activeElement?.closest('.chats-panel')) this.focus(); }, () => this.focus());
     onKey(() => void this.renew());
+    onEditor(() => { this.tick(); this.draw(); });
     setInterval(() => this.tick(), EVERY);
     void this.renew();
   }
 
   // Is this agent's terminal here? Then it opens. Another one is shown if the panel is open anyway.
-  pick(agent: string): void { const id = session(agent); if (this.open || this.state?.terminals.some(t => t.id === id)) { this.chosen = id; this.old = undefined; this.show(true); } }
+  pick(agent: string): void { const id = session(agent); if (this.inEditor(id)) return; if (this.open || this.state?.terminals.some(t => t.id === id)) { this.chosen = id; this.old = undefined; this.show(true); } }
+
+  // In a terminal of the editor this page is open in: that one is shown.
+  private inEditor(id: string): boolean { const there = editor.ids.includes(id); if (there) tellEditor({ type: 'show', id }); return there; }
 
   // A chat from the list (chats.ts): its terminal if it runs here, else what was said in it.
   read(c: ChatRow): void {
@@ -98,6 +103,7 @@ export class Work {
   private starting = false;
   // A new agent, or an old chat carried on, in a copy if it is still open somewhere else.
   private async start(old?: { chat: string; copy: boolean }): Promise<void> {
+    if (EDITOR && this.state?.open && this.state.problem !== 'no-claude') { tellEditor({ type: 'start', ...old }); return; }
     this.show(true);
     if (this.starting || !this.state?.open || this.state.problem) return; // the panel says what is missing
     this.starting = true;
@@ -149,7 +155,7 @@ export class Work {
       const b = el('button', `crew-card ${c.state}`, letter(c), el('em'));
       b.type = 'button'; b.title = `${c.name}: ${STATE[c.state]}${c.title ? `\n${c.title}` : ''}`;
       b.setAttribute('aria-label', `${c.name}, ${STATE[c.state]}`); b.setAttribute('aria-pressed', String(this.open && this.chosen === c.id));
-      b.onclick = () => { if (this.open && this.chosen === c.id) { this.show(false); return; } this.chosen = c.id; this.old = undefined; this.goTo(c.id + ':main'); this.show(true); };
+      b.onclick = () => { if (this.inEditor(c.id)) { this.goTo(c.id + ':main'); return; } if (this.open && this.chosen === c.id) { this.show(false); return; } this.chosen = c.id; this.old = undefined; this.goTo(c.id + ':main'); this.show(true); };
       return b;
     }), ...cards.length > most ? [el('small', '', `+${cards.length - most}`)] : []);
     if (this.open) this.draw();
@@ -166,9 +172,9 @@ export class Work {
     if (card?.here && state.open) { void this.terminal(card.id); return; }
     if (!state.open) this.message('Typing is locked', ...this.locked());
     else if (card || old) this.chat(this.chosen, card, old);
-    else if (state.problem === 'no-terminal') this.message('No terminal on this computer', 'The part that runs it is missing or does not work here. Run "npm install" again, then restart Tiny Foremen.');
+    else if (state.problem === 'no-terminal' && !EDITOR) this.message('No terminal on this computer', 'The part that runs it is missing or does not work here. Run "npm install" again, then restart Tiny Foremen.');
     else if (state.problem === 'no-claude') this.message('Claude Code is not installed yet', 'The terminal needs the claude command. Run this once in the Terminal app:', el('code', '', INSTALL), button('check', 'I installed it', '', () => void this.renew()));
-    else this.message('No agent here yet', 'A new agent is a real Claude Code in this project. You type to it here, and it walks into the city.', button('plus', 'New agent', '', () => void this.start()));
+    else this.message('No agent here yet', `A new agent is a real Claude Code in this project. You type to it ${EDITOR ? `in ${editor.editor}'s own terminal` : 'here'}, and it walks into the city.`, button('plus', 'New agent', '', () => void this.start()));
   }
 
   private heading(card: Card | undefined, old = ''): void {
@@ -196,13 +202,14 @@ export class Work {
 
   // What was said in it, and under that how to go on with it.
   private chat(id: string, card: Card | undefined, old: { gone?: boolean } | undefined): void {
-    const { problem } = this.state!, foot = this.view?.foot ?? el('footer', 'chat-foot'), key = `${id}/${!!card}/${!!old?.gone}/${problem ?? ''}`;
+    const problem = EDITOR && this.state!.problem === 'no-terminal' ? undefined : this.state!.problem, foot = this.view?.foot ?? el('footer', 'chat-foot'), key = `${id}/${!!card}/${!!old?.gone}/${problem ?? ''}/${editor.ids.includes(id)}`;
     if (foot.dataset.key !== key) {
       foot.dataset.key = key;
       const go = (words: string, copy: boolean) => button('terminal', words, '', () => void this.start({ chat: id, copy }));
       foot.replaceChildren(...problem ? [el('p', '', problem === 'no-claude' ? 'To carry on here, install Claude Code: "New agent" says how.' : 'It can only be read: there is no terminal on this computer.')]
         : old?.gone ? [el('p', '', 'The folder it ran in is gone, so it can only be read.')]
-        : card ? [el('p', '', 'It is open in the Claude app or in another window. Type to it there, or go on in a copy here.'), go('Go on in a copy', true)]
+        : editor.ids.includes(id) ? [el('p', '', `It runs in a terminal of ${editor.editor}.`), button('terminal', 'Show it', '', () => tellEditor({ type: 'show', id }))]
+        : card ? [el('p', '', 'It is open in the Claude app, an editor or another window. Type to it there, or go on in a copy here.'), go('Go on in a copy', true)]
         : [go('Carry on here', false)]);
     }
     if (this.view?.id === 'chat:' + id) return;
