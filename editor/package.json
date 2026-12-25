@@ -2,7 +2,7 @@
   "name": "tiny-foremen",
   "displayName": "Tiny Foremen",
   "description": "Your project as a city: watch your Claude Code agents build it, beside your code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "syntherat",
   "author": { "name": "syntherat", "url": "https://github.com/syntherat" },
   "license": "MIT",

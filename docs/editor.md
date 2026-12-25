@@ -47,7 +47,7 @@ puts it into `editor/dist/`. This makes the file to install, about 74 MB, nearly
 cd editor/dist && npx @vscode/vsce package --no-dependencies --out tiny-foremen.vsix
 ```
 
-In VS Code: Extensions, the three dots, "Install from VSIX". The part that runs terminals in the browser is made for each kind of
+Raise `version` in `editor/package.json` first, so an editor that has the extension takes the new one. In VS Code: Extensions, the three dots, "Install from VSIX". The part that runs terminals in the browser is made for each kind of
 computer, and the file has the one of the computer it was built on; a store needs one file for each.
 
 ## Files
