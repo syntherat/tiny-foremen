@@ -1,6 +1,6 @@
 // What moves at the airport (docs/airport.md): planes, their tugs, what serves them, and the trucks on the apron. The
 // tower (shared/city/tower.ts) says who is where; here each is a picture of its 3D model from the way it heads
-// (models.ts), made when it is first needed and kept while it is of use. By night their lamps shine: red and green at
+// (modelPics.ts), made when it is first needed and kept while it is of use. By night their lamps shine: red and green at
 // the wing tips, white behind, a red one that flashes on the back, and two bright ones ahead near the runway.
 import type * as Phaser from 'phaser';
 import { mixColor, type Light } from '../../shared/daylight.ts';
@@ -13,26 +13,25 @@ import { iso, tileAt } from '../iso.ts';
 import { HIGH, UNIT } from './airportLamps.ts';
 import { Arrivals } from './dropOff.ts';
 import { lightsOf } from '../../shared/city/airportLights.ts';
-import { frameOf } from './models.ts';
+import { ModelPics, type Pic } from './modelPics.ts';
 import { softDot } from './night.ts';
 import type { Side } from './side.ts';
 import type { Card } from './turn.ts';
 
-const HEADINGS = 64, TIPS = 0.05, MOST = 220; //   pictures all round; one more for so much nose up; so many are kept
+const MOST = 220; //                               pictures kept
 const GROUND = -1.04, FADE = 3, FROM = 0.16; //    the shadows' depth; seconds in which one comes in sight or goes; from this zoom on
 const SHADOW = 0.2, CREW = 3.5; //                 how dark; seconds to the doors and back
 const RED = 0xff4030, GREEN = 0x38f08a, WHITE = 0xfff6dc;
 const WING: Record<PlaneKind, [number, number, number]> = { light: [0.02, 0.56, 0.24], courier: [0.01, 0.72, 0.2], commuter: [0.02, 1.18, 0.42], jet: [-0.42, 1.06, 0.2], airliner: [-0.56, 1.58, 0.3], cargo: [-0.56, 1.58, 0.3] }; // its tips: forward, to the side, up
 const TAIL: Record<PlaneKind, [number, number]> = { light: [-0.48, 0.16], courier: [-0.64, 0.38], commuter: [-1.08, 0.62], jet: [-1.3, 0.62], airliner: [-1.64, 0.6], cargo: [-1.64, 0.6] };
 
-type Pic = { key: string; originX: number; originY: number; used: number };
 type Pose = { x: number; y: number; up: number; head: number; tip: number }; // in the airport's own cells
 type Drawn = { image: Phaser.GameObjects.Image; shade: Phaser.GameObjects.Image; lamps: Phaser.GameObjects.Image[]; seen: number; pic?: Pic };
 
 export class Planes {
   tower?: Tower;
   private readonly scene: Phaser.Scene;
-  private readonly pics = new Map<string, Pic | 'coming'>();
+  private readonly pics: ModelPics;
   private readonly drawn = new Map<string, Drawn>();
   private readonly seed: number;
   private ways = new Map<string, Taxiways>();
@@ -45,7 +44,7 @@ export class Planes {
   private frame = 0;
   private born = 0;
 
-  constructor(scene: Phaser.Scene, view: CityView) { this.scene = scene; this.seed = view.world.seed; this.setCity(view); }
+  constructor(scene: Phaser.Scene, view: CityView) { this.scene = scene; this.seed = view.world.seed; this.pics = new ModelPics(scene, 'air', MOST); this.setCity(view); }
 
   // The airport as it is now: which taxiways there are, and which stands can be used.
   setCity(view: CityView): void {
@@ -78,7 +77,7 @@ export class Planes {
       const show = (id: string, model: string, p: Pose, alpha = 1, plane?: Plane, moving = false) => {
         const at = placed.tile(p), q = side.by.point(at), foot = iso(q.x, q.y), high = p.up * HIGH, room = 260;
         if (zoom < FROM || foot.x < v.x - room || foot.x > v.right + room || foot.y - high < v.y - room || foot.y - high > v.bottom + room) return;
-        const d = side.by.step(placed.step({ x: Math.sin(p.head), y: Math.cos(p.head) })), pic = this.picture(model, Math.atan2(d.x, d.y), p.tip), shadow = this.picture(model.replace(/:(up|down|still)$/, ':up'), Math.atan2(d.x, d.y), 0, true);
+        const d = side.by.step(placed.step({ x: Math.sin(p.head), y: Math.cos(p.head) })), pic = this.pics.of(model, Math.atan2(d.x, d.y), p.tip), shadow = this.pics.of(model.replace(/:(up|down|still)$/, ':up'), Math.atan2(d.x, d.y), 0, 'shade');
         let o = this.drawn.get(id); if (!o && !pic) return;
         if (!o) { o = { image: this.scene.add.image(0, 0, pic!.key).setScale(0.5), shade: this.scene.add.image(0, 0, pic!.key).setScale(0.5).setVisible(false).setDepth(GROUND), lamps: [], seen: 0 }; this.drawn.set(id, o); side.take([o.shade, o.image]); }
         o.seen = this.frame;
@@ -110,7 +109,7 @@ export class Planes {
     }
     this.turnBeacon(side, light.glow);
     for (const [id, d] of this.drawn) if (d.seen !== this.frame) { for (const o of [d.image, d.shade, ...d.lamps]) o.destroy(); this.drawn.delete(id); }
-    this.tidy();
+    this.pics.tidy(() => [...this.drawn.values()].flatMap(d => [d.image.texture.key, d.shade.texture.key]));
   }
 
   private crew(show: (id: string, model: string, p: Pose) => void, s: Parameters<typeof beside>[0], kind: PlaneKind, level: AirportLevel, t: number): void {
@@ -136,29 +135,6 @@ export class Planes {
     if (!this.beacon) { this.beacon = [WHITE, GREEN].map(c => this.scene.add.image(0, 0, softDot(this.scene)).setBlendMode('ADD').setTint(c).setData('light', 1)); side.take(this.beacon); }
     const q = side.by.point(this.placed!.tile(at)), p = iso(q.x, q.y);
     this.beacon.forEach((b, i) => { const face = Math.max(0, Math.cos(this.clock * 1.4 + i * Math.PI)) ** 6; b.setPosition(p.x, p.y - (at.up + 0.12) * HIGH).setDisplaySize((0.5 + face * 1.5) * UNIT, (0.5 + face * 1.5) * UNIT).setAlpha(face * glow).setDepth(q.x + q.y + 1).setVisible(face > 0.01); });
-  }
-
-  // The picture of this model seen this way: the one there is, and meanwhile the nearest there is.
-  private picture(model: string, head: number, tip: number, shade = false): Pic | undefined {
-    const of = ((Math.round(head / (2 * Math.PI) * HEADINGS) % HEADINGS) + HEADINGS) % HEADINGS, up = Math.round(tip / TIPS), key = [model, of, up, shade ? 's' : ''].join('|'), got = this.pics.get(key);
-    if (got && got !== 'coming') { got.used = this.frame; return got; }
-    if (!got) {
-      this.pics.set(key, 'coming');
-      void frameOf({ model, heading: of / HEADINGS * 2 * Math.PI, up: up * TIPS, shade }).then(({ canvas, originX, originY }) => {
-        const id = 'air|' + key; if (!this.scene.textures.exists(id)) this.scene.textures.addCanvas(id, canvas);
-        this.pics.set(key, { key: id, originX: originX / canvas.width, originY: originY / canvas.height, used: this.frame });
-      }, () => { this.pics.delete(key); });
-    }
-    if (shade) return undefined;
-    for (let k = 1; k <= HEADINGS / 8; k++) for (const s of [-k, k]) { const o = this.pics.get([model, (of + s + HEADINGS) % HEADINGS, up, ''].join('|')); if (o && o !== 'coming') { o.used = this.frame; return o; } }
-    return undefined;
-  }
-
-  // Pictures nobody has needed for longest go first.
-  private tidy(): void {
-    if (this.pics.size <= MOST || this.frame % 60) return;
-    const all = [...this.pics].filter((e): e is [string, Pic] => e[1] !== 'coming' && e[1].used < this.frame - 120).sort((a, b) => a[1].used - b[1].used), used = new Set([...this.drawn.values()].flatMap(d => [d.image.texture.key, d.shade.texture.key]));
-    for (const [key, p] of all.slice(0, this.pics.size - MOST)) if (!used.has(p.key)) { this.pics.delete(key); this.scene.textures.remove(p.key); }
   }
 
   // As they are now, for the live turn.

@@ -9,6 +9,11 @@ import { built as bridgeParts, type Spot } from './seaBridge.ts';
 import { banks, country, HIGH, sideways, SOLID, spread, STONE, wideOf } from '../../shared/city/flyover.ts';
 import { carriedLook } from '../../shared/city/scenery.ts';
 import { LAMP_UP, signalPiece, type Signal } from '../../shared/city/signals.ts';
+import { GLASS } from '../../scripts/render/carModels.ts';
+import { ship } from '../../scripts/render/shipModels.ts';
+import type { ShipKind } from '../../shared/city/ships.ts';
+import type { Triangles } from '../../scripts/render/roadBridgeModels.ts';
+import { deckAt, roadBridgeLamps, roadBridgeTowers, TOWER, WIDE as DECK } from '../../shared/city/roadBridges.ts';
 import { TURN_OF, Turn } from '../../shared/city/turned.ts';
 import { deckTiles } from '../../shared/modernBridges.ts';
 import { DOCK_LOOKS } from '../../shared/modernLooks.ts';
@@ -58,8 +63,10 @@ function fitOf(from: number, to: number, long: number): [number, number, number,
   const xx = sum(s, 0, 0), xy = sum(s, 0, 1), yy = sum(s, 1, 1), d = xx * yy - xy * xy, row = (i: number): [number, number] => { const a = sum(t, i, 0), b = sum(t, i, 1); return [(a * yy - b * xy) / d, (b * xx - a * xy) / d]; };
   return [...row(0), ...row(1)];
 }
-type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; aside: number; light: Light; puffs: Puffed[]; standing: Standing3[]; stages: Stage3[]; screens: Screen3[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // aside: pixels from the middle of the picture to `centre`. hidden: x,z of buildings still going up. signals: as they shine now
-// People, boats, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
+type Run = { from: number; way: 1 | -1; zoom: number; centre: { x: number; y: number }; by: Turn; ground: Floor[]; width: number; height: number; aside: number; light: Light; puffs: Puffed[]; standing: Standing3[]; stages: Stage3[]; screens: Screen3[]; ships: Ship3[]; snow: number; treeSnow?: HTMLCanvasElement | undefined; cards: Card[]; hidden: Set<string>; signals: Signal[]; bars: Bar[]; decks: Decks }; // aside: pixels from the middle of the picture to `centre`. hidden: x,z of buildings still going up. signals: as they shine now
+export type Ship3 = { kind: ShipKind; paint: number; at: { x: number; y: number }; way: { x: number; y: number } };
+const WATER = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]; // of a hull only what is over it
+// People, cars and trains, as the pictures they are. heads: something that heads a way, with a picture for each
 // of so many headings all round (0 is +y, a quarter is +x); it shows the one for how it is seen now. lit: windows that shine.
 export type Shot = { frame: Phaser.Textures.Frame; originX: number; originY: number };
 export type Heads = { way: { x: number; y: number }; of: number; long: number; leans?: boolean; shot: (k: number) => Shot }; // long: in tiles. leans: at rest it is turned to its exact heading
@@ -71,10 +78,10 @@ export type Glow = { colour: number; alpha: number; faces?: { x: number; y: numb
 // Night in 3D, as the pictures have it (night.ts): the finished colour darkened, glass lit, over it.
 const white = { value: 0 }, treeSnow = { value: new THREE.Texture() }; // how much snow lies, and what lies on the trees
 const night = { tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: 0 }, zoom: { value: 1 } };
-function dim(material: THREE.Material): THREE.Material {
+function dim(material: THREE.Material, glass?: boolean): THREE.Material { // glass: known already, not told by its colour
   const m = material as THREE.MeshStandardMaterial, textured = !!m.map;
   // The same panes as in the pictures: upright ones, and clear glass at any angle. Another skin may have roofs as blue as glass.
-  const panes = material instanceof THREE.MeshBasicMaterial || material.vertexColors ? 'none' : textured ? m.userData.kitMap ? 'none' : 'kit' : m.transparent && m.opacity < 0.9 ? 'clear' : m.color && isPane(m.color.getHex()) ? 'upright' : 'none';
+  const panes = glass !== undefined ? glass ? 'clear' : 'none' : material instanceof THREE.MeshBasicMaterial || material.vertexColors ? 'none' : textured ? m.userData.kitMap ? 'none' : 'kit' : m.transparent && m.opacity < 0.9 ? 'clear' : m.color && isPane(m.color.getHex()) ? 'upright' : 'none';
   const pane = { none: '0.0', clear: '1.0', upright: 'step(abs(normalize(standing).y), 0.5)', kit: 'step(0.157, plain.b - plain.r) * step(0.059, plain.g - plain.r) * step(plain.g, plain.b)' }[panes];
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { nightTint: night.tint, nightGlow: night.glow, white });
@@ -137,6 +144,7 @@ export class LiveTurn {
   constructor(parent: HTMLElement, baseOf: (key: string) => Base) {
     this.baseOf = baseOf;
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.localClippingEnabled = true; // for the ships
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.canvas = this.renderer.domElement;
     Object.assign(this.canvas.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', display: 'none' });
@@ -200,12 +208,13 @@ export class LiveTurn {
     if (this.over) { this.city.remove(this.over); this.over.geometry.dispose(); }
     this.city.add(this.over = this.flyovers(world));
     if (this.spans) { for (const m of this.spans) { this.city.remove(m); m.geometry.dispose(); } }
-    this.spans = seaBridges(world);
+    this.spans = [...seaBridges(world), ...await roadBridges(world, this.leaves)];
     this.city.add(...this.spans);
     for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
   }
 
   private spans?: THREE.Mesh[];
+  private readonly leaves: Leaves = new Map();
   // Roads over the railway, in the shape and colours of their pictures (flyover.ts).
   private over?: THREE.Mesh;
   private flyovers({ scenery }: World): THREE.Mesh {
@@ -334,6 +343,15 @@ export class LiveTurn {
       hue.push(1, 0.84, 0.52, 1, 0.84, 0.52);
       to.push(0, 0, 0, 0);
     }
+    for (const b of scenery.roadBridges) for (const s of roadBridgeLamps(b)) {
+      const pitch = b.long / (b.line.length - 1), i = Math.round(s / pitch), p = b.line[i]!, d = sideways(b.line, i), h = deckAt(b, s) / CELL;
+      for (const e of [-0.8, 0.8]) { at.push((p.x + d.x * e) / CELL, h + 0.5, (p.y + d.y * e) / CELL); flat.push(0); hue.push(1, 0.84, 0.52); to.push(0, 0); }
+      at.push(p.x / CELL, h + 0.02, p.y / CELL); flat.push(1); hue.push(1, 0.84, 0.52); to.push(0, 0);
+    }
+    for (const b of scenery.roadBridges) for (const { s, side } of roadBridgeTowers(b)) {
+      const i = Math.round(s / (b.long / (b.line.length - 1))), p = b.line[i]!, d = sideways(b.line, i);
+      for (const h of TOWER.windows) { at.push((p.x + d.x * side) / CELL, (deckAt(b, s) + h) / CELL, (p.y + d.y * side) / CELL); flat.push(0); hue.push(1, 0.84, 0.52); to.push(0, 0); }
+    }
     for (const s of scenery.signals) {
       const c = new THREE.Color().setHex(SIGNAL_GLOW[s.light], THREE.LinearSRGBColorSpace);
       at.push(s.x / CELL, LAMP_UP[s.light], s.y / CELL); flat.push(-1); hue.push(c.r, c.g, c.b); to.push(s.facing.x, s.facing.y);
@@ -413,6 +431,49 @@ export class LiveTurn {
   }
 
   // The stage of a concert, and what stands behind the crowd.
+  // The ships, as they are at this moment: each kind in each paint is made once, with one mesh for each of its materials.
+  private readonly hulls = new Map<string, THREE.Group>();
+  private hullOf({ kind, paint }: Pick<Ship3, 'kind' | 'paint'>): THREE.Group {
+    const id = `${kind}:${paint}`, had = this.hulls.get(id); if (had) return had;
+    const model = ship(kind, paint), hull = new THREE.Group(), by = new Map<string, { material: THREE.Material; at: number[]; normal: number[] }>();
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const material = [m.material].flat()[0] as THREE.MeshStandardMaterial, { type, side, opacity, roughness, metalness } = material, key = [type, material.color?.getHex(), material.emissive?.getHex(), side, opacity, roughness, metalness].join();
+      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld), part = by.get(key) ?? { material, at: [], normal: [] }; by.set(key, part);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      for (const v of g.attributes.position!.array) part.at.push(v);
+      for (const v of g.attributes.normal!.array) part.normal.push(v);
+      g.dispose();
+    });
+    for (const { material, at, normal } of by.values()) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+      dim(material, (material as THREE.MeshStandardMaterial).color?.getHex() === GLASS).clippingPlanes = WATER; hull.add(new THREE.Mesh(g, material));
+    }
+    this.hulls.set(id, hull);
+    return hull;
+  }
+  private afloat(ships: Ship3[]): THREE.Group {
+    const all = new THREE.Group();
+    for (const s of ships) { const g = this.hullOf(s).clone(); g.position.set(s.at.x / CELL, 0, s.at.y / CELL); g.rotation.y = Math.atan2(s.way.x, s.way.y); all.add(g); }
+    return all;
+  }
+  // Every one of the city's to the card beforehand, a kind at a time: made during a turn they would hold it up.
+  async float(kinds: Pick<Ship3, 'kind' | 'paint'>[]): Promise<void> {
+    const spot = new THREE.WebGLRenderTarget(4, 4);
+    for (const k of kinds) {
+      if (this.hulls.has(`${k.kind}:${k.paint}`)) continue;
+      await breathe(); while (this.turning) await breathe();
+      const hull = this.hullOf(k), scene = new THREE.Scene(); light(scene); scene.add(hull);
+      await this.renderer.compileAsync(hull, this.view, this.scene);
+      if (this.turning) continue;
+      const camera = new THREE.OrthographicCamera(-9, 9, 9, -9, 0.1, 100); camera.position.set(0, 30, 0); camera.lookAt(0, 0, 0);
+      this.renderer.setRenderTarget(spot); this.renderer.render(scene, camera); this.renderer.setRenderTarget(null);
+      hull.removeFromParent();
+    }
+    spot.dispose();
+  }
+
   private stage({ x, z, turn, up, layout }: Stage3): THREE.Group {
     const g = new THREE.Group(), add = (model: string, at: { x: number; z: number }, turns: number, size = 1) => { const m = MADE[model]!(); m.position.set(at.x, up, at.z); m.rotation.y = turns * Math.PI / 2; m.scale.setScalar(size); g.add(m); };
     const { place, things, over } = layout;
@@ -519,12 +580,17 @@ export class LiveTurn {
   }
 
   // `arrived`: the next side is drawn underneath.
+  // A bridge that opens, as it is when the turn starts.
+  open(key: string, now?: { open: number; bars: number; red: boolean }): void { this.leaves.get(key)?.(now); }
+  private turning = false;
   async run(r: Run, arrived: Promise<void>): Promise<void> {
+    this.turning = true;
     const { tint, glow } = r.light;
     night.tint.value.setRGB((tint >> 16) / 255, (tint >> 8 & 255) / 255, (tint & 255) / 255, THREE.LinearSRGBColorSpace);
     night.glow.value = glow;
     night.zoom.value = r.zoom;
     white.value = r.snow;
+    for (const m of this.spans ?? []) if (m.name === 'snow') { m.visible = r.snow > 0; (m.material as THREE.Material).opacity = 0.75 * r.snow; }
     if (r.snow && r.treeSnow && treeSnow.value.image !== r.treeSnow) { treeSnow.value.dispose(); treeSnow.value = new THREE.CanvasTexture(r.treeSnow); treeSnow.value.flipY = false; treeSnow.value.colorSpace = THREE.SRGBColorSpace; }
     (this.scene.background as THREE.Color).setHex(through(this.sea.getHex(), tint));
     const land = this.land(r), decks = this.decks(r);
@@ -532,8 +598,8 @@ export class LiveTurn {
     for (const s of r.stages) land.add(this.stage(s));
     for (const s of r.screens) land.add(this.screen(s));
     if (decks) land.add(decks); // it goes when the land goes
-    const arms = this.arms(r.bars, tint), smoke = this.smoke(r.puffs);
-    this.city.add(land, arms, smoke, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
+    const arms = this.arms(r.bars, tint), smoke = this.smoke(r.puffs), ships = this.afloat(r.ships.filter(s => Math.hypot(s.at.x - r.centre.x, s.at.y - r.centre.y) / CELL < Math.hypot(r.width + Math.abs(r.aside) * 2, r.height * 2) / (PX * r.zoom) / 2 + 12));
+    this.city.add(land, arms, smoke, ships, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
     // Only what can come into view in this turn.
     const reach = Math.hypot(r.width + Math.abs(r.aside) * 2, r.height * 2) / (PX * r.zoom) / 2 + 6, cx = r.centre.x / CELL, cz = r.centre.y / CELL;
     // Each signal stands there in both its lights: the other one is left out.
@@ -572,10 +638,10 @@ export class LiveTurn {
       };
       requestAnimationFrame(tick);
     });
-    this.took = performance.now() - began;
+    this.took = performance.now() - began; this.turning = false;
     await arrived;
     this.canvas.style.display = 'none';
-    this.city.remove(land, arms, smoke, ...this.cards);
+    this.city.remove(land, arms, smoke, ships, ...this.cards);
     for (const s of smoke.children) spent((s as THREE.Sprite).material);
     arms.traverse(o => { const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; if (mesh.isMesh) { mesh.geometry.dispose(); spent(mesh.material); } });
     this.heading.length = 0;
@@ -688,6 +754,36 @@ function merged(id: string) {
 // The railway's bridges over the sea, the same bars and faces as their pictures (seaBridge.ts). What
 // is under the deck goes down past the water's surface, which is flat here: it's painted first, over
 // the water whatever its height, and the deck and all above it as usual.
+// The road bridges over the sea: the models their pictures are made from.
+type Leaves = Map<string, (l?: { open: number; bars: number; red: boolean }) => void>; // draws what moves of a bridge that opens as it is now
+async function roadBridges({ scenery }: World, leaves: Leaves): Promise<THREE.Mesh[]> {
+  leaves.clear();
+  if (!scenery.roadBridges.length) return [];
+  const { triangles } = await import('../../scripts/render/roadBridgeModels.ts');
+  return scenery.roadBridges.flatMap(b => {
+    // The snow on its deck: as much as lies when the turn starts.
+    const edge = b.line.flatMap((p, i) => { const d = sideways(b.line, i), up = (deckAt(b, b.long * i / (b.line.length - 1)) + 0.12) / CELL; return [-DECK, DECK].flatMap(o => [(p.x + d.x * o) / CELL, up, (p.y + d.y * o) / CELL]); });
+    const cover = new THREE.BufferGeometry(), snow = new THREE.Mesh(cover, dim(new THREE.MeshBasicMaterial({ color: '#f7fafd', side: THREE.DoubleSide, transparent: true, depthWrite: false })));
+    cover.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3)); cover.setIndex(b.line.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]));
+    snow.name = 'snow'; snow.frustumCulled = false; snow.visible = false;
+    const of = { kind: b.kind, long: b.long, wet: b.wet, body: b.body, rise: b.rise, climb: b.climb, paint: b.paint }, whole = { from: 0, to: b.long };
+    const shapes = (t: Triangles) => [0, 1].map(plain => {
+      const n = t.flat.length, own = Array.from({ length: n }, (_, i) => i).filter(i => t.flat[i] === plain), at = new Float32Array(own.length * 9), normal = new Float32Array(own.length * 9), hue = new Float32Array(own.length * 9), g = new THREE.BufferGeometry();
+      own.forEach((i, k) => { for (let j = 0; j < 9; j++) { at[k * 9 + j] = t.at[i * 9 + j]! / CELL; normal[k * 9 + j] = t.normal[i * 9 + j]!; hue[k * 9 + j] = t.hue[i * 3 + j % 3]!; } });
+      g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 3)); g.setAttribute('color', new THREE.BufferAttribute(hue, 3));
+      return g;
+    });
+    const meshes = (t: Triangles) => shapes(t).map((g, plain) => {
+      const mesh = new THREE.Mesh(g, dim(plain ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12, side: THREE.DoubleSide })));
+      mesh.frustumCulled = false;
+      return mesh;
+    });
+    if (b.kind !== 'opening') return [snow, ...meshes(triangles(of, b.line))];
+    const moving = (l: { open: number; bars: number; red: boolean }) => triangles({ ...of, ...l, part: { ...whole, moves: true } }, b.line), shut = { open: 0, bars: 0, red: false }, own = meshes(moving(shut)); let was = JSON.stringify(shut);
+    leaves.set(b.key, (l = shut) => { const now = JSON.stringify(l); if (now === was) return; was = now; shapes(moving(l)).forEach((g, i) => { own[i]!.geometry.dispose(); own[i]!.geometry = g; }); });
+    return [snow, ...meshes(triangles({ ...of, part: { ...whole, moves: false } }, b.line)), ...own];
+  });
+}
 function seaBridges({ scenery }: World): THREE.Mesh[] {
   const parts = [0, 1].map(() => ({ at: [] as number[], colours: [] as number[] })), c = new THREE.Color();
   const quad = (into: number, dots: Spot[], colour: number) => { c.set(colour); const { at, colours } = parts[into]!; for (const i of dots.length > 3 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) { const [x, y, z] = dots[i]!; at.push(x / CELL, z / CELL, y / CELL); colours.push(c.r, c.g, c.b); } };

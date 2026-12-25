@@ -6,6 +6,7 @@ import { isAirPicture } from '../../shared/city/airportWorks.ts';
 import { artAt, bring } from '../artBundles.ts';
 import { PHONE } from '../device.ts';
 import { buildingOf } from './models.ts';
+import { RoadSpans } from './roadSpans.ts';
 import { addPixels, readied } from './sheets.ts';
 
 export type Picture = { width: number; height: number; originX: number; originY: number; windows: number[][]; seen?: string }; // seen: of a stadium, which seats and spots of its pitch can be seen (shared/city/stands.ts)
@@ -21,6 +22,7 @@ const WAITS = 3000; //   ms: one made ready that nobody asked for this long is t
 
 export class Pictures {
   readonly art: Art;
+  readonly spans: RoadSpans; // the road bridges'
   private readonly scene: Phaser.Scene;
   private readonly images = new Map<string, HTMLImageElement | HTMLCanvasElement | ImageBitmap>();
   private readonly unmade = new Set<string>(); // of the airport, that could not be made here
@@ -32,7 +34,7 @@ export class Pictures {
   private readonly dirty = new Set<Phaser.Textures.CanvasTexture>();
   private sent = 0;
 
-  constructor(scene: Phaser.Scene, art: Art) { this.scene = scene; this.art = art; }
+  constructor(scene: Phaser.Scene, art: Art) { this.scene = scene; this.art = art; this.spans = new RoadSpans(scene); }
 
   // The airport's own are made here when they are needed (models.ts).
   has(id: string): boolean { return id in this.art.manifest || (isAirPicture(id) && !this.unmade.has(id)); }

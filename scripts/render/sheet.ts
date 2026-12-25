@@ -52,12 +52,6 @@ const VEHICLES = [
   'sedan', 'hatchback-sports', 'sedan-sports', 'suv', 'suv-luxury', 'van', 'delivery', 'delivery-flat', 'truck', 'truck-flat',
   'taxi', 'police', 'ambulance', 'firetruck', 'garbage-truck', 'tractor', 'tractor-shovel', 'tractor-police',
 ];
-const SHIPS = [
-  'ship-cargo-a', 'ship-cargo-b', 'ship-cargo-c', // (left out: ship-large and ship-small are old sailing ships, the liners are steamers)
-  'boat-tug-a', 'boat-tug-b', 'boat-tug-c', 'boat-tow-a', 'boat-tow-b', 'boat-fishing-small', 'boat-speed-a', 'boat-speed-e',
-  'boat-speed-j', 'boat-sail-a', 'boat-sail-b', 'boat-house-a', 'boat-house-c', 'boat-row-small', 'buoy', 'buoy-flag',
-  'cargo-container-a', 'cargo-pile-a', 'cargo-pile-b', 'ramp-wide',
-];
 
 // A picture id as copy-rendered and the town use it (<kit>-<model>[-<skin>]) back as a piece.
 function pieceOf(id: string): { kit: Kit; model: string; skin?: string } {
@@ -249,9 +243,7 @@ export const SECTIONS: Section[] = [
     items: allModernPictures().flatMap((id) => {
       const { kit, model, skin } = pieceOf(id);
       const turns = [0, 1, 2, 3].map((turn) => one(kit, model, turn ? '' : id, skin ? { skin } : {}, turn));
-      // Ships sail any way at sea: half turns too (`-h<turn>`: an eighth past that turn).
-      const halves = kit === 'ships' ? [0, 1, 2, 3].map((turn): Item => ({ job: { id: `${id}-h${turn}`, pieces: [{ kit, model }], turn, eighth: 1 }, label: '' })) : [];
-      return [...turns, ...halves];
+      return turns;
     }),
   },
   {
@@ -262,11 +254,5 @@ export const SECTIONS: Section[] = [
       ...VEHICLES.flatMap((m) => [0, 1, 2, 3].map((t) => one('cars', m, t ? '' : m, {}, t))),
       ...['bus', 'bus-blue'].flatMap((m) => [0, 1, 2, 3].map((t) => one('made', m, t ? '' : m, {}, t))),
     ],
-  },
-  {
-    key: 'ships',
-    title: 'Ships and the harbour',
-    note: 'Watercraft Kit: cargo ships, tugs, workboats, fishing boats, yachts, houseboats, buoys and cargo. Its old sailing ships and steam liners are left out.',
-    items: many('ships', SHIPS),
   },
 ];

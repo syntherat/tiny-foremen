@@ -38,7 +38,8 @@ Weekends start late and are busiest in the afternoon.
 ## The rules
 
 - People start where people were two hours ago and go where they want to be now, 5 to 26 street cells away, on the same
-  island. Never by ferry. By bus or train they get further, to other islands too ([riders.md](riders.md)).
+  island. Never by ferry. Up to five groups at a time stroll over each road bridge to the next island, and wait at the
+  barriers while it is open for a ship ([sea.md](sea.md)). By bus or train they get further, to other islands too ([riders.md](riders.md)).
 - How many: by the street's level, `PER` in `strollers.ts`, at most 600 in a city.
 - One in five walks with somebody. A child always comes with a grown-up, but for those the school bus takes. Old people walk slower, runners faster.
 - Some stop on the way for 4 to 13 seconds, to look around or to talk.

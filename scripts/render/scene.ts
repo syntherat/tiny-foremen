@@ -11,7 +11,6 @@ export const KITS = {
   commercial: { folder: 'kenney_city-kit-commercial', scale: 1 },
   industrial: { folder: 'kenney_city-kit-industrial', scale: 1 },
   cars: { folder: 'kenney_car-kit', scale: 0.16 },
-  ships: { folder: 'kenney_watercraft-kit', scale: 0.3 },
   made: { folder: '', scale: 1 }, // pieces no kit has, made in scripts/render/made.ts
 } as const;
 export type Kit = keyof typeof KITS;
@@ -39,8 +38,7 @@ export type Job = {
   pieces: Piece[];
   hides?: Piece[]; // not drawn themselves, but they hide what is behind them; the picture is as big as with them
   seeThrough?: true; // they don't hide anything after all: only the size of the picture is theirs
-  turn?: number; // the whole picture: quarter turns (N, E, S, W views), or eighths with `eighth`
-  eighth?: number; // eighth turns, for the 8 directions a person walks in
+  turn?: number; // the whole picture: quarter turns (N, E, S, W views)
   roofs?: boolean | 'low' | 'steep'; // only where snow can lie (shared/city/roofs.ts); low: on the ground of it too, as in a garden; steep: a tree's crown
   stadium?: string; // which of its seats and of its pitch can be seen (shared/city/stands.ts)
   panes?: boolean; // windows of the made models by their material: upright panes, light or dark, and clear glass (the new cities)

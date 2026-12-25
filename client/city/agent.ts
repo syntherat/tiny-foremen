@@ -9,6 +9,7 @@
 // close by is a stroll, across the city a run.
 import type * as Phaser from 'phaser';
 import type { Barriers, Live } from '../../shared/city/barriers.ts';
+import type { Lifts } from '../../shared/city/lifts.ts';
 import { FAR, type Drive } from '../../shared/city/drivers.ts';
 import type { Leg, Place, Walking } from '../../shared/city/walking.ts';
 import { turnedTo, YOU, type Name, type Show } from '../../shared/city/people.ts';
@@ -51,6 +52,7 @@ export class Agent {
   gone = false;
   site?: string; //          the building it works at
   bars?: Barriers | undefined; // the level crossings
+  lifts?: Lifts | undefined; //   the bridges that open for ships
   private barred = false; //   it stands at one that is closed
   private legs: (Leg | { drive: Drive })[] = [];
   private line: Point[] = [];
@@ -261,7 +263,7 @@ export class Agent {
       far -= d; at = to;
     }
   }
-  private get onFoot(): boolean { return this.moving && !this.driving && !this.aboard && !this.ride; }
+  get onFoot(): boolean { return this.moving && !this.driving && !this.aboard && !this.ride; }
   comesOver(c: Live, seconds: number): boolean { if (this.onFoot) for (const p of this.ahead(this.speed * seconds)) if (this.bars?.at(p) === c) return true; return false; }
   isOver(c: Live): boolean { return this.onFoot && this.bars?.at(this.pos) === c; }
 
@@ -270,6 +272,7 @@ export class Agent {
     const was = this.barred;
     this.barred = false;
     if (this.bars) { let from = this.pos; for (const p of this.ahead(left + 0.25)) { if (this.bars.stops(from, p)) { this.barred = true; return; } from = p; } }
+    if (this.lifts?.all.length) { let from = this.pos; for (const p of this.ahead(left + 0.25)) { if (this.lifts.stops(from, p, this.speed)) { this.barred = true; return; } from = p; } }
     if (was) this.pace(); // no time lost: the rest goes quicker
     while (left > 0 && this.next < this.line.length) {
       const to = this.line[this.next]!, dx = to.x - this.pos.x, dy = to.y - this.pos.y, d = Math.hypot(dx, dy);

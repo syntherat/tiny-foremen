@@ -1,5 +1,6 @@
 // What the page needs to draw a new city, and how it travels: made by the server from the saved
 // plan and city (server/city/view.ts), read by client/city. Nothing is decided here or there.
+import type { RoadBridgeSite } from './roadBridges.ts';
 import type { ViewAirport } from './airportSite.ts';
 import type { Bay } from './bays.ts';
 import type { Hydrant } from './hydrants.ts';
@@ -47,6 +48,7 @@ export type CityView = Grids & {
   outside: Point[]; // the outside road's cells
   bridges: BridgeSite[];
   ferries: Ferry[];
+  roadBridges?: RoadBridgeSite[]; //              over the sea, in the order they were built (roadBridges.ts)
   streets: { built: number[]; upgrades: Record<string, RoadUpgrade> };
   bays?: Bay[]; //                                parking and loading at the kerb
   hydrants?: Hydrant[]; //                        none before its first fire station

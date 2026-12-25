@@ -10,6 +10,8 @@ import { gatesOf, VENUES, type Draw, type Gate } from './crowds.ts';
 import { aboutNow, afootAt, lingers, pull, type When } from './day.ts';
 import { FOLK_IDS, TOWNSPEOPLE, type Folk } from './folk.ts';
 import type { Barriers, Live } from './barriers.ts';
+import type { Lift, Lifts } from './lifts.ts';
+import { liftOf, type RoadBridge } from './roadBridges.ts';
 import type { Scenery } from './scenery.ts';
 import type { CityView, ViewSite } from './view.ts';
 import { PATIENCE, type Riders, type Trip, type Wait } from './riders.ts';
@@ -27,6 +29,8 @@ const HURRY = 1.6; //        off a level crossing, before the arms come down
 const LOOK = 0.3; //         seconds between looks at the road
 const TAIL = 1; //          of the way they came by, when they walk on
 const RIDERS = 0.55; //     of all those on foot, how many may be waiting for a bus or a train, or on their way to one
+const OVER = 5; //          groups on their way over each road bridge, when most people are out
+const BY_BRIDGE = 60; //    cells to it at the most
 const FAR_STOP = 75; //     tiles they walk to it at the most
 const SWING = 1.1; //       tiles a second they go sideways at a turn
 const UNSERVED = 15; //     seconds they wait once nothing comes there any more
@@ -41,6 +45,8 @@ export type Party = {
   members: Member[]; line: Point[]; at: number[]; long: number; s: number; pace: number; // at: how far along each point is
   roads: { from: number; to: number; spots: Point[] }[]; //  where its line crosses a road
   rails: { from: number; to: number; track: number }[]; //   where it is between the arms of a level crossing, and first on the track
+  over?: string; //                                         the bridge it goes to the other island by
+  lifts: { from: number; to: number; key: string }[]; //    where it is between the barriers of a bridge that opens
   stop?: { at: number; left: number };
   waited: number; look: number; going: boolean; walked: number; // going: not standing still
   park?: { site: string; spot: number; from: number; to: number }; // they stay in a park on their way: from and to, along their line, they are in it
@@ -60,6 +66,8 @@ export class Strollers {
   when: When;
   clear: (spots: Point[], seconds: number) => boolean = () => true; // nothing comes over these places
   closed: (site: string) => boolean = () => false; //  nobody goes in there: it's being built
+  private near = new WeakMap<RoadBridge, ViewSite[][]>();
+  lifts?: Lifts; //                                 the bridges that open for ships
   private view: CityView;
   private bars: Barriers | undefined;
   private walking: Walking;
@@ -81,7 +89,7 @@ export class Strollers {
   constructor(view: CityView, walking: Walking, when: When, share = 1, bars?: Barriers) {
     this.bars = bars;
     this.view = view; this.walking = walking; this.when = when; this.share = share; this.seed = (view.world.seed ^ 0x5bd1e995) >>> 0;
-    this.set(view, walking);
+    this.set(view, walking); this.near = new WeakMap();
     for (let tries = 0; this.count < this.want && tries < MOST * 4; tries++) this.come(true);
     for (let tries = 0; tries < this.parks.length * 8; tries++) this.visit(true);
     for (let tries = 0; tries < MOST && this.flock(true); tries++);
@@ -89,9 +97,9 @@ export class Strollers {
 
   // The city as it is after it grew. Whoever's way is gone, is gone.
   setCity(view: CityView, walking: Walking): void {
-    this.set(view, walking);
+    this.set(view, walking); this.near = new WeakMap();
     for (let i = this.parties.length; i--;) if (this.lost(this.parties[i]!)) { if (!this.parties[i]!.trip || !this.stays(this.parties[i]!)) this.parties.splice(i, 1); }
-    for (const p of this.parties) if (!p.trip || p.trip.stage === 'to' || p.trip.stage === 'from') p.rails = this.railsOn(p.line, p.at);
+    for (const p of this.parties) if (!p.trip || p.trip.stage === 'to' || p.trip.stage === 'from') { p.rails = this.railsOn(p.line, p.at); p.lifts = this.liftsOn(p.line, p.at); }
   }
   private lost({ line, at, park, fan }: Party): boolean {
     if (fan && !this.venues.some(s => s.id === fan.site)) return true;
@@ -123,27 +131,39 @@ export class Strollers {
     const r = this.luck() * n;
     return n > 0 ? list[sums.findIndex(s => s > r)] : undefined;
   }
+  // The doors nearest to a bridge's two ends, each on its own island.
+  private endsOf(b: RoadBridge): ViewSite[][] {
+    let ends = this.near.get(b);
+    if (!ends) {
+      const { cols, isle } = this.view;
+      this.near.set(b, ends = b.ends.map(({ cell }) => { const far = (s: ViewSite) => Math.abs(s.door % cols - cell % cols) + Math.abs(Math.floor(s.door / cols) - Math.floor(cell / cols)); return this.doors.filter(s => isle[s.door] === isle[cell] && far(s) <= BY_BRIDGE).sort((p, q) => far(p) - far(q)).slice(0, 40); }));
+    }
+    return ends;
+  }
   private drawOf(s: ViewSite): Draw | undefined { return this.when.draws?.find(d => d.site === s.id); }
   private pullOf(s: ViewSite, when: When): number { return this.closed(s.id) ? 0 : VENUES.has(s.kind) ? 8 * (this.drawOf(s)?.come ?? 0) : pull(this.view.zones[this.view.district[s.door] ?? -1], when) * (1 + s.level); }
 
   // Somebody comes out of a door, or (`about`: as the page opens) is on the way already.
   private come(about = false): boolean {
     const { cols, isle } = this.view, before = { ...this.when, hour: (this.when.hour + 22) % 24 };
-    const from = this.pick(this.doors, s => this.pullOf(s, before) + 0.05); // from where people were
+    // Some go for a walk over a bridge, from a door near its one end to one near its other.
+    const over = this.walking.spans.find(b => this.endsOf(b).every(d => d.length) && this.parties.filter(p => p.over === b.key).length < OVER * afootAt(this.when)), way = this.luck() < 0.5 ? 1 : 0, by = (e: 0 | 1) => this.endsOf(over!)[e]!;
+    const from = this.pick(over ? by(way) : this.doors, s => this.pullOf(s, before) + 0.05); // from where people were
     if (!from || this.closed(from.id)) return false;
     const x = from.door % cols, y = Math.floor(from.door / cols), near = this.doors.filter(s => { const d = Math.abs(s.door % cols - x) + Math.abs(Math.floor(s.door / cols) - y); return s !== from && isle[s.door] === isle[from.door] && d >= NEAR[0]! && d <= NEAR[1]!; });
-    const to = this.pick(near.length ? near : this.doors.filter(s => s !== from && isle[s.door] === isle[from.door]), s => this.pullOf(s, this.when));
+    const to = this.pick(over ? by(way ? 0 : 1) : near.length ? near : this.doors.filter(s => s !== from && isle[s.door] === isle[from.door]), s => this.pullOf(s, this.when));
     if (!to) return false;
     const a = this.walking.door(from, Math.floor(this.luck() * 3)), b = this.walking.door(to, Math.floor(this.luck() * 3)), legs = this.walking.route(a, b), leg = legs?.[0];
     if (!leg || legs.length > 1 || !('line' in leg)) return false; // not by ferry
     const members = this.members();
     if (!members) return false;
     const party = this.party(members, [this.doorstep(a, from), ...leg.line, this.doorstep(b, to)]), { long } = party, slow = this.slowest(members);
+    if (over) party.over = over.key;
     if (about) party.s = this.luck() * long;
     // Now and then somebody stops: to look around, or to talk.
     if (slow <= 1 && this.luck() < (members.length > 1 ? 0.4 : 0.22)) {
       const spot = long * (0.25 + 0.5 * this.luck());
-      if (spot > party.s && ![...party.roads, ...party.rails].some(r => spot > r.from - 1 && spot < r.to + 1 + members.at(-1)!.back)) party.stop = { at: spot, left: 4 + 9 * this.luck() };
+      if (spot > party.s && ![...party.roads, ...party.rails, ...party.lifts].some(r => spot > r.from - 1 && spot < r.to + 1 + members.at(-1)!.back)) party.stop = { at: spot, left: 4 + 9 * this.luck() };
     }
     this.parties.push(party);
     return true;
@@ -216,7 +236,7 @@ export class Strollers {
   private slowest(members: Member[]): number { return Math.min(...members.map(m => TOWNSPEOPLE[m.who] === 'old' ? 0.62 : TOWNSPEOPLE[m.who] === 'child' ? 0.85 : TOWNSPEOPLE[m.who] === 'runner' ? FAST : 1)); }
   private party(members: Member[], line: Point[]): Party {
     const at = lengths(line);
-    return { members, line, at, long: at.at(-1)!, s: 0, pace: PACE * this.slowest(members) * (0.9 + 0.2 * this.luck()), roads: this.roadsOn(line, at), rails: this.railsOn(line, at), waited: 0, look: 0, going: true, walked: 0, ends: [true, true], loose: [0, 0] };
+    return { members, line, at, long: at.at(-1)!, s: 0, pace: PACE * this.slowest(members) * (0.9 + 0.2 * this.luck()), roads: this.roadsOn(line, at), rails: this.railsOn(line, at), lifts: this.liftsOn(line, at), waited: 0, look: 0, going: true, walked: 0, ends: [true, true], loose: [0, 0] };
   }
 
   // ---------- by bus and by train ----------
@@ -285,7 +305,7 @@ export class Strollers {
       whole = [...last, ...smooth([last.at(-1)!, ...line]).slice(1)];
     }
     p.line = whole; p.at = lengths(whole); p.long = p.at.at(-1)!; p.s = start; p.ends = ends; p.away = false; p.waited = p.look = 0; p.loose = [start + 1.5, DOORSTEP];
-    p.roads = street ? this.roadsOn(whole, p.at) : []; p.rails = street ? this.railsOn(whole, p.at) : [];
+    p.roads = street ? this.roadsOn(whole, p.at) : []; p.rails = street ? this.railsOn(whole, p.at) : []; p.lifts = street ? this.liftsOn(whole, p.at) : [];
   }
   private spotOn(p: Party, s: number): Point { const i = this.piece(p, s), a = p.line[i]!, b = p.line[i + 1]!, t = Math.min(1, (s - p.at[i]!) / (p.at[i + 1]! - p.at[i]! || 1)); return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }
 
@@ -404,6 +424,19 @@ export class Strollers {
     }
     return out;
   }
+  private liftsOn(line: Point[], at: number[]): Party['lifts'] {
+    const out: Party['lifts'] = [];
+    line.forEach((p, i) => {
+      const on = this.walking.bridgeAt(p), l = on && liftOf(on.bridge), last = out.at(-1);
+      if (!on || !l || on.s < l.from - 1.5 || on.s > l.to + 1.5) return;
+      if (last?.key === on.bridge.key && last.to > at[i - 1]! - 0.01) last.to = at[i]!; else out.push({ from: at[i]!, to: at[i]!, key: on.bridge.key });
+    });
+    return out;
+  }
+  // Is somebody walking there, between the barriers of a bridge that opens?
+  onLift(l: Lift): boolean { return this.parties.some(p => !p.away && p.lifts.some(r => r.key === l.bridge.key && p.s > r.from && p.s - p.members.at(-1)!.back < r.to)); }
+  // As the page opens nobody is where they couldn't have walked on.
+  clearLifts(): void { for (let i = this.parties.length; i--;) if (this.lifts?.all.some(l => (l.up > 0 || !this.lifts!.lets(l, 30)) && this.parties[i]!.lifts.some(r => r.key === l.bridge.key && this.parties[i]!.s > r.from && this.parties[i]!.s - this.parties[i]!.members.at(-1)!.back < r.to))) this.parties.splice(i, 1); }
   // Which crossing this stretch of its way is on.
   private railAt(p: Party, r: Party['rails'][number]): Live | undefined { const s = Math.min(r.to, r.from + 0.01), i = this.piece(p, s), a = p.line[i]!, b = p.line[i + 1]!, t = (s - p.at[i]!) / (p.at[i + 1]! - p.at[i]! || 1); return this.bars?.at({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }); }
   // Is somebody walking there, between the arms?
@@ -438,6 +471,8 @@ export class Strollers {
       else if (c.up < 1 && p.s < rail.track && rail.track - p.s < step + 0.1) return;
       else if (p.s - last < rail.to) step *= HURRY;
     }
+    const lift = p.lifts.find(r => r.from >= p.s), at = lift && this.lifts?.all.find(l => l.bridge.key === lift.key);
+    if (lift && at && lift.from - p.s < 0.2 + 1.4 * p.members[0]!.step + step && !this.lifts!.lets(at, (lift.to - p.s + p.members.at(-1)!.back) / p.pace)) return; // a ship is coming
     const road = p.roads.find(r => r.from > p.s - 0.001);
     if (road && road.from - p.s <= step + 0.05) { // at the kerb
       p.waited += dt; p.look -= dt;

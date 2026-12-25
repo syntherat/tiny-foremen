@@ -26,7 +26,9 @@ import { Agent } from './agent.ts';
 import { nameOf } from './ui/alertBook.ts';
 import { el, inkOn } from './ui/parts.ts';
 import { Boats } from './boats.ts';
-import type { Side } from './side.ts';
+import type { Lift, Lifts } from '../../shared/city/lifts.ts';
+import type { Fleet, Sea, SeaDay } from '../../shared/city/shipping.ts';
+import { UP, type Side } from './side.ts';
 
 export const DECK = 29;
 const SPAN = 2, PIER = 5; // pixels up: a road over the railway, a bridge over water, a ferry's pier
@@ -41,6 +43,13 @@ export class Agents {
   private scenery!: Scenery;
   walking!: Walking;
   private boats!: Boats;
+  day: () => SeaDay = () => ({ hour: new Date().getHours(), storm: false }); // for what sails
+  still = false; //      the picture stands while you turn it: ships wait
+  private fleet?: Fleet | undefined;
+  lifts?: Lifts; //      the bridges that open for ships
+  // The city's ships and their ways, from the painter. The sea's own clock goes on.
+  sail(fleet: Fleet): void { this.fleet = fleet; this.boats.moor(this.scenery.moored, fleet, this.day()); }
+  get sea(): Sea { return this.boats.sea; }
   private home!: Place;
   private readonly byFolder = new Map<string, ViewSite>();
   private readonly raised = new Map<number, { ramp: boolean; turn: number }>();
@@ -55,6 +64,8 @@ export class Agents {
   private helpers = 0;
   private looked = 0;
   private tint = 0xffffff;
+  private glow = 0;
+  private sailings = '';
 
   constructor(scene: Phaser.Scene, page: HTMLElement, view: CityView, scenery: Scenery) {
     this.scene = scene;
@@ -65,16 +76,18 @@ export class Agents {
 
   // The city grew: everybody carries on, on the streets there are now.
   setCity(view: CityView, scenery: Scenery): void {
-    const ferries = this.view?.ferries.length;
+    const sailings = JSON.stringify(scenery.sailings);
     this.view = view; this.scenery = scenery;
     this.walking = new Walking(view, scenery);
     for (const a of this.all.values()) a.walking = this.walking;
-    if (ferries !== view.ferries.length) { // boats keep sailing unless there's another ferry
+    if (sailings !== this.sailings) { // boats keep sailing unless there's another ferry or another way
+      this.sailings = sailings;
       for (const a of this.all.values()) if (a.aboard) a.land();
       this.boats?.destroy();
-      this.boats = new Boats(this.scene, view, this.walking);
-      this.boats.light(this.tint);
-    }
+      this.boats = new Boats(this.scene, view, scenery, this.walking, this.boats?.sea, this.day());
+      this.boats.moor(scenery.moored, this.fleet, this.day());
+      this.boats.light(this.tint, this.glow);
+    } else if (!this.fleet) this.boats.moor(scenery.moored);
     this.byFolder.clear();
     for (const s of view.sites) for (const f of s.folders ?? []) if (!this.byFolder.has(f.path)) this.byFolder.set(f.path, s);
     this.raised.clear();
@@ -138,6 +151,7 @@ export class Agents {
     if (goal === 'docking') {
       const { harbour } = this.scenery, depot = this.view.sites.find(s => s.use === 'depot');
       if (harbour) {
+        this.boats.sea.fetch(); // a boat goes for it
         const spots = waitingSpots(harbour), n = [...this.all.values()].filter(b => b !== a && b.goal === 'docking').length, t = spots[Math.min(spots.length - 1, 1 + n)]!;
         const at = { x: t.x + 0.5, y: t.y + 0.5 };
         return { to: { cell: this.walking.nearest({ x: harbour.landing.x + 0.5, y: harbour.landing.y + 0.5 }), at, face: { x: at.x + harbour.out.x, y: at.y + harbour.out.y } } };
@@ -164,7 +178,7 @@ export class Agents {
     if (!this.sessions.includes(event.sessionId)) this.sessions.push(event.sessionId);
     const colour = lead ? LEAD_COLORS[this.sessions.indexOf(event.sessionId) % LEAD_COLORS.length]! : HELPER_TYPE_COLORS[event.agentType] ?? HELPER_COLORS[this.helpers++ % HELPER_COLORS.length]!;
     const a = new Agent(this.scene, this.walking, { key, name: lead ? 'lead' : event.agentType, colour, who: this.cast(key), small: !lead }, this.home);
-    a.bars = this.bars;
+    a.bars = this.bars; a.lifts = this.lifts;
     a.light(this.tint);
     a.call = (from, to) => this.traffic?.drivers.call(key, colour, from, to);
     this.all.set(key, a);
@@ -199,6 +213,8 @@ export class Agents {
       return DECK * [u, 1 - v, 1 - u, v][r.turn]!;
     }
     for (const f of this.scenery.flyovers) if (f.cells.includes(cell)) return DECK * HIGH * (heightOn(f, p) ?? 0);
+    const high = this.walking.heightAt(p); // on a bridge over the sea
+    if (high !== undefined) return high * UP / CELL;
     if (this.wet.has(cell)) return SPAN;
     return this.scenery.landings.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 2.7) ? PIER : 0;
   };
@@ -206,12 +222,12 @@ export class Agents {
   update(dt: number, now: number, side: Side, cam: Phaser.Cameras.Scene2D.Camera): void {
     for (const [k, a] of this.all) if (a.gone) { a.destroy(); this.all.delete(k); this.made.get(a)?.root.remove(); this.made.delete(a); }
     const list = [...this.all.values()], ground = side.eyes(this.up), water = side.eyes(() => 0);
-    this.boats.update(dt, list, water);
+    { const v = cam.worldView; this.boats.update(dt, list, water, this.day(), side, { x: v.x, y: v.y, right: v.right, bottom: v.bottom }, this.still); }
     side.take([...this.boats.images, ...list.map(a => a.root)].filter(o => o.displayList !== side.list));
     for (const a of list) {
       const deck = this.boats.deckOf(a);
       a.update(dt, deck ? { turn: ground.turn, at: (p, h) => { const q = water.at(p, h); return { x: q.x, y: q.y - deck.up, depth: Math.max(q.depth, deck.depth) }; } }
-        : { turn: ground.turn, at: (p, h) => { const q = ground.at(p, h); return this.pierAt(p) ? { ...q, depth: q.depth + 3 } : q; } });
+        : { turn: ground.turn, at: (p, h) => { const q = ground.at(p, h), on = this.walking.bridgeAt(p); return on ? { ...q, depth: side.onSpan(on.bridge, on.s, 0.5, q.depth) } : this.pierAt(p) ? { ...q, depth: q.depth + 3 } : q; } });
     }
     if (this.traffic) this.traffic.people = list.filter(a => a.moving && !a.driving && !a.ride).map(a => a.pos);
     this.name(list, cam);
@@ -226,6 +242,8 @@ export class Agents {
   // For the level crossings (shared/city/barriers.ts).
   holds(c: Live): boolean { return [...this.all.values()].some(a => a.isOver(c)); }
   comes(c: Live, _: Barriers, seconds: number): boolean { return [...this.all.values()].some(a => a.comesOver(c, seconds)); }
+  // Somebody on foot between the barriers of a bridge that opens?
+  onLift(l: Lift): boolean { return [...this.all.values()].some(a => { if (!a.drawn || a.driving) return false; const on = this.walking.bridgeAt(a.pos); return on?.bridge.key === l.bridge.key && on.s > l.from && on.s < l.to; }); }
   private pierAt(p: Point): boolean { return this.scenery.landings.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 2.7); }
   // Half way from where it stands to the building: its doorstep.
   private step(a: Agent): Point { const { at, face } = a.place, d = face ? Math.hypot(face.x - at.x, face.y - at.y) || 1 : 1; return face ? { x: at.x + (face.x - at.x) / d * 0.5, y: at.y + (face.y - at.y) / d * 0.5 } : at; }
@@ -255,12 +273,13 @@ export class Agents {
     return [...this.all.values()].filter(a => Math.abs(x - a.root.x) < 11 && y < a.root.y + 5 && y > a.root.y - a.head - 4).sort((a, b) => b.root.depth - a.root.depth)[0];
   }
 
-  light(tint: number): void { this.tint = tint; for (const a of this.all.values()) a.light(tint); this.boats.light(tint); }
+  light(tint: number, glow: number): void { this.tint = tint; this.glow = glow; for (const a of this.all.values()) a.light(tint); this.boats.light(tint, glow); }
 
   // Flat pictures of them all, for the live turn: feet in tiles, pixels up.
+  ships() { return this.boats.models(); }
+  hulls() { return [...this.boats.models(), ...this.fleet ?? []]; }
   cards(): { at: Point; up: number; frame: Phaser.Textures.Frame; scale: number; originX: number; originY: number }[] {
-    return [...this.all.values()].filter(a => a.drawn).map(a => ({ at: a.pos, up: this.boats.deckOf(a)?.up ?? this.up(a.pos, { x: 0, y: 0 }), ...a.card() }))
-      .concat(this.boats.images.map((o, i) => ({ at: this.boats.placed[i]!, up: 0, frame: o.frame, scale: o.scaleX, originX: o.originX, originY: o.originY })));
+    return [...this.all.values()].filter(a => a.drawn).map(a => ({ at: a.pos, up: this.boats.deckOf(a)?.up ?? this.up(a.pos, { x: 0, y: 0 }), ...a.card() }));
   }
 }
 

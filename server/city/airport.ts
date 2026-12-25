@@ -12,6 +12,7 @@ import { CELL, type CityPlan } from '../../shared/city/cityPlan.ts';
 import { bedCells, drawnTrack } from '../../shared/city/drawnTrack.ts';
 import { gridOf, Heap, neighbours, type Grid } from '../../shared/city/planGrid.ts';
 import { planWorld } from '../../shared/city/planWorld.ts';
+import { roadBridgesOf } from '../../shared/city/roadBridges.ts';
 import { cells } from '../../shared/city/siteFit.ts';
 import { airportLevel } from '../../shared/work.ts';
 import { isOnIsle, terrainOf, type Terrain, type World } from '../../shared/terrain.ts';
@@ -46,6 +47,7 @@ function takenIn(plan: CityPlan, city: City, g: Grid, terrain: Terrain): { land:
   const wet = (x: number, y: number) => { const i = Math.floor(y / CELL) * cols + Math.floor(x / CELL); if (g.sea[i]) water.add(i); };
   for (const f of city.ferries) for (const t of f.water) wet(t % terrain.width, Math.floor(t / terrain.width));
   for (const { from, to } of [...plan.bridges, ...city.bridges]) for (let k = 0; k <= 40; k++) wet((from.x + (to.x - from.x) * k / 40 + 0.5) * CELL, (from.y + (to.y - from.y) * k / 40 + 0.5) * CELL);
+  for (const b of roadBridgesOf(city.roadBridges ?? [], cols, terrain, plan.seed)) for (const p of b.line) wet(p.x, p.y);
   if (city.harbour) for (let k = 0; k < 14; k++) wet(city.harbour.landing.x + city.harbour.out.x * k * CELL, city.harbour.landing.y + city.harbour.out.y * k * CELL);
   return { land, water };
 }

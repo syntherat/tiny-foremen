@@ -226,3 +226,8 @@ They need Chrome, and all but the first the kits ([art.md](art.md)). Check: `nod
 ## Sizes
 
 Vehicles are drawn 15% bigger than on their sheet, but no wider than 0.8 tile, their half of a street (`drawnAt` in `shared/vehicles.ts`; `shared/vehicleSizes.test.ts`). Where they drive and park goes by the sheet's own size. A person is about 22 pixels tall at most (`UNIT` in `client/city/foreman.ts`), a townsperson 18, so a car is clearly bigger than whoever walks by.
+
+## Road bridges
+
+Cars drive over a finished road bridge between two islands like over any street, on their own side, and stop at the barriers
+while it is open for a ship. Half of the cars that look for somewhere to go choose another island then: see [sea.md](sea.md).

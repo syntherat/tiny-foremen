@@ -77,7 +77,7 @@ their own way of doing everything.
 | And when Claude Code | In the city |
 |---|---|
 | runs a build | the pasture, tending the animals 🐑 |
-| searches the web or installs packages | a ship comes in to the harbour, or a truck drives out and back until there is one ⚓ |
+| searches the web or installs packages | a ship leaves the harbour and comes back, or a truck drives out and back until there is one ⚓ |
 | calls a connected service (an MCP tool) | a plane leaves with the question and comes back with the answer ✈️ |
 | writes a to-do list | crops on the farmland, ripe when done 🌱 |
 | runs any other command | typed where the worker stands ⌨️ |
@@ -169,7 +169,6 @@ of its name too. The code is [MIT](LICENSE). This art is by others and keeps its
 | [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
 | [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 | [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
-| [Watercraft Kit](https://kenney.nl/assets/watercraft-kit) (a modern harbour's ships; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
 
 Inspired by [pixel-agents](https://github.com/pablodelucca/pixel-agents).
 

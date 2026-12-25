@@ -11,9 +11,10 @@
 // `color` is the airline's: the tail, a sweep up the body, the engines and the wings' tips.
 import * as THREE from 'three';
 import { both, CHROME, DARK, GLASS, materialOf, patch, SEAM, shape, SKY, TYRE, type Section } from './carModels.ts';
+import { METRES } from '../../shared/city/ships.ts';
 import { group, MADE } from './made.ts';
 
-export const METRES = 10.7; // of a road cell
+export { METRES }; // of a road cell
 export type PlaneKind = 'light' | 'courier' | 'commuter' | 'jet' | 'airliner' | 'cargo';
 export type Gear = 'down' | 'up';
 const WHITE = 0xf4f5f3, BELLY = 0xc9ced4, WING = 0xb4bcc5, METAL = 0xdde1e6, FLAP = 0x8f98a3, STRUT = 0x9aa1aa, HOT = 0x6b6f76;

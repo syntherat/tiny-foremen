@@ -26,7 +26,6 @@ import { TOWN_STEPS } from '../shared/work.ts';
 import { pack, type CityView } from '../shared/city/view.ts';
 import { pictureKey } from '../shared/modernLooks.ts';
 
-const BOAT = 'ships-boat-tow-b'; // client/city/boats.ts, which needs a browser
 import { Terrain } from '../shared/terrain.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), art = root + 'assets/rendered/city/art/', ages = process.argv.includes('--ages'), again = process.argv.includes('--again'), named = process.argv.slice(2).find(a => !a.startsWith('--')), copy = named ? copyOf(named) : undefined;
@@ -100,8 +99,6 @@ const cities = shown.map(({ title, town, plan, city }) => {
   return { title, view: pack(view), places, steps: demo.steps.map(light) };
 });
 for (const f of fs.readdirSync(root + 'client/public/art/kenney/nature')) if (f.endsWith('.png')) embed('art/kenney/nature/' + f, root + 'client/public/art/kenney/nature/' + f);
-
-for (let half = 0; half < 4; half++) embed(`art/${pictureKey(BOAT, 0)}-h${half}.png`, `${root}client/public/art/${pictureKey(BOAT, 0)}-h${half}.png`);
 
 const code = async (entry: string) => {
   const made = await build({ root, configFile: false, logLevel: 'error', build: { write: false, lib: { entry, name: 'City', formats: ['iife'] } } });

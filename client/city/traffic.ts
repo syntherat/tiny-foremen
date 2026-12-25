@@ -4,7 +4,7 @@ import * as Phaser from 'phaser';
 import type { When } from '../../shared/city/day.ts';
 import { HIGH } from '../../shared/city/flyover.ts';
 import { doing } from '../../shared/city/freight.ts';
-import { Lanes } from '../../shared/city/lanes.ts';
+import { Lanes, type Path } from '../../shared/city/lanes.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
 import { lookOf } from '../../shared/city/siteTrucks.ts';
 import type { Drive } from '../../shared/city/drivers.ts';
@@ -74,12 +74,18 @@ export class Cars {
       } else if (dark) v.tint(light.tint);
       const way = side.by.step(pose.way);
       v.show(true); v.far(far);
-      v.place(at, Math.atan2(way.x, way.y), car.spot?.doing === 'parked' ? 0 : light.glow, time, { brake: car.brake, turn: this.traffic.signal(car), hazard: !!car.plough || (!!car.works && !!car.haul?.halt) || (car === trouble?.broken && car.stand?.now !== 'off'), flash: !!car.lights && trouble?.stage !== 'over' }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb, this.deep(car, at, way, side));
+      v.place(at, Math.atan2(way.x, way.y), car.spot?.doing === 'parked' ? 0 : light.glow, time, { brake: car.brake, turn: this.traffic.signal(car), hazard: !!car.plough || (!!car.works && !!car.haul?.halt) || (car === trouble?.broken && car.stand?.now !== 'off'), flash: !!car.lights && trouble?.stage !== 'over' }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb, this.deep(car, at, way, side), this.over(car.spot ? undefined : car.path, car.s, car.long, at, side));
       if (car.bus ?? car.plough) v.fade(Math.max(0, (car.bus ?? car.plough)!.seen));
     }
     this.drives(side, light, time, far);
     this.art.update(trouble, this.traffic.clock, side, camera.worldView, light, trouble?.broken && this.traffic.pose(trouble.broken));
     this.porters.update([...this.shown].flatMap(([car, v]) => v.visible && !far ? [car] : []), side, light);
+  }
+
+  // On a bridge over the sea: how deep in the picture its deck is there.
+  private over(path: Path | undefined, s: number, long: number, at: Point, side: Side): number | undefined {
+    const on = path?.span;
+    return on && side.onSpan(on.bridge, (on.back ? path.long - s : s) / path.long * on.bridge.long, long + 0.6, at.x + at.y);
   }
 
   // On a station's forecourt it stands before the building, though on the same plot.
@@ -113,7 +119,7 @@ export class Cars {
       if (!v) { this.agents.set(d, v = new Vehicle(this.scene, d.kind.id, d.paint)); side.take(v.objects); }
       const pose = d.now, way = side.by.step(pose.way);
       v.tint(light.tint); v.show(true); v.far(far);
-      v.place(side.by.point(pose.at), Math.atan2(way.x, way.y), light.glow, time, { brake: d.brake }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb);
+      v.place(side.by.point(pose.at), Math.atan2(way.x, way.y), light.glow, time, { brake: d.brake }, undefined, DECK * HIGH * pose.z, DECK * HIGH * pose.climb, undefined, this.over(d.lane.path, d.lane.s, d.long, side.by.point(pose.at), side));
       v.fade(d.seen);
     }
   }

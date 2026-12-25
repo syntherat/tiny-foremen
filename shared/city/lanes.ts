@@ -9,8 +9,9 @@ import type { Dir } from '../masterPlan.ts';
 import { deckTiles } from '../modernBridges.ts';
 import type { Street } from '../modernRoads.ts';
 import type { Point } from '../town.ts';
-import { sideways, type Flyover } from './flyover.ts';
+import { HIGH, sideways, type Flyover } from './flyover.ts';
 import type { Junction } from './junctions.ts';
+import { deckAt, joinedOver, standing, type RoadBridge } from './roadBridges.ts';
 import { CELL } from './planGrid.ts';
 import type { Scenery } from './scenery.ts';
 import type { CityView } from './view.ts';
@@ -26,6 +27,7 @@ export type Path = {
   kind: 'street' | 'bend' | 'junction' | 'round' | 'back' | 'over' | 'out' | 'in'; // back: round at a dead end
   level: number; //     its street's
   tight: number; //     the smallest radius on it, in tiles
+  span?: { bridge: RoadBridge; back: boolean }; // over the sea from island to island; back: from its last end to its first
 };
 
 const STEP = 0.15;
@@ -37,6 +39,7 @@ const BAY = 0.42, ASIDE = 0.24; //                        beside a kerb bay: its
 const RING = { mini: 0.98, roundabout: 2.1 }; //          a roundabout's lane
 const BEYOND = 13; //                                     tiles a car goes on past the map's edge
 const HALF = CELL / 2;
+export const TILE_UP = 19.6 / (29 * HIGH); // a tile's height, where a flyover's is 1 (client/city/agents.ts)
 const SIDES: Dir[] = ['N', 'E', 'S', 'W'];
 
 type Way = Point; // a step of one cell
@@ -53,10 +56,13 @@ export class Lanes {
   private readonly ways: Map<number, number[]>;
   private readonly decks = new Map<number, number>(); // cells on a bridge -> its lane
   private readonly over = new Map<number, Flyover>();
+  private readonly spans = new Map<number, RoadBridge>(); // the first and last cells of the road bridges over the sea
 
-  constructor(view: Pick<CityView, 'cols' | 'outside'>, scenery: Pick<Scenery, 'streets' | 'ways' | 'bridges' | 'flyovers' | 'junctions'>) {
+  constructor(view: Pick<CityView, 'cols' | 'outside'>, scenery: Pick<Scenery, 'streets' | 'ways' | 'bridges' | 'flyovers' | 'junctions'> & Partial<Pick<Scenery, 'roadBridges'>>) {
     this.cols = view.cols;
-    this.ways = scenery.ways;
+    const spans = (scenery.roadBridges ?? []).filter(b => standing(b));
+    this.ways = joinedOver(scenery.ways, spans);
+    for (const b of spans) for (const i of b.stubs) if (this.ways.has(i)) this.spans.set(i, b);
     for (const j of scenery.junctions) for (const i of j.cells) this.junctions.set(i, j);
     this.streets = new Map(scenery.streets.map(s => [s.cy * view.cols + s.cx, s]));
     for (const b of scenery.bridges) for (const p of deckTiles(b)) this.decks.set(Math.floor(p.y / CELL) * view.cols + Math.floor(p.x / CELL), b.wide || b.big ? DECK.wide : DECK.small);
@@ -78,7 +84,8 @@ export class Lanes {
 
   private middle(i: number): Point { return { x: i % this.cols * CELL + HALF, y: Math.floor(i / this.cols) * CELL + HALF }; }
   private step(a: number, b: number): Way { return { x: b % this.cols - a % this.cols, y: Math.floor(b / this.cols) - Math.floor(a / this.cols) }; }
-  private within(a: number, b: number): boolean { const f = this.over.get(a); return !!f && f === this.over.get(b); }
+  get bridged(): boolean { return this.spans.size > 0; } // is there a road bridge to another island?
+  private within(a: number, b: number): boolean { const f = this.over.get(a) ?? this.spans.get(a); return !!f && f === (this.over.get(b) ?? this.spans.get(b)); }
 
   // How far this cell's lane is from the middle, at its side towards `d`.
   private lane(i: number, d: Way): number {
@@ -92,7 +99,7 @@ export class Lanes {
     return LANE;
   }
 
-  private bends(i: number): boolean { const [a, b, more] = this.ways.get(i) ?? []; return a !== undefined && b !== undefined && more === undefined && Math.abs(a - b) !== 2 && Math.abs(a - b) !== 2 * this.cols; }
+  private bends(i: number): boolean { if (this.spans.has(i)) return false; const [a, b, more] = this.ways.get(i) ?? []; return a !== undefined && b !== undefined && more === undefined && Math.abs(a - b) !== 2 && Math.abs(a - b) !== 2 * this.cols; }
 
   // Where the lane from a to b crosses from one to the other.
   private gateAt(a: number, b: number): Point {
@@ -111,6 +118,8 @@ export class Lanes {
     if (leaves) return [this.off(a, b, false)];
     const f = this.over.get(b);
     if (f) return this.across(f, a, b);
+    const s = this.spans.get(b);
+    if (s) return [this.seaward(s, a, b)];
     const { ways } = this, kind = this.streets.get(b)?.upgrade?.kind, d = this.step(a, b), all = ways.get(b)!, on = all.filter(c => c !== a), level = this.streets.get(b)?.level ?? 1;
     if (kind === 'arm') { const c = b + (b - a); return ways.get(c) && this.streets.get(c)?.upgrade?.kind === 'roundabout' ? this.round(a, b, c, 'roundabout') : []; }
     if (kind === 'mini') return this.round(a, b, b, 'mini');
@@ -158,6 +167,16 @@ export class Lanes {
     const from = this.gateAt(a, b), to = this.gateAt(last, out), n = lane.length - 1, ease = Math.min(8, n >> 1), first = { ...lane[0]! }, end = { ...lane[n]! };
     lane.forEach((p, i) => { const s = Math.max(0, 1 - i / ease), t = Math.max(0, 1 - (n - i) / ease); p.x += (from.x - first.x) * s + (to.x - end.x) * t; p.y += (from.y - first.y) * s + (to.y - end.y) * t; });
     return [path(`${a}>${b}>${out}`, gate(a, b), gate(last, out), b, lane, 0, 'over', 1, CELL - LANE)];
+  }
+
+  // Over a whole road bridge, from the street at one end to the street at the other.
+  private seaward(b: RoadBridge, a: number, stub: number): Path {
+    const back = b.stubs[0] !== stub, [out, last] = back ? [b.ends[0].cell, b.stubs[0]] : [b.ends[1].cell, b.stubs[1]], line = back ? [...b.line].reverse() : b.line, n = line.length - 1;
+    const lane = line.map((p, i) => { const s = sideways(line, i); return { x: p.x + s.x * LANE, y: p.y + s.y * LANE, z: deckAt(b, b.long * i / n) * TILE_UP }; }), ease = Math.min(8, n >> 1);
+    const from = this.gateAt(a, stub), to = this.gateAt(last, out), first = { ...lane[0]! }, end = { ...lane[n]! };
+    lane.forEach((p, i) => { const s = Math.max(0, 1 - i / ease), t = Math.max(0, 1 - (n - i) / ease); p.x += (from.x - first.x) * s + (to.x - end.x) * t; p.y += (from.y - first.y) * s + (to.y - end.y) * t; });
+    const level = Math.max(2, ...b.ends.map(e => this.streets.get(e.cell)?.level ?? 1));
+    return { ...path(`${a}>${stub}>${out}`, gate(a, stub), gate(last, out), stub, lane, 0, 'over', level, 99), span: { bridge: b, back } };
   }
 
   // Off the map's edge by the road out of town, or in from there.

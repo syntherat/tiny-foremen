@@ -40,7 +40,7 @@ export class Flats {
   constructor(scenery: Scenery, terrain: Terrain) {
     this.scenery = scenery; this.biome = terrain.biome;
     // Not its first tile or so: the flat track runs on under its ends, and no gap shows.
-    for (const b of scenery.seaBridges) for (const t of b.tracks) b.line.forEach((p, i) => { if (i < 3 || i > b.line.length - 4) return; const s = sideways(b.line, i); this.carried.add(key({ x: p.x + s.x * t.off, y: p.y + s.y * t.off })); });
+    for (const b of scenery.seaBridges) for (const t of b.tracks) b.line.forEach((p, i) => { if ((i < 3 && !b.open?.[0]) || (i > b.line.length - 4 && !b.open?.[1])) return; const s = sideways(b.line, i); this.carried.add(key({ x: p.x + s.x * t.off, y: p.y + s.y * t.off })); });
     for (const { points, double, line } of scenery.track) {
       for (let i = 0; i < points.length - 1; i += PIECE) this.add(points.slice(i, i + PIECE + 1), double, line, terrain);
     }
@@ -134,7 +134,7 @@ export class Flats {
       for (const [drop, colour, more] of [[1.5, 'rgba(20,50,70,0.3)', 0.2], [0.7, '#8d897e', 0.35], [0.45, '#a6a296', 0.35], [0.2, '#8d897e', 0.35]] as const) {
         c.save(); c.translate(...this.down(drop)); all(wet, wide(more), colour); c.restore();
       }
-      all(wet, wide(0.4), '#d0ccc0'); all(wet, wide(0.05), '#a9a599');
+      all(wet, wide(0.4), '#d0ccc0'); all(wet, wide(0.05), '#a39a8a');
     }
     const dry = runs.filter(r => !r.wet);
     if (far) { all(dry, wide(0), '#8f8676'); return; }
@@ -142,7 +142,7 @@ export class Flats {
     // Where tracks meet, the earlier line's sleepers run on whole and the later one's stop at its
     // gravel, as at a real switch; then every rail on top.
     for (const r of [...runs].sort((a, b) => b.line - a.line)) {
-      c.strokeStyle = r.wet ? '#a9a599' : '#a39a8a';
+      c.strokeStyle = '#a39a8a'; // the same on a bank in the water, on land and on the bridges (seaBridge.ts)
       this.beside(c, r, 0, r.double ? BED_DOUBLE : BED);
       c.setLineDash([0.17, 0.27]); c.strokeStyle = '#6f5b48';
       for (const side of r.double ? [-1, 1] : [0]) this.beside(c, r, side * APART, SLEEPER);

@@ -26,7 +26,8 @@ The town is moving to a modern look. Its new art comes from Kenney's 3D kits, al
 | City Kit (Commercial) | `kenney_city-kit-commercial` | shops, offices, towers |
 | City Kit (Industrial) | `kenney_city-kit-industrial` | factories, warehouses, chimneys, tanks, containers, turbines |
 | Car Kit | `kenney_car-kit` | cars, vans and tractors that stand at depots and farms; the ones that drive are [our own](traffic.md) |
-| Watercraft Kit | `kenney_watercraft-kit` | ships and boats, buoys, cargo |
+
+Ferries, ships and boats are [our own](sea.md).
 
 Download them from kenney.nl and unzip each into `assets/` under the folder name above.
 
@@ -109,7 +110,6 @@ ground origin). They're drawn at half size (`SHARP`). So far:
 | `kenney/suburban`, `kenney/commercial`, `kenney/industrial`, `kenney/made` | every building and extra a modern town uses (`allModernPictures()` in `shared/modernLooks.ts`) | `client/modernBuildings.ts` |
 | `kenney/roads` | straight, bend, T junction, crossroads, rounded end; the junctions with stop lines (`-line`) and zebra crossings (`-path`); the stop sign, square and curved street lights, the traffic light (`STREET_PICTURES` in `shared/modernRoads.ts`) | `client/city/side.ts` |
 | `kenney/made` | gravel streets in the same five shapes and the gravel-asphalt join (`made-gravel-*`) | `client/city/side.ts` |
-| `kenney/ships` | 9 of the Watercraft Kit's boats and ships (`MODERN_SHIPS` in `shared/modernLooks.ts`), each at 8 turns: the 4 usual and `-h0` to `-h3`, an eighth past each (rendered with `eighth: 1`) | the harbour's ships (`client/harbour.ts`) |
 
 How the street pieces stand (read from the pictures; on screen N is the diamond's upper-right edge, E lower-right,
 S lower-left, W upper-left): a street light's arm leans N at turn 0, W at 1, S at 2, E at 3 (`LIGHT_TURN`); a stop

@@ -105,11 +105,11 @@ export class Vehicle {
 
   // At a place, heading so many radians (0 is +y, a quarter is +x), both as the screen is turned now.
   // `climb`: pixels up for every tile it drives, on a slope. `glow`: how dark it is, 0 to 1. `ground`: the depth of what lies flat.
-  // `deep`: how deep in the picture it is, if that isn't just where it stands.
-  place(at: Point, heading: number, glow: number, time: number, { brake = false, turn = 0, hazard = false, flash = false }: Signals = {}, ground = -1.1, lift = 0, climb = 0, deep = at.x + at.y): void {
+  // `deep`: how deep in the picture it is, if that isn't just where it stands; `over`: the same on a bridge over the sea, however long it is.
+  place(at: Point, heading: number, glow: number, time: number, { brake = false, turn = 0, hazard = false, flash = false }: Signals = {}, ground = -1.1, lift = 0, climb = 0, deep = at.x + at.y, over?: number): void {
     const sin = Math.sin(heading), cos = Math.cos(heading), step = Math.PI * 2 / HEADINGS, raised = lift > 3 || climb !== 0;
     // A raised road is drawn in pieces, each over the one behind it: a car goes over every piece it touches.
-    const depth = deep + (raised ? this.row.long / 2 * Math.abs(sin + cos) : 0);
+    const depth = over ?? deep + (raised ? this.row.long / 2 * Math.abs(sin + cos) : 0);
     const middle = iso(at.x, at.y), k = ((Math.round(heading / step) % HEADINGS) + HEADINGS) % HEADINGS;
     this.body.setFrame(this.id + k).setPosition(middle.x, middle.y - lift).setDepth(depth).setRotation(lean(sin, cos, climb));
     const spot = ([side, up, ahead]: Lamp, left: boolean) => {

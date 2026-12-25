@@ -12,6 +12,7 @@ import type { Point } from '../town.ts';
 import { VEHICLES, type Paint, type VehicleKind } from '../vehicles.ts';
 import type { Barriers, Live } from './barriers.ts';
 import type { Junction } from './junctions.ts';
+import type { Lifts } from './lifts.ts';
 import type { Lanes, Path } from './lanes.ts';
 import { touching } from './parking.ts';
 import type { Pose } from './traffic.ts';
@@ -243,7 +244,7 @@ export class Drive {
     return soon(this, 2).some(g => theirs.has(back(g)));
   }
 
-  tick(dt: number, others: Other[], rest: Drive[], busy: (j: Junction, paths: Path[]) => boolean, bars?: Barriers): void {
+  tick(dt: number, others: Other[], rest: Drive[], busy: (j: Junction, paths: Path[]) => boolean, bars?: Barriers, lifts?: Lifts): void {
     this.since += dt;
     this.was = this.s;
     if (this.stage === 'empty' && this.since > EMPTY) { this.turn('gone'); return; }
@@ -288,6 +289,16 @@ export class Drive {
       const { path, from } = this.parts[n]!, d = from - this.s - this.long / 2 - BACK - bars.back(path.from);
       if (d > Math.max(reach, QUEUE)) break;
       if (path.kind === 'over' || !bars.bars(path.cell) || bars.on(this.parts[n - 1]!.path.cell) === bars.on(path.cell) || (this.v < 1 ? from < this.s + this.long / 2 : d < this.v * this.v / (2 * pull) - this.v * dt - 0.3)) continue;
+      top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d)), Math.max(0, d) / dt); this.barred = d < QUEUE;
+      break;
+    }
+    // A bridge that opens for a ship.
+    if (lifts?.all.length) for (let n = this.part(this.s); n < this.parts.length; n++) {
+      const { path, from } = this.parts[n]!;
+      if (from > this.s + Math.max(reach, QUEUE)) break;
+      const l = path.span && lifts.of(path.span.bridge); if (!l) continue;
+      const k = path.long / l.bridge.long, over = (l.to - l.from) * k, d = from + (path.span!.back ? path.long - l.to * k : l.from * k) - this.s - this.long / 2;
+      if (d > Math.max(reach, QUEUE) || (this.v < 1 ? d < -0.3 : d < this.v * this.v / (2 * pull) - this.v * dt - 0.3) || lifts.lets(l, (Math.max(0, d) + over + this.long) / Math.max(4, Math.min(this.v + 3, this.top)))) continue;
       top = Math.min(top, Math.sqrt(2 * pull * Math.max(0, d)), Math.max(0, d) / dt); this.barred = d < QUEUE;
       break;
     }
@@ -344,10 +355,10 @@ export class Drivers {
     this.roads = { lanes, trips, places: new Map(), works: this.works };
     for (const d of this.all) if (!d.onto(this.roads)) d.stage = 'gone';
   }
-  tick(dt: number, others: () => Other[], busy: (j: Junction, paths: Path[]) => boolean, bars?: Barriers): void {
+  tick(dt: number, others: () => Other[], busy: (j: Junction, paths: Path[]) => boolean, bars?: Barriers, lifts?: Lifts): void {
     if (!this.all.length) return;
     const list = others();
-    for (const d of this.all) d.tick(dt, list, this.all, busy, bars);
+    for (const d of this.all) d.tick(dt, list, this.all, busy, bars, lifts);
     for (let i = this.all.length; i--;) if (this.all[i]!.stage === 'gone') this.all.splice(i, 1);
   }
   comeBy(path: Path): boolean { return this.all.some(d => d.comesBy(path)); }

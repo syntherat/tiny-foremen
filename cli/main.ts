@@ -17,6 +17,8 @@
 //   tiny-foremen city services undo    take them away again
 //   tiny-foremen city airport    keep land for an airport in every city, and build it where it is earned
 //   tiny-foremen city airport undo    take it away again
+//   tiny-foremen city bridges    let every city build road bridges between its islands
+//   tiny-foremen city bridges undo    take them out again
 //   tiny-foremen city land    let new homes, gardens and works go by the air and the land value
 //   tiny-foremen city land undo    choose places as before; what was built stays
 //   tiny-foremen city stadium    make the round stadiums bigger, where there is empty land for it
@@ -49,6 +51,7 @@ import { setAirports } from '../server/city/airport.ts';
 import { setGoods, setServices } from '../server/city/industry.ts';
 import { setMoney } from '../server/city/money.ts';
 import { setByLand } from '../server/city/byLand.ts';
+import { setRoadBridges } from '../server/city/roadBridges.ts';
 import { forgetCity, undoForget } from '../server/city/afresh.ts';
 import { setStadiums } from '../server/city/stadiums.ts';
 import { setPeople } from '../server/city/people.ts';
@@ -79,6 +82,8 @@ if (first === 'hooks') {
   await services(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'airport' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await airport(rest[1] !== 'undo');
+} else if (first === 'city' && rest[0] === 'bridges' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
+  await bridges(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'land' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await land(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'stadium' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
@@ -93,7 +98,7 @@ if (first === 'hooks') {
 } else if (first === 'restore' && rest.length === 1) {
   await restore(path.resolve(rest[0]!));
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
-  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city services [undo]   or   tiny-foremen city airport [undo]   or   tiny-foremen city land [undo]   or   tiny-foremen city stadium [undo]   or   tiny-foremen city rebuild [undo] [path]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
+  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city services [undo]   or   tiny-foremen city airport [undo]   or   tiny-foremen city bridges [undo]   or   tiny-foremen city land [undo]   or   tiny-foremen city stadium [undo]   or   tiny-foremen city rebuild [undo] [path]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
 } else {
   await start(path.resolve(first ?? process.cwd()));
 }
@@ -197,6 +202,14 @@ async function airport(on: boolean): Promise<void> {
   console.log(`The city database is copied to ${backup}`);
   for (const w of worlds) console.log(`  ${w.name}: ${!on ? 'taken away' : !w.land ? 'no room for one' : w.level ? LEVEL_NAMES[w.level - 1] : 'its land is kept, for when it is earned'}`);
   console.log(on ? 'On. To go back: tiny-foremen city airport undo' : 'Off.');
+}
+
+async function bridges(on: boolean): Promise<void> {
+  if (!await stoppedAndSure(on ? 'Let every city build road bridges between its islands as its work earns them, those it has earned already at once? Nothing that stands moves.' : 'Take the road bridges between the islands out of every city?')) return;
+  const { backup, worlds } = setRoadBridges(DIR, on, project => loadTown(project));
+  console.log(`The city database is copied to ${backup}`);
+  for (const w of worlds) console.log(`  ${w.name}: ${w.bridges} road bridges ${on ? 'built' : 'taken away'}`);
+  console.log(on ? 'On. To go back: tiny-foremen city bridges undo' : 'Off.');
 }
 
 async function land(on: boolean): Promise<void> {

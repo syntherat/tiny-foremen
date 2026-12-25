@@ -8,6 +8,7 @@ import { firstCity } from './first.ts';
 import { follow } from './grow.ts';
 import { withAirportLevel } from './airport.ts';
 import { withBays } from './bays.ts';
+import { withRoadBridges } from './roadBridges.ts';
 import { hydrantsFor, withHydrants } from './hydrants.ts';
 import { chooseByLand } from './byLand.ts';
 import { give, keepingBays } from './industry.ts';
@@ -48,15 +49,15 @@ function saved(db: Store, project: string): World | undefined {
 }
 
 // What a new city starts with: what the user has turned on for the others. The first one gets everything.
-type Joins = { airport: boolean; people: boolean; goods: boolean; utilities: boolean; byLand: boolean };
+type Joins = { airport: boolean; roadBridges: boolean; people: boolean; goods: boolean; utilities: boolean; byLand: boolean };
 function joinsOf(db: Store): Joins {
   const others = allWorlds(db), cities = others.map(w => loadCity(db, w.id)), any = (has: (c: City) => unknown) => !others.length || cities.some(c => c && has(c));
-  return { airport: any(c => c.airport), people: !others.length || others.some(w => peopleOn(db, w.id)), goods: any(c => c.goods), utilities: any(c => c.utilities), byLand: any(c => c.byLand) };
+  return { airport: any(c => c.airport), roadBridges: any(c => c.roadBridges), people: !others.length || others.some(w => peopleOn(db, w.id)), goods: any(c => c.goods), utilities: any(c => c.utilities), byLand: any(c => c.byLand) };
 }
 
-function settle(db: Store, town: TownMap, plan: CityPlan, first: City, { people, goods, utilities, byLand }: Joins): World {
+function settle(db: Store, town: TownMap, plan: CityPlan, first: City, { roadBridges, people, goods, utilities, byLand }: Joins): World {
   return inTransaction(db, () => {
-    let city = withSavings(plan, withBays(plan, { ...first, bays: [] }, town), town);
+    let city = withSavings(plan, withBays(plan, { ...first, ...(roadBridges ? { roadBridges: [] } : {}), bays: [] }, town), town);
     const id = settleWorld(db, town, plan, city);
     if (people) {
       turnOn(db, id);
@@ -71,7 +72,9 @@ function settle(db: Store, town: TownMap, plan: CityPlan, first: City, { people,
 // first: the city is new, and its airport stands from the start; later it goes up in stages.
 function step(db: Store, world: World, { town, files }: Update, first = false): World {
   const followed = follow(world.plan, world.city, town, files), opened = withAirportLevel(world.plan, followed.city, first ? undefined : Date.now());
-  const grown = { city: opened.city, changes: [...followed.changes, ...opened.changes] };
+  // The next road bridge over the sea, looked for only when the city has grown: it takes a moment.
+  const bridged = followed.changes.length || opened.changes.length || first ? withRoadBridges(world.plan, opened.city, town, first ? undefined : Date.now()) : { city: opened.city, changes: [] };
+  const grown = { city: bridged.city, changes: [...followed.changes, ...opened.changes, ...bridged.changes] };
   const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, (avoid, fronts) => support(world.plan, grown.city, undefined, undefined, avoid, fronts, BATCH)) : { city: grown.city, built: [] };
   const named = withNames(world.plan, next, town.levels?.town ?? 0), levels = (c: City) => c.districts.map(d => d.id + ':' + d.level).join();
   // New bays come with what work built or raised, never by themselves.

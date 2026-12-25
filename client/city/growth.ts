@@ -7,12 +7,13 @@ import { CELL } from '../../shared/city/planGrid.ts';
 import { TURN_OF } from '../../shared/city/turned.ts';
 import { isHouse, pieceKey, type StationPiece } from '../../shared/city/stations.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
+import { ROAD_BRIDGE, roadBridgeKey } from '../../shared/city/roadBridges.ts';
 import { sameCrossing, seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
 import type { CityView, ViewSite } from '../../shared/city/view.ts';
 import { crossingKey } from '../../shared/modernBridges.ts';
 
 export type Work = {
-  id: string; // a site's; or 'streets', 'hydrants', 'harbour', 'bridge:' + its key, a sea bridge's 'sea:' key
+  id: string; // a site's; or 'streets', 'hydrants', 'harbour', 'bridge:' + its key, a sea bridge's 'sea:' key, a road bridge's 'span:' key
   kind: 'new' | 'upgrade';
   start: number; seconds: number; // on the scene's clock, in ms
   since?: number; //  a large project: when it began, in real ms. It goes on by the clock, page open or not
@@ -35,6 +36,10 @@ export class Growth {
   // The large projects under way in this view (shared/city/bigWorks.ts), those already going up too.
   resume(view: CityView, had?: ReadonlyMap<string, ViewSite>): void {
     this.airport(view);
+    for (const b of view.roadBridges ?? []) {
+      const id = 'span:' + roadBridgeKey(b);
+      if (b.since && !this.works.has(id) && Date.now() - b.since < ROAD_BRIDGE * 1000) this.works.set(id, { id, kind: 'new', start: 0, seconds: ROAD_BRIDGE, since: b.since });
+    }
     for (const s of view.sites) {
       const seconds = s.since === undefined ? undefined : secondsFor(s.design), was = had?.get(s.id);
       if (!seconds || this.works.get(s.id)?.since === s.since || Date.now() - s.since! >= seconds * 1000) continue;
@@ -134,6 +139,6 @@ function newCells(cols: number, old: Scenery, now: Scenery): number[] {
 
 // Does this change what the city looks like? Edits and files alone don't.
 export function looksOf(v: CityView): string {
-  const { sites, streets, hydrants, levels, bridges, ferries, harbour, townLevel, airport: a } = v;
-  return JSON.stringify([sites.map(({ id, design, rect, front, level }) => [id, design, rect, front, level]), streets, hydrants, levels, bridges, ferries.length, harbour, townLevel, a && [a.kind, a.shape, a.rect, a.turn, a.level, a.now?.stage, a.now?.ground, a.now?.jobs.map(j => j.id)]]);
+  const { sites, streets, hydrants, levels, bridges, ferries, harbour, townLevel, airport: a, roadBridges } = v;
+  return JSON.stringify([sites.map(({ id, design, rect, front, level }) => [id, design, rect, front, level]), streets, hydrants, levels, bridges, ferries.length, harbour, townLevel, roadBridges, a && [a.kind, a.shape, a.rect, a.turn, a.level, a.now?.stage, a.now?.ground, a.now?.jobs.map(j => j.id)]]);
 }

@@ -31,8 +31,8 @@ const add = (kit: Kit, model: string, skin?: string) => {
   if (skin) wanted.set(`models/${base}Textures/${skin}.png`, `${root}assets/${base}Textures/${skin}.png`);
 };
 for (const pieces of Object.values(cityModels)) for (const p of pieces) add(p.kit, p.model, p.skin);
-// Streets, yards, cars and boats are drawn from the town's own pictures: a model for each of those.
-for (const kit of ['roads', 'suburban', 'commercial', 'industrial', 'cars', 'ships'] as const) {
+// Streets, yards and cars are drawn from the town's own pictures: a model for each of those.
+for (const kit of ['roads', 'suburban', 'commercial', 'industrial', 'cars'] as const) {
   const origins = JSON.parse(fs.readFileSync(`${out}kenney/${kit}/origins.json`, 'utf8')) as Record<string, unknown>;
   for (const model of new Set(Object.keys(origins).map(k => k.slice(kit.length + 1).replace(/-[th]\d$/, '')))) if (fs.existsSync(`${root}assets/${KITS[kit].folder}/Models/GLB format/${model}.glb`)) add(kit, model);
 }

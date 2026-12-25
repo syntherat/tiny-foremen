@@ -7,6 +7,9 @@ import { PLAIN } from './sheets.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { cuttings } from '../../shared/city/cuttings.ts';
 import { Lanes } from '../../shared/city/lanes.ts';
+import { Lifts } from '../../shared/city/lifts.ts';
+import { standing } from '../../shared/city/roadBridges.ts';
+import { LiftArt, stateOf } from './liftArt.ts';
 import { workAt } from '../../shared/city/bigWorks.ts';
 import { pickWorks } from '../../shared/city/roadWorks.ts';
 import { pieceIds, sceneryOf, type Scenery } from '../../shared/city/scenery.ts';
@@ -172,6 +175,7 @@ export class CityScene extends Phaser.Scene {
 
   private hear(a: Answer): void {
     if (a.kind === 'ready') { if (a.epoch) this.surveyed?.(a); else this.tellWilds(a.wilds); }
+    else if (a.kind === 'fleet') { if (a.epoch === this.epoch) { this.agents.sail(a.fleet); this.lift(); void this.live?.float(this.agents.hulls()); } }
     else if (a.kind === 'hillsnow') void Promise.all([...this.sides, this.coming].map(s => s?.by.turn === a.turn ? s.setHillSnow(a.sheets) : undefined)).then(() => { free(...a.sheets); this.whitening.delete(a.turn); });
     else if (a.kind === 'hills') { for (const side of this.unhilled(a.turn)) side.setHills(a.hills); if (a.hills) free(...a.hills.sheets, a.hills.shadow.pixels); }
     else {
@@ -246,6 +250,11 @@ export class CityScene extends Phaser.Scene {
       this.bars.users.push(traffic, this.folk.strollers, this.agents);
       this.rails?.trains.update(0);
       this.folk.strollers.carry(new Riders(traffic, this.rails?.trains), this.scenery);
+      this.agents.day = () => { const w = this.when(); return { hour: w.hour, storm: !!w.air?.storm }; };
+      this.agents.lifts = traffic.lifts = this.folk.strollers.lifts = this.lifts;
+      this.lifts.users.push(l => traffic.onLift(l), l => this.folk!.strollers.onLift(l), l => this.agents.onLift(l));
+      this.lifts.next = (b, after) => this.agents.sea.pass(b.key, after);
+      this.lift();
       this.bars.start(); // down already where a train is
       this.arms = new CrossingArt(this, this.bars, UP);
       this.arms.unbuilt = cell => !!this.growth.works.get('streets')?.cells?.includes(cell);
@@ -264,6 +273,7 @@ export class CityScene extends Phaser.Scene {
         this.events.off('postupdate', settle);
         this.mark('ready');
         this.options.onReady?.();
+        painters[0]!.postMessage({ kind: 'fleet', epoch: this.epoch } satisfies Ask); // the ships set sail once the city stands
         void this.prepare();
       };
       this.events.on('postupdate', settle);
@@ -295,7 +305,7 @@ export class CityScene extends Phaser.Scene {
     const { epoch } = this;
     let making = this.making.get(turn);
     if (!making) {
-      this.making.set(turn, making = this.pictures.load(this.designsOf(this.world, turn), this.ready).then(() => {
+      this.making.set(turn, making = this.picturesFor(this.world, turn, this.ready).then(() => {
         if (epoch !== this.epoch) return this.sideFor(turn); // the city grew meanwhile
         return this.sideAt(turn, this.epoch > 0 || turn !== this.turn).then(side => {
           if (epoch === this.epoch) return this.sides[turn] = side;
@@ -305,6 +315,10 @@ export class CityScene extends Phaser.Scene {
       }));
     }
     return making;
+  }
+
+  private async picturesFor(world: World, turn: number, calm: boolean): Promise<void> {
+    await Promise.all([this.pictures.load(this.designsOf(world, turn), calm), this.pictures.spans.load(world.scenery.roadBridges, new Turn(turn, world.view.width, world.view.height))]);
   }
 
   private designsOf(world: World, turn: number): string[] {
@@ -330,12 +344,14 @@ export class CityScene extends Phaser.Scene {
 
   // While nothing else is going on: the sides next to this one, and the 3D models.
   private async prepare(): Promise<void> {
+    this.pictures.spans.keep(this.scenery.roadBridges, this.turn);
     if (PHONE) { this.mark('prepared'); return; } // a phone makes a side when it turns to it, and keeps only that one
     this.live ??= await this.options.live?.();
     await this.live?.prepare(this.world, this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement);
     this.layFloor();
     for (const by of [1, 3, 2]) await this.sideFor((this.turn + by) % 4);
     await this.live?.warm(this.cards());
+    void this.live?.float(this.agents.hulls());
     this.mark('prepared');
   }
 
@@ -354,6 +370,7 @@ export class CityScene extends Phaser.Scene {
     this.shine(time);
     side.setLight(this.light);
     this.cars?.update(dt, time, side, this.cameras.main, this.light, this.when(), this.turning);
+    this.agents.still = this.turning;
     this.agents.update(dt, time, side, this.cameras.main); // after its car has moved
     this.folk?.update(dt, side, this.cameras.main, this.light, this.when(), this.turning);
     if (this.cars && this.folk) this.cars.traffic.crossing = this.folk.strollers.crossing();
@@ -361,6 +378,7 @@ export class CityScene extends Phaser.Scene {
     this.rails?.update(dt, side, this.cameras.main, this.light, this.when(), this.turning);
     if (!this.turning) this.bars?.update(dt); // after the trains have called them
     this.arms?.update(this.turning ? 0 : dt, side, this.cameras.main, this.light);
+    this.raise(side);
     this.build(side, dt, time);
     this.smoke?.update(dt, side, this.cameras.main, this.light, this.above.wind, side.busy, this.now().getTime() / 1000, id => this.growth.works.has(id));
     this.planes?.update(dt, side, this.cameras.main, this.light, this.now().getHours());
@@ -414,7 +432,7 @@ export class CityScene extends Phaser.Scene {
     const now = this.above.over(this.daylight), was = this.light;
     if (now.tint === was.tint && now.glow === was.glow && now.wet === was.wet) return;
     this.light = now;
-    this.agents?.light(mixColor(this.light.tint, 0xffffff, 0.3)); // a little brighter than the city, to find them at night
+    this.agents?.light(mixColor(this.light.tint, 0xffffff, 0.3), this.light.glow); // a little brighter than the city, to find them at night
     this.cameras.main.setBackgroundColor(through(PALETTES[this.terrain.biome].sea, this.light.tint));
   }
 
@@ -571,6 +589,32 @@ export class CityScene extends Phaser.Scene {
   private readonly leaving: (Side | undefined)[] = []; // sides of the last picture, not shown any more
   private unhilled(turn: number): Side[] { return [...this.sides, this.coming].filter((s): s is Side => !!s && s.by.turn === turn && !this.hilled.has(s) && !!this.hilled.add(s)); }
 
+  // ---------- bridges that open ----------
+
+  private readonly lifts = new Lifts();
+  private readonly liftArt = new LiftArt(this);
+  private bridges = 0; // of them finished
+  private lift(): void {
+    const done = this.scenery.roadBridges.filter(b => standing(b));
+    this.bridges = done.length; this.lifts.set(done);
+  }
+  private raise(side: Side): void {
+    if (!this.lifts.all.length && this.bridges === this.scenery.roadBridges.length) return;
+    // One is finished: from now on cars and people go over it.
+    if (this.time.now > this.asked) { this.asked = this.time.now + 1000; if (!this.growing && this.scenery.roadBridges.filter(b => standing(b)).length !== this.bridges) this.openRoads(); }
+    if (!this.turning) this.lifts.update(this.agents.sea.clock);
+    const v = this.cameras.main.worldView;
+    this.liftArt.update(this.lifts, side, this.light.tint, (x, y) => x > v.x - 400 && x < v.right + 400 && y > v.y - 400 && y < v.bottom + 400);
+  }
+  private asked = 0;
+  private openRoads(): void {
+    this.lift();
+    const { view, scenery } = this;
+    this.agents.setCity(view, scenery); this.folk?.setCity(view, this.agents);
+    this.cars?.setCity(view, scenery, new Lanes(view, scenery), () => true);
+    if (this.cars) this.folk?.strollers.carry(new Riders(this.cars.traffic, this.rails?.trains), scenery);
+  }
+
   // The city as the server has it now. New picture first, then crews build what's new in it.
   async setView(view: CityView): Promise<void> {
     this.later = airportStaged(view, Date.now());
@@ -591,7 +635,7 @@ export class CityScene extends Phaser.Scene {
     const { wilds, scenery } = await surveyed, plants = this.plantsOf(wilds), old = this.scenery;
     this.brief({ kind: 'plants', plants: { ...plants.plants, image: this.atlas } });
     const world: World = { view, terrain: this.terrain, scenery, flats: new Flats(scenery, this.terrain), ...plants };
-    for (let turn = 0; turn < 4; turn++) if (!PHONE || turn === this.turn) await this.pictures.load(this.designsOf(world, turn), true);
+    for (let turn = 0; turn < 4; turn++) if (!PHONE || turn === this.turn) await this.picturesFor(world, turn, true);
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.view = view; this.scenery = scenery; this.world = world; this.epoch = epoch;
     // Some of the streets that change get road works; those under way go on, if their street is still the same.
@@ -612,7 +656,7 @@ export class CityScene extends Phaser.Scene {
     this.coming = undefined;
     this.bars?.set(view.cols, scenery.barriers, scenery.track); // first: the others ask it where they can go
     this.arms?.set();
-    this.agents.setCity(view, scenery);
+    this.agents.setCity(view, scenery); this.lift();
     if (this.folk) { this.folk.setCity(view, this.agents); this.folk.strollers.closed = id => this.growth.works.has(id) || !!this.xmas?.busy(id); }
     // Nobody parks where the crews still work.
     if (this.cars) this.cars.traffic.parkers.closed = p => this.growth.works.has(p.id.replace(/^[^@]+@([\d.]+),([\d.]+)$/, 'station-$1-$2')) || (p.kerb && !!this.growth.works.get('streets')?.cells?.includes(Number(p.id.slice(4))));
@@ -653,6 +697,7 @@ export class CityScene extends Phaser.Scene {
     }
     this.name(side);
     this.refresh();
+    this.options.painters[0]!.postMessage({ kind: 'fleet', epoch } satisfies Ask);
     void this.live?.renew(world);
   }
 
@@ -800,7 +845,8 @@ export class CityScene extends Phaser.Scene {
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
       let arrive = () => {};
       const arrived = new Promise<void>(done => { arrive = done; });
-      const playing = live?.run({ from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, aside: this.aside, light: this.light, puffs: [...this.smoke?.puffs(this.above.wind, this.light, from) ?? [], ...this.stadiums?.cards(this.light, from) ?? []], standing: this.stadiums?.standing(from) ?? [], stages: this.stadiums?.stages() ?? [], screens: this.stadiums?.screens(from, this.light) ?? [], snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: this.cards(), bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
+      for (const b of this.scenery.roadBridges) { const l = this.lifts.of(b); live?.open(b.key, l && stateOf(l)); }
+      const playing = live?.run({ ships: this.agents.ships(), from: this.turn, way, zoom: cam.zoom, centre, ground: from.ground(), decks: from.decks, by: from.by, width: cam.width, height: cam.height, aside: this.aside, light: this.light, puffs: [...this.smoke?.puffs(this.above.wind, this.light, from) ?? [], ...this.stadiums?.cards(this.light, from) ?? []], standing: this.stadiums?.standing(from) ?? [], stages: this.stadiums?.stages() ?? [], screens: this.stadiums?.screens(from, this.light) ?? [], snow: this.snow.amount, treeSnow: this.treeSnow?.[1], cards: this.cards(), bars: this.arms?.arms() ?? [], hidden: this.unbuilt(), signals: this.scenery.signals.map((s, i) => ({ ...s, light: this.rails?.trains.lights[i] ?? s.light })) }, arrived);
       // Underneath, the next side gets ready.
       this.turn = next;
       from.show(false);
@@ -820,7 +866,7 @@ export class CityScene extends Phaser.Scene {
       };
       this.events.once('postupdate', () => this.events.on('postupdate', check));
       await playing;
-      if (PHONE) { await arrived; from.destroy(); this.sides[from.by.turn] = undefined; this.making.delete(from.by.turn); }
+      if (PHONE) { await arrived; from.destroy(); this.pictures.spans.keep(this.scenery.roadBridges, this.turn); this.sides[from.by.turn] = undefined; this.making.delete(from.by.turn); }
     } finally { this.turning = false; this.labels.show(true); this.agents.show(true); }
   }
 

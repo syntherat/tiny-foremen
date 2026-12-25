@@ -34,6 +34,8 @@ import type { Flats } from './flats.ts';
 import { HIGH } from '../../shared/city/flyover.ts';
 import { drawFlyover } from './flyover.ts';
 import { seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
+import { deckAt, liftOf, WIDE, type RoadBridge } from '../../shared/city/roadBridges.ts';
+import { roadBridgeId, type Piece } from './roadSpans.ts';
 import { drawSeaBridge } from './seaBridge.ts';
 import { inkable, lampLights, lightLamps, puddle, shade, signalLight, through, type Windows } from './night.ts';
 import type { Pictures } from './pictures.ts';
@@ -153,6 +155,7 @@ export class Side {
     for (const f of scenery.flyovers) step(() => this.flyover(f));
     step(() => this.levelCrossings());
     for (const b of scenery.seaBridges) step(() => this.seaBridge(b));
+    for (const b of scenery.roadBridges) step(() => this.roadBridge(b, pictures));
     // While a crew rebuilds one, the old one stands where they haven't got to yet.
     for (const [id, w] of growth.works) if (w.span?.was) step(() => { this.seaBridge(w.span!.was!, this.over.before); this.was.set(id, seaBridgeKey(w.span!.was!)); });
     chunks(view.sites.filter(isCarried), 4, part => this.carried(part));
@@ -196,6 +199,7 @@ export class Side {
   private port?: HarbourView;
   private readonly spans = new Map<string, ModernBridgesView>(); // by work id
   private readonly over = { now: new Map<string, Phaser.GameObjects.Image[][]>(), before: new Map<string, Phaser.GameObjects.Image[][]>() }; // the railway's sea bridges, by length
+  private readonly crossings = new Map<string, Piece[]>(); // the road bridges over the sea, by work id
   private readonly was = new Map<string, string>(); // by work id: the old one it takes the place of
   private before?: Set<string>; //  what an older, smaller harbour had
   private readonly laid = { now: new Map<number, Phaser.GameObjects.Image[]>(), before: new Map<number, Phaser.GameObjects.Image[]>() };
@@ -208,6 +212,11 @@ export class Side {
     else if (w.id === 'hydrants') w.cells!.forEach((cell, i) => this.hydrants.get(cell)?.setVisible(p >= 1 || p * w.cells!.length > i + 0.7));
     else if (w.id === 'harbour') this.port?.build(p, this.before);
     else if (w.id.startsWith('bridge:')) this.spans.get(w.id)?.build(this.span(w.id), p);
+    else if (w.id.startsWith('span:')) {
+      // From both shores at once, till they meet.
+      const all = this.crossings.get(w.id) ?? [], on = (i: number) => p >= 1 || p > (Math.min(i, all.length - 1 - i) + 0.5) * 2 / (all.length + 1);
+      all.forEach((piece, i) => { for (const o of piece.images) o.setVisible(on(i)); for (const o of piece.lamps) { const lit = on(i) ? o.getData('pool') ? 0.42 : 0.95 : 0; if (o.getData('light') !== lit) lightLamps([o.setData('light', lit)], this.light); } });
+    }
     else if (w.id.startsWith('sea:')) {
       const put = (lengths: Phaser.GameObjects.Image[][] | undefined, on: (at: number) => boolean) => lengths?.forEach((list, i) => { for (const o of list) o.setVisible(on((i + 0.5) / lengths.length)); });
       put(this.over.now.get(w.id), at => p >= at || p >= 1); put(this.over.before.get(this.was.get(w.id) ?? ''), at => p < at);
@@ -259,6 +268,11 @@ export class Side {
     }
     if (w.id === 'harbour') return this.port?.crewJob(p, this.before) ?? null;
     if (w.id.startsWith('bridge:')) return this.spans.get(w.id)?.crewAt(this.span(w.id), p) ?? null;
+    if (w.id.startsWith('span:')) {
+      const b = this.world.scenery.roadBridges.find(b => roadBridgeId(b) === w.id); if (!b) return null;
+      const first = Math.max(2, Math.round(b.wet[0] / b.long * (b.line.length - 1)) - 3), q = this.by.point(b.line[Math.min(first, Math.floor(p * b.line.length / 2) + 2)]!); // no further than the shore
+      return { x: Math.floor(q.x), y: Math.floor(q.y), task: 'build' };
+    }
     if (w.span) { const { line } = w.span.now, q = this.by.point(line[Math.min(line.length - 1, Math.max(0, Math.floor(p * line.length)))]!); return { x: Math.floor(q.x), y: Math.floor(q.y), task: 'lay' }; }
     const at = this.structures.spots(w.id, p);
     if (at) return { ...at.middle, task: 'build', spots: at.spots };
@@ -494,6 +508,36 @@ export class Side {
     });
   }
 
+  // How deep in the picture somebody on a road bridge is, so far along it and so long: on its deck, behind what stands at its near side.
+  onSpan(b: RoadBridge, s: number, long: number, deep: number): number {
+    const last = b.line.length - 1, at = s / b.long * last, half = long / 2 / b.long * last, on = (this.crossings.get(roadBridgeId(b)) ?? []).filter(p => p.to >= at - half && p.from <= at + half);
+    return on.length ? Math.max(Math.max(...on.map(p => p.deck)) + 0.03, Math.min(Math.min(...on.map(p => p.front)) - 0.05, deep)) : deep;
+  }
+
+  // How deep in the picture a ship is: before the bridges it is in front of, behind those it is behind or under. Between the
+  // two halves of one that is open.
+  afloat(at: { x: number; y: number }, way: { x: number; y: number }, long: number): number {
+    const { by } = this, m = by.point(at), h = by.step(way), own = Math.floor(m.x) + Math.floor(m.y) + 0.5; let least = -Infinity, most = Infinity;
+    for (const b of this.world.scenery.roadBridges) {
+      const pieces = this.crossings.get(roadBridgeId(b)); if (!pieces) continue;
+      const near = b.line.some((p, i) => i % 8 === 0 && Math.hypot(p.x - at.x, p.y - at.y) < long / 2 + 14); if (!near) continue;
+      const opens = liftOf(b), hull = Array.from({ length: 9 }, (_, k) => { const s = (k / 4 - 1) * long / 2; return { x: m.x + h.x * s, y: m.y + h.y * s }; });
+      for (const piece of pieces) for (let i = piece.from; i <= piece.to; i += 3) {
+        const p = by.point(b.line[i]!);
+        for (const q of hull) {
+          const under = Math.hypot(p.x - q.x, p.y - q.y) < WIDE + 0.8;
+          if (under && opens && piece.middle !== undefined) return piece.middle;
+          if (!under && Math.abs(p.x - p.y - q.x + q.y) > 2.6) continue;
+          if (under || q.x + q.y < p.x + p.y) most = Math.min(most, piece.deck); else least = Math.max(least, piece.front);
+        }
+      }
+    }
+    return Math.min(Math.max(own, least + 0.02), most - 0.02);
+  }
+  // Where on the picture its road is, so far along it.
+  roadAt(b: RoadBridge, s: number): { x: number; y: number } { const p = this.by.point(b.line[Math.round(s / b.long * (b.line.length - 1))]!), q = iso(p.x, p.y); return { x: q.x, y: q.y - deckAt(b, s) * UP / CELL }; }
+  piecesOf(b: RoadBridge): Piece[] | undefined { return this.crossings.get(roadBridgeId(b)); }
+
   private seaBridge(b: SeaBridge, into = this.over.now): void {
     const lengths = drawSeaBridge(this.scene, b, this.by, UP / CELL, FLAT, this.textures);
     into.set(seaBridgeKey(b), lengths);
@@ -503,6 +547,17 @@ export class Side {
       const decks = list.filter(i => i.depth < 0), deck = decks.sort((p, q) => p.depth - q.depth).at(-1);
       if (deck) this.strip(all.slice(Math.round(n * k / lengths.length), Math.round(n * (k + 1) / lengths.length) + 1), [{ from: -edge, to: least }, { from: edge, to: most }], FLAT + 0.697, undefined, deck);
     });
+  }
+
+  // A road bridge from island to island, and the snow that lies on it.
+  private roadBridge(b: RoadBridge, pictures: Pictures): void {
+    const up = UP / CELL, pieces = pictures.spans.draw(b, this.by, up, FLAT, this.textures), last = b.line.length - 1, all = this.rows(b.line, i => deckAt(b, b.long * i / last) * up);
+    this.crossings.set(roadBridgeId(b), pieces);
+    for (const p of pieces) {
+      this.objects.push(...p.images); this.lamps.push(...p.lamps);
+      const like = p.images[0];
+      if (like) this.strip(all.slice(Math.max(0, p.from - 1), p.to + 2), [{ from: -WIDE, to: -0.95 }, { from: WIDE, to: 0.95 }], p.deck + 0.005, { across: [-0.95, 0.95], cells: b.stubs }, like);
+    }
   }
 
   // The road's own bridges over water, a few tiles at a time.

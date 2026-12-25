@@ -56,15 +56,16 @@ export class Townspeople {
   private sheet?: FolkSheet;
   private side?: Side;
   private up: (p: Point, h: Point) => number;
+  private walking: Walking;
   private readonly scene: Phaser.Scene;
 
   // `ground`: the streets, and how high they are.
   constructor(scene: Phaser.Scene, view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }, share: number, when: When, bars?: Barriers) {
-    this.scene = scene; this.up = ground.up;
+    this.scene = scene; this.up = ground.up; this.walking = ground.walking;
     this.strollers = new Strollers(view, ground.walking, when, share, bars);
     if (share) sheetOf(scene, 'townspeople').then(s => { this.sheet = s; }, () => { /* said already */ });
   }
-  setCity(view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }): void { this.up = ground.up; this.strollers.setCity(view, ground.walking); }
+  setCity(view: CityView, ground: { walking: Walking; up: (p: Point, h: Point) => number }): void { this.up = ground.up; this.walking = ground.walking; this.strollers.setCity(view, ground.walking); }
 
   // `held`: the view is turning, and everybody waits.
   update(dt: number, side: Side, camera: Phaser.Cameras.Scene2D.Camera, light: Light, when: When, held: boolean): void {
@@ -83,6 +84,7 @@ export class Townspeople {
       if (q.x < left - ROUND || q.x > right + ROUND || q.y < top - ROUND || q.y > bottom + ROUND * 2) continue;
       for (const m of party.members) {
         const s = this.strollers.stand(party, m), way = side.by.step(s.way), at = side.by.point(s.at), p = iso(at.x, at.y), up = s.floor ? s.floor.up * PLATFORM : this.up(s.at, s.way);
+        const on = s.floor || s.roof ? undefined : this.walking.bridgeAt(s.at); // a bridge over the sea
         let o = this.shown.get(m);
         if (!o) {
           const image = this.spare.pop() ?? this.scene.add.image(0, 0, 'townspeople', 0).setScale(UNIT * SIZE / sheet.tall);
@@ -91,7 +93,7 @@ export class Townspeople {
         }
         o.dir = facingOf(way.x, way.y, o.dir); o.at = s.at; o.up = up;
         put(o.image, sheet, folkFrame(sheet, FOLK_SHOWS, m.who, s.walking ? 'walk' : 'stand', o.dir, s.step));
-        o.image.setPosition(p.x, p.y - up).setDepth(s.floor ? onFloor(side.by.rect(s.floor.rect)) + (at.x + at.y - s.floor.rect.x - s.floor.rect.y) % 1 * 0.004 : s.roof ? byRoof(side, s.roof) + (at.x + at.y) % 1 * 0.04 : Math.floor(at.x) + Math.floor(at.y) + 0.45 + (at.x + at.y) % 1 * 0.04).setAlpha(s.seen).setTint(light.tint);
+        o.image.setPosition(p.x, p.y - up).setDepth(s.floor ? onFloor(side.by.rect(s.floor.rect)) + (at.x + at.y - s.floor.rect.x - s.floor.rect.y) % 1 * 0.004 : s.roof ? byRoof(side, s.roof) + (at.x + at.y) % 1 * 0.04 : on ? side.onSpan(on.bridge, on.s, 0.5, at.x + at.y) : Math.floor(at.x) + Math.floor(at.y) + 0.45 + (at.x + at.y) % 1 * 0.04).setAlpha(s.seen).setTint(light.tint);
         const dry = !!s.roof || !!s.floor || !underOne(m, this.rain);
         if (dry && o.over) { this.folded.push(o.over.setVisible(false)); o.over = undefined; }
         if (!dry) {

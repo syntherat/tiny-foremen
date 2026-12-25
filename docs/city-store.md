@@ -43,7 +43,7 @@ Step 8.6A, built 2026-12-20. [Architecture](city-architecture.md) sections 2, 3,
 | `city_sites` | Everything on a plot: folder buildings, annexes, parking, yards, depot, structures. Design, place, door, zone, district, whole plot, and whether the land is only kept |
 | `city_addresses` | Each folder's site, how it lives there (own, suite, parent), its level and the levels it reached |
 | `city_districts` | Edits and level per district |
-| `city_infrastructure` | Harbour, ferries, bridges, parking links, streets, crossings, the stations' names, land kept clear and what found no room, as JSON |
+| `city_infrastructure` | Harbour, ferries, bridges, road bridges over the sea (their two ends), parking links, streets, crossings, the stations' names, land kept clear and what found no room, as JSON |
 
 A saved city is never written over: a second `saveCity()` throws. Growth goes through `updateCity()`, with a dated line in the world's history for each folder, level or thing built. Tables for the simulation arrive with the steps that need them, each as a new migration.
 

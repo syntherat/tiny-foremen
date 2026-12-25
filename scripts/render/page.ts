@@ -41,7 +41,7 @@ async function renderJob(job: Job): Promise<Rendered> {
     before.traverse(o => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; mesh.renderOrder = -1; mesh.material = Array.isArray(mesh.material) ? mesh.material.map(unseen) : unseen(mesh.material); });
     group.add(before);
   }
-  group.rotation.y = ((job.turn ?? 0) * Math.PI) / 2 + ((job.eighth ?? 0) * Math.PI) / 4;
+  group.rotation.y = ((job.turn ?? 0) * Math.PI) / 2;
   scene.add(group);
   scene.updateMatrixWorld(true);
 

@@ -6,6 +6,7 @@ import { sceneryOf, type Scenery } from '../../shared/city/scenery.ts';
 import { Terrain, type Biome } from '../../shared/terrain.ts';
 import { treesAt } from '../../shared/city/airportWorks.ts';
 import { Turn, TurnedTerrain } from '../../shared/city/turned.ts';
+import { fleetOf, type Fleet } from '../../shared/city/shipping.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import { PHONE } from '../device.ts';
 import { gridOf, paintLand, shoreAt } from '../groundPainter.ts';
@@ -25,13 +26,14 @@ export type Wild = { x: number; y: number; kind: WildKind; variant: number; up: 
 export type Plants = { image: ImageBitmap; small: Uint8Array; wilds: Float32Array; frames: Float32Array }; // six numbers a plant: x, y, up, frame, scale x, scale y; a frame: x, y, w, h, base x, y
 export type Ask = { kind: 'start'; view: CityView; epoch: number } | { kind: 'plants'; plants: Plants } | { kind: 'hills'; turn: number }
   | { kind: 'square'; key: string; turn: number; scale: number; cx: number; cy: number; far: boolean; snow?: 'too' | 'only' }
-  | { kind: 'hillsnow'; turn: number };
-export type Answer = { kind: 'ready'; wilds: Wild[]; scenery: Scenery; epoch: number } | { kind: 'hills'; turn: number; hills: HillPictures | undefined }
+  | { kind: 'hillsnow'; turn: number } | { kind: 'fleet'; epoch: number };
+export type Answer = { kind: 'fleet'; fleet: Fleet; epoch: number } | { kind: 'ready'; wilds: Wild[]; scenery: Scenery; epoch: number } | { kind: 'hills'; turn: number; hills: HillPictures | undefined }
   | { kind: 'square'; key: string; pixels?: ImageData | undefined; snow?: ImageData[] | undefined; ms: number } | { kind: 'hillsnow'; turn: number; sheets: ImageData[] };
 
 type SmallHills = { strips: HillPicture[]; sheets: OffscreenCanvas[]; shadow: { canvas: OffscreenCanvas; left: number; top: number }[] };
 type Side = { by: Turn; order?: { depth: number; plant?: number; strip?: number }[]; hills?: SmallHills; white?: OffscreenCanvas[] };
 let terrain: Terrain, view: CityView, grid: Float32Array, flats: Flats, plants: Plants | undefined;
+let seaside: Scenery | undefined; // the city as last planned, for its ships
 let raw: Terrain; // before the cuttings: the city is planned on it
 const sides = new Map<number, Side>();
 const canvas = new OffscreenCanvas(SQUARE, SQUARE), ground = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -83,13 +85,14 @@ self.onmessage = ({ data: ask }: MessageEvent<Ask>) => {
     plants = undefined;
     if (!grown) { raw = new Terrain(view.world, view.width, view.height); terrain = cuttings(raw, view); grid = gridOf(terrain, FINE); }
     for (const side of sides.values()) delete side.order;
-    const scenery = sceneryOf(view, raw);
+    const scenery = seaside = sceneryOf(view, raw);
     flats = new Flats(scenery, terrain);
     const wilds = wildsOf(terrain).filter(w => !scenery.bare[w.y * view.width + w.x]).map(w => ({ ...w, up: terrain.heightAt(w.x + 0.5, w.y + 0.5) }));
     if (scenery.airport) for (const [i, t] of treesAt(scenery.airport).entries()) wilds.push({ x: t.x - 0.5, y: t.y - 0.5, kind: t.large ? PLANTED[terrain.biome] : i % 2 ? 'bush' : PLANTED[terrain.biome], variant: (i * 389) % 1000, up: 0 });
     answer({ kind: 'ready', wilds, scenery, epoch: ask.epoch });
   } else if (ask.kind === 'plants') plants = ask.plants;
   else if (ask.kind === 'hills') { const hills = hillsFrom(sideOf(ask.turn), sheet => sheet); answer({ kind: 'hills', turn: ask.turn, hills }, hills ? [...hills.sheets, hills.shadow.pixels].map(p => p.data.buffer) : []); }
+  else if (ask.kind === 'fleet') answer({ kind: 'fleet', fleet: fleetOf(view, raw, seaside!), epoch: ask.epoch });
   else if (ask.kind === 'hillsnow') { const sheets = snowOn(sideOf(ask.turn)); answer({ kind: 'hillsnow', turn: ask.turn, sheets }, sheets.map(p => p.data.buffer)); }
   else {
     const t = performance.now(), pixels = ask.snow === 'only' ? undefined : square(ask), snow = ask.snow && whiten(ask);

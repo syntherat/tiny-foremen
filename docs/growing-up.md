@@ -102,8 +102,14 @@ Every crossing starts as a timber trestle and is rebuilt as the city grows (`sha
 - Neighbours alternate between the two designs, and each city has its own colour of steel.
 - The track never moves, and no land is taken. Under 8 tiles of sea, and over ponds, there is a plain stone bank.
 - Two lines side by side share one bridge. Where a line joins just off the shore, the bridge starts after the junction.
+- Lines that meet or cross over the sea share one wide bridge, their tracks side by side, in one look and colour. A line that
+  leaves it goes on over its own arm. Towers and arches stand only where the deck is straight and all its tracks are together.
 - Crews rebuild a bridge from one shore to the other; the old one stands where they haven't been yet.
   A line's first bridge appears with its track.
+- An end never stands out over the land. For its first tiles the bridge is the track's own bed (`GRAVEL`, rails and
+  sleepers as `client/city/flats.ts` paints them; change both together), its rims and side walls grow from nothing, and
+  its colour turns slowly into the deck's. The shadow begins a little way out, so none lies across the track.
+- Cables hang straight between their ends, also where the bridge bends (`taut`).
 - They are worked out when drawn, not saved. `client/city/seaBridge.ts` makes each one once, as bars and
   faces: the four sides and the live turn both draw those. Tests: `shared/city/seaBridges.test.ts`.
 

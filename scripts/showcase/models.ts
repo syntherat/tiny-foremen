@@ -2,6 +2,7 @@
 // and the live quarter turn (turn.ts).
 import { exhibition } from './layout.ts';
 import { gallery } from '../render/gallery.ts';
+import '../render/shipModels.ts';
 import type { Piece } from '../render/scene.ts';
 
 export const models: Record<string, Piece[]> = {
@@ -10,7 +11,7 @@ export const models: Record<string, Piece[]> = {
   lamp: [{ kit: 'roads', model: 'light-curved' }],
   sedan: [{ kit: 'cars', model: 'sedan' }],
   van: [{ kit: 'cars', model: 'van' }],
-  sail: [{ kit: 'ships', model: 'boat-sail-a' }],
+  sail: [{ kit: 'made', model: 'ship-sail' }],
   worker: [{ kit: 'made', model: 'person-hammer' }],
 };
 for (const model of ['straight', 'bend', 'intersection-path', 'crossroad-path']) {

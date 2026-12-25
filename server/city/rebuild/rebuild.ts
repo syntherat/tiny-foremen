@@ -1,5 +1,6 @@
 // The one approved rebuild (step 8.6E): a saved town in, its city on the new plan out. It only
 // works things out. Saving it is persistence/cities.ts, and nothing here reads or writes a file.
+import type { RoadBridgeSite } from '../../../shared/city/roadBridges.ts';
 import type { Hydrant } from '../../../shared/city/hydrants.ts';
 import type { Bay } from '../../../shared/city/bays.ts';
 import { cityPlan, planWithHall, type BridgeSite, type CityPlan, type CityPlot, type Zone } from '../../../shared/city/cityPlan.ts';
@@ -45,6 +46,7 @@ export type City = {
   harbour: { landing: Point; out: Point } | null;
   ferries: Crossing[];
   bridges: BridgeSite[];
+  roadBridges?: RoadBridgeSite[]; //    from island to island, over the sea (roadBridges.ts); none until turned on for this city
   parking: { building: string; lot: string; route: number[] }[];
   streets: { built: number[]; upgrades: Record<string, RoadUpgrade>; added?: number[]; suburbs?: Suburb[] }; // what a grown city has added to its plan (spread.ts)
   kept: { cells: number[]; doors: number[] }; // land no building may take, and street cells no door may open onto

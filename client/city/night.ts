@@ -145,6 +145,11 @@ export function lampLights(scene: Phaser.Scene, post: Phaser.GameObjects.Image, 
   return [make(dx, dy - (curved ? 38 : 34), 26, 26, 0.95, post.depth + 0.01), make(dx * 1.6, dy, 92, 46, 0.42, ground).setData('pool', true)];
 }
 
+// The same light at a bridge's lamp, or on its road.
+export function bridgeLamp(scene: Phaser.Scene, x: number, y: number, w: number, h: number, alpha: number, depth: number): Phaser.GameObjects.Image {
+  return scene.add.image(x, y, lampGlow(scene)).setDisplaySize(w, h).setAlpha(0).setData('light', alpha).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setVisible(false);
+}
+
 // Rain left on a street: a few flat patches that show the sky.
 export function puddle(scene: Phaser.Scene): string {
   const key = 'city-puddle';

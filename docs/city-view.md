@@ -255,7 +255,7 @@ Memory the browser has given back still counts in `ps`; look at the footprint (`
 | Ways | `shared/city/walking.ts` | routes on pavements, footpaths, bridges and ferries, to every door |
 | Agents | `client/city/agents.ts`, `agent.ts` | each event sends its agent to the right place: a file's building, a yard, the harbour or depot. They come and go by Central |
 | Who they are | `client/city/foreman.ts` | the twelve characters ([characters.md](characters.md)) |
-| Ferries | `client/city/boats.ts` | carry agents between islands, about 6 s |
+| Ferries and ships | `client/city/{boats,afloat}.ts` | ferries carry agents between islands, about 6 s; ships lie in the harbour ([sea.md](sea.md)) |
 | What to build | `client/city/growth.ts` | compares the last city with the new one; never decides what is earned |
 | Crews | `client/city/scaffold.ts`, `structures.ts`, `side.ts` | scaffold and builders: about 18 s for a new building, 11 s for a level, 45 s where the old one is taken down first |
 | Road works | `client/city/roadSite.ts`, `shared/city/roadWorks.ts` | a street's new surface, lane by lane ([building-works.md](building-works.md#road-works)) |

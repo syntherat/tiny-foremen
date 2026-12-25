@@ -10,6 +10,8 @@
 import type { Point } from '../town.ts';
 import { VEHICLES, type Area, type Paint, type VehicleKind } from '../vehicles.ts';
 import type { Barriers, Live } from './barriers.ts';
+import type { Lift, Lifts } from './lifts.ts';
+import { liftOf } from './roadBridges.ts';
 import { Buses, type Ride } from './buses.ts';
 import type { Zone } from './cityPlan.ts';
 import { busier, parkPull, venuePull } from './crowds.ts';
@@ -46,6 +48,7 @@ const LATE = 200, NEAR = 14, STUCK = 60; // seconds till it takes any space; til
 const OVER = 0.32, OVERS = 0.6; //         tiles it pulls over, and seconds that takes
 const FOOT = 0.42; //           how near its line somebody on foot is in its way
 const AWAY = 0.05, STRAY = 5; //           how many go out of town, and how readily they take a longer way (tiles)
+const ACROSS = 0.5; //      of the cars look for something to do on another island, where there is a road bridge
 
 const AREA: Record<Zone, Area> = {
   farmland: 'farm', village: 'village', residential: 'homes', urbanResidential: 'homes', industrial: 'industry',
@@ -120,12 +123,13 @@ export class Traffic {
   crossing: Point[] = []; //            townspeople on the road just now (strollers.ts)
   private stops: { path: Path; goods: number }[] = []; // where goods can go
   bars?: Barriers | undefined; //        the level crossings
+  lifts?: Lifts | undefined; //          the bridges that open for ships
   private looked = 0;
 
   // `share`: how much of rush hour, 0 to 1. `length`: a vehicle's, in tiles.
   constructor(view: CityView, scenery: Pick<Scenery, 'streets' | 'stations'> & Partial<Pick<Scenery, 'buses'>>, lanes: Lanes, share: number, length: (kind: string, paint: Paint) => number, seed = view.world.seed, when?: When) {
     this.view = view; this.lanes = lanes; this.length = length; this.seed = seed >>> 0 || 1; this.when = when; this.trips = new Trips(lanes); this.drivers = new Drivers(lanes, this.trips, length);
-    const places = [...lanes.paths.values()].filter(p => (p.kind === 'street' || p.kind === 'over') && p.long > 2 && !lanes.junctions.has(p.cell));
+    const places = [...lanes.paths.values()].filter(p => (p.kind === 'street' || p.kind === 'over') && !(p.span && liftOf(p.span.bridge)) && p.long > 2 && !lanes.junctions.has(p.cell));
     const weight = (p: Path) => 1 / PER[p.level]! / 2, cells = new Map([...lanes.paths.values()].map(p => [p.cell, p.level]));
     this.full = Math.min(MOST, Math.round([...cells.values()].reduce((n, level) => n + 1 / PER[level]!, 0) * share));
     const want = this.now();
@@ -263,8 +267,10 @@ export class Traffic {
     const drawTo = (p: Place) => { const stadium = ofStadium(p.id), { at } = p.spaces[0]!; return stadium ? venuePull(stadium, when) : parkPull(this.zoneAt(at), at, when); };
     let best: { d: number; to: NonNullable<Car['to']> } | undefined;
     if (out.length && this.luck() < AWAY) { const far = this.trips.to(this.lanes, out); if (far.has(car.path)) { car.to = { far, near: false }; return; } }
+    // Some have business on another island: over a road bridge.
+    const isle = (p: Path) => this.view.isle[p.cell], over = this.lanes.bridged && this.luck() < ACROSS, there = (p: Path | undefined) => !over || !!p && isle(p) !== isle(car.path);
     for (let n = 0, found = 0; n < 9 && found < 3; n++) {
-      const place = park ? any(this.parkers.goals, p => p.spaces.some(s => s.in && Parkers.fits(car, s.truck)) ? (car.big ? goods(this.zoneAt(p.spaces[0]!.at)) : drawTo(p)) * p.spaces.length ** 0.5 : 0) : undefined, stop = park ? undefined : any(this.stops, s => s.goods);
+      const place = park ? any(this.parkers.goals, p => p.spaces.some(s => s.in && Parkers.fits(car, s.truck)) && there(p.spaces.find(s => s.in)?.in!.lane.path) ? (car.big ? goods(this.zoneAt(p.spaces[0]!.at)) : drawTo(p)) * p.spaces.length ** 0.5 : 0) : undefined, stop = park ? undefined : any(this.stops, s => there(s.path) ? s.goods : 0);
       if (!place && !stop) return;
       const far = place ? this.trips.to(place, new Set(place.spaces.flatMap(s => s.in ? [s.in.lane.path] : []))) : this.trips.to(stop!.path, [stop!.path]), d = far.get(car.path);
       if (d === undefined) continue;
@@ -429,7 +435,7 @@ export class Traffic {
 
   private tick(dt: number): void {
     this.clock += dt;
-    this.drivers.tick(dt, () => this.cars.filter(c => !(c.away > 0) && !c.rush && c.spot?.doing !== 'parked').map(c => ({ ...this.pose(c), long: c.long, wide: c.kind.id === 'harvester' ? 0.89 : c.plough ? 0.76 : 0.67, ...(c.spot ? {} : { path: c.path, s: c.s }) })), (j, paths) => this.busy(j, paths), this.bars);
+    this.drivers.tick(dt, () => this.cars.filter(c => !(c.away > 0) && !c.rush && c.spot?.doing !== 'parked').map(c => ({ ...this.pose(c), long: c.long, wide: c.kind.id === 'harvester' ? 0.89 : c.plough ? 0.76 : 0.67, ...(c.spot ? {} : { path: c.path, s: c.s }) })), (j, paths) => this.busy(j, paths), this.bars, this.lifts);
     for (const c of this.cars) if (!off(c) && !this.halts(c)) c.aside = Math.max(0, Math.min(1, c.aside + (this.drivers.all.length && !this.works.on(c.path) && (c.path.kind === 'over' || (WIDE_ENOUGH.has(c.path.kind) && !c.path.turn === !(c.path.kind === 'bend'))) && this.drivers.comeBy(c.path) ? dt : -dt) / OVERS));
     for (const c of this.cars) if (!off(c)) this.plan(c);
     this.parkers.look();
@@ -494,6 +500,8 @@ export class Traffic {
     if (car.path.kind === 'round') for (const q of this.lanes.gates.get(car.path.from) ?? []) if (q !== car.path) for (const o of this.on.get(q) ?? []) if (o.s > car.s && this.together(car.path, o)) meet(o.s - car.s - (o.long + car.long) / 2, o.v);
     for (const at of this.parkers.wallsOn(car.path) ?? []) if (at > car.s) meet(at - car.s - car.long / 2, 0);
     if (car.hold !== undefined) meet(car.hold - LINE + GAP, 0);
+    const shut = this.lift(car);
+    if (shut !== undefined) { meet(shut + GAP, 0); car.still = 0; } // it only waits
     const wait = this.works.wait(car);
     if (wait !== undefined) meet(wait + GAP, 0);
     const stop = this.toStop(car);
@@ -650,6 +658,24 @@ export class Traffic {
     if (j.kind !== 'lights') return false;
     const left = l.from - l.car.odo - l.car.long / 2, e = j.entries.find(e => e.gate === l.gate);
     return !!e && left > l.car.v * l.car.v / (2 * BRAKE) + LINE && lampOf(j, e.way, this.clock + left / this.soonest(l.car)) === 'red';
+  }
+
+  // ---------- bridges that open ----------
+
+  // Tiles to the barrier it has to stop at: a ship comes before it would be over, or there is no room for it on the other side.
+  private lift(car: Car): number | undefined {
+    const { path } = car, l = path.span && this.lifts?.of(path.span.bridge);
+    if (!l) return undefined;
+    const from = path.span!.back ? path.long - path.long * l.to / l.bridge.long : path.long * l.from / l.bridge.long, over = (l.to - l.from) / l.bridge.long * path.long, left = from - car.s - car.long / 2;
+    if (left < -0.2 || left > AHEAD || left < car.v * car.v / (2 * BRAKE * 1.5) - 0.3) return undefined; // it is on it already, or can't stop any more
+    let need = car.long + GAP;
+    for (const o of this.on.get(path) ?? []) if (o.s > car.s) need += o.long + GAP;
+    return need > path.long - from - over - 1 || !this.lifts!.lets(l, (left + over + car.long) / this.limit(car, path) * 1.25 + (car.v < 1 ? 2 : 0)) ? Math.max(0, left - 0.5) : undefined;
+  }
+  // Is a car between the barriers? The agents' cars too.
+  onLift(l: Lift): boolean {
+    const there = (path: Path, s: number, long: number) => { if (path.span?.bridge.key !== l.bridge.key) return false; const at = (path.span.back ? path.long - s : s) / path.long * l.bridge.long; return at + long / 2 > l.from + 0.3 && at - long / 2 < l.to - 0.3; }; // whoever waits stands right at the barrier
+    return this.cars.some(c => !off(c) && there(c.path, c.s, c.long)) || this.drivers.all.some(d => d.here && there(d.lane.path, d.lane.s, d.long));
   }
 
   // ---------- level crossings ----------

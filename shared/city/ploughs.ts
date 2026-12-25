@@ -34,7 +34,7 @@ export class Ploughs {
 
   set(view: CityView): void {
     const { lanes } = this.road, doors = new Set(view.sites.filter(s => s.use === 'depot').map(s => s.door));
-    this.streets = [...lanes.paths.values()].filter(p => p.kind !== 'in' && p.kind !== 'out' && p.kind !== 'over');
+    this.streets = [...lanes.paths.values()].filter(p => p.kind !== 'in' && p.kind !== 'out' && (p.kind !== 'over' || !!p.span));
     this.starts = this.streets.filter(p => p.kind === 'street' && !lanes.junctions.has(p.cell));
     this.yards = this.starts.filter(p => doors.has(p.cell));
     // Two paths hang together if one leads to the other.

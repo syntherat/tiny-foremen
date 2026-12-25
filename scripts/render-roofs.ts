@@ -16,7 +16,7 @@ const roofs: Record<string, string> = only.length ? JSON.parse(fs.readFileSync(o
 const jobs: Job[] = Object.keys(cityModels).filter(n => !only.length || wanted.has(n)).flatMap(name => [0, 1, 2, 3].map(turn => ({ id: name + '-' + turn, pieces: cityModels[name]!, turn, roofs: true }))).filter(j => known[j.id]);
 // And on what the older town had: gardens, playgrounds, fountains, yards, docks. Their pictures are of render-models.ts.
 const looks = [...GARDENS, ...Object.values(YARD_LOOKS), ...Object.values(DOCK_LOOKS), ...(['waterTower', 'windTurbine', 'playground', 'modernFountain', 'monument', 'radioMast', 'tankFarm', 'stadium', 'tvTower', 'botanicGarden'] as const).map(lookOfStructure)];
-const props = new Set(looks.flatMap(l => [l.main, ...l.extras]).map(p => p.id).filter(id => !/car-tractor|cars-|ships-/.test(id)));
+const props = new Set(looks.flatMap(l => [l.main, ...l.extras]).map(p => p.id).filter(id => !/car-tractor|cars-/.test(id)));
 for (const s of SECTIONS) for (const { job } of s.items) {
   const name = job.id.replace(/-t\d$/, '');
   if (!props.has(name) || (only.length && !wanted.has(name)) || jobs.some(j => j.id === job.id)) continue;

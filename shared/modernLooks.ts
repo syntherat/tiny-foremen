@@ -294,13 +294,6 @@ export const DOCK_LOOKS: Record<DockKind, ModernLook> = {
   tanks: { main: { id: 'industrial-detail-tank-large', u: 0.35, v: 0.6 }, extras: [{ id: 'industrial-detail-tank', u: 0.85, v: 0.7 }, { id: 'industrial-detail-tank', u: 0.85, v: 0.2 }], room: { across: 0.6, deep: 0.7 } },
 };
 
-// A modern town's ships : the Watercraft Kit's, by the size of the job, as old towns' steamers are.
-export const MODERN_SHIPS: Record<'small' | 'medium' | 'large', string[]> = {
-  small: ['ships-boat-speed-a', 'ships-boat-tow-a', 'ships-boat-fishing-small'], //  speedboat, workboat, fishing boat
-  medium: ['ships-boat-tug-a', 'ships-boat-tug-b', 'ships-boat-tow-b'], //            tugs, a tow boat
-  large: ['ships-ship-cargo-a', 'ships-ship-cargo-b', 'ships-ship-cargo-c'], //       feeder, container ship, bulk carrier
-};
-
 // The new cities' tractor, where the older towns have the car kit's.
 export const CITY_TRACTOR = 'made-car-tractor-green';
 
@@ -310,7 +303,6 @@ export function allModernPictures(): string[] {
   for (const byUse of Object.values(MAIN)) for (const ladder of Object.values(byUse)) for (const id of ladder) ids.add(id);
   for (const levels of Object.values(EXTRAS)) for (const list of levels) for (const p of list) ids.add(p.id);
   for (const id of [...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES, ...CROSSING_POSTS, ...BUS_PICTURES, ...HYDRANT_PICTURES, CITY_TRACTOR]) ids.add(id); // the streets (shared/modernRoads.ts)
-  for (const id of Object.values(MODERN_SHIPS).flat()) ids.add(id);
   for (const look of Object.values(DOCK_LOOKS)) for (const p of [look.main, ...look.extras]) ids.add(p.id);
   for (const look of [...Object.keys(STRUCTURE_LOOKS).map((k) => lookOfStructure(k as ModernStructureKind)), ...Object.values(YARD_LOOKS)]) {
     for (const p of [look.main, ...look.extras]) ids.add(p.id);

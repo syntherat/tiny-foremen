@@ -10,6 +10,7 @@ import type { Point, Rect } from '../town.ts';
 import type { Dir } from '../masterPlan.ts';
 import { country } from './flyover.ts';
 import { CELL } from './planGrid.ts';
+import { deckAt, FOOTWAY, joinedOver, onBridge, PATH_UP, placeOn, standing, type RoadBridge } from './roadBridges.ts';
 import type { Scenery } from './scenery.ts';
 import type { CityView, ViewSite } from './view.ts';
 
@@ -34,10 +35,19 @@ export class Walking {
   private readonly bays: Map<number, Point>; //         cells with a bay, and the way to its side
   private readonly rounds = new Set<number>(); //       middles of big roundabouts
   private readonly rides = new Map<number, { to: number; ferry: number; from: 0 | 1 }[]>();
+  readonly spans: RoadBridge[]; //              road bridges over the sea, by the cells they are over
+  private readonly over = new Map<number, RoadBridge[]>();
 
   constructor(view: CityView, scenery: Scenery) {
     this.view = view;
-    this.ways = scenery.ways;
+    this.spans = scenery.roadBridges.filter(b => standing(b) && b.ends.every(e => scenery.ways.has(e.cell)));
+    this.ways = joinedOver(scenery.ways, this.spans);
+    for (const b of this.spans) for (const p of b.line) for (const [dx, dy] of [[0, 0], [1.4, 1.4], [1.4, -1.4], [-1.4, 1.4], [-1.4, -1.4]] as const) {
+      const i = Math.floor((p.y + dy) / CELL) * view.cols + Math.floor((p.x + dx) / CELL), had = this.over.get(i);
+      if (scenery.ways.has(i) || had?.includes(b)) continue;
+      if (had) had.push(b); else this.over.set(i, [b]);
+    }
+    for (const b of this.spans) for (const i of b.stubs) this.ways.delete(i); // nobody stands on one, and only their streets run on into them
     this.bays = new Map(view.bays?.map(b => [b.cell, STEP[b.side]]));
     for (const i of this.ways.keys()) this.aside.set(i, BRIDGE);
     for (const s of scenery.streets) {
@@ -65,7 +75,15 @@ export class Walking {
 
   private middle(i: number): Point { return { x: i % this.view.cols * CELL + CELL / 2, y: Math.floor(i / this.view.cols) * CELL + CELL / 2 }; }
   isStreet(i: number): boolean { return this.ways.has(i); }
-  cellAt(p: Point): number | undefined { const i = Math.floor(p.y / CELL) * this.view.cols + Math.floor(p.x / CELL); return this.ways.has(i) ? i : undefined; }
+  // On a bridge over the sea: its first cell, wherever on it.
+  cellAt(p: Point): number | undefined { const i = Math.floor(p.y / CELL) * this.view.cols + Math.floor(p.x / CELL); return this.ways.has(i) ? i : this.bridgeAt(p)?.bridge.stubs[0]; }
+  // The bridge over the sea somebody is on, how far along it and how far beside its middle.
+  bridgeAt(p: Point): { bridge: RoadBridge; s: number; beside: number } | undefined {
+    for (const bridge of this.over.get(Math.floor(p.y / CELL) * this.view.cols + Math.floor(p.x / CELL)) ?? []) { const on = onBridge(bridge, p); if (on) return { bridge, ...on }; }
+    return undefined;
+  }
+  // How high its footway is there, in tiles.
+  heightAt(p: Point): number | undefined { const on = this.bridgeAt(p); return on && deckAt(on.bridge, on.s) + PATH_UP; }
 
   // The street cell nearest to a place.
   nearest(p: Point): number {
@@ -77,7 +95,7 @@ export class Walking {
   // Is this on the roadway, where cars drive, and not on the pavement?
   onRoad(p: Point): boolean {
     const i = this.cellAt(p);
-    if (i === undefined) return false;
+    if (i === undefined || !this.ways.has(i)) return false; // on a bridge they keep to the footway
     const m = this.middle(i), u = p.x - m.x, v = p.y - m.y, half = (this.aside.get(i) ?? PAVED) - KERB, { cols } = this.view, ways = this.ways.get(i)!;
     const inX = Math.abs(u) < half, inY = Math.abs(v) < half;
     return (inX && inY) || (inX && ways.includes(i + Math.sign(v) * cols)) || (inY && ways.includes(i + Math.sign(u)));
@@ -97,38 +115,57 @@ export class Walking {
   }
 
   // The fewest steps over streets and ferries, or undefined where nothing goes.
-  private cells(from: number, to: number): { cell: number; by?: { ferry: number; from: 0 | 1 } }[] | undefined {
+  private cells(from: number, to: number): Step[] | undefined {
     if (from === to) return [{ cell: from }];
-    const cost = new Map([[from, 0]]), back = new Map<number, { cell: number; by?: { ferry: number; from: 0 | 1 } }>();
+    const cost = new Map([[from, 0]]), back = new Map<number, Step>();
     const rings: number[][] = [[from]];
     for (let d = 0; d < rings.length; d++) for (const i of rings[d] ?? []) {
       if (cost.get(i) !== d) continue;
       if (i === to) {
-        const out: { cell: number; by?: { ferry: number; from: 0 | 1 } }[] = [];
+        const out: Step[] = [];
         for (let at = to; ;) { const b = back.get(at); out.unshift({ cell: at, ...(b?.by ? { by: b.by } : {}) }); if (!b) return out; at = b.cell; }
       }
-      const reach = (q: number, n: number, by?: { ferry: number; from: 0 | 1 }) => {
+      const reach = (q: number, n: number, by?: Step['by']) => {
         if (n >= (cost.get(q) ?? Infinity)) return;
         cost.set(q, n);
         back.set(q, { cell: i, ...(by ? { by } : {}) });
         (rings[n] ??= []).push(q);
       };
-      for (const q of this.ways.get(i) ?? []) reach(q, d + 1);
+      for (const q of this.ways.get(i) ?? []) if (this.ways.has(q)) reach(q, d + 1);
+      for (const b of this.spans) b.ends.forEach((e, k) => { if (e.cell === i) reach(b.ends[1 - k]!.cell, d + Math.ceil(b.long / CELL), { bridge: b, from: k as 0 | 1 }); });
       for (const r of this.rides.get(i) ?? []) reach(r.to, d + RIDE, { ferry: r.ferry, from: r.from });
     }
     return undefined;
   }
 
-  // From where somebody stands (in or by this street cell) to a place.
+  // From where somebody stands (in or by this street cell, or on a bridge) to a place.
   route(from: Place, to: Place): Leg[] | undefined {
+    const on = this.ways.has(from.cell) ? undefined : this.bridgeAt(from.at);
+    if (on) { // to the end of it that is nearer to there
+      const { bridge: b, s, beside } = on, side = Math.sign(beside) * FOOTWAY || FOOTWAY;
+      const ways = ([0, 1] as const).flatMap(k => { const cells = this.cells(b.ends[k].cell, to.cell); return cells ? [{ k, long: cells.length + (k ? b.long - s : s) / CELL }] : []; }).sort((p, q) => p.long - q.long), [best] = ways;
+      if (!best) return undefined;
+      const line = deck(b, s, best.k ? b.long : 0, side), legs = this.route({ cell: b.ends[best.k].cell, at: line.at(-1)! }, to), first = legs?.[0];
+      return first && 'line' in first ? [{ line: smooth([from.at, ...line, ...first.line]) }, ...legs!.slice(1)] : undefined;
+    }
     const cells = this.cells(from.cell, to.cell);
     if (!cells) return undefined;
     const legs: Leg[] = [];
-    let start = from.at, run: number[] = [];
+    let start = from.at, run: number[] = [], done: Point[] = [];
+    const last = (): Point[] => { const l = legs.at(-1); if (l && 'line' in l) { legs.pop(); return l.line; } return []; };
     for (const c of cells) {
+      if (c.by && 'bridge' in c.by) {
+        // On the footway at the side they come from, and on its other end on along the street.
+        const { bridge: b, from: k } = c.by, s = k ? b.long : 0, before = run.length > 1 ? this.middle(run.at(-2)!) : start, away = (o: number) => { const p = placeOn(b, s, o); return Math.hypot(p.x - before.x, p.y - before.y); };
+        const line = deck(b, s, b.long - s, away(FOOTWAY) < away(-FOOTWAY) ? FOOTWAY : -FOOTWAY);
+        done = [...done, ...this.pavement(start, run, line[0]!), ...line];
+        start = line.at(-1)!; run = [c.cell];
+        continue;
+      }
       if (c.by) {
         const [a, b] = c.by.from ? [...this.piers[c.by.ferry]!].reverse() as [Pier, Pier] : this.piers[c.by.ferry]!;
-        legs.push({ line: smooth([...this.pavement(start, run, a.path[0]!), ...a.path]) }, { ferry: c.by.ferry, from: c.by.from });
+        legs.push({ line: smooth([...last(), ...done, ...this.pavement(start, run, a.path[0]!), ...a.path]) }, { ferry: c.by.ferry, from: c.by.from });
+        done = [];
         // Ashore: up the pier and the path, then on.
         start = b.path[0]!;
         run = [c.cell];
@@ -137,8 +174,7 @@ export class Walking {
       }
       run.push(c.cell);
     }
-    const last = legs.at(-1), rest = this.pavement(start, run, to.at);
-    if (last && 'line' in last) last.line = smooth([...last.line, ...rest]); else legs.push({ line: smooth(rest) });
+    legs.push({ line: smooth([...last(), ...done, ...this.pavement(start, run, to.at)]) });
     return legs;
   }
 
@@ -182,6 +218,12 @@ export class Walking {
   }
 }
 
+type Step = { cell: number; by?: { ferry: number; from: 0 | 1 } | { bridge: RoadBridge; from: 0 | 1 } };
+// Along a bridge from one place to another, on the footway at this side.
+function deck(b: RoadBridge, from: number, to: number, side: number): Point[] {
+  const n = Math.max(1, Math.ceil(Math.abs(to - from) / 1.5));
+  return Array.from({ length: n + 1 }, (_, k) => placeOn(b, from + (to - from) * k / n, side));
+}
 const middleOf = (r: Rect): Point => ({ x: (r.x + r.w / 2) * CELL, y: (r.y + r.h / 2) * CELL });
 const ahead = (a: Point, b: Point, d: Point) => (b.x - a.x) * d.x + (b.y - a.y) * d.y;
 // The point level with p along d, on the line q lies on.

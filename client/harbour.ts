@@ -163,7 +163,7 @@ export function drawHarbour(
   // The frontage, drawn as docks structures.
   // A modern town's: City Kit warehouses, a container crane, sheds and tanks (client/modernStructures.ts), facing the quay.
   const quayward: Dir = h.out.x > 0 ? 'E' : h.out.x < 0 ? 'W' : h.out.y > 0 ? 'S' : 'N';
-  const frontage = h.frontage.map(({ dock, ...rect }) => modern && scene.cache.json.exists('kenney/ships/origins')
+  const frontage = h.frontage.map(({ dock, ...rect }) => modern
     ? drawModernDock(scene, rect, dock, quayward)
     : drawStructure(scene, { kind: 'docks', rect, dock }, terrain.biome, flatDepth));
   for (const v of frontage) {
