@@ -211,6 +211,7 @@ test('only a page of ours with the key gets to a terminal', async () => {
   assert.equal((await fetch(`${here}/api/terminals/close?project=${encodeURIComponent(project)}`, { method: 'POST', headers: mine, body: JSON.stringify({ id }) })).status, 200);
   assert.deepEqual((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals, []);
 
+  await until(async () => await workers() === 0, 'the closed one leaves: its program takes a moment to end');
   const now = await workers(), stranger = { method: 'POST', body: JSON.stringify({ session_id: 'stranger', cwd: project, hook_event_name: 'SessionStart' }) };
   await fetch(here + '/hooks/claude', { ...stranger, headers: { Origin: 'https://example.com' } });
   assert.equal(await workers(), now, 'a website sends nobody in');
