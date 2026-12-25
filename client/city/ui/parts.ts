@@ -18,6 +18,7 @@ const ICONS = {
   chat: '<path d="M4 5h16v11.500H10.500L6 20.500v-4H4z M8 9.200h8M8 12.500h5"/>', left2: '<path d="M19 5l-7 7 7 7M11 5l-7 7 7 7"/>', up: '<path d="M5 15l7-7 7 7"/>',
   pen: '<path d="M4 20l1-4.500L16 4.500a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z M14 6.500l3.500 3.500"/>',
   terminal: '<rect x="2.500" y="4" width="19" height="16" rx="2.500"/><path d="M6.500 9l3.500 3-3.500 3M12.500 15.500H17"/>', right2: '<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>', key: '<circle cx="8" cy="15.500" r="4"/><path d="M11 12.500L20 3.500M16.500 7l3 3"/>',
+  phone: '<rect x="6.500" y="2.500" width="11" height="19" rx="2.500"/><path d="M10.500 18.300h3"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"/>', old: '<path d="M4 21V10l8-6 8 6v11zM10 21v-6h4v6"/>',
 };
 export type Icon = keyof typeof ICONS;

@@ -104,7 +104,7 @@ button is, and under the bar where it would lie over the tools.
 | under 1500 | key hints in the tools go |
 | under 1380 | the job sheet moves below the tools |
 | under 1000 | tools are icons only |
-| under 720 | the job sheet lies at the bottom, the small map becomes its buttons |
+| under 720, or under 480 high | the phone's layout: buttons along the bottom, one thing at a time ([phone.md](phone.md)) |
 
 The font is Avenir Next Condensed, which only Macs have; elsewhere another narrow font takes its place.
 

@@ -1,0 +1,119 @@
+/* A phone, upright or on its side (docs/phone.md). One thing at a time: the city with its buttons along the bottom, or one panel, or
+   one sheet. The query is SMALL in client/device.ts. */
+.city-ui :is(button, a), .work-keys button { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.city-tools .phone { display: none !important; }
+:is(.chats-panel, .chat-view, .chat-rows, .city-sheet, .city-card :is(dl, ul), .service-card) { overscroll-behavior: contain; }
+.work-keys { display: none; }
+@media (pointer: coarse) {
+  .city-ui input, .xterm .xterm-helper-textarea { font-size: 16px !important; } /* smaller, and an iPhone zooms the page to it */
+  .work-screen { bottom: calc(50px + env(safe-area-inset-bottom, 0px)); }
+  .work-keys { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; box-sizing: border-box; padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)); border-top: 2px solid #2f323d; background: #16171c; overflow-x: auto; scrollbar-width: none; }
+  .work-keys button { flex: 1 0 auto; min-width: 42px; height: 38px; padding: 0 9px; border: 0; border-radius: 8px; background: #34363f; color: #fff; font: 600 15px/1 "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif; }
+  .work-keys button:active { background: var(--yellow, #ffd23c); color: #1f1d18; }
+  .work-handle, .city-ui kbd { display: none; }
+}
+
+@media (max-width: 720px), (max-height: 480px) {
+  .city-page { --l: calc(10px + env(safe-area-inset-left, 0px)); --r: calc(10px + env(safe-area-inset-right, 0px)); --t: calc(10px + env(safe-area-inset-top, 0px)); --b: env(safe-area-inset-bottom, 0px); --tools: calc(62px + var(--b)); --above: calc(var(--tools) + 12px); }
+
+  /* The name, and beside it the savings and the plan. */
+  .city-ui .city-top { left: var(--l); right: var(--r); top: var(--t); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .city-ui .city-chips { grid-column: 2; flex-direction: column; align-items: flex-end; gap: 8px; margin: 0; }
+  .city-name { min-width: 0; }
+  .name-plate { max-width: min(100%, 330px); }
+  .city-plate { min-height: 50px; gap: 10px; padding: 5px 10px; }
+  .city-plate b { max-width: none; min-width: 0; font-size: 18px; line-height: 22px; }
+  .city-plate .name { min-width: 0; justify-content: space-between; }
+  .city-plate > svg { width: 16px; height: 16px; }
+  .city-ui .city-plate .rename { width: 34px; height: 30px; margin: -4px 0; }
+  .city-ui .city-today { height: 34px; margin-left: 6px; }
+  .city-naming { width: auto; }
+  .city-ui .money-chip { min-height: 40px; font-size: 16px; }
+  .city-ui .tanks-chip { min-height: 40px; gap: 10px; padding: 3px 9px; }
+  .city-ui .tanks-chip small { display: none; }
+  .city-ui .tanks-chip .tank svg { height: 30px; }
+
+  /* The buttons: five along the bottom, the others over them behind "More". */
+  .city-ui .city-tools { position: absolute; left: calc(-1 * var(--l)); right: calc(-1 * var(--r)); top: calc(100dvh - var(--t) - var(--tools)); display: flex; flex-wrap: nowrap; gap: 0; height: var(--tools); box-sizing: border-box; padding: 5px var(--r) calc(5px + var(--b)) var(--l); border-radius: 0; background: var(--ink); box-shadow: none; }
+  .city-tools .phone { display: inline-flex !important; }
+  .city-tools [hidden] { display: none !important; }
+  .city-tools > :not(.first) { display: none !important; }
+  .city-ui .city-tools .city-button, .city-ui .city-tools .city-button.only { flex: 1 1 0; flex-direction: column; gap: 3px; width: auto !important; min-width: 0; height: 52px; padding: 0 2px !important; border-radius: 9px; background: none; box-shadow: none; color: #f3efe2; font-size: 13px; line-height: 15px; }
+  .city-tools .city-button > span { display: block !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .city-tools .city-button.only::after { content: attr(aria-label); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .city-ui .city-tools .city-button svg { width: 23px; height: 23px; }
+  .city-ui .city-tools .city-button:active { background: #45423a; transform: none; box-shadow: none; }
+  .city-ui .city-tools .city-button:is([aria-pressed=true], [aria-expanded=true]) { background: var(--yellow); color: var(--ink); box-shadow: none; transform: none; }
+  .city-tools .busy { animation: on-its-way .7s ease-in-out infinite alternate; }
+  .city-ui .city-tools.all { top: calc(100dvh - var(--t) - var(--tools) - 110px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 52px; gap: 3px 0; height: calc(var(--tools) + 110px); border-radius: 14px 14px 0 0; }
+  .city-tools.all > :not(.first) { display: inline-flex !important; order: -1; }
+  .city-tools.all > :first-child { grid-column: 1; } /* the map: the five begin a row */
+  .city-tools > [aria-expanded] { order: 9; }
+
+  .city-ui :is(.city-mini, .new-agent) { display: none; }
+  .city-ui .city-alerts { left: var(--l); right: var(--r); bottom: var(--above); width: auto; max-width: 440px; }
+  .city-alerts article:nth-of-type(n+2) { display: none; }
+  .city-ui .city-alerts .city-button, .city-alerts .choice .city-button { height: 40px; }
+  .city-ui .city-alerts .city-button.only { width: 40px; height: 40px; }
+  .city-ui .city-crew { right: var(--r); top: calc(var(--bar, 62px) + 10px); gap: 8px; }
+  .city-ui .crew-card { width: 50px; height: 50px; }
+
+  /* A card lies over the bottom of the city, above the buttons. */
+  .city-ui .city-card, .city-ui .city-card.money, .city-ui .city-card.tanks { z-index: 4; left: var(--l); right: var(--r); top: auto; bottom: var(--above); width: auto; max-width: 440px; max-height: min(56dvh, 460px); }
+  .city-ui .city-card.money { max-height: calc(100dvh - var(--bar, 62px) - var(--above) - 24px); }
+  .city-ui .city-card > .only { right: 8px; top: 14px; width: 42px; height: 42px; }
+  .city-ui .city-card.tanks > .only { top: 6px; }
+  .city-card.money .books { overflow: auto; }
+  .city-ui:has(> .city-card:not([hidden])) :is(.city-alerts, .city-crew), .city-ui:has(.city-tools.all) .city-alerts { display: none; }
+
+  /* A panel has the whole screen, less the keyboard (sides.ts). */
+  :is(.chats-panel, .work-panel) { top: var(--from, 0px) !important; bottom: auto !important; height: var(--seen, 100dvh); border-left: 0; border-right: 0; }
+  .chats-panel { padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  .chats-panel header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .city-ui.chats-panel .search { height: 44px; }
+  .city-ui.chats-panel header .city-button { width: 44px; height: 42px; }
+  .city-ui.chats-panel footer button { height: 40px; }
+  .work-panel header { padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 8px calc(12px + env(safe-area-inset-left, 0px)); }
+  .city-ui.work-panel header .city-button { min-width: 42px; height: 40px; }
+  .work-screen { left: calc(8px + env(safe-area-inset-left, 0px)); right: calc(2px + env(safe-area-inset-right, 0px)); top: 6px; }
+  .work-says { margin-top: 9vh; padding: 0 22px; }
+  .chat-view { padding: 14px calc(14px + env(safe-area-inset-right, 0px)) 18px calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(62px + var(--foot-safe)); }
+  .work-panel { --foot-safe: env(safe-area-inset-bottom, 0px); }
+  .chat-foot { padding-bottom: calc(10px + var(--foot-safe)); }
+  .chat-foot .city-button { height: 42px; }
+
+  /* The map and the plan drawer. */
+  .city-ui .city-sheet > .city-button { right: calc(12px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); width: 44px; height: 42px; padding: 0; }
+  .city-ui .city-sheet > .city-button > :is(span, kbd), .city-ui .search kbd { display: none; }
+  .city-sheet h1 { font-size: 26px; line-height: 30px; }
+  .blueprint header { left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 90px); }
+  .blueprint header p { font-size: 15px; }
+  .blueprint footer { left: calc(10px + env(safe-area-inset-left, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 9px 11px; }
+  .city-ui .chip-button, .city-ui .service-tabs button { height: 40px; }
+  .city-sheet.drawer { padding: calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px)); }
+  .city-ui .drawer > .city-button { position: fixed; z-index: 1; }
+  .city-sheet.phone-sheet { padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 24px; }
+  .city-ui .drawer > .to-phone { right: calc(66px + env(safe-area-inset-right, 0px)); }
+  .drawer header, .phone-sheet header { padding-right: 60px; }
+  .drawer:has(.to-phone) header { padding-right: 112px; }
+  .drawer header { margin-bottom: 16px; }
+  .drawer .plans { gap: 18px; }
+  .city-ui .plan { border-width: 6px; }
+}
+@keyframes on-its-way { to { background: #6b665a; } }
+/* On its side: the bar only as wide as it needs to be, and the cards at the right. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .city-page { --tools: calc(48px + var(--b)); }
+  .city-ui .city-tools { left: 0; right: 0; width: min(500px, 100%); margin: 0 auto; padding: 3px 8px calc(3px + var(--b)); border-radius: 13px 13px 0 0; }
+  .city-ui .city-tools .city-button, .city-ui .city-tools .city-button.only { height: 42px; gap: 1px; font-size: 12px; line-height: 14px; }
+  .city-ui .city-tools.all { top: calc(100dvh - var(--t) - var(--tools) - 90px); height: calc(var(--tools) + 90px); grid-auto-rows: 42px; }
+  .city-ui .city-tools .city-button svg { width: 21px; height: 21px; }
+  .city-ui .city-chips { flex-direction: row; }
+  .city-ui .city-card, .city-ui .city-card.money, .city-ui .city-card.tanks { left: auto; width: 310px; box-sizing: border-box; bottom: var(--above); max-height: calc(100dvh - var(--bar, 62px) - var(--above) - 22px); overflow: auto; }
+  .city-ui .city-card::before { content: none; }
+  .city-ui .city-card { padding-top: 14px; }
+  .city-ui .city-card > *, .city-ui .city-card :is(dl, ul, .books) { flex: none; max-height: none; overflow: visible; } /* the card itself scrolls */
+  .city-ui .city-alerts { right: auto; width: 360px; }
+  .city-ui .city-crew { flex-direction: row-reverse; }
+}
+@media (max-width: 340px) { .city-ui .city-plate .rename { display: none; } } /* no room to hit one and not the other */

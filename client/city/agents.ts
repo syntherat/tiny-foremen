@@ -9,6 +9,7 @@
 import { heightOn, HIGH } from '../../shared/city/flyover.ts';
 import type { Barriers, Live } from '../../shared/city/barriers.ts';
 import type * as Phaser from 'phaser';
+import { DENSE } from '../device.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { whoPlays, type Name } from '../../shared/city/people.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
@@ -231,7 +232,7 @@ export class Agents {
 
   // Bubbles and names, in HTML like the city's own names: sharp, and one size at any zoom.
   private name(list: Agent[], cam: Phaser.Cameras.Scene2D.Camera): void {
-    const { midPoint: m, zoom, width, height } = cam;
+    const { midPoint: m } = cam, [zoom, width, height] = [cam.zoom / DENSE, cam.width / DENSE, cam.height / DENSE];
     for (const a of list) {
       let t = this.made.get(a);
       if (!t) {

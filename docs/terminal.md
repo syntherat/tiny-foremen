@@ -51,7 +51,7 @@ Whoever types into a terminal can run anything on your computer. So:
 
 | Rule | How |
 |---|---|
-| Only this computer | the server listens on `127.0.0.1` and answers only to that name (`server/localHost.ts`) |
+| Only this computer | the server listens on `127.0.0.1` and answers only to that name (`server/localHost.ts`). Your own phone too, once you let it in, with a key of its own ([phone.md](phone.md)) |
 | Only our own page | requests and lines that come from another site's page are refused |
 | Only with the key | made once, in `~/.claude/tiny-foremen/terminal-key`, readable by you only. A page gets it from a link that Tiny Foremen opens in your browser: when it starts, or when you press Unlock (also if it was started with `NO_OPEN=1`). It is behind the link's `#`, which browsers send nowhere, and is taken out of the address at once |
 | Nothing skipped | Claude Code starts with your own settings and asks for permission as always |

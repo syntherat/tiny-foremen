@@ -17,13 +17,14 @@
 
 import type * as Phaser from 'phaser';
 import { addPixels } from './city/sheets.ts';
+import { PHONE } from './device.ts';
 import { depthOf, iso, shade, tileAt } from './iso.ts';
 import { PALETTES, type Palette } from './palette.ts';
 import { noise } from '../shared/noise.ts';
 import { MAX_HEIGHT, type Terrain } from '../shared/terrain.ts';
 
 const FINE = 4; //               points per tile edge
-export const SHARP = 1; //       texture pixels per world pixel: as sharp as the ground's nearest squares (client/city/side.ts)
+export const SHARP = PHONE ? 0.5 : 1; // texture pixels per world pixel: as sharp as the ground's nearest squares (client/city/side.ts); on a phone half that
 const SHEET = 2048; //           texture pixels, width and height
 const GAP = 8; //                empty pixels between strips on a sheet, so they don't bleed into each other
 export const SMALLER = 2; //     for looking from afar they are this many times smaller; strips start on whole pixels of that too

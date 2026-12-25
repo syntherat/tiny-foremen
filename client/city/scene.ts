@@ -64,13 +64,15 @@ import { Boards, guestOf, guests } from './guests.ts';
 import type { Crews } from '../../shared/pulled.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { DIFF_COLORS } from '../agentLooks.ts';
+import { DENSE, PHONE, TOUCH } from '../device.ts';
 import type { Card as Seen, Floor, LiveTurn } from './turn.ts';
 import { whiteTrees } from './treeSnow.ts';
 import { Turn, TURN_OF } from '../../shared/city/turned.ts';
 import { SQUARE, STEP, type Answer, type Ask, type Plants, type Wild } from './worker.ts';
 
-const MAX_ZOOM = 2.5;
-const SLIP = 6; // pixels a click may slip before it's a drag
+const MAX_ZOOM = 2.5 * DENSE;
+const CLOSE = 1.3 * DENSE; // as near as it goes to follow somebody
+const SLIP = (TOUCH ? 10 : 6) * DENSE; // pixels a click may slip before it's a drag; a finger is less steady
 const SMALL = new Set(['bush', 'flower', 'grass', 'mushroom', 'reeds', 'lily']); // not worth drawing from afar
 
 type SquareAsk = Extract<Ask, { kind: 'square' }>;
@@ -325,6 +327,7 @@ export class CityScene extends Phaser.Scene {
 
   // While nothing else is going on: the sides next to this one, and the 3D models.
   private async prepare(): Promise<void> {
+    if (PHONE) { this.mark('prepared'); return; } // a phone makes a side when it turns to it, and keeps only that one
     this.live ??= await this.options.live?.();
     await this.live?.prepare(this.world, this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement);
     this.layFloor();
@@ -446,7 +449,7 @@ export class CityScene extends Phaser.Scene {
       this.launching = { side, view: this.view, pads: at(open), plots: at(this.view.sites) };
     }
     const { pads, plots } = this.launching;
-    return { x: x + this.covered.left / zoom, y, zoom, pads, plots }; // the sky they are in has only the open part
+    return { x: x + this.covered.left / zoom, y, zoom: zoom / DENSE, pads, plots }; // the sky they are in has only the open part
   }
 
   private fairy!: FairyLights;
@@ -502,7 +505,7 @@ export class CityScene extends Phaser.Scene {
 
   // A word that floats up and is gone.
   private pop(text: string, x: number, y: number, color: string): void {
-    const k = 1 / this.cameras.main.zoom, t = this.add.text(x, y, text, { fontFamily: 'system-ui, sans-serif', fontSize: '14px', fontStyle: 'bold', color, stroke: '#1d1d1d', strokeThickness: 3 }).setOrigin(0.5, 1).setResolution(2).setScale(k).setDepth(1e6).setData('light', 1);
+    const k = DENSE / this.cameras.main.zoom, t = this.add.text(x, y, text, { fontFamily: 'system-ui, sans-serif', fontSize: '14px', fontStyle: 'bold', color, stroke: '#1d1d1d', strokeThickness: 3 }).setOrigin(0.5, 1).setResolution(2).setScale(k).setDepth(1e6).setData('light', 1);
     this.tweens.add({ targets: t, y: y - 26 * k, alpha: 0, delay: 900, duration: 1100, onComplete: () => t.destroy() });
   }
 
@@ -511,7 +514,7 @@ export class CityScene extends Phaser.Scene {
   follow(agent: Agent | undefined): void {
     if (agent && this.lorry) this.pick(undefined);
     this.followed = agent;
-    if (agent && this.cameras.main.zoom < 1) this.glide = 1.3;
+    if (agent && this.cameras.main.zoom < DENSE) this.glide = CLOSE;
   }
   followNext(): void {
     const all = [...this.agents.all.values()].filter(a => !a.isLeaving);
@@ -585,7 +588,7 @@ export class CityScene extends Phaser.Scene {
     const { wilds, scenery } = await surveyed, plants = this.plantsOf(wilds), old = this.scenery;
     this.brief({ kind: 'plants', plants: { ...plants.plants, image: this.atlas } });
     const world: World = { view, terrain: this.terrain, scenery, flats: new Flats(scenery, this.terrain), ...plants };
-    for (let turn = 0; turn < 4; turn++) await this.pictures.load(this.designsOf(world, turn), true);
+    for (let turn = 0; turn < 4; turn++) if (!PHONE || turn === this.turn) await this.pictures.load(this.designsOf(world, turn), true);
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.view = view; this.scenery = scenery; this.world = world; this.epoch = epoch;
     // Some of the streets that change get road works; those under way go on, if their street is still the same.
@@ -750,7 +753,7 @@ export class CityScene extends Phaser.Scene {
     const p = this.cameras.main.getWorldPoint(x, y), agent = this.agents.hit(p.x, p.y);
     if (agent) { this.follow(agent); this.onAgent?.(agent.look.key); return; }
     const lorry = this.cars?.hit(p.x, p.y);
-    if (lorry) { this.pick(undefined); this.follow(undefined); this.lorry = lorry; if (this.cameras.main.zoom < 1) this.glide = 1.3; return; }
+    if (lorry) { this.pick(undefined); this.follow(undefined); this.lorry = lorry; if (this.cameras.main.zoom < DENSE) this.glide = CLOSE; return; }
     this.pick(this.sides[this.turn]!.at(p.x, p.y));
   }
 
@@ -814,6 +817,7 @@ export class CityScene extends Phaser.Scene {
       };
       this.events.once('postupdate', () => this.events.on('postupdate', check));
       await playing;
+      if (PHONE) { await arrived; from.destroy(); this.sides[from.by.turn] = undefined; this.making.delete(from.by.turn); }
     } finally { this.turning = false; this.labels.show(true); this.agents.show(true); }
   }
 
@@ -832,8 +836,20 @@ export class CityScene extends Phaser.Scene {
 
   private setUpCamera(): void {
     const cam = this.cameras.main;
+    // Two fingers: nearer and farther, about the place between them, which they also carry along.
+    this.input.addPointer(1);
+    const fingers = () => [this.input.pointer1, this.input.pointer2].filter(q => q.isDown);
+    this.input.on('pointerdown', () => { if (fingers().length === 2) this.pinched = true; });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.turning) return;
+      const [a, b] = fingers();
+      if (a && b) {
+        const other = p === a ? b : a, was = p.prevPosition, apart = (q: { x: number; y: number }) => Math.hypot(q.x - other.x, q.y - other.y), moved = { x: (p.x - was.x) / 2, y: (p.y - was.y) / 2 };
+        this.unfollow();
+        cam.scrollX -= moved.x / cam.zoom; cam.scrollY -= moved.y / cam.zoom;
+        if (apart(was) > 1) this.zoomAt((p.x + other.x) / 2, (p.y + other.y) / 2, cam.zoom * apart(p) / apart(was));
+        return;
+      }
       if (!p.isDown) { this.point(p); return; }
       if (p.getDistance() < SLIP) return; // a click, so far
       this.input.setDefaultCursor('grabbing');
@@ -844,7 +860,8 @@ export class CityScene extends Phaser.Scene {
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       this.input.setDefaultCursor('grab');
-      if (!this.turning && p.getDistance() < SLIP) this.pickAt(p.x, p.y);
+      if (!this.turning && !this.pinched && p.getDistance() < SLIP) this.pickAt(p.x, p.y);
+      if (!fingers().length) this.pinched = false;
     });
     this.input.setDefaultCursor('grab');
     this.input.keyboard?.on('keydown-ESC', () => { this.pick(undefined); if (this.followed) this.follow(undefined); });
@@ -858,6 +875,7 @@ export class CityScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-F', () => { if (!this.turning) this.fit(); });
   }
 
+  private pinched = false; // two fingers were down: what follows is no click
   // A hand over what can be clicked, looked up a few times a second.
   private pointed = 0;
   private point(p: Phaser.Input.Pointer): void {
@@ -933,7 +951,7 @@ export class CityScene extends Phaser.Scene {
     const { view } = this, site = view.sites.find(s => s.id === to.site), stop = to.station === undefined ? undefined : view.stations[to.station], rect = site?.rect ?? stop?.rect;
     const at = rect ? { x: (rect.x + rect.w / 2) * CELL, y: (rect.y + rect.h / 2) * CELL } : to.at;
     if (!at) return;
-    this.look(at.x, at.y, keep ? this.cameras.main.zoom : Math.max(this.cameras.main.zoom, 0.8));
+    this.look(at.x, at.y, keep ? this.cameras.main.zoom : Math.max(this.cameras.main.zoom, 0.8 * DENSE));
     this.keepIn();
     if (site) this.pick(site.id);
     if (stop) { const i = this.scenery.stations.findIndex((p, i) => isHouse(p.id) && this.stationOf(i) === to.station); if (i >= 0) this.pick(pieceKey(this.scenery.stations[i]!)); }
@@ -954,7 +972,7 @@ export class CityScene extends Phaser.Scene {
     this.minZoom = box([{ x: 0, y: 0, w: whole.width, h: whole.height }]).zoom * 0.9;
     const { cols, isle } = this.view, land = [...isle.keys()].filter(i => isle[i]! >= 0).map(i => by.rect({ x: i % cols * CELL, y: Math.floor(i / cols) * CELL, w: CELL, h: CELL }));
     const all = box(land.length ? land : [{ x: 0, y: 0, w: whole.width, h: whole.height }]);
-    cam.setZoom(Phaser.Math.Clamp(all.zoom * 0.96, this.minZoom, 1));
+    cam.setZoom(Phaser.Math.Clamp(all.zoom * 0.96, this.minZoom, DENSE));
     this.aim(all.x, all.y);
   }
 }

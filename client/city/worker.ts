@@ -7,6 +7,7 @@ import { Terrain, type Biome } from '../../shared/terrain.ts';
 import { treesAt } from '../../shared/city/airportWorks.ts';
 import { Turn, TurnedTerrain } from '../../shared/city/turned.ts';
 import type { CityView } from '../../shared/city/view.ts';
+import { PHONE } from '../device.ts';
 import { gridOf, paintLand, shoreAt } from '../groundPainter.ts';
 import { free, paintHills, SHARP, shrunk, SMALLER, type HillPicture, type HillPictures, type Shadow } from '../hills.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
@@ -18,7 +19,7 @@ import { LESS, paintHillSnow, paintSnow } from './snowPainter.ts';
 export const SQUARE = 512; // pixels a side
 export const STEP = 510; //   from one square to the next: they overlap a little, so no seam shows
 const PLANTED: Record<Biome, WildKind> = { meadow: 'tree', autumn: 'tree', boreal: 'pine', desert: 'palm', tropics: 'palm', blossom: 'tree' }; // round the airport
-const FINE = 2; // points of the land's colours per tile, each way
+const FINE = PHONE ? 1 : 2; // points of the land's colours per tile, each way
 
 export type Wild = { x: number; y: number; kind: WildKind; variant: number; up: number };
 export type Plants = { image: ImageBitmap; small: Uint8Array; wilds: Float32Array; frames: Float32Array }; // six numbers a plant: x, y, up, frame, scale x, scale y; a frame: x, y, w, h, base x, y

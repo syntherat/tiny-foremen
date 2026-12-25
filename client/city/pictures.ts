@@ -3,6 +3,7 @@
 // card at full size; the rest shows a quarter-size copy, which is also what's drawn from far away.
 import * as Phaser from 'phaser';
 import { isAirPicture } from '../../shared/city/airportWorks.ts';
+import { PHONE } from '../device.ts';
 import { buildingOf } from './models.ts';
 import { addPixels, readied } from './sheets.ts';
 
@@ -11,7 +12,8 @@ export type Art = { manifest: Record<string, Picture>; url: (id: string) => stri
 
 const FAR = 4; //        the small copy is this many times smaller
 const SHEET = 2048; //   its sheet's sides: powers of two, so it shrinks smoothly
-const KEEP = 60; //      full pictures kept on the graphics card
+const KEEP = PHONE ? 16 : 60; // full pictures kept on the graphics card
+const AT_ONCE = 8; //    a phone fetches this many together, makes their small copies and lets go of them
 const A_FRAME = 2; //    full pictures sent to it in one frame
 const AHEAD = 8; //      being made ready for it at once
 const WAITS = 3000; //   ms: one made ready that nobody asked for this long is thrown away
@@ -19,11 +21,11 @@ const WAITS = 3000; //   ms: one made ready that nobody asked for this long is t
 export class Pictures {
   readonly art: Art;
   private readonly scene: Phaser.Scene;
-  private readonly images = new Map<string, HTMLImageElement | HTMLCanvasElement>();
+  private readonly images = new Map<string, HTMLImageElement | HTMLCanvasElement | ImageBitmap>();
   private readonly unmade = new Set<string>(); // of the airport, that could not be made here
   onRoof?: (id: string, roof: string) => void; //   where snow lies on one made here
   private readonly near = new Map<string, number>(); // full pictures on the card -> last used
-  private readonly spots = new Map<string, string>(); // id -> its far sheet
+  private readonly spots = new Map<string, { key: string; x: number; y: number }>(); // id -> its far sheet, and where on it
   private sheets = 0;
   private pack?: { sheet: Phaser.Textures.CanvasTexture; x: number; y: number; row: number };
   private readonly dirty = new Set<Phaser.Textures.CanvasTexture>();
@@ -36,8 +38,20 @@ export class Pictures {
 
   // Fetch these and make their small copies. calm: a little of it each frame, so nothing stutters.
   async load(ids: string[], calm = false): Promise<void> {
+    if (!PHONE) return this.get(ids, calm);
+    const missing = ids.filter(id => !this.spots.has(id)), tall = (id: string) => this.art.manifest[id]?.height ?? Infinity;
+    missing.sort((a, b) => tall(b) - tall(a));
+    for (let i = 0; i < missing.length; i += AT_ONCE) {
+      const some = missing.slice(i, i + AT_ONCE);
+      await this.get(some, calm);
+      for (const id of some) { const image = this.images.get(id); if (image instanceof ImageBitmap) { image.close(); this.images.delete(id); } } // those made here can't be fetched again
+    }
+  }
+
+  private async get(ids: string[], calm: boolean): Promise<void> {
     await Promise.all(ids.filter(id => !this.images.has(id)).map(async id => {
       if (!(id in this.art.manifest)) return this.make(id);
+      if (PHONE) { this.images.set(id, await createImageBitmap(await (await fetch(this.art.url(id))).blob())); return; }
       const image = new Image();
       image.src = this.art.url(id);
       this.images.set(id, image);
@@ -71,12 +85,12 @@ export class Pictures {
     p.sheet.context.drawImage(this.images.get(id)!, p.x, p.y, width / FAR, height / FAR);
     p.sheet.add(id, 0, p.x, p.y, w, h);
     this.dirty.add(p.sheet);
-    this.spots.set(id, p.sheet.key);
+    this.spots.set(id, { key: p.sheet.key, x: p.x, y: p.y });
     p.x += w + gap;
     p.row = Math.max(p.row, h);
   }
 
-  far(id: string): { key: string; frame: string; scale: number } { return { key: this.spots.get(id)!, frame: id, scale: FAR }; }
+  far(id: string): { key: string; frame: string; scale: number } { return { key: this.spots.get(id)!.key, frame: id, scale: FAR }; }
 
   tick(): void {
     this.sent = 0;
@@ -87,8 +101,8 @@ export class Pictures {
   // image: undefined until it is; null: this browser can't, so it goes as it is.
   private readonly ready = new Map<string, { image?: ImageBitmap | null; asked: number }>();
   private send(id: string, key: string, wait: boolean): boolean {
-    const { textures } = this.scene, image = this.images.get(id)!;
-    if (wait && !(image instanceof HTMLCanvasElement)) {
+    const { textures } = this.scene, image = this.images.get(id);
+    if ((wait || !image) && !(image instanceof HTMLCanvasElement)) {
       const r = this.ready.get(id), asked = performance.now();
       if (!r) {
         if (this.ready.size >= AHEAD) return false;
@@ -102,7 +116,8 @@ export class Pictures {
       this.ready.delete(id);
       if (r.image) { addPixels(this.scene, key, r.image, true); r.image.close(); return true; }
     }
-    if (image instanceof HTMLCanvasElement) textures.addCanvas(key, image); else textures.addImage(key, image);
+    if (!image) return false;
+    if (image instanceof HTMLCanvasElement) textures.addCanvas(key, image); else textures.addImage(key, image as HTMLImageElement);
     return true;
   }
 
@@ -132,9 +147,14 @@ export class Pictures {
   private readonly probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   solid(id: string, x: number, y: number): boolean {
     this.probe.clearRect(0, 0, 1, 1);
-    this.probe.drawImage(this.images.get(id)!, -Math.floor(x), -Math.floor(y));
+    this.stamp(this.probe, id, -Math.floor(x), -Math.floor(y));
     return this.probe.getImageData(0, 0, 1, 1).data[3]! > 60;
   }
 
-  image(id: string): HTMLImageElement | HTMLCanvasElement { return this.images.get(id)!; }
+  // Draws it at its full size: from its small copy, if the full one is not kept.
+  stamp(pen: CanvasRenderingContext2D, id: string, x = 0, y = 0): void {
+    const image = this.images.get(id), at = this.spots.get(id), { width, height } = this.art.manifest[id]!;
+    if (image) pen.drawImage(image, x, y);
+    else if (at) pen.drawImage(this.scene.textures.get(at.key).getSourceImage() as HTMLCanvasElement, at.x, at.y, width / FAR, height / FAR, x, y, width, height);
+  }
 }

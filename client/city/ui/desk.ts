@@ -12,7 +12,9 @@ import { MapSheet } from './mapSheet.ts';
 import { EVENT_COLOUR, Ticket } from './today.ts';
 import { Tanks } from './tanks.ts';
 import { Money } from './money.ts';
+import { SMALL } from '../../device.ts';
 import { sayWhose } from '../../projects.ts';
+import { PhoneSheet } from './phoneSheet.ts';
 import { naming } from './naming.ts';
 import { button, count, el, icon, inkOn, ofProject, SIZES, storeys, type Icon } from './parts.ts';
 
@@ -23,7 +25,7 @@ const MINI = { width: 264, height: 164 };
 const LIGHTS: LightMode[] = ['auto', 'day', 'night'], LIGHT: Record<LightMode, [Icon, string]> = { auto: ['auto', 'Real time'], day: ['day', 'Day'], night: ['night', 'Night'] };
 const LAMP: Record<Alert['kind'], Icon> = { asks: 'hand', whose: 'follow', failed: 'bang', pulled: 'pull', done: 'check' };
 
-export type DeskOptions = { name: string; project: string; rename: (name: string) => Promise<void>; plans: () => Plans | Promise<Plans>; light?: LightMode; tools?: HTMLElement[]; limits?: () => Limits | undefined; meet?: (agent: string) => void; covered?: (on: boolean) => void }; // meet: the user goes to one who needs them; covered: a sheet lies over the city, or no longer
+export type DeskOptions = { name: string; project: string; rename: (name: string) => Promise<void>; plans: () => Plans | Promise<Plans>; light?: LightMode; tools?: HTMLElement[]; limits?: () => Limits | undefined; phone?: () => boolean; meet?: (agent: string) => void; covered?: (on: boolean) => void }; // meet: the user goes to one who needs them; covered: a sheet lies over the city, or no longer
 
 export class Desk {
   private readonly scene: CityScene;
@@ -71,8 +73,21 @@ export class Desk {
     this.lamp = button(LIGHT[this.light][0], LIGHT[this.light][1], 'N', () => this.nextLight());
     this.follow = button('follow', 'Follow', 'W', () => scene.followNext());
     for (const b of [this.streets, this.follow]) b.setAttribute('aria-pressed', 'false');
-    const tools = el('div', 'city-tools', button('left', 'Turn left', 'Q', () => void scene.rotate(-1), true), button('right', 'Turn right', 'E', () => void scene.rotate(1), true),
+    // A phone draws the side it turns to only then: the button says it is on its way.
+    const turn = (way: 1 | -1, b: HTMLElement) => { b.classList.add('busy'); void scene.rotate(way).finally(() => b.classList.remove('busy')); };
+    const left = button('left', 'Turn left', 'Q', () => turn(-1, left), true), right = button('right', 'Turn right', 'E', () => turn(1, right), true);
+    const tools = el('div', 'city-tools', left, right,
       button('whole', 'Whole city', 'F', () => scene.fit()), this.streets, this.lamp, this.follow, ...options.tools ?? []);
+    // On a phone they lie along the bottom: the first few, and the rest behind "More" (phone.css).
+    const more = button('up', 'More', '', () => unfold(!tools.classList.contains('all'))), map = button('map', 'Map', '', () => this.openMap());
+    const near = [button('plus', 'Closer', '', () => scene.zoomBy(1.4)), button('minus', 'Farther', '', () => scene.zoomBy(1 / 1.4))];
+    const unfold = (on: boolean) => { tools.classList.toggle('all', on); more.setAttribute('aria-expanded', String(on)); };
+    for (const b of [map, ...near, more]) b.classList.add('phone');
+    for (const b of [map, more]) b.classList.add('first');
+    tools.prepend(map); tools.append(...near, more);
+    unfold(false);
+    this.fold = e => { if (!tools.contains(e.target as Node) && tools.classList.contains('all')) unfold(false); };
+    addEventListener('pointerdown', this.fold);
     tools.setAttribute('role', 'toolbar'); tools.setAttribute('aria-label', 'View');
     this.alerts.setAttribute('aria-label', 'Alerts'); this.alerts.setAttribute('aria-live', 'polite');
     const mini = el('div', 'city-mini', this.mini, this.frame, button('map', 'Map', 'M', () => this.openMap()), el('div', 'zoom', button('plus', 'Closer', '+', () => scene.zoomBy(1.4), true), button('minus', 'Further', '-', () => scene.zoomBy(1 / 1.4), true)));
@@ -89,19 +104,20 @@ export class Desk {
     const name = el('div', 'city-name', this.row, this.ticket.root), chips = el('div', 'city-chips', this.tanks.chip, this.money.chip), top = el('div', 'city-top', name, tools, chips);
     page.append(top, this.alerts, mini);
     // How far down the bar reaches on its right side: the cards hang under it, however it wraps.
-    this.bar = new ResizeObserver(() => page.style.setProperty('--bar', `${top.offsetTop + Math.max(...[tools, chips].map(part => part.offsetTop + part.offsetHeight))}px`));
+    this.bar = new ResizeObserver(() => page.style.setProperty('--bar', `${top.offsetTop + Math.max(...(matchMedia(SMALL).matches ? [name, chips] : [tools, chips]).map(part => part.offsetTop + part.offsetHeight))}px`));
     for (const part of [page, top, name, tools, chips]) this.bar.observe(part);
     addEventListener('keydown', this.key);
     addEventListener('resize', this.resized);
     if (options.light) scene.setMode(options.light);
     this.timer = window.setInterval(() => this.tick(), EVERY);
   }
+  private readonly fold: (e: PointerEvent) => void;
   private readonly timer: number;
   private readonly bar: ResizeObserver;
 
   destroy(): void {
     clearInterval(this.timer); this.bar.disconnect(); this.close(); this.money.destroy(); this.tanks.destroy();
-    removeEventListener('keydown', this.key); removeEventListener('resize', this.resized);
+    removeEventListener('pointerdown', this.fold); removeEventListener('keydown', this.key); removeEventListener('resize', this.resized);
     for (const c of ['.city-top', '.city-alerts', '.city-mini']) this.page.querySelector(c)?.remove();
   }
 
@@ -232,7 +248,7 @@ export class Desk {
   async cities(): Promise<void> {
     if (this.fetching) return;
     this.fetching = true;
-    try { const d = new Drawer(await this.options.plans(), () => this.close()); this.put(d); d.focus(); } catch { this.online(false); } finally { this.fetching = false; }
+    try { const d = new Drawer(await this.options.plans(), () => this.close(), this.options.phone?.() ? () => { const s = new PhoneSheet(() => this.close()); this.put(s); s.focus(); } : undefined); this.put(d); d.focus(); } catch { this.online(false); } finally { this.fetching = false; }
   }
   private fetching = false;
 

@@ -7,6 +7,7 @@
 //   Browser     --GET  /api/chart----> every project, started or not
 //   Browser     --POST /api/projects-> start a project, or put it back
 //   Browser     --POST /api/pulled---> whether an address of a pulled commit is the user's (town/pulled.ts)
+//   Browser     --/api/phone--------> let the user's phone in over Tailscale (phone.ts)
 //   Browser     --/api/terminals, /terminal--> Claude Code in a terminal on the page (terminal/door.ts)
 //   A script    --GET  /api/map------> a project's files and work (scripts/demo.ts)
 //   Browser     --GET  /-------------> the page (page.ts)
@@ -28,7 +29,7 @@ import { broadcastCity, broadcastProjects, broadcastTerminals, cityMessage, isSh
 import { Project } from './project.ts';
 import { Registry } from './registry.ts';
 import { CityKeeper } from './city/keeper.ts';
-import { isLocalHost } from './localHost.ts';
+import { Phone } from './phone.ts';
 import { pageServer } from './page.ts';
 import { Door } from './terminal/door.ts';
 import { PlanLimits } from './terminal/limits.ts';
@@ -259,15 +260,16 @@ async function chatRequest(route: string, url: URL, req: http.IncomingMessage, r
   }
 }
 
-const chats = new Chats();
+const chats = new Chats(), phone = new Phone(PORT);
+const NOT_FOR_PHONES = /^\/(hooks\/|api\/phone|api\/terminals\/key)/; // only this computer's own
 
 const server = http.createServer(async (req, res) => {
-  if (!isLocalHost(req.headers.host)) {
+  const who = phone.who(req), url = URL.parse(req.url ?? '/', 'http://localhost'); // none: "//", say
+  if (!who || !url || (who === 'phone' && NOT_FOR_PHONES.test(url.pathname))) {
     sendJson(res, 403, { error: 'open this page at 127.0.0.1 or localhost' });
     return;
   }
 
-  const url = new URL(req.url ?? '/', 'http://localhost');
   const route = `${req.method} ${url.pathname}`;
 
   if (route === 'GET /health') {
@@ -322,6 +324,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/api/phone') {
+    const folder = url.searchParams.get('project') ?? '';
+    if (!isOurs(req) || !door.holdsKey(req)) sendJson(res, 403, { error: 'this page has no key' }); // the answer has the phone's
+    else if (req.method === 'GET') sendJson(res, 200, await phone.state(folder));
+    else {
+      try { sendJson(res, 200, await phone.turn((JSON.parse(await readBody(req)) as { on?: unknown }).on === true, folder)); } catch (err) { sendJson(res, 400, { error: (err as Error).message }); }
+    }
+    return;
+  }
+
   if (url.pathname.startsWith('/api/terminals')) {
     await terminalRequest(route, url, req, res);
     return;
@@ -353,10 +365,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Vite answers only this computer's names. Those that get here were checked above; its line for live edits, which would load
+  // the page again each time a phone wakes up, is not for them.
+  if (who === 'phone') req.headers.host = `127.0.0.1:${PORT}`;
   servePage(req, res); // everything else is the browser page
 });
 
-const terminals = new Terminals(broadcastTerminals, (folder, id) => handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }), PORT), limits = new PlanLimits(), door = new Door(terminals, limits, server);
+const terminals = new Terminals(broadcastTerminals, (folder, id) => handleClaudeHook({ session_id: id, cwd: folder, hook_event_name: 'SessionEnd' }), PORT), limits = new PlanLimits(), door = new Door(terminals, limits, phone, server);
 process.on('exit', () => terminals.closeAll());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit());
 

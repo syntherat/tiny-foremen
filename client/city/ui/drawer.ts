@@ -11,7 +11,8 @@ export class Drawer {
   readonly root = el('section', 'city-sheet drawer');
   private gone = false;
 
-  constructor({ plans, more = [] }: Plans, leave: () => void) {
+  // phone: lets the user's phone in; not there on the phone itself.
+  constructor({ plans, more = [] }: Plans, leave: () => void, phone?: () => void) {
     this.root.setAttribute('aria-label', 'Your cities');
     const sheets = plans.map(p => {
       const canvas = el('canvas'), facts = el('span', 'facts'), sheet = el('button', p.here ? 'plan here' : 'plan', canvas, el('span', 'block', el('b', '', p.name), ...p.project ? [ofProject(p.project)] : [], facts));
@@ -21,6 +22,7 @@ export class Drawer {
       return { sheet, canvas, facts, p };
     });
     this.root.append(el('header', '', el('h1', '', 'Plan drawer'), el('p', '', `${count(plans.length, 'city', 'cities')}, one sheet each`)), button('close', 'Back', 'Esc', leave, false), el('div', 'plans', ...sheets.map(s => s.sheet)));
+    if (phone) { const b = button('phone', 'On your phone', '', phone); b.classList.add('to-phone'); this.root.querySelector(':scope > .city-button')!.before(b); }
     if (more.length) this.root.append(el('h2', '', 'Not started yet'), el('p', '', 'Claude has worked in these. Pick one to survey the land and start its city.'), el('div', 'folders', ...more.map(m => {
       const b = el('button', 'folder', el('b', '', m.name), el('small', '', m.detail));
       b.type = 'button'; b.onclick = m.open;

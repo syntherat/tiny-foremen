@@ -2,6 +2,7 @@
 // do to the light. shared/city/sky.ts says what the weather is; here it only passes over into what it is now.
 // Rain and snow fall over the screen, not the land, so there is as much of it however far you zoom out.
 import * as Phaser from 'phaser';
+import { DENSE } from '../device.ts';
 import { mixColor, type Light } from '../../shared/daylight.ts';
 import { noise } from '../../shared/noise.ts';
 import type { Sky } from '../../shared/city/sky.ts';
@@ -87,7 +88,7 @@ export class SkyView {
   update(dt: number, cam: Phaser.Cameras.Scene2D.Camera, light: Light): void {
     const { now } = this;
     if (!now) return;
-    const { worldView: view, zoom } = cam, day = 1 - light.glow;
+    const { worldView: view } = cam, zoom = cam.zoom / DENSE, day = 1 - light.glow;
     // Under broken clouds shadows drift over the city; a closed sky has none.
     this.spread(this.shadows, view, 7, 0.24 * day * bump(now.cloud), this.blown);
     const thick = now.fog + (now.snow ? Math.max(0, now.fall - 0.6) * 0.9 : now.fall * 0.12);

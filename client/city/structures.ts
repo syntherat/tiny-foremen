@@ -264,7 +264,7 @@ export class Structures {
       for (const q of [at(x, y + h, up), at(x + w, y + h, up), at(x + w, y, up), at(x + w, y, up + FLOOR), at(x + w, y + h, up + FLOOR), at(x, y + h, up + FLOOR)]) c.lineTo(...q);
       c.closePath(); c.fill();
       c.globalCompositeOperation = 'destination-in';
-      c.drawImage(this.pictures.image(s.picture), 0, 0);
+      this.pictures.stamp(c, s.picture);
       t.refresh();
     }
     const texture = textures.get(key), parts = slices.length ? slices : [{ from: 0, to: info.width, depth: s.far.depth }];
@@ -380,7 +380,7 @@ export class Structures {
     const name = `trim:${this.own}:${s.id}:${s.picture}`, { textures } = this.scene;
     if (textures.exists(name)) return name;
     const { width, height } = this.pictures.art.manifest[s.picture]!, c = reader(width, height);
-    c.drawImage(this.pictures.image(s.picture), 0, 0);
+    this.pictures.stamp(c, s.picture);
     const image = c.getImageData(0, 0, width, height), { x, y, w, h } = s.rect;
     trim(image.data, width, height, (px, py) => {
       const g = tileAt(s.box.left + (px + 0.5) / s.sharp, s.box.top + (py + 0.5) / s.sharp);

@@ -2,6 +2,7 @@
 // city a panel with the real Claude Code of one of them. The panel is shut until somebody opens it.
 import type { ChatPart, ChatRow } from '../../../shared/chats.ts';
 import type { Limits, TerminalState } from '../../../shared/terminal.ts';
+import { SMALL, TOUCH } from '../../device.ts';
 import { api } from '../../projects.ts';
 import { ask, onKey, terminalKey } from '../../terminalKey.ts';
 import { cardsOf, session, STATE, type Card, type Person } from './crewCards.ts';
@@ -12,11 +13,12 @@ import type { TerminalView } from './terminalView.ts';
 
 const STEP = 40; // pixels wider or narrower by keyboard
 const EVERY = 400; //                       ms between looks at who is there
-const MOST = 6; //                          cards
+const MOST = 6, FEW = 4; //                 cards, and on a phone
 const INSTALL = 'curl -fsSL https://claude.ai/install.sh | bash';
 
 export class Work {
   readonly toggle = button('terminal', 'Terminal', 'A', () => this.show(!this.open));
+  readonly another = button('plus', 'New agent', '', () => void this.start()); // the same as `fresh`, for a phone's bar
   told = (): void => {}; // something here is another way now
   private readonly sides: Sides;
   private readonly page: HTMLElement;
@@ -40,9 +42,9 @@ export class Work {
   constructor(page: HTMLElement, sides: Sides, look: () => Person[], goTo: (agent: string) => void) {
     this.page = page; this.sides = sides; this.look = look; this.goTo = goTo;
     this.crew.setAttribute('aria-label', 'Agents');
-    this.fresh.classList.add('new-agent');
+    this.fresh.classList.add('new-agent'); this.another.classList.add('phone', 'first'); this.toggle.classList.add('first');
     this.panel.setAttribute('aria-label', 'Terminal');
-    this.toggle.hidden = this.fresh.hidden = true;
+    this.toggle.hidden = this.fresh.hidden = this.another.hidden = true;
     this.toggle.setAttribute('aria-pressed', 'false');
     this.panel.append(this.handle(), this.head, this.body);
     for (const kind of ['keydown', 'keyup', 'keypress'] as const) this.panel.addEventListener(kind, e => {
@@ -73,7 +75,12 @@ export class Work {
   get limits(): Limits | undefined { return this.state?.limits; }
   get works(): boolean { return !!this.state; }
   get unlocked(): boolean { return !!this.state?.open; }
-  unlock(): void { void this.post('/key').catch(() => {}); }
+  get mayPhone(): boolean { return this.unlocked && !this.state?.phone; } // it is let in from the computer
+  // What a page without the key says. A phone gets it by scanning, not by a link opened on the computer.
+  locked(): [string, ...HTMLElement[]] {
+    return this.state?.phone ? ['Scan the code again: on your computer, open the plan drawer, then "On your phone".'] : ['Tiny Foremen opens a link with the key in your browser. You need it once in each browser.', button('key', 'Unlock', '', () => this.unlock())];
+  }
+  private unlock(): void { void this.post('/key').catch(() => {}); }
 
   // What runs, asked again whenever the server says it changed.
   async renew(): Promise<void> {
@@ -81,7 +88,7 @@ export class Work {
       this.state = await ask<TerminalState>(api('/api/terminals'));
       if (!Array.isArray(this.state.terminals)) this.state = undefined;
     } catch { this.state = undefined; } // a server from before there were terminals, or none
-    this.toggle.hidden = this.fresh.hidden = !this.state;
+    this.toggle.hidden = this.fresh.hidden = this.another.hidden = !this.state;
     this.page.classList.toggle('has-crew', !!this.state);
     this.tick(); this.draw(); this.told();
   }
@@ -133,18 +140,18 @@ export class Work {
   cards(): Card[] { return cardsOf(this.look(), this.state?.terminals ?? []); }
 
   private tick(): void {
-    const cards = this.state ? this.cards() : [], key = JSON.stringify([cards, this.chosen, this.open]);
+    const cards = this.state ? this.cards() : [], most = matchMedia(SMALL).matches ? FEW : MOST, key = JSON.stringify([cards, most, this.chosen, this.open]);
     if (key === this.listed) return;
     this.listed = key;
     this.told();
     this.page.style.setProperty('--crew', cards.length ? '68px' : '0px');
-    this.crew.replaceChildren(...cards.slice(0, MOST).map(c => {
+    this.crew.replaceChildren(...cards.slice(0, most).map(c => {
       const b = el('button', `crew-card ${c.state}`, letter(c), el('em'));
       b.type = 'button'; b.title = `${c.name}: ${STATE[c.state]}${c.title ? `\n${c.title}` : ''}`;
       b.setAttribute('aria-label', `${c.name}, ${STATE[c.state]}`); b.setAttribute('aria-pressed', String(this.open && this.chosen === c.id));
       b.onclick = () => { if (this.open && this.chosen === c.id) { this.show(false); return; } this.chosen = c.id; this.old = undefined; this.goTo(c.id + ':main'); this.show(true); };
       return b;
-    }), ...cards.length > MOST ? [el('small', '', `+${cards.length - MOST}`)] : []);
+    }), ...cards.length > most ? [el('small', '', `+${cards.length - most}`)] : []);
     if (this.open) this.draw();
   }
 
@@ -157,7 +164,7 @@ export class Work {
     const card = cards.find(c => c.id === this.chosen), old = this.old?.id === this.chosen ? this.old : undefined;
     this.heading(card, old?.title);
     if (card?.here && state.open) { void this.terminal(card.id); return; }
-    if (!state.open) this.message('Typing is locked', 'Tiny Foremen opens a link with the key in your browser. You need it once in each browser.', button('key', 'Unlock', '', () => this.unlock()));
+    if (!state.open) this.message('Typing is locked', ...this.locked());
     else if (card || old) this.chat(this.chosen, card, old);
     else if (state.problem === 'no-terminal') this.message('No terminal on this computer', 'The part that runs it is missing or does not work here. Run "npm install" again, then restart Tiny Foremen.');
     else if (state.problem === 'no-claude') this.message('Claude Code is not installed yet', 'The terminal needs the claude command. Run this once in the Terminal app:', el('code', '', INSTALL), button('check', 'I installed it', '', () => void this.renew()));
@@ -215,7 +222,7 @@ export class Work {
     const { TerminalView } = await import('./terminalView.ts');
     if (this.view !== view) return;
     view.screen = new TerminalView(holder, terminalKey(), id);
-    view.screen.focus();
+    if (!TOUCH) view.screen.focus(); // on a phone that opens the keyboard: a tap does
   }
 }
 

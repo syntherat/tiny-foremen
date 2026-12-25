@@ -1,6 +1,7 @@
 // The chats of this project, on the left (docs/chats.md): newest first, a search over all that was said in them, and a click opens
 // one on the right (work.ts). Shut until somebody opens it.
 import type { ChatList, ChatRow } from '../../../shared/chats.ts';
+import { TOUCH } from '../../device.ts';
 import { api } from '../../projects.ts';
 import { ask } from '../../terminalKey.ts';
 import { ago } from './chatTime.ts';
@@ -40,11 +41,12 @@ export class Chats {
     });
     page.before(panel);
     this.toggle.hidden = true;
+    this.toggle.classList.add('first');
     this.toggle.setAttribute('aria-pressed', 'false');
     sides.add('left', panel, () => {
       const on = sides.isOpen('left');
       this.toggle.setAttribute('aria-pressed', String(on));
-      if (on) { void this.renew(); field.focus({ preventScroll: true }); } else this.toggle.blur();
+      if (on) { void this.renew(); if (!TOUCH) field.focus({ preventScroll: true }); } else this.toggle.blur();
     }, () => (this.rows.querySelector<HTMLElement>('[aria-pressed=true]') ?? field).focus({ preventScroll: true }));
     addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey && !e.altKey && !this.toggle.hidden && !page.querySelector('.city-sheet') && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select'))) { e.preventDefault(); this.show(!sides.isOpen('left')); } });
     setInterval(() => { if (sides.isOpen('left') && !document.hidden) void this.renew(); }, EVERY);
@@ -76,7 +78,7 @@ export class Chats {
     if (key === this.drawn) return;
     this.drawn = key;
     const says = (title: string, text = '', ...more: HTMLElement[]) => { this.rows.replaceChildren(el('div', 'chats-say', el('b', '', title), ...text ? [el('p', '', text)] : [], ...more)); this.foot.replaceChildren(); };
-    if (!work.unlocked) return says('The chats are locked', 'Tiny Foremen opens a link with the key in your browser. You need it once in each browser.', button('key', 'Unlock', '', () => work.unlock()));
+    if (!work.unlocked) return says('The chats are locked', ...work.locked());
     if (this.problem) return says('The chats could not be read', this.problem);
     if (!list) return says('Reading your chats...');
     const held = (document.activeElement as HTMLElement | null)?.dataset?.chat, groups = new Map<string, ChatRow[]>(), today = new Date().setHours(0, 0, 0, 0);

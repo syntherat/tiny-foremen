@@ -6,6 +6,7 @@ export type Limit = { used: number; until: number };
 export type Limits = { hours?: Limit; week?: Limit; at: number }; // at: when Claude Code said so
 export type TerminalState = {
   problem?: 'no-terminal' | 'no-claude'; // nothing can be started: the terminal part doesn't work here, or Claude Code isn't installed
+  phone?: true; //                          the page is on the user's phone
   open: boolean; //                         this page has the key
   terminals: TerminalInfo[]; //             of this project; none without the key
   limits?: Limits; //                       with the key, once a session started here has had an answer, on a plan that has them

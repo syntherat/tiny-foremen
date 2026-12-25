@@ -244,6 +244,8 @@ all four sides were ready:
 | Hills, their snow and trimmed buildings go straight to the graphics card, and the page keeps no copy (`addPixels` in `sheets.ts`) | so if the card ever loses its pictures, the page loads again (`client/city/app.ts`) |
 | Phaser's extra copy of every drawn picture is dropped (`preload` in `scene.ts`) | it is there for `getPixel`, `getPixels` and `setPixel`, so those don't work here |
 
+A phone keeps one side and smaller pictures: [phone.md](phone.md).
+
 Memory the browser has given back still counts in `ps`; look at the footprint (`vmmap --summary <pid>`).
 
 ## Agents and growing

@@ -4,6 +4,8 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
+import { TOUCH } from '../../device.ts';
+import { el } from './parts.ts';
 import { TERMINAL_PATH, type FromPage, type ToPage } from '../../../shared/terminal.ts';
 
 const AGAIN = 1000; // ms before a lost line is tried again
@@ -18,7 +20,7 @@ const COLOURS = {
 const visit = (_: MouseEvent, link: string) => { if (/^https?:\/\//i.test(link)) window.open(link, '_blank', 'noopener,noreferrer'); };
 
 export class TerminalView {
-  private readonly term = new Terminal({ fontFamily: 'Menlo, Consolas, "DejaVu Sans Mono", monospace', fontSize: 13, lineHeight: 1.15, scrollback: 3000, theme: COLOURS, linkHandler: { activate: visit }, macOptionIsMeta: true });
+  private readonly term = new Terminal({ fontFamily: 'Menlo, Consolas, "DejaVu Sans Mono", monospace', fontSize: TOUCH ? 12 : 13, lineHeight: 1.15, scrollback: 3000, theme: COLOURS, linkHandler: { activate: visit }, macOptionIsMeta: true });
   private readonly fit = new FitAddon();
   private readonly watch: ResizeObserver;
   private readonly holder: HTMLElement;
@@ -34,6 +36,7 @@ export class TerminalView {
     this.term.loadAddon(this.fit);
     this.term.loadAddon(new WebLinksAddon(visit));
     this.term.open(holder);
+    if (TOUCH) this.keys(holder);
     this.term.onData(data => this.send({ type: 'input', data }));
     this.term.onResize(({ cols, rows }) => { if (this.drawn) this.send({ type: 'size', cols, rows }); });
     // Shift and Enter: a new line, as Claude Code knows it from other terminals.
@@ -48,6 +51,21 @@ export class TerminalView {
     this.call();
   }
 
+  // What Claude Code needs and a phone's keyboard hasn't got. They leave the keyboard as it is, up or down.
+  private keys(holder: HTMLElement): void {
+    const arrow = (way: string) => () => (this.term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[') + way;
+    const keys: [string, string, () => string][] = [['Esc', 'Escape', () => '\x1b'], ['Mode', 'Shift and Tab: how much Claude asks', () => '\x1b[Z'], ['\u2190', 'Left', arrow('D')], ['\u2191', 'Up', arrow('A')], ['\u2193', 'Down', arrow('B')], ['\u2192', 'Right', arrow('C')], ['Enter', 'Enter', () => '\r'], ['New line', 'A new line', () => '\x1b\r'], ['Tab', 'Tab', () => '\t'], ['Ctrl C', 'Control and C', () => '\x03']];
+    const row = el('div', 'work-keys', ...keys.map(([words, title, code]) => {
+      const b = el('button', '', words);
+      b.type = 'button'; b.setAttribute('aria-label', title);
+      b.onpointerdown = e => e.preventDefault(); // or the keyboard goes
+      b.onclick = () => this.send({ type: 'input', data: code() });
+      return b;
+    }));
+    row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'Keys');
+    holder.after(row);
+  }
+
   focus(): void { this.term.focus(); }
   destroy(): void { this.gone = true; clearTimeout(this.again); this.watch.disconnect(); this.line?.close(); this.term.dispose(); }
 
@@ -55,7 +73,7 @@ export class TerminalView {
   private send(m: FromPage): void { if (this.line?.readyState === WebSocket.OPEN) this.line.send(JSON.stringify(m)); }
 
   private call(): void {
-    const line = this.line = new WebSocket(`ws://${location.host}${TERMINAL_PATH}`);
+    const line = this.line = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${TERMINAL_PATH}`);
     line.onopen = () => this.send({ type: 'hello', key: this.key, id: this.id });
     line.onmessage = message => {
       const m = JSON.parse(message.data as string) as ToPage;

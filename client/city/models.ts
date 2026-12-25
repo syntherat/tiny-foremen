@@ -1,18 +1,26 @@
 // Asks for pictures of the airport's buildings and planes (modelShot.ts), each once.
+import { PHONE } from '../device.ts';
 import type { Built, Frame, FrameAsk } from './modelShot.ts';
 
 type Ask = { building: string } | { frame: FrameAsk };
 export type Drawn<T> = Omit<T, 'picture'> & { canvas: HTMLCanvasElement };
-const HANDS = 2; // workers that draw
+const HANDS = PHONE ? 1 : 2; // workers that draw
+const IDLE = 6000; //          ms: on a phone they are let go when nobody asked for so long, with all their models
 let hands: Worker[] = [], count = 0;
 const waiting = new Map<number, { done: (got: never) => void; fail: (err: Error) => void }>();
+let leave: ReturnType<typeof setTimeout> | undefined;
+function rest(): void {
+  if (!PHONE || waiting.size) return;
+  leave = setTimeout(() => { for (const w of hands) w.terminate(); hands = []; }, IDLE);
+}
 function start(): Worker {
   const w = new Worker(new URL('./modelWorker.ts', import.meta.url), { type: 'module' });
-  w.onmessage = ({ data: { n, got, problem } }: MessageEvent<{ n: number; got?: Built | Frame; problem?: string }>) => { const q = waiting.get(n); waiting.delete(n); if (got) q?.done(got as never); else q?.fail(new Error(problem)); };
+  w.onmessage = ({ data: { n, got, problem } }: MessageEvent<{ n: number; got?: Built | Frame; problem?: string }>) => { const q = waiting.get(n); waiting.delete(n); rest(); if (got) q?.done(got as never); else q?.fail(new Error(problem)); };
   w.onerror = e => { for (const q of waiting.values()) q.fail(new Error(e.message || 'the worker stopped')); waiting.clear(); };
   return w;
 }
 function from<T extends Built | Frame>(ask: Ask): Promise<Drawn<T>> {
+  clearTimeout(leave);
   if (!hands.length) hands = Array.from({ length: HANDS }, start);
   return new Promise<T>((done, fail) => { waiting.set(++count, { done, fail }); hands['building' in ask ? count % HANDS : 0]!.postMessage({ n: count, ...ask }); }).then(({ picture, ...rest }) => {
     const canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });

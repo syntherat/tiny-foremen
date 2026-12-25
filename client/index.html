@@ -2,11 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#123a63" />
     <title>Tiny Foremen</title>
     <style>
+      html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
       html, body { margin: 0; height: 100%; overflow: hidden; background: #123a63; font: 13px system-ui, sans-serif; }
-      #game { position: fixed; inset: 0; }
+      #game { position: fixed; inset: 0; touch-action: none; } /* fingers move the city, not the page */
       /* The blueprint between two projects (client/blueprint.ts). */
       #blueprint[hidden] { display: none; }
       #blueprint { position: fixed; inset: 0; z-index: 20; overflow: hidden; color: #c4dcf2; font: 500 17px/1.4 "Avenir Next Condensed", "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif; }
@@ -18,7 +20,7 @@
       #blueprint :is(small, b, span) { display: block; }
       #blueprint small { font-size: 17px; }
       #blueprint b { margin-bottom: 7px; padding-bottom: 5px; border-bottom: 2px solid rgb(196 220 242 / .4); color: #fff; font-size: clamp(28px, 4vw, 42px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
-      @media (max-width: 700px) { #blueprint .block { left: 16px; right: 16px; bottom: 16px; min-width: 0; } }
+      @media (max-width: 700px) { #blueprint .block { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); min-width: 0; } }
       #blueprint button { margin: 12px 8px 0 0; padding: 7px 14px; border: 2px solid #c4dcf2; border-radius: 4px; background: none; color: #fff; font: inherit; cursor: pointer; }
       #blueprint button:hover { background: #1b4a78; }
       #blueprint button:focus-visible { outline: 3px solid #ffd23c; outline-offset: 2px; }

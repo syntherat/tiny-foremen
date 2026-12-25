@@ -3,6 +3,7 @@
 // city to the other, another one each time: it is there, whatever part of the city is on the screen. A picture of
 // its 3D model for each step of the gallop is made before it comes, and let go of when it has passed.
 import * as Phaser from 'phaser';
+import { DENSE } from '../device.ts';
 import type { Light } from '../../shared/daylight.ts';
 import { CROSSES, flightAt } from '../../shared/city/season.ts';
 import { noise } from '../../shared/noise.ts';
@@ -63,7 +64,7 @@ export class Santa {
     const since = (now - this.flight) / 1000;
     if (since > -READY && this.pics?.turn !== side.by.turn && !this.making) this.prepare(side);
     if (since < 0 || !this.pics) return;
-    const { worldView: v, zoom } = cam, { way: w } = this, size = Math.max(1.6, LEAST / LONG / zoom);
+    const { worldView: v } = cam, zoom = cam.zoom / DENSE, { way: w } = this, size = Math.max(1.6, LEAST / LONG / zoom);
     // Over the land on a straight line, that rises and falls a little; (x, y) is where he is in the picture, `below` the ground under him.
     const t = since / this.lasts, k = 2 * t - 1, p = side.by.point({ x: w.x + w.dx * k, y: w.y + w.dy * k }), below = iso(p.x, p.y), go = this.heads(side), right = Math.sign(go.x) || 1;
     const x = below.x, y = below.y - UP + Math.sin(since * 1.15) * RISES * size;

@@ -4,6 +4,7 @@ import * as Phaser from 'phaser';
 import type { Bell } from '../bell.ts';
 import { askLabel } from '../agentLooks.ts';
 import type { Blueprint } from '../blueprint.ts';
+import { DENSE, PHONE } from '../device.ts';
 import { originOf } from '../modernBuildings.ts';
 import { api, callCity, fetchChart, setProject, setState } from '../projects.ts';
 import { eventsOn } from '../../shared/city/events.ts';
@@ -26,8 +27,9 @@ import { Sides } from './ui/sides.ts';
 import { button } from './ui/parts.ts';
 import { fetchCity, type City } from './view.ts';
 import './city.css';
+import './phone.css';
 
-const PAINTERS = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1)); // they paint the land
+const PAINTERS = PHONE ? 1 : Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1)); // they paint the land
 
 // The city's clock: the real one. To try another: ?date=2026-12-24 (or 2026-12-24T23:59:50), ?hour=8.5, &weekend=1, and &pace=60 for a minute a second;
 // ?event=match: the next day with one, 40 minutes before it starts, or &after=-10 minutes from its end (docs/events.md).
@@ -51,7 +53,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
   page.className = 'city-page';
   const parent = document.getElementById('game')!;
   const manifest = await (await fetch('/art/city/manifest.json')).json() as Record<string, Picture>;
-  const painters = Array.from({ length: PAINTERS }, () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
+  const painters = Array.from({ length: PAINTERS }, () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: PHONE ? 'phone' : '' }));
 
   sheet.draw(city.view, 'streets');
   await sheet.shown();
@@ -91,9 +93,10 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
     });
     const game = new Phaser.Game({
       type: Phaser.AUTO, parent: 'game', backgroundColor: '#2f6f94',
-      scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
+      scale: DENSE === 1 ? { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight } : { mode: Phaser.Scale.NONE, width: innerWidth * DENSE, height: innerHeight * DENSE, zoom: 1 / DENSE },
       render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' }, scene,
     });
+    if (DENSE > 1) addEventListener('resize', () => game.scale.resize(innerWidth * DENSE, innerHeight * DENSE));
     // The graphics card lost its pictures and is back: the page keeps no copy of the big ones (client/hills.ts), so it starts again.
     game.canvas?.addEventListener('webglcontextrestored', () => location.reload());
 
@@ -103,11 +106,11 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
     const named = () => { const text = ringer.textContent!.replace(/^\P{L}+/u, ''), words = text[0]!.toUpperCase() + text.slice(1); ring.querySelector('span')!.textContent = words; ring.title = `${words}: ${ringer.title}`; };
     new MutationObserver(named).observe(ringer, { childList: true, characterData: true, subtree: true });
     named();
-    const sides = new Sides(page, (left, right) => { scene.covered = { left, right }; }), work = new Work(page, sides, () => ready ? scene.people() : [], agent => scene.goTo({ agent }));
+    const sides = new Sides(page, (left, right) => { scene.covered = { left: left * DENSE, right: right * DENSE }; }), work = new Work(page, sides, () => ready ? scene.people() : [], agent => scene.goTo({ agent }));
     const chats = new Chats(page, sides, work);
     scene.onAgent = agent => work.pick(agent);
     desk = new Desk(scene, page, {
-      limits: () => work.limits, name: cityName(city.view), project: city.view.name, rename: name => callCity(city.folder, name), tools: [ring, chats.toggle, work.toggle], meet: agent => work.pick(agent), covered: on => sides.tuck(on),
+      limits: () => work.limits, phone: () => work.mayPhone, name: cityName(city.view), project: city.view.name, rename: name => callCity(city.folder, name), tools: [ring, chats.toggle, work.toggle, work.another], meet: agent => work.pick(agent), covered: on => sides.tuck(on),
       plans: async () => {
         const { islands, fog } = await fetchChart();
         return {
