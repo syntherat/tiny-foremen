@@ -13,10 +13,10 @@ const MOST = 12; //            at once: each is a whole Claude Code
 const TITLE = 80;
 const LONGEST = 3000; //       ms the server waits for its agents when it ends
 
-type Pty = { onData(told: (data: string) => void): void; onExit(told: (e: { exitCode: number }) => void): void; write(data: string): void; resize(cols: number, rows: number): void; kill(): void };
-type PtyModule = { spawn(file: string, args: string[], options: { name: string; cols: number; rows: number; cwd: string; env: Record<string, string> }): Pty };
+type Pty = { onData(told: (data: string) => void): void; onExit(told: (e: { exitCode: number }) => void): void; write(data: string): void; resize(cols: number, rows: number): void; kill(): void; _agent?: { _conoutSocketWorker?: { dispose(): void } } };
+type PtyModule = { spawn(file: string, args: string[], options: { name: string; cols: number; rows: number; cwd: string; env: Record<string, string>; useConptyDll?: boolean }): Pty };
 type Watcher = { send: (m: ToPage) => void; early?: ToPage[] | undefined }; // early: what came while its first screen was being made
-type Running = { folder: string; info: TerminalInfo; pty: Pty; screen: Screen; copy: Serializer; watchers: Set<Watcher> };
+type Running = { folder: string; info: TerminalInfo; pty: Pty; size: { cols: number; rows: number }; screen: Screen; copy: Serializer; watchers: Set<Watcher> }; // size: the last one asked for
 
 type Old = { id: string; cwd: string; title: string; copy: boolean };
 
@@ -76,8 +76,11 @@ export class Terminals {
     if (same) this.close(same.info.id);
     const screen = new Terminal({ cols: COLS, rows: ROWS, scrollback: KEPT, allowProposedApi: true }), copy = new SerializeAddon();
     screen.loadAddon(copy as never);
-    const t: Running = { folder, info: { id, title: old?.title ?? '' }, screen, copy, watchers: new Set(), pty: pty.spawn(file, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd, env: claudeEnv() }) };
+    // useConptyDll: the terminal part that comes with node-pty. Windows' own writes the whole screen again at every new size, and lines
+    // are then there twice, or gone. Elsewhere it means nothing.
+    const t: Running = { folder, info: { id, title: old?.title ?? '' }, size: { cols: COLS, rows: ROWS }, screen, copy, watchers: new Set(), pty: pty.spawn(file, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd, env: claudeEnv(), useConptyDll: true }) };
     this.all.set(id, t);
+    screen.onData(data => this.input(id, data)); // what a program asks its terminal is answered here, once: the pages keep quiet
     screen.onTitleChange(title => {
       if (title.endsWith(file)) return; // Windows' own, before the program gives one
       const words = title.replace(/^[^\p{L}\p{N}]+/u, '').slice(0, TITLE); // without the little star that turns while it works
@@ -86,7 +89,7 @@ export class Terminals {
     t.pty.onData(data => { screen.write(data); this.tell(t, { type: 'output', data }); });
     t.pty.onExit(({ exitCode }) => {
       t.info = { ...t.info, ended: exitCode };
-      if (process.platform === 'win32') t.pty.kill(); // or a thread of node-pty's stays for each that ended by itself
+      if (process.platform === 'win32') { t.pty.kill(); t.pty._agent?._conoutSocketWorker?.dispose(); } // or a thread of node-pty's stays for each that ended by itself: kill() alone waits for words that don't come any more
       this.tell(t, { type: 'end', code: exitCode });
       this.ended(folder, id);
       if (this.all.has(id)) this.changed(folder);
@@ -120,14 +123,17 @@ export class Terminals {
 
   input(id: string, data: string): void { const t = this.all.get(id); if (t && t.info.ended === undefined) t.pty.write(data); }
 
-  // `by`: the page that asks, by what it is told with. The others get the screen again in the new size, or they would draw for their old one.
-  resize(id: string, cols: number, rows: number, by?: Watcher['send']): void {
+  // The screen here and every page, also the one that asks, take the new size at the same place in the text. Text drawn for another size
+  // than it was written for wraps in other places, and what then goes back up to write over it misses it: it is there twice.
+  resize(id: string, cols: number, rows: number): void {
     const t = this.all.get(id), fit = (n: number, least: number, most: number) => Math.max(least, Math.min(most, Math.floor(n)));
     if (!t || t.info.ended !== undefined || !Number.isFinite(cols) || !Number.isFinite(rows)) return;
     const c = fit(cols, 20, 400), r = fit(rows, 5, 200);
-    if (c === t.screen.cols && r === t.screen.rows) return;
-    t.screen.resize(c, r); t.pty.resize(c, r);
-    for (const w of t.watchers) if (w.send !== by && !w.early) this.show(t, w);
+    if (c === t.size.cols && r === t.size.rows) return;
+    t.size = { cols: c, rows: r };
+    t.pty.resize(c, r);
+    t.screen.write('', () => t.screen.resize(c, r)); // once all that came before is on it
+    this.tell(t, { type: 'size', cols: c, rows: r });
   }
 
   // Stops it if it still runs. The conversation itself is Claude Code's, and stays.

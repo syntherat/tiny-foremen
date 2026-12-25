@@ -69,7 +69,12 @@ page (xterm.js) ──WebSocket /terminal──> server ──a terminal without
 ```
 
 - `server/terminal/terminals.ts` runs them, 12 at most. It keeps each screen (`@xterm/headless`), so a reload or a second page
-  gets it as it is. A terminal has one size: with several pages open, that of the page you click in; the others are sent the screen again. A page that can't keep up is cut off, comes back and gets the screen afresh.
+  gets it as it is. A page that can't keep up is cut off, comes back and gets the screen afresh.
+- A terminal has one size: with several pages open, that of the page you click in. A page only asks for a size. The server tells every page the new one,
+  the asking one too, at its place in the text, so all of them wrap the same text in the same places.
+- What a program asks its terminal, such as where the cursor is, the server's own screen answers, once; the pages keep quiet.
+- On Windows the terminals run in the console part that comes with node-pty (`useConptyDll`). Windows' own writes the whole screen again at every new size, and lines
+  were then there twice, or gone.
 - The session's id is chosen by the server, so its hooks tell which agent in the city it is. Its files go by the folder its own first hook names: a project opened through a link has another name there. When it ends, however it ends, the
   agent leaves.
 - What a Claude session left in the server's surroundings is not passed on (`claudeEnv`), or an agent would take itself for a part of it.

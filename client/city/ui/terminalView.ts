@@ -31,7 +31,7 @@ export class TerminalView {
   private again = 0;
   private gone = false;
   private drawn = false;
-  private first = true; // the screen that comes is the first on this line
+  private over = false; // the program has ended
 
   constructor(holder: HTMLElement, key: string, id: string) {
     this.holder = holder; this.key = key; this.id = id;
@@ -40,7 +40,9 @@ export class TerminalView {
     this.term.open(holder);
     if (TOUCH) this.keys(holder);
     this.term.onData(data => this.send({ type: 'input', data }));
-    this.term.onResize(({ cols, rows }) => { if (this.drawn) this.send({ type: 'size', cols, rows }); });
+    // What a program asks its terminal (what it is, where the cursor is) the server answers: each page would do it again.
+    for (const asked of [{ final: 'c' }, { prefix: '>', final: 'c' }, { final: 'n' }, { prefix: '?', final: 'n' }, { intermediates: '$', final: 'p' }, { prefix: '?', intermediates: '$', final: 'p' }]) this.term.parser.registerCsiHandler(asked, () => true);
+    this.term.parser.registerDcsHandler({ intermediates: '$', final: 'q' }, () => true);
     // Shift and Enter: a new line, as Claude Code knows it from other terminals.
     this.term.attachCustomKeyEventHandler(e => {
       if (WINDOWS && this.copies(e)) return false; // the browser's own then
@@ -83,21 +85,28 @@ export class TerminalView {
   focus(): void { this.term.focus(); }
   destroy(): void { this.gone = true; clearTimeout(this.again); this.watch.disconnect(); this.line?.close(); this.term.dispose(); }
 
-  private fill(): void { if (this.drawn && this.holder.clientWidth > 60) this.fit.fit(); }
+  // Only asks for the size: the page takes it when the server says so, at its place in the text (Terminals.resize).
+  private fill(): void {
+    if (!this.drawn || this.holder.clientWidth <= 60) return;
+    if (this.over) { this.fit.fit(); return; } // nothing comes any more
+    const size = this.fit.proposeDimensions();
+    if (size) this.send({ type: 'size', cols: size.cols, rows: size.rows });
+  }
   private send(m: FromPage): void { if (this.line?.readyState === WebSocket.OPEN) this.line.send(JSON.stringify(m)); }
 
   private call(): void {
     const line = this.line = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${TERMINAL_PATH}`);
-    this.first = true;
     line.onopen = () => this.send({ type: 'hello', key: this.key, id: this.id });
     line.onmessage = message => {
       const m = JSON.parse(message.data as string) as ToPage;
       if (m.type === 'output') this.term.write(m.data);
-      else if (m.type === 'end') this.term.options.cursorBlink = false;
+      else if (m.type === 'end') { this.over = true; this.term.options.cursorBlink = false; }
       else {
-        this.drawn = false;
-        this.term.resize(m.cols, m.rows); // wiped in the text itself: what waits to be drawn is in the new screen already
-        this.term.write('\x1bc' + m.data, () => { if (this.gone) return; this.drawn = true; if (this.first) this.fill(); this.first = false; });
+        const take = () => { if (!this.gone) this.term.resize(m.cols, m.rows); }; // once all that came before is drawn
+        if (m.type === 'size') { this.term.write('', take); return; }
+        this.drawn = this.over = false;
+        this.term.write('\x1bc', take); // wiped in the text itself: what waits to be drawn is in the new screen already
+        this.term.write(m.data, () => { if (this.gone) return; this.drawn = true; this.fill(); });
       }
     };
     line.onclose = e => { if (!this.gone && e.code < LINE) this.again = window.setTimeout(() => this.call(), AGAIN); };

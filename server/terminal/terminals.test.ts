@@ -8,11 +8,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import xterm from '@xterm/headless';
 import { WebSocket } from 'ws';
 import { KEY_HEADER, type Recipe, type TerminalState, type ToPage } from '../../shared/terminal.ts';
 import { claudeEnv, findClaude, programOf } from './claude.ts';
 import { fits, readKey } from './key.ts';
 import { Terminals } from './terminals.ts';
+
+const { Terminal: Screen } = xterm;
+type Screen = InstanceType<typeof Screen>;
 
 const WINDOWS = process.platform === 'win32', PRETEND = fileURLToPath(new URL('../../scripts/pretend-claude.mjs', import.meta.url));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foremen-terminal-')), project = path.join(dir, 'Orchard');
@@ -70,7 +74,7 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
   const over: string[] = [], all = new Terminals(() => { told++; }, (_, id) => over.push(id));
   try {
     const id = all.start(project), first: ToPage[] = [], second: ToPage[] = [];
-    const words = (list: ToPage[]) => list.map(m => m.type === 'end' ? '' : m.data).join('');
+    const words = (list: ToPage[]) => list.map(m => 'data' in m ? m.data : '').join('');
     all.watch(id, m => first.push(m));
     await until(() => words(first).includes('> '), 'the first screen');
     assert.equal(first[0]!.type, 'screen');
@@ -86,13 +90,11 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
     const seen = second[0]!;
     assert.ok(seen.type === 'screen' && seen.cols === 97 && seen.data.includes('97x31') && seen.data.includes('SizePicker'), 'it gets all that was there');
     assert.deepEqual(all.list('/another/project'), []);
-    const sizes = (list: ToPage[]) => list.flatMap(m => m.type === 'screen' ? [m.cols] : []), third: ToPage[] = [], asks = (m: ToPage) => { third.push(m); };
-    all.watch(id, asks);
+    const sizes = (list: ToPage[]) => list.flatMap(m => 'cols' in m ? [`${m.type} ${m.cols}`] : []), third: ToPage[] = [];
+    all.watch(id, m => third.push(m));
     await until(() => sizes(third).length === 1, 'a third page');
-    all.resize(id, 60, 20, asks);
-    await until(() => sizes(second).length === 2, 'the other page hears of the new size');
-    assert.deepEqual(sizes(second), [97, 60]);
-    assert.deepEqual(sizes(third), [97], 'and the one that asked does not');
+    all.resize(id, 60, 20); all.resize(id, 60, 20);
+    assert.deepEqual([sizes(second), sizes(third)], [['screen 97', 'size 60'], ['screen 97', 'size 60']], 'every page hears of a new size, once');
     all.input(id, 'crash\r');
     await until(() => all.list(project)[0]?.ended === 3, 'its end');
     assert.deepEqual(first.at(-1), { type: 'end', code: 3 });
@@ -111,7 +113,7 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
 test('an old chat goes on under its own id, or in a copy under a new one', async () => {
   process.env.TINY_FOREMEN_CLAUDE = PRETEND;
   const all = new Terminals(), old = { id: '11111111-1111-4111-8111-111111111111', cwd: project, title: 'Paint the door' };
-  const screen = async (id: string, words: string) => { let seen = ''; all.watch(id, m => { if (m.type !== 'end') seen += m.data; }); await until(() => seen.includes(words), words); };
+  const screen = async (id: string, words: string) => { let seen = ''; all.watch(id, m => { if ('data' in m) seen += m.data; }); await until(() => seen.includes(words), words); };
   try {
     const id = all.start(project, { ...old, copy: false });
     assert.equal(id, old.id);
@@ -133,12 +135,46 @@ test('an old chat goes on under its own id, or in a copy under a new one', async
   }
 });
 
+test('no line is there twice or gone after new sizes while an agent writes, and what it asks its terminal is answered once', async () => {
+  const LINES = 400, writer = path.join(dir, 'writer.mjs');
+  fs.writeFileSync(writer, `#!/usr/bin/env node
+    process.stdin.setRawMode?.(true);
+    let got = ''; process.stdin.on('data', d => { got += d; });
+    for (let i = 1; i <= ${LINES}; i++) { console.log('L' + String(i).padStart(4, '0') + (i % 3 ? ' short' : ' a long one'.repeat(14))); await new Promise(r => setTimeout(r, 8)); }
+    got = ''; process.stdout.write('\\x1b[6n'); await new Promise(r => setTimeout(r, 500));
+    console.log('answers ' + got.split('R').length + ' done'); setInterval(() => {}, 1000);`, { mode: 0o755 });
+  process.env.TINY_FOREMEN_CLAUDE = writer;
+  const all = new Terminals();
+  try {
+    // Two pages, drawn as the real ones do (client/city/ui/terminalView.ts): one from the start, one that comes in the middle.
+    const id = all.start(project), pages = [0, 1].map(() => new Screen({ cols: 80, rows: 30, scrollback: 3000, allowProposedApi: true }));
+    const open = (page: Screen) => all.watch(id, m => { if (m.type === 'end') return; if (m.type !== 'output') page.write(m.type === 'screen' ? '\x1bc' : '', () => page.resize(m.cols, m.rows)); if ('data' in m) page.write(m.data); });
+    const text = (page: Screen) => { let all = ''; const b = page.buffer.active; for (let i = 0; i < b.length; i++) all += (b.getLine(i)!.isWrapped ? '' : '\n') + b.getLine(i)!.translateToString(true); return all; };
+    open(pages[0]!);
+    await until(() => text(pages[0]!).includes('L0020'), 'it writes');
+    for (const [i, [cols, rows]] of ([[60, 20], [110, 35], [70, 45], [120, 25], [80, 18], [100, 38]] as const).entries()) {
+      if (i === 3) open(pages[1]!);
+      all.resize(id, cols, rows);
+      await new Promise(r => setTimeout(r, 300));
+    }
+    await until(() => pages.every(p => text(p).includes(' done')), 'its last line');
+    for (const page of pages) {
+      assert.deepEqual([...text(page).matchAll(/L(\d{4})/g)].map(m => Number(m[1])), Array.from({ length: LINES }, (_, i) => i + 1));
+      assert.match(text(page), /answers 2 done/, 'one answer: in two parts round its R');
+      assert.deepEqual([page.cols, page.rows], [100, 38]);
+    }
+  } finally {
+    await all.closeAll();
+    delete process.env.TINY_FOREMEN_CLAUDE;
+  }
+});
+
 test('on Windows the server ends only after its agents: Node could wait for them for good', { skip: !WINDOWS }, async () => {
   process.env.TINY_FOREMEN_CLAUDE = PRETEND;
   const over: string[] = [], all = new Terminals(undefined, (_, id) => over.push(id));
   try {
     const ids = [all.start(project), all.start(project)], seen = new Set<string>();
-    for (const id of ids) all.watch(id, m => { if (m.type !== 'end' && m.data.includes('> ')) seen.add(id); });
+    for (const id of ids) all.watch(id, m => { if ('data' in m && m.data.includes('> ')) seen.add(id); });
     await until(() => seen.size === 2, 'both run');
     await all.closeAll();
     assert.deepEqual(over.sort(), ids.sort());

@@ -18,7 +18,8 @@ export type FromPage =
   | { type: 'input'; data: string }
   | { type: 'size'; cols: number; rows: number };
 export type ToPage =
-  | { type: 'screen'; data: string; cols: number; rows: number } // all of it as it is now, to start with and when another page changed its size
+  | { type: 'screen'; data: string; cols: number; rows: number } // all of it as it is now, to start with
+  | { type: 'size'; cols: number; rows: number } //                 it has this size from here on: what came before was for the old one
   | { type: 'output'; data: string }
   | { type: 'end'; code: number };
 
