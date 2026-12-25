@@ -4,13 +4,15 @@ import type { Limits } from '../../../shared/terminal.ts';
 import type { WorldEvent } from '../../../shared/events.ts';
 import type { LightMode } from '../../../shared/daylight.ts';
 import type { CityScene } from '../scene.ts';
-import { AlertBook, type Alert } from './alertBook.ts';
+import { noNews, type PulledNews } from '../../../shared/pulled.ts';
+import { AlertBook, pulledAlerts, type Alert } from './alertBook.ts';
 import { Drawer, type Plans } from './drawer.ts';
 import { CityMap } from './map.ts';
 import { MapSheet } from './mapSheet.ts';
 import { EVENT_COLOUR, Ticket } from './today.ts';
 import { Tanks } from './tanks.ts';
 import { Money } from './money.ts';
+import { sayWhose } from '../../projects.ts';
 import { naming } from './naming.ts';
 import { button, count, el, icon, inkOn, ofProject, SIZES, storeys, type Icon } from './parts.ts';
 
@@ -19,7 +21,7 @@ const MOST = 3; //        alerts at once
 const DONE_STAYS = 40e3; // ms a finished session's alert stays
 const MINI = { width: 264, height: 164 };
 const LIGHTS: LightMode[] = ['auto', 'day', 'night'], LIGHT: Record<LightMode, [Icon, string]> = { auto: ['auto', 'Real time'], day: ['day', 'Day'], night: ['night', 'Night'] };
-const LAMP: Record<Alert['kind'], Icon> = { asks: 'hand', failed: 'bang', done: 'check' };
+const LAMP: Record<Alert['kind'], Icon> = { asks: 'hand', whose: 'follow', failed: 'bang', pulled: 'pull', done: 'check' };
 
 export type DeskOptions = { name: string; project: string; rename: (name: string) => Promise<void>; plans: () => Plans | Promise<Plans>; light?: LightMode; tools?: HTMLElement[]; limits?: () => Limits | undefined; meet?: (agent: string) => void; covered?: (on: boolean) => void }; // meet: the user goes to one who needs them; covered: a sheet lies over the city, or no longer
 
@@ -121,6 +123,16 @@ export class Desk {
     this.row.replaceWith(form);
     form.querySelector('input')!.select();
   }
+  // Teammates' work that was pulled (docs/pulled-work.md).
+  private news = noNews;
+  private seen = 0; // which of its buildings was gone to last
+  private get awayKey(): string { return 'pulled-away:' + this.project; }
+  pulled(news: PulledNews): void { if (news.last?.id !== this.news.last?.id) this.seen = 0; this.news = news; this.list(); }
+  private toRaised(): void {
+    const all = this.scene.raised(this.news.last?.raised ?? []), going = all.filter(s => s.going), sites = going.length ? going : all;
+    if (sites.length) this.scene.goTo({ site: sites[this.seen++ % sites.length]!.id });
+  }
+
   online(on: boolean): void { this.connected = on; this.say(); }
   private say(): void {
     const { elsewhere: e } = this, needs = this.connected && e.length > 0;
@@ -181,8 +193,9 @@ export class Desk {
   }
 
   private list(): void {
-    const now = Date.now(), all = this.book.list.filter(a => a.kind !== 'done' || now - a.at < DONE_STAYS || (this.book.putAway(a.id), false));
-    const old = (a: Alert) => { const m = Math.floor((now - a.at) / 60e3); return m < 1 ? 'now' : `${m} min`; }, key = all.map(a => a.id + a.at + old(a)).join();
+    const now = Date.now(), { news } = this, raised = news.last?.raised.length ? this.scene.raised(news.last.raised) : [], sites = { going: raised.filter(s => s.going).length, all: raised.length };
+    const all = this.book.with(pulledAlerts(news, sites, localStorage.getItem(this.awayKey) ?? '')).filter(a => a.kind !== 'done' || now - a.at < DONE_STAYS || (this.book.putAway(a.id), false));
+    const old = (a: Alert) => { const m = Math.floor((now - a.at) / 60e3); return !a.at ? '' : m < 1 ? 'now' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h`; }, key = all.map(a => a.id + a.at + old(a) + a.title + a.detail).join();
     if (key === this.listed) return;
     this.listed = key;
     const colours = new Map(this.scene.people().map(p => [p.key, p.colour]));
@@ -191,7 +204,13 @@ export class Desk {
       const colour = colours.get(a.agent);
       if (colour && a.kind === 'asks') { const lamp = card.firstElementChild as HTMLElement; lamp.style.background = colour; lamp.style.color = inkOn(colour); }
       if (a.kind === 'asks') card.append(button('go', 'Go there', 'G', () => this.meet(a.agent)));
-      else card.append(button('close', 'Put away', '', () => { this.book.putAway(a.id); this.list(); }));
+      else if (a.kind === 'whose') {
+        const say = (me: boolean) => { for (const b of card.querySelectorAll('button')) b.disabled = true; sayWhose(a.id.slice(6), me).catch((err: Error) => { console.warn('could not say whose it is:', err.message); this.listed = ''; }); };
+        card.append(el('div', 'choice', button('check', 'Yes, me', '', () => say(true)), button('follow', 'No, a teammate', '', () => say(false))));
+      } else {
+        if (a.kind === 'pulled' && sites.all) card.append(button('go', 'Go there', '', () => this.toRaised()));
+        card.append(button('close', 'Put away', '', () => { if (a.kind === 'pulled') localStorage.setItem(this.awayKey, a.id.slice(7)); else this.book.putAway(a.id); this.list(); }));
+      }
       return card;
     }), ...all.length > MOST ? [el('p', 'more', `${all.length - MOST} more`)] : []);
   }

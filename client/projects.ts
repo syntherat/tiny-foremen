@@ -42,6 +42,12 @@ export async function callCity(folder: string, name: string): Promise<void> {
   if (!res.ok || !res.headers.get('Content-Type')?.includes('json')) throw new Error(res.ok ? 'stop Tiny Foremen and start it again first' : await reason(res));
 }
 
+// Whether an address of commits that were pulled is the user's own (server/town/pulled.ts).
+export async function sayWhose(who: string, me: boolean): Promise<void> {
+  const res = await fetch(api('/api/pulled'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ who, me }) });
+  if (!res.ok) throw new Error(await reason(res));
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(await reason(res));

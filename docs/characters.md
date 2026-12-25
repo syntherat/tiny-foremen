@@ -40,7 +40,7 @@ to match. Softer colours than the twelve and no ring or label, so the agents sta
 | `scripts/render-townsfolk.ts fans players ballplayers gridders` | the audience, and the football, baseball and American football players of a stadium, half as sharp, each on a sheet of their own (`FANS`, `PLAYERS`, `BALLPLAYERS`, `GRIDDERS` in `townsfolk.ts`) |
 | `scripts/render-townsfolk.ts band crowd` | the five of the band with their instruments, and townspeople who cheer, dance and stroll at a concert or festival (`BAND`, `CROWD`; [events.md](events.md)) |
 | `scripts/render-townsfolk.ts` | draws everything: the three picture sheets and the review sheet (`--review`: only that) |
-| `scripts/render/folkSheet.{html,ts}` | the picture sheets, `client/public/art/cast/{townspeople,crew,porters}.{png,json}`: 8 ways round, shadow included |
+| `scripts/render/folkSheet.{html,ts}` | the picture sheets, `client/public/art/cast/{townspeople,crew,guests,porters}.{png,json}`: 8 ways round, shadow included |
 | `scripts/render/studio.ts` | the stage, cutting and packing, shared with the twelve's sheets |
 | `scripts/render/townsfolk.html`, `townsfolkPage.ts` | the review sheet, `assets/rendered/cast/townspeople.png` |
 
@@ -51,7 +51,7 @@ to match. Softer colours than the twelve and no ring or label, so the agents sta
 | Children | 4 | two thirds as tall, bigger heads |
 | Crew | 3 | bright yellow vests, white or blue hard hats (yellow with orange is Rook's), a hammer, a shovel, a plank |
 
-Two porters in work clothes load and unload trucks ([goods.md](goods.md)): they walk, stand and carry a crate. The crew also hammers and digs. The sheets keep 64 shades of each colour (`shrink.py --fine`): 256 colours are too few
+Two porters in work clothes load and unload trucks ([goods.md](goods.md)): they walk, stand and carry a crate. The crew also hammers and digs. `guests` is the same crew in red helmets, for a teammate's work ([pulled-work.md](pulled-work.md)). The sheets keep 64 shades of each colour (`shrink.py --fine`): 256 colours are too few
 for so many people.
 
 To add somebody, add a line to `FOLK` and one to `TOWNSPEOPLE` in `shared/city/folk.ts`, in the same place, and draw again.

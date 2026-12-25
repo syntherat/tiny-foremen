@@ -105,14 +105,17 @@
 .city-alerts .failed::before { background: repeating-linear-gradient(135deg, #bd2a2a 0 9px, #fff 9px 18px); }
 .city-alerts .lamp { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px; background: #4b8b3b; color: #fff; }
 .city-alerts .failed .lamp { background: #bd2a2a; }
+.city-alerts :is(.pulled, .whose)::before, .city-alerts :is(.pulled, .whose) .lamp { background: #d63c2f; }
 .city-alerts h3 { font-size: 18px; line-height: 22px; font-weight: 600; }
 .city-alerts p { overflow-wrap: anywhere; }
 .city-alerts :is(p, time) { color: var(--quiet); }
 .city-alerts time { align-self: start; font-size: 13px; }
-.city-alerts .asks .city-button { grid-column: 2 / 4; justify-self: start; margin: 8px 0 3px; height: 34px; }
+.city-alerts :is(.asks > .city-button, .pulled > .city-button:not(.only), .choice) { grid-column: 2 / 4; justify-self: start; margin: 8px 0 3px; height: 34px; }
 .city-ui .city-alerts .city-button.only { position: absolute; right: 6px; bottom: 6px; width: 30px; height: 30px; background: none; box-shadow: none; }
 .city-ui .city-alerts .city-button.only:hover { background: #ece7d8; }
 .city-alerts article:not(.asks) > div { padding-right: 4px; }
+.city-alerts .choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.city-alerts .choice .city-button { height: 34px; }
 .city-alerts .more { align-self: flex-start; padding: 2px 10px; border-radius: 8px; background: var(--ink); color: #fff; }
 
 /* ---------- a building's job sheet (card.ts) ---------- */

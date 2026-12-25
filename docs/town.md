@@ -223,6 +223,8 @@ On top of that the whole project, not any one folder, gets 10 edits for each day
 first. That is its development age. A day counts if it has a commit, or if a file was last changed on it,
 whichever gives more days. Time that merely went by counts for nothing.
 
+Teammates' commits that are pulled later count too: [pulled-work.md](pulled-work.md).
+
 What was measured is saved with the town as `map.measured`: files, folders, kilobytes, commits and days.
 It happens by itself when a project is first opened, so there is nothing to set.
 

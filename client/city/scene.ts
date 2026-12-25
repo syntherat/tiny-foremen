@@ -60,6 +60,8 @@ import { Crew } from '../crew.ts';
 import { free } from '../hills.ts';
 import { puff } from '../construction.ts';
 import { CrewMember, Townspeople } from './townspeople.ts';
+import { Boards, guestOf, guests } from './guests.ts';
+import type { Crews } from '../../shared/pulled.ts';
 import type { WorldEvent } from '../../shared/events.ts';
 import { DIFF_COLORS } from '../agentLooks.ts';
 import type { Card as Seen, Floor, LiveTurn } from './turn.ts';
@@ -540,6 +542,18 @@ export class CityScene extends Phaser.Scene {
 
   private readonly growth = new Growth();
   private readonly crews = new Map<string, { crew: Crew; side: Side }>();
+  // Teammates' work that was pulled (guests.ts): whose, by folder, and the sites that go up for it.
+  private pulled: Crews = {};
+  private readonly boards = new Boards(this);
+  setPulled(crews: Crews): void { this.pulled = crews; this.invite(); }
+  private invite(): void {
+    guests.clear();
+    for (const s of this.view.sites) { const name = this.growth.works.has(s.id) ? guestOf(s, this.pulled) : undefined; if (name) guests.set(s.id, name); }
+  }
+  // The buildings of these folders that it raised, those still going up first.
+  raised(folders: string[]): { id: string; going: boolean }[] {
+    return this.view.sites.filter(s => folders.includes(s.folders?.[0]?.path ?? '-') && guestOf(s, this.pulled)).map(s => ({ id: s.id, going: this.growth.works.has(s.id) })).sort((a, b) => Number(b.going) - Number(a.going));
+  }
   private readonly done: { crew: Crew; side: Side }[] = [];
   private epoch = 0; // counts the pictures made of it
   private atlas!: ImageBitmap;
@@ -579,6 +593,7 @@ export class CityScene extends Phaser.Scene {
     const kept = this.digs.filter(d => d.cells.every(i => had.get(i) === has.get(i))), fresh = this.options.traffic ? pickWorks(view, old, scenery, lanes, kept.map(d => d.cells)) : [];
     this.digs = [...kept, ...fresh.map(cells => ({ cells, old }))];
     this.growth.add(before, view, old, scenery, this.time.now + 500, this.digs.flatMap(d => d.cells));
+    this.invite();
     const gone = this.sides.splice(0), shown = gone[this.turn]!;
     this.making.clear();
     this.sides[this.turn] = shown; // until the new one is ready
@@ -667,13 +682,14 @@ export class CityScene extends Phaser.Scene {
       const job = side.structures.manned(w.id) ? null : side.job(w, p); // a large site has builders of its own (siteLife.ts)
       if (!c && job) {
         const spot = job.spots?.[0];
-        this.crews.set(w.id, c = { side, crew: new Crew(this, spot ? { x: Math.floor(spot.x), y: Math.floor(spot.y) } : job, 3, i => new CrewMember(this, i), 0.85) });
+        this.crews.set(w.id, c = { side, crew: new Crew(this, spot ? { x: Math.floor(spot.x), y: Math.floor(spot.y) } : job, 3, i => new CrewMember(this, i, w.id), 0.85) });
       }
       c?.crew.update(dt, job);
       const top = side.structures.falls(w.id, p); // dust, where they take the old one down
       if (top && Math.random() < dt * 3) puff(this, top.x + (Math.random() - 0.5) * top.half * 1.6, top.y + 4, 1e6, 0xd8cfbd, 6, 900, 1.1);
     }
     for (const w of this.growth.finished(time)) {
+      guests.delete(w.id);
       for (const s of this.sides) if (s?.epoch === this.epoch) s.build(w, 1, time);
       const c = this.crews.get(w.id), box = side.structures.boxOf(w.id), site = this.view.sites.find(s => s.id === w.id);
       if (c) { c.crew.leave(); this.done.push(c); this.crews.delete(w.id); }
@@ -681,6 +697,7 @@ export class CityScene extends Phaser.Scene {
       if (box && site) this.pop(site.level && site.use === 'folder' ? `⭐ Level ${site.level}` : '✅ Built', (box.left + box.right) / 2, box.top - 14, '#ffd36a');
       this.name(side);
     }
+    this.boards.update(side, this.light.tint, id => { const s = this.view.sites.find(s => s.id === id); return s && side.by.rect(tilesOf(s.rect)); });
     for (const c of this.done.splice(0)) {
       if (c.side !== side) { c.crew.destroy(); continue; }
       c.crew.update(dt, null);

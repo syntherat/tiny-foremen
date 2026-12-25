@@ -57,6 +57,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `GET /api/events` | the SSE stream (see below) |
 | `POST /api/projects/name` | a city's own name ([interface.md](interface.md#a-citys-own-name)) |
 | `POST /hooks/limits` | how much of the Claude plan is used, from agents started here ([terminal.md](terminal.md)) |
+| `POST /api/pulled` | `{who, me}`: whether an address of pulled commits is the user's ([pulled-work.md](pulled-work.md)). Refused from other sites' pages |
 | `/api/chats` | the project's conversations with Claude Code ([chats.md](chats.md)) |
 | `/api/terminals`, WebSocket `/terminal` | Claude Code in a terminal on the page ([terminal.md](terminal.md)) |
 | `GET /api/projects` | every started project: `{folder, name, workers, asking}` |
@@ -71,6 +72,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | (default) | a `WorldEvent` |
 | `event: city` | the version of the project's city, when it looks different and on connect: the page fetches it |
 | `event: terminals` | another terminal runs, or one less: the page fetches the list |
+| `event: pulled` | teammates' work that was pulled: the newest pull, whose work took which folder's building to which level, addresses to ask about; on connect, and when it changes ([pulled-work.md](pulled-work.md)) |
 | `event: snapshot` | on connect: who's in the town now, as their recent events |
 | `event: projects` | every project (`ProjectInfo[]`): on connect, and whenever one is added or its worker count changes. Every page gets it. |
 

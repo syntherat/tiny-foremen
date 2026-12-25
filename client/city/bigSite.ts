@@ -93,7 +93,7 @@ export class BigSite {
     const { x, y, w, h } = rect, c = [iso(x, y), iso(x + w, y), iso(x + w, y + h), iso(x, y + h)];
     this.soil = scene.add.graphics().setDepth(flat + 0.8).fillStyle(0x9a7350).fillPoints(c as Phaser.Math.Vector2[], true).setVisible(!old);
     this.luck = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) / 997;
-    sheetOf(scene, turn).then(sheet => { if (!this.gone) this.life = new SiteLife(scene, sheet, design, turn, rect, slicesOf(rect), this.luck); }).catch((err: unknown) => { console.warn('could not draw the machines:', err); });
+    sheetOf(scene, turn).then(sheet => { if (!this.gone) this.life = new SiteLife(scene, id, sheet, design, turn, rect, slicesOf(rect), this.luck); }).catch((err: unknown) => { console.warn('could not draw the machines:', err); });
     this.festive = /^(xmas|newyear)-/.test(design);
     const feet = quick && tall < CRANE ? [] : design in BOWLS ? [{ x: x + 2, y: y + 1 }, { x: x + w - 2, y: y + h * 0.35 }] : [{ x: x + 0.6, y: y + 0.6 }];
     this.cranes = feet.map((foot, i) => ({ foot, luck: i * 0.43, behind: scene.add.graphics().setDepth(foot.x + foot.y - 0.4), load: scene.add.graphics().setDepth(x + w + y + h - 0.4) }));

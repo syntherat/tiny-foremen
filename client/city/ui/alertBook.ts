@@ -1,13 +1,25 @@
 // What the user should know about, from what the agents do: somebody waits for an OK, tests or a
-// build failed, a session is done. Each goes by itself once it's no longer so.
+// build failed, a session is done. Each goes by itself once it's no longer so. And what teammates did, once it is pulled.
 import type { WorldEvent } from '../../../shared/events.ts';
+import type { PulledNews } from '../../../shared/pulled.ts';
 
-export type Alert = { id: string; kind: 'asks' | 'failed' | 'done'; agent: string; title: string; detail: string; at: number };
-const ORDER = { asks: 0, failed: 1, done: 2 };
+export type Alert = { id: string; kind: 'asks' | 'whose' | 'failed' | 'pulled' | 'done'; agent: string; title: string; detail: string; at: number };
+const ORDER = { asks: 0, whose: 1, failed: 2, pulled: 3, done: 4 };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const short = (s: string) => { const line = s.replace(/\s+/g, ' ').trim(); return line.length > 60 ? line.slice(0, 59) + '…' : line; };
 
 export const nameOf = (type: string) => type === 'main' ? 'Lead' : type === 'general-purpose' ? 'Helper' : type ? type[0]!.toUpperCase() + type.slice(1) : 'Helper';
+
+// The pull itself, and whose some of it is. `sites`: how many buildings go up for it, and how many it raised in all.
+export function pulledAlerts(news: PulledNews, sites: { going: number; all: number }, putAway: string): Alert[] {
+  const { last, ask } = news, out: Alert[] = ask.map(a => ({ id: 'whose/' + a.who, kind: 'whose', agent: '', title: `Is ${a.name} you?`, detail: `${plural(a.commits, 'commit')} from ${a.address}. Yours are left out, a teammate's work builds`, at: 0 }));
+  if (last && last.id !== putAway) {
+    const [first = 'a teammate', second, ...more] = last.names, by = !second ? first : more.length ? `${first} and ${more.length + 1} others` : `${first} and ${second}`;
+    out.push({ id: 'pulled/' + last.id, kind: 'pulled', agent: '', title: `${plural(last.commits, 'commit')} by ${by}`, at: parseInt(last.id, 36),
+      detail: sites.going ? `${plural(sites.going, 'building')} ${sites.going === 1 ? 'goes' : 'go'} up` : sites.all ? `${plural(sites.all, 'building')} went up` : `Work on ${plural(last.files, 'file')} counted` });
+  }
+  return out;
+}
 
 export class AlertBook {
   private alerts: Alert[] = [];
@@ -17,7 +29,8 @@ export class AlertBook {
   private readonly edited = new Map<string, Set<string>>(); // each session's files
 
   // The most pressing first, then the newest.
-  get list(): Alert[] { return [...this.alerts].sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || b.at - a.at); }
+  get list(): Alert[] { return this.with([]); }
+  with(more: Alert[]): Alert[] { return [...this.alerts, ...more].sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || b.at - a.at); }
   putAway(id: string): void { this.alerts = this.alerts.filter(a => a.id !== id); }
   clear(): void { this.alerts = []; this.last.clear(); this.edited.clear(); }
 

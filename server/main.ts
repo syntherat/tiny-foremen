@@ -6,6 +6,7 @@
 //                                      looks different, and the started projects with their workers
 //   Browser     --GET  /api/chart----> every project, started or not
 //   Browser     --POST /api/projects-> start a project, or put it back
+//   Browser     --POST /api/pulled---> whether an address of a pulled commit is the user's (town/pulled.ts)
 //   Browser     --/api/terminals, /terminal--> Claude Code in a terminal on the page (terminal/door.ts)
 //   A script    --GET  /api/map------> a project's files and work (scripts/demo.ts)
 //   Browser     --GET  /-------------> the page (page.ts)
@@ -290,6 +291,19 @@ const server = http.createServer(async (req, res) => {
       const { folder, state = 'started', name } = JSON.parse(await readBody(req)) as { folder?: unknown; state?: unknown; name?: unknown };
       const error = route.endsWith('/name') ? callCity(folder, name) : setState(folder, state);
       sendJson(res, error ? 400 : 200, error ? { error } : { ok: true });
+    } catch (err) {
+      sendJson(res, 400, { error: (err as Error).message });
+    }
+    return;
+  }
+
+  if (route === 'POST /api/pulled') {
+    try {
+      const project = requested(url);
+      if (!isOurs(req) || !project) throw new Error('not from this page');
+      const { who, me } = JSON.parse(await readBody(req)) as { who?: unknown; me?: unknown };
+      await project.answer(String(who), me === true);
+      sendJson(res, 200, { ok: true });
     } catch (err) {
       sendJson(res, 400, { error: (err as Error).message });
     }

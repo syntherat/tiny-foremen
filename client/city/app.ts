@@ -13,6 +13,7 @@ import { sampleSky } from '../../shared/city/sky.ts';
 import { flightAt } from '../../shared/city/season.ts';
 import { cityName, type CityView } from '../../shared/city/view.ts';
 import type { WorldEvent } from '../../shared/events.ts';
+import type { PulledNews } from '../../shared/pulled.ts';
 import { Terrain, terrainOf } from '../../shared/terrain.ts';
 import { cityLabel, projectLabel, type ProjectInfo } from '../../shared/town.ts';
 import { wishes } from './fireworks.ts';
@@ -167,6 +168,10 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint): Promis
       if (!now || now === version) return;
       version = now;
       if (ready) void renew(); else void readyThen(renew);
+    });
+    source.addEventListener('pulled', message => {
+      const news = JSON.parse(message.data) as PulledNews;
+      void readyThen(async () => { scene.setPulled(news.crews); desk?.pulled(news); });
     });
     source.addEventListener('projects', message => {
       const all = JSON.parse(message.data) as ProjectInfo[], here = all.find(p => p.folder === city.folder);

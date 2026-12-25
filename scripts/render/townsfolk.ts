@@ -53,6 +53,8 @@ export const CREW: Folk[] = [
   { who: 'shovel', skin: FAIR, hair: GINGER, head: 'helmet', hat: 0xf4f2ea, wears: 'vest', top: 0x8a5a4a, over: 0xcfd63a, legs: 0x44546c, shoes: 0x7a5232, has: 'shovel' },
   { who: 'plank', skin: DARK, hair: BLACK, head: 'helmet', hat: 0xf4f2ea, wears: 'vest', top: 0xd6cfbf, over: 0xcfd63a, legs: 0x44546c, shoes: 0x7a5232, broad: 1.04, has: 'plank' },
 ];
+// A teammate's crew, whose work was pulled (docs/pulled-work.md): red hard hats.
+export const GUESTS: Folk[] = CREW.map(f => ({ ...f, hat: 0xd63c2f }));
 // Who carries goods between a lorry and a building: work clothes and empty hands.
 export const PORTERS: Folk[] = [
   { who: 'apron', skin: TAN, hair: UMBER, head: 'cap', hat: 0x3f6f64, wears: 'vest', top: 0xefe6d4, over: 0x3f6f64, legs: 0x4a5468, shoes: 0x5c4030, broad: 1.05 },

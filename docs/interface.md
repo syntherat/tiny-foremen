@@ -52,6 +52,8 @@ An open sheet keeps Tab inside it and the city deaf to keys. Closing it gives th
 | Needs your OK | an agent asks for permission | it goes on, or leaves |
 | Tests or build failed | such a command fails | the next one passes, the agent leaves, or it's put away |
 | Done, your turn | the lead agent finishes its turn | 40 seconds pass, work goes on, or it's put away |
+| "12 commits by Alex" (red) | a teammate's work was pulled ([pulled-work.md](pulled-work.md)) | you put it away, or after a day |
+| "Is ... you?" (red) | pulled commits come from an address that may be yours | you answer |
 
 The most pressing is on top, three at most (one on a phone), then "2 more".
 

@@ -1,7 +1,7 @@
 // Draw the townspeople, the building crew and the porters (docs/characters.md): their sheets, straight into the page's art,
 // then a review sheet of everybody.
 //
-//   client/public/art/cast/{townspeople,crew,porters,fans,players,ballplayers,gridders,band,crowd}.{png,json}   every move, and where each frame is (shared/city/folk.ts)
+//   client/public/art/cast/{townspeople,crew,guests,porters,fans,players,ballplayers,gridders,band,crowd}.{png,json}   every move, and where each frame is (shared/city/folk.ts)
 //   assets/rendered/cast/townspeople.png                   for review (git-ignored)
 //
 // Usage: node scripts/render-townsfolk.ts [sheet ...] [--review]   (--review: only the review sheet)
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import type { FolkSheet } from '../shared/city/folk.ts';
 import { open } from './render/browser.ts';
 
-const asked = process.argv.slice(2).filter(a => !a.startsWith('-')), SHEETS = asked.length ? asked : ['townspeople', 'crew', 'porters', 'fans', 'players', 'ballplayers', 'gridders', 'band', 'crowd']; // or only these
+const asked = process.argv.slice(2).filter(a => !a.startsWith('-')), SHEETS = asked.length ? asked : ['townspeople', 'crew', 'guests', 'porters', 'fans', 'players', 'ballplayers', 'gridders', 'band', 'crowd']; // or only these
 const ROOT = fileURLToPath(new URL('../', import.meta.url)), OUT = ROOT + 'client/public/art/cast/', session = await open(ROOT);
 const newPage = async (path: string) => {
   const page = await session.browser.newPage({ viewport: { width: 1900, height: 1000 } });

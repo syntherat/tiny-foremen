@@ -73,7 +73,7 @@ function byHistory(project: string, files: string[]) {
 }
 
 // A folder of the project can be a repository of its own.
-function inside(project: string, folders: Set<string>): string[] {
+export function inside(project: string, folders: Set<string>): string[] {
   const seen = new Set<string>();
   for (const folder of folders) for (let f = folder; f && !seen.has(f); f = folderOf(f)) seen.add(f);
   return [...seen].filter(f => fs.existsSync(path.join(project, f, '.git'))).sort().slice(0, REPOS);

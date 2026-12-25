@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorldEvent } from '../../../shared/events.ts';
 import type { ViewSite } from '../../../shared/city/view.ts';
-import { AlertBook } from './alertBook.ts';
+import { AlertBook, pulledAlerts } from './alertBook.ts';
 import { saying } from './money.ts';
 import { search } from './search.ts';
 import { minutes, remedy, verdict } from './services.ts';
@@ -42,6 +42,19 @@ test('a finished turn says what changed, and goes when work goes on; what waits 
   assert.deepEqual(book.list.map(a => a.kind), ['asks']);
   book.tell(event('leave', { sessionId: 't' }), 4);
   assert.equal(book.list.length, 0);
+});
+
+test('a pull says whose work it was and what goes up, till it is put away; an address that may be the user is asked about', () => {
+  const last = { id: (5000).toString(36), commits: 12, names: ['Alex'], files: 30, raised: [] }, news = { last, crews: {}, ask: [] }, said = (names: string[], going: number, all: number) => { const [a] = pulledAlerts({ ...news, last: { ...last, names } }, { going, all }, ''); return `${a!.title}: ${a!.detail}`; };
+  assert.equal(said(['Alex'], 3, 4), '12 commits by Alex: 3 buildings go up');
+  assert.equal(said(['Alex', 'Sam'], 1, 1), '12 commits by Alex and Sam: 1 building goes up');
+  assert.equal(said(['Alex', 'Sam', 'Kim'], 0, 2), '12 commits by Alex and 2 others: 2 buildings went up');
+  assert.equal(said(['Alex'], 0, 0), '12 commits by Alex: Work on 30 files counted');
+  assert.equal(pulledAlerts(news, { going: 0, all: 0 }, '')[0]!.at, 5000);
+  assert.deepEqual(pulledAlerts(news, { going: 0, all: 0 }, last.id), []);
+  const book = new AlertBook();
+  book.tell(event('ask', { tool: 'Edit', file: 'a.ts' }), 1);
+  assert.deepEqual(book.with(pulledAlerts({ ...news, ask: [{ who: 'w', name: 'Robin', address: 'r@x.test', commits: 1 }] }, { going: 0, all: 0 }, '')).map(a => a.kind), ['asks', 'whose', 'pulled']);
 });
 
 test('alerts call an agent by the name of who plays it', () => {

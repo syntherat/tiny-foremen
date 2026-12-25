@@ -8,6 +8,7 @@
 //   event: snapshot / data: [...]  who is in the city now (sent on connect)
 //   event: city / data: 3          the project's new city looks different: fetch it (0: it has none yet)
 //   event: terminals / data: 1     another terminal, or one less: fetch the list
+//   event: pulled / data: {...}    teammates' work that was pulled: whose, and which buildings go up for it (shared/pulled.ts)
 //   event: projects / data: [...]  every project's name and workers (for the switcher)
 // Each page shows one project, so it only gets that project's messages
 // (and the projects list, which every page gets).
@@ -19,6 +20,7 @@ import http from 'node:http';
 import path from 'node:path';
 import type { WorldEvent } from '../shared/events.ts';
 import type { ProjectInfo } from '../shared/town.ts';
+import type { PulledNews } from '../shared/pulled.ts';
 
 const clients = new Map<http.ServerResponse, string>(); // page -> the project folder it shows
 
@@ -55,6 +57,14 @@ export function cityMessage(version: number): string {
 
 export function broadcastTerminals(project: string): void {
   sendTo(project, 'event: terminals\ndata: 1\n\n');
+}
+
+export function pulledMessage(news: PulledNews): string {
+  return `event: pulled\ndata: ${JSON.stringify(news)}\n\n`;
+}
+
+export function broadcastPulled(project: string, news: PulledNews): void {
+  sendTo(project, pulledMessage(news));
 }
 
 export function snapshotMessage(events: WorldEvent[]): string {

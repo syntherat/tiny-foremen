@@ -29,8 +29,10 @@ export class SiteLife {
   private readonly builders: Builder[] = [];
   private used = new Set<string>();
 
-  constructor(scene: Phaser.Scene, sheet: SiteLife['sheet'], design: string, turn: number, rect: Rect, slices: Slice[], luck: number) {
-    this.scene = scene; this.sheet = sheet; this.design = design; this.turn = turn; this.rect = rect; this.slices = slices; this.luck = luck;
+  private readonly id: string;
+
+  constructor(scene: Phaser.Scene, id: string, sheet: SiteLife['sheet'], design: string, turn: number, rect: Rect, slices: Slice[], luck: number) {
+    this.scene = scene; this.id = id; this.sheet = sheet; this.design = design; this.turn = turn; this.rect = rect; this.slices = slices; this.luck = luck;
   }
   get objects(): Phaser.GameObjects.GameObject[] { return [...this.parts.values(), ...this.builders.map(b => b.root)]; }
 
@@ -98,7 +100,7 @@ export class SiteLife {
     for (const [g, { places, of, up, seen, top }] of gangs.entries()) for (let i = 0; places.length && i < of; i++, n++) {
       let b = this.builders[n];
       if (!b) {
-        const member = new CrewMember(this.scene, n), root = this.scene.add.container(0, 0, [member.sprite]).setScale(SMALL);
+        const member = new CrewMember(this.scene, n, this.id), root = this.scene.add.container(0, 0, [member.sprite]).setScale(SMALL);
         this.builders.push(b = { root, member, dir: 3 });
         add([root]);
       }

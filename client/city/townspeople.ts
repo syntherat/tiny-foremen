@@ -13,6 +13,7 @@ import { facingOf } from '../../shared/walk.ts';
 import type { MoveName, Player } from '../crew.ts';
 import { iso } from '../iso.ts';
 import { ART, UNIT } from './foreman.ts';
+import { guests } from './guests.ts';
 import { UP, type Side } from './side.ts';
 import { colourOf, rainOf, TALL, umbrella, underOne } from './umbrellas.ts';
 
@@ -22,7 +23,7 @@ const PLATFORM = 0.13 * UP; // pixels a platform is high (scripts/render/station
 const FROM = 0.3; //     zoomed out further than this they are too small to see
 const sheets = new WeakMap<Phaser.Textures.TextureManager, Map<string, Promise<FolkSheet>>>();
 
-type SheetName = 'townspeople' | 'crew' | 'porters' | 'fans' | 'players' | 'ballplayers' | 'gridders' | 'band' | 'crowd';
+type SheetName = 'townspeople' | 'crew' | 'guests' | 'porters' | 'fans' | 'players' | 'ballplayers' | 'gridders' | 'band' | 'crowd';
 export function sheetOf(scene: Phaser.Scene, name: SheetName): Promise<FolkSheet> {
   const { textures } = scene, all = sheets.get(textures) ?? new Map<string, Promise<FolkSheet>>();
   sheets.set(textures, all);
@@ -107,7 +108,7 @@ export class Townspeople {
   cards() { return [...this.shown.values()].flatMap(({ image, over, at, up }) => (over ? [image, over] : [image]).map(({ frame, scaleX, originX, originY }) => ({ at, up, frame, scale: scaleX, originX, originY }))); }
 }
 
-// One of the building crew, for client/crew.ts.
+// One of the building crew, for client/crew.ts. `site`: where; a teammate's crew has red helmets (guests.ts).
 export class CrewMember implements Player {
   readonly sprite: Phaser.GameObjects.Sprite;
   readonly tools = true;
@@ -118,15 +119,25 @@ export class CrewMember implements Player {
   private move: MoveName = 'stand';
   step = 0;
 
-  constructor(scene: Phaser.Scene, i: number) {
-    this.scene = scene; this.who = CREW_IDS[i % CREW_IDS.length]!;
+  private readonly site: string | undefined;
+  private wears: 'crew' | 'guests' | undefined;
+
+  constructor(scene: Phaser.Scene, i: number, site?: string) {
+    this.scene = scene; this.site = site; this.who = CREW_IDS[i % CREW_IDS.length]!;
     this.sprite = scene.add.sprite(0, 0, '__DEFAULT').setVisible(false);
-    sheetOf(scene, 'crew').then(sheet => { if (!this.sprite.scene) return; this.sheet = sheet; this.sprite.setTexture('crew', 0).setScale(UNIT / sheet.tall).setVisible(true); }, () => { /* said already */ });
+    this.dress();
+  }
+  private dress(): void {
+    const wears = this.site !== undefined && guests.has(this.site) ? 'guests' : 'crew';
+    if (this.wears === 'guests' || wears === this.wears) return; // they go home as they came
+    this.wears = wears;
+    sheetOf(this.scene, wears).then(sheet => { if (!this.sprite.scene || wears !== this.wears) return; this.sheet = sheet; this.sprite.setTexture(wears, 0).setScale(UNIT / sheet.tall).setVisible(true); }, () => { /* said already */ });
   }
   // The blow lands at the end of a swing, or with the shovel right down.
   get lands(): number { return this.move === 'hammer' ? 7 : 4; }
   show(move: MoveName, dir: number, start = 0): void {
     if (move !== this.move) { this.move = move; this.since = this.scene.time.now - start * 1000; }
+    this.dress();
     if (!this.sheet) return;
     const show = move === 'hammer' ? 'hammer' : move === 'tend' ? 'dig' : move === 'walk' ? 'walk' : 'stand', t = (this.scene.time.now - this.since) / (show === 'walk' ? 420 : show === 'dig' ? 1300 : 900);
     this.step = Math.floor(t % 1 * CREW_SHOWS[show]);
