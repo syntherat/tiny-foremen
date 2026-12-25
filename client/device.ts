@@ -2,6 +2,7 @@
 // painter, no 3D models, and no building pictures kept in the page. ?light=1 tries it on a computer, ?light=0 the whole city.
 const has = typeof matchMedia === 'function';
 export const TOUCH = has && matchMedia('(hover: none) and (pointer: coarse)').matches; // a finger, and no mouse
+export const WINDOWS = typeof navigator === 'object' && navigator.userAgent.includes('Windows');
 const asked = has ? new URLSearchParams(location.search).get('light') : null;
 // A worker can't look for itself: whoever starts it says so in its name (app.ts).
 export const PHONE = has ? asked ? asked !== '0' : TOUCH : (globalThis as { name?: unknown }).name === 'phone';

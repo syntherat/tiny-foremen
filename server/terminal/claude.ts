@@ -4,15 +4,25 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const WINDOWS = process.platform === 'win32';
 // Where installers put it. A server started by an app knows few of these from its PATH.
-const USUAL = [path.join(os.homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'];
-const NAMES = process.platform === 'win32' ? ['claude.exe'] : ['claude'];
+const USUAL = [path.join(os.homedir(), '.local', 'bin'), ...WINDOWS ? [path.join(process.env.APPDATA ?? path.join(os.homedir(), 'AppData', 'Roaming'), 'npm')] : ['/opt/homebrew/bin', '/usr/local/bin']];
+const NAMES = WINDOWS ? ['claude.exe', 'claude.cmd'] : ['claude']; // .cmd: npm's
 
 // Looked up each time, so it is found as soon as it is installed. TINY_FOREMEN_CLAUDE: another program, for tests.
 export function findClaude(env: NodeJS.ProcessEnv = process.env, usual = USUAL): string | undefined {
-  if (env.TINY_FOREMEN_CLAUDE) return env.TINY_FOREMEN_CLAUDE;
+  if (env.TINY_FOREMEN_CLAUDE) return path.resolve(env.TINY_FOREMEN_CLAUDE);
   const folders = [...(env.PATH ?? '').split(path.delimiter).filter(f => path.isAbsolute(f)), ...usual];
   return folders.flatMap(f => NAMES.map(n => path.join(f, n))).find(isProgram);
+}
+
+// What to start for it. On Windows npm's claude.cmd only starts the program that lies beside it, and the quotes in our arguments
+// would not get through it whole: so that program is started itself. A script needs Node there.
+export function programOf(file: string): { file: string; args: string[] } {
+  if (!WINDOWS) return { file, args: [] };
+  const beside = /\.cmd$/i.test(file) ? /"%(?:~dp0|dp0%)\\([^"%]*node_modules[^"%]*)"\s+%\*/.exec(fs.readFileSync(file, 'utf8'))?.[1] : undefined;
+  const program = beside ? path.join(path.dirname(file), beside) : file;
+  return /\.[cm]?js$/i.test(program) ? { file: process.versions.electron ? 'node.exe' : process.execPath, args: [program] } : { file: program, args: [] };
 }
 
 // For sessions started here only, on their command line: the user's settings stay as they are (hooks/limits.mjs).

@@ -25,9 +25,9 @@ import { switchWorlds } from './switch.ts';
 
 const FILES = ['README.md', 'src/a.ts', 'src/b.ts', 'docs/x.md', 'release/big.bin'];
 
-function setUp(t: { after: (fn: () => void) => void }) {
+function setUp(t: { after: (fn: () => void) => void }, close?: () => Promise<void>) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foremen-switch-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(async () => { await close?.(); fs.rmSync(dir, { recursive: true, force: true }); }); // closed first: Windows keeps a file that is open
   const project = path.join(dir, 'project');
   for (const f of FILES) { fs.mkdirSync(path.dirname(path.join(project, f)), { recursive: true }); fs.writeFileSync(path.join(project, f), ''); }
   // Always the same city, whatever the folder is called: how much a city needs depends on its land.
@@ -69,7 +69,7 @@ test('a broken save is left alone and named; the others move', (t) => {
   fs.writeFileSync(path.join(dir, 'towns', 'bad-0.json'), '{"version":2,"tow');
   const { worlds, refused } = switchWorlds(dir);
   assert.equal(worlds.length, 2);
-  assert.deepEqual(refused, [{ file: path.join('towns', 'bad-0.json'), why: 'the file is not whole' }]);
+  assert.deepEqual(refused, [{ file: 'towns/bad-0.json', why: 'the file is not whole' }]);
 });
 
 test('the server\'s keeper follows each town, new projects too', async (t) => {
@@ -287,10 +287,9 @@ test('going by the land: nothing changes when it is turned on or off, later work
 });
 
 test('the page gets a city as it looks now, and is told when it changes; looking saves nothing', async (t) => {
-  const { dir, town } = setUp(t);
+  const { dir, town } = setUp(t, () => keeper.close());
   switchWorlds(dir, { scan: undefined, ignore: () => [] });
-  const told: number[] = [], keeper = new CityKeeper(dir, (_, version) => told.push(version));
-  t.after(() => keeper.close());
+  const told: number[] = [], keeper: CityKeeper = new CityKeeper(dir, (_, version) => told.push(version));
   assert.equal(await keeper.look('/nowhere'), undefined);
   const read = () => { const db = openStore(storeFile(dir)), w = worldOf(db, town.project)!, all = { city: loadCity(db, w.id), events: eventsOf(db, w.id) }; db.close(); return all; };
   const before = read(), seen = await keeper.look(town.project, town);

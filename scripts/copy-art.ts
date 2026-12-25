@@ -8,9 +8,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const OUT = new URL('../client/public/art/kenney/nature/', import.meta.url).pathname;
+const OUT = fileURLToPath(new URL('../client/public/art/kenney/nature/', import.meta.url));
 
 const { values: { nature } } = parseArgs({ options: { nature: { type: 'string' } } });
 if (!nature) {

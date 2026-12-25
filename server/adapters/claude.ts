@@ -8,6 +8,7 @@ import type { WorldEvent, WorldEventKind } from '../../shared/events.ts';
 import { installSize, isBuildCommand, isTestCommand } from '../../shared/commands.ts';
 import { planChangeOf } from '../../shared/plan.ts';
 import { diffStat } from '../../shared/diff.ts';
+import { slashed } from '../folders.ts';
 
 // Which tools count as which action. Tools not listed here are ignored.
 const ACTION_BY_TOOL: Record<string, WorldEventKind> = {
@@ -19,6 +20,7 @@ const ACTION_BY_TOOL: Record<string, WorldEventKind> = {
   MultiEdit: 'edit', // older Claude Code versions
   NotebookEdit: 'edit',
   Bash: 'run', // or 'test', 'install' or 'build', see below
+  PowerShell: 'run', // the same, on Windows
   WebSearch: 'research',
   WebFetch: 'research',
   TodoWrite: 'plan', // the to-do list tools: see shared/plan.ts
@@ -50,7 +52,7 @@ function relativeFile(project: string, filePath: string | undefined): string | u
   if (!filePath) return undefined;
   const rel = path.relative(project, filePath);
   if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return undefined;
-  return rel;
+  return slashed(rel);
 }
 
 // Work out which kind of world event a hook is, or null to ignore it.

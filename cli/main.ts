@@ -41,6 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { folderName } from '../server/folders.ts';
 import { openPage } from '../server/openPage.ts';
 import { readKey, withKey } from '../server/terminal/key.ts';
 import { DIR, forgetTown, loadTown } from '../server/town/saved.ts';
@@ -73,7 +74,7 @@ const [first, ...rest] = process.argv.slice(2).filter((a) => a !== '--yes'); // 
 if (first === 'hooks') {
   await offerHooks({ always: true });
 } else if (first === 'fresh' && rest.length <= 1) {
-  await fresh(path.resolve(rest[0] ?? process.cwd()));
+  await fresh(folderName(path.resolve(rest[0] ?? process.cwd())));
 } else if (first === 'backup' && rest.length === 0) {
   backup();
 } else if (first === 'city' && rest[0] === 'people' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
@@ -94,7 +95,7 @@ if (first === 'hooks') {
   await stadium(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'rebuild' && rest.length <= (rest[1] === 'undo' ? 3 : 2)) {
   const undo = rest[1] === 'undo';
-  await rebuildCity(path.resolve(rest[undo ? 2 : 1] ?? process.cwd()), undo);
+  await rebuildCity(folderName(path.resolve(rest[undo ? 2 : 1] ?? process.cwd())), undo);
 } else if (first === 'city' && rest[0] === 'money' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
   await money(rest[1] !== 'undo');
 } else if (first === 'city' && rest[0] === 'railway' && (rest.length === 1 || (rest.length === 2 && rest[1] === 'undo'))) {
@@ -104,7 +105,7 @@ if (first === 'hooks') {
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
   console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city services [undo]   or   tiny-foremen city airport [undo]   or   tiny-foremen city bridges [undo]   or   tiny-foremen city land [undo]   or   tiny-foremen city stadium [undo]   or   tiny-foremen city rebuild [undo] [path]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
 } else {
-  await start(path.resolve(first ?? process.cwd()));
+  await start(folderName(path.resolve(first ?? process.cwd())));
 }
 
 async function start(project: string): Promise<void> {
@@ -319,7 +320,7 @@ async function offerHooks({ always }: { always: boolean }): Promise<void> {
 
 async function health(): Promise<Health | undefined> {
   try {
-    const res = await fetch(`${PAGE}/health`, { signal: AbortSignal.timeout(500) });
+    const res = await fetch(`${PAGE}/health`, { signal: AbortSignal.timeout(30e3) }); // that nobody is there is told at once: this waits for one that is busy
     return res.ok ? await res.json() as Health : undefined;
   } catch {
     return undefined;

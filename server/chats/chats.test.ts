@@ -38,7 +38,9 @@ test('a step says in a line what was done', () => {
   assert.deepEqual(changed('a\nb\nc', 'a\nx\ny\nc'), [1, 2]);
   assert.equal(stepOf('Edit', { file_path: '/p/src/a.ts', old_string: 'a\nb', new_string: 'a\nc' }, '/p'), 'Changed src/a.ts  +1 -1');
   assert.equal(stepOf('Write', { file_path: '/p/b.ts', content: '1\n2\n' }, '/p'), 'Wrote b.ts, 2 lines');
+  assert.equal(stepOf('Write', { file_path: 'C:\\p\\src\\b.ts', content: '1\n2\n' }, 'C:\\p'), 'Wrote src/b.ts, 2 lines');
   assert.equal(stepOf('Bash', { command: 'npm test\nls' }, '/p'), 'Ran npm test');
+  assert.equal(stepOf('PowerShell', { command: 'npm test' }, '/p'), 'Ran npm test');
   assert.equal(stepOf('mcp__maps__find_place', {}, '/p'), 'Used find place');
 });
 

@@ -14,12 +14,13 @@ import { allWorlds, claimWorld, eventsOf, loadPlan, moveWorld, recordEvent, save
 
 function tempDir(t: { after: (fn: () => void) => void }): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tiny-foremen-city-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => { for (const db of open.splice(0)) if (db.isOpen) db.close(); fs.rmSync(dir, { recursive: true, force: true }); }); // Windows keeps a file that is open
   return dir;
 }
+const open: DatabaseSync[] = [];
 function store(t: { after: (fn: () => void) => void }, dir = tempDir(t), migrations = MIGRATIONS) {
   const db = openStore(storeFile(dir), migrations);
-  t.after(() => { if (db.isOpen) db.close(); });
+  open.push(db);
   return { db, dir };
 }
 const DEMO = { project: '/p/demo', name: 'demo', seed: 1234, rules: 1 };

@@ -12,14 +12,14 @@ export type Session = { browser: Browser; server: ViteDevServer; url: (page: str
 
 // Google Chrome if it's there, else the newest Chrome for Testing that Playwright downloaded.
 export async function launch(): Promise<Browser> {
-  const args = ['--use-gl=angle', '--enable-unsafe-swiftshader'];
+  const args = ['--use-gl=angle', '--enable-unsafe-swiftshader', '--disable-audio-output']; // whatever happens to this computer's sound
   try {
     return await chromium.launch({ channel: 'chrome', args });
-  } catch {
+  } catch (cause) {
     const cache = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
     const shells = fs.existsSync(cache) ? fs.readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-')).sort() : [];
     const newest = shells.at(-1);
-    if (!newest) throw new Error('no Chrome found: install Google Chrome');
+    if (!newest) throw new Error('no Chrome found, or it does not start: install Google Chrome', { cause });
     const dir = path.join(cache, newest);
     const sub = fs.readdirSync(dir).find((d) => d.startsWith('chrome-headless-shell'));
     return chromium.launch({ executablePath: path.join(dir, sub!, 'chrome-headless-shell'), args });

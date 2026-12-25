@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ChatList, ChatPart, ChatRow } from '../../shared/chats.ts';
+import { sameName } from '../folders.ts';
 import { projectOf } from '../stream.ts';
 import { emptyTalk, hasWords, take, titleOf, type Talk } from './words.ts';
 
@@ -56,7 +57,8 @@ export class Records {
   private of(folder: string, started: string[]): Kept[] {
     const name = recordName(folder).slice(0, 180), out: Kept[] = []; // long ones are cut, with a number behind them
     for (const dir of namesIn(this.root)) {
-      if (dir !== name && !dir.startsWith(name + '-') && !(name.length === 180 && dir.startsWith(name))) continue;
+      const begins = (s: string) => sameName(dir.slice(0, s.length), s);
+      if (!sameName(dir, name) && !begins(name + '-') && !(name.length === 180 && begins(name))) continue;
       for (const n of namesIn(path.join(this.root, dir))) {
         if (!n.endsWith('.jsonl')) continue;
         const k = this.renew(path.join(this.root, dir, n));
@@ -83,7 +85,7 @@ const idOf = (file: string): string => path.basename(file, '.jsonl');
 // Of the folders it was in, the one its records are kept under.
 function cwdOf(k: Kept): string {
   const dir = path.basename(path.dirname(k.file));
-  return k.talk.cwds.find(c => recordName(c) === dir) ?? k.talk.cwds[0] ?? '';
+  return k.talk.cwds.find(c => sameName(recordName(c), dir)) ?? k.talk.cwds[0] ?? '';
 }
 
 function namesIn(dir: string): string[] { try { return fs.readdirSync(dir); } catch { return []; } }

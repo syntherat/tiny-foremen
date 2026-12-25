@@ -76,3 +76,13 @@ test("an empty name, or the project's own, gives a city its project's name again
     assert.equal(new Registry(dir).cityOf('/p/a'), undefined);
   }
 });
+
+test('a page can write the name of a project in other ways; what is no project of ours is never looked up', (t) => {
+  const dir = tempDir(t), project = tempDir(t), registry = new Registry(dir);
+  registry.set(project, 'started');
+  const ways = [project, project + path.sep, path.join(project, 'src') + path.sep + '..', ...process.platform === 'win32' ? [project.toUpperCase(), project.replaceAll('\\', '/')] : []];
+  for (const way of ways) assert.equal(registry.named(way), project, way);
+  t.mock.method(fs.realpathSync, 'native', () => assert.fail('looked up'));
+  t.mock.method(fs, 'realpathSync', () => assert.fail('looked up'));
+  for (const other of ['\\\\elsewhere.example\\share', path.dirname(project), 'relative']) assert.equal(registry.named(other), other);
+});

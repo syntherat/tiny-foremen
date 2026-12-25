@@ -23,7 +23,7 @@ const TOOLS_WITH_TEST_COMMAND = new Set([
 ]);
 
 // Words in front of the real command that we skip over.
-const PREFIXES = new Set(['env', 'time', 'sudo', 'nice', 'npx', 'bunx', 'pnpx', 'exec']);
+const PREFIXES = new Set(['&', 'env', 'time', 'sudo', 'nice', 'npx', 'bunx', 'pnpx', 'exec']);
 const TWO_WORD_PREFIXES = ['uv run', 'poetry run', 'pipenv run', 'bundle exec', 'pnpm exec', 'yarn dlx', 'npm exec'];
 
 // ---------- installs ----------
@@ -56,7 +56,7 @@ export function installSize(command: string): Cargo | null {
 }
 
 function installWords(args: string[]): Cargo | null {
-  let tool = (args[0] ?? '').split('/').pop()!;
+  let tool = toolOf(args);
   let rest = args.slice(1);
   if (tool === 'uv' && rest[0] === 'pip') rest = rest.slice(1); //    uv pip install
   if (tool === 'go' && rest[0] === 'mod') return rest[1] === 'download' ? 'large' : null;
@@ -94,7 +94,7 @@ export function isBuildCommand(command: string): boolean {
 }
 
 function isBuildWords(args: string[]): boolean {
-  const tool = (args[0] ?? '').split('/').pop()!;
+  const tool = toolOf(args);
   const first = args.slice(1).find((a) => !a.startsWith('-')) ?? '';
   if (BUILDERS.has(tool)) return !first.startsWith('test');
   if (!TOOLS_WITH_BUILD_COMMAND.has(tool)) return false;
@@ -112,13 +112,16 @@ export function isTestCommand(command: string): boolean {
   return command.split(/&&|\|\||[;|\n]/).some((part) => isTestWords(words(part)));
 }
 
+// ./gradlew -> gradlew, .\gradlew.bat -> gradlew
+const toolOf = (args: string[]): string => (args[0] ?? '').replace(/^["']|["']$/g, '').split(/[/\\]/).pop()!.replace(/\.(exe|cmd|bat|ps1)$/i, '');
+
 function words(part: string): string[] {
   const all = part.trim().split(/\s+/).filter((w) => w !== '');
   let i = 0;
   while (i < all.length) {
     const w = all[i]!;
     const pair = `${w} ${all[i + 1] ?? ''}`;
-    if (/^\w+=/.test(w) || PREFIXES.has(w)) i += 1; //                   FOO=1, npx
+    if (/^\w+=/.test(w) || PREFIXES.has(toolOf([w]))) i += 1; //                   FOO=1, npx
     else if (TWO_WORD_PREFIXES.includes(pair)) i += 2; //               uv run
     else if (/^python[\d.]*$/.test(w) && all[i + 1] === '-m') i += 2; // python -m
     else break;
@@ -127,7 +130,7 @@ function words(part: string): string[] {
 }
 
 function isTestWords(args: string[]): boolean {
-  const tool = (args[0] ?? '').split('/').pop()!; // ./gradlew -> gradlew
+  const tool = toolOf(args);
   const first = args.slice(1).find((a) => !a.startsWith('-')) ?? ''; // skip flags
 
   if (TEST_RUNNERS.has(tool)) return true;

@@ -1,5 +1,6 @@
 // Render generated fixtures only. There is deliberately no path or import option.
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { small, developed, crowded } from './migration/fixtures.ts';
 import { trial } from './migration/trial.ts';
@@ -24,7 +25,7 @@ try {
     }
     await tab.goto('about:blank');
     await tab.goto(file.href);
-    await tab.screenshot({ fullPage: true, path: new URL(town.name + '.png', out).pathname });
+    await tab.screenshot({ fullPage: true, path: fileURLToPath(new URL(town.name + '.png', out)) });
     console.log(town.name, review.overlay.folders.length, 'folders checked');
   }
 } finally { await browser.close(); }

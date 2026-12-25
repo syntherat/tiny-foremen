@@ -83,7 +83,7 @@ export function inside(project: string, folders: Set<string>): string[] {
 function git(folder: string, timeout: number, ...what: string[]): string[] {
   try {
     return execFileSync('git', ['-c', 'log.showSignature=false', 'log', '-n', String(COMMITS), '--no-merges', '--no-renames', '--no-ext-diff', ...what, '-z', '--relative', '--', '.'],
-      { cwd: folder, encoding: 'utf8', timeout, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').map(f => f.replace(/^\n+/, '')).filter(f => f !== '');
+      { cwd: folder, encoding: 'utf8', timeout, maxBuffer: 256 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').map(f => f.replace(/^\n+/, '')).filter(f => f !== '');
   } catch {
     return []; // no git, no repository, no commits yet, or too slow
   }

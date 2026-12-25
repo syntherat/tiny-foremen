@@ -34,6 +34,18 @@ test('Bash -> test for a test command, run for anything else', () => {
   assert.equal(bash('git status')?.command, 'git status');
 });
 
+test('PowerShell, which Claude Code uses on Windows, is a shell like Bash', () => {
+  const shell = (command: string) => claudeToWorldEvent({ ...base, hook_event_name: 'PreToolUse', tool_name: 'PowerShell', tool_input: { command } });
+  assert.deepEqual([shell('npm test')?.kind, shell('Get-ChildItem')?.kind, shell('Get-ChildItem')?.command], ['test', 'run', 'Get-ChildItem']);
+});
+
+test('a file is named with / on every system', { skip: process.platform !== 'win32' }, () => {
+  const read = (file_path: string) => claudeToWorldEvent({ ...base, cwd: 'C:\\my é\\shop', hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path } })?.file;
+  assert.equal(read('C:\\my é\\shop\\src\\a.ts'), 'src/a.ts');
+  assert.equal(read('c:/My É/Shop/src/a.ts'), 'src/a.ts');
+  assert.equal(read('D:\\my é\\shop\\src\\a.ts'), undefined);
+});
+
 test('known project wins over a moved cwd', () => {
   const e = claudeToWorldEvent(
     { ...base, cwd: '/repo/src', hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: '/repo/src/a.ts' } },

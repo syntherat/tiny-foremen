@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { TownMap } from '../../shared/town.ts';
+import { swapIn } from '../folders.ts';
 import { growTown } from './grow.ts';
 import { withHarbourDesign } from './harbours.ts';
 import { buildModernTown, withOutside, mendTown } from './planned.ts';
@@ -47,7 +48,7 @@ export function saveTown(town: TownMap, dir = DIR): void {
     // Write next to it, then swap: stopping halfway can't leave half a town.
     const draft = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(draft, JSON.stringify(saved));
-    fs.renameSync(draft, file);
+    swapIn(draft, file);
   } catch (err) {
     console.warn(`could not save the town of ${town.project}:`, (err as Error).message);
   }

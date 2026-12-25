@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -7,20 +8,27 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import xterm from '@xterm/headless';
 import { WebSocket } from 'ws';
 import { KEY_HEADER, type Recipe, type TerminalState, type ToPage } from '../../shared/terminal.ts';
-import { claudeEnv, findClaude } from './claude.ts';
+import { claudeEnv, findClaude, programOf } from './claude.ts';
 import { fits, readKey } from './key.ts';
 import { Terminals } from './terminals.ts';
 
-const PRETEND = fileURLToPath(new URL('../../scripts/pretend-claude.mjs', import.meta.url));
+const { Terminal: Screen } = xterm;
+type Screen = InstanceType<typeof Screen>;
+
+const WINDOWS = process.platform === 'win32', PRETEND = fileURLToPath(new URL('../../scripts/pretend-claude.mjs', import.meta.url));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foremen-terminal-')), project = path.join(dir, 'Orchard');
 fs.mkdirSync(project);
 const until = async (so: () => boolean | Promise<boolean>, what: string) => { for (let i = 0; i < 400; i++) { if (await so()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail(`waited too long: ${what}`); };
 let server: ChildProcess | undefined;
-after(() => { server?.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(async () => {
+  if (server?.kill()) await once(server, 'exit');
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10 }); // Windows keeps a folder something still runs in
+});
 
-test('claude is found where installers put it, and only if it can be run', () => {
+test('claude is found where installers put it, and only if it can be run', { skip: WINDOWS }, () => {
   const bin = path.join(dir, 'bin'), file = path.join(bin, 'claude');
   fs.mkdirSync(bin);
   assert.equal(findClaude({ PATH: '' }, [bin]), undefined);
@@ -29,6 +37,21 @@ test('claude is found where installers put it, and only if it can be run', () =>
   fs.chmodSync(file, 0o755);
   assert.equal(findClaude({ PATH: '' }, [bin]), file);
   assert.equal(findClaude({ PATH: `relative:${bin}` }, []), file);
+});
+
+test('on Windows, claude is a program or a script of npm\'s that starts one', { skip: !WINDOWS }, () => {
+  const bin = path.join(dir, 'my bin é'), shim = path.join(bin, 'claude.cmd'), put = (last: string) => fs.writeFileSync(shim, `@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\n${last}\r\n`);
+  fs.mkdirSync(bin);
+  assert.equal(findClaude({ PATH: bin }, []), undefined);
+  put('"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*');
+  assert.equal(findClaude({ PATH: `relative;${bin}` }, []), shim);
+  assert.deepEqual(programOf(shim), { file: path.join(bin, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), args: [] });
+  put('endLocal & "%_prog%"  "%dp0%\\node_modules\\claude-code\\cli.js" %*');
+  assert.deepEqual(programOf(shim), { file: process.execPath, args: [path.join(bin, 'node_modules', 'claude-code', 'cli.js')] });
+  put('something else');
+  assert.deepEqual(programOf(shim), { file: shim, args: [] });
+  fs.writeFileSync(path.join(bin, 'claude.exe'), '');
+  assert.equal(findClaude({ PATH: bin }, []), path.join(bin, 'claude.exe'));
 });
 
 test('agents take nothing over from a Claude session the server was started in', () => {
@@ -51,20 +74,27 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
   const over: string[] = [], all = new Terminals(() => { told++; }, (_, id) => over.push(id));
   try {
     const id = all.start(project), first: ToPage[] = [], second: ToPage[] = [];
-    const words = (list: ToPage[]) => list.map(m => m.type === 'end' ? '' : m.data).join('');
+    const words = (list: ToPage[]) => list.map(m => 'data' in m ? m.data : '').join('');
     all.watch(id, m => first.push(m));
     await until(() => words(first).includes('> '), 'the first screen');
     assert.equal(first[0]!.type, 'screen');
     all.resize(id, 97, 31);
-    all.input(id, 'size\r');
-    await until(() => words(first).includes('97x31'), 'its size');
+    // Asked until it knows: on Windows what is typed can get there before the new size does.
+    for (let i = 0; i < 40 && !words(first).includes('97x31'); i++) { all.input(id, 'size\r'); await new Promise(r => setTimeout(r, 250)); }
+    assert.ok(words(first).includes('97x31'), 'its size');
     all.input(id, 'paint the door\r');
     await until(() => all.list(project)[0]?.title === 'paint the door', 'its title');
+    await until(() => words(first).includes('SizePicker'), 'its answer, which can come after the title');
     all.watch(id, m => second.push(m));
     await until(() => second.length > 0, 'the screen for the second page');
     const seen = second[0]!;
     assert.ok(seen.type === 'screen' && seen.cols === 97 && seen.data.includes('97x31') && seen.data.includes('SizePicker'), 'it gets all that was there');
     assert.deepEqual(all.list('/another/project'), []);
+    const sizes = (list: ToPage[]) => list.flatMap(m => 'cols' in m ? [`${m.type} ${m.cols}`] : []), third: ToPage[] = [];
+    all.watch(id, m => third.push(m));
+    await until(() => sizes(third).length === 1, 'a third page');
+    all.resize(id, 60, 20); all.resize(id, 60, 20);
+    assert.deepEqual([sizes(second), sizes(third)], [['screen 97', 'size 60'], ['screen 97', 'size 60']], 'every page hears of a new size, once');
     all.input(id, 'crash\r');
     await until(() => all.list(project)[0]?.ended === 3, 'its end');
     assert.deepEqual(first.at(-1), { type: 'end', code: 3 });
@@ -75,7 +105,7 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
     assert.ok(told > before);
     assert.equal(all.watch(id, () => {}), undefined);
   } finally {
-    all.closeAll();
+    await all.closeAll();
     delete process.env.TINY_FOREMEN_CLAUDE;
   }
 });
@@ -83,13 +113,14 @@ test('an agent runs in a terminal: typing, its title, a page that comes later, i
 test('an old chat goes on under its own id, or in a copy under a new one', async () => {
   process.env.TINY_FOREMEN_CLAUDE = PRETEND;
   const all = new Terminals(), old = { id: '11111111-1111-4111-8111-111111111111', cwd: project, title: 'Paint the door' };
-  const screen = async (id: string, words: string) => { let seen = ''; all.watch(id, m => { if (m.type !== 'end') seen += m.data; }); await until(() => seen.includes(words), words); };
+  const screen = async (id: string, words: string) => { let seen = ''; all.watch(id, m => { if ('data' in m) seen += m.data; }); await until(() => seen.includes(words), words); };
   try {
     const id = all.start(project, { ...old, copy: false });
     assert.equal(id, old.id);
     assert.equal(all.start(project, { ...old, copy: false }), id, 'never twice at once');
     assert.equal(all.list(project)[0]!.title, 'Paint the door');
     await screen(id, 'goes on with 11111111');
+    assert.equal(all.list(project)[0]!.title, 'Paint the door', 'not the name of the program');
     const copy = all.start(project, { ...old, copy: true });
     assert.notEqual(copy, id);
     await screen(copy, 'in a copy');
@@ -98,7 +129,56 @@ test('an old chat goes on under its own id, or in a copy under a new one', async
     assert.equal(all.start(project, { ...old, copy: false }), id, 'again, after it ended');
     assert.deepEqual(all.list(project).map(t => t.ended), [undefined, undefined]);
   } finally {
-    all.closeAll();
+    await all.closeAll();
+    assert.throws(() => all.start(project), /stopping/, 'nothing starts any more once the server ends');
+    delete process.env.TINY_FOREMEN_CLAUDE;
+  }
+});
+
+test('no line is there twice or gone after new sizes while an agent writes, and what it asks its terminal is answered once', async () => {
+  const LINES = 400, writer = path.join(dir, 'writer.mjs');
+  fs.writeFileSync(writer, `#!/usr/bin/env node
+    process.stdin.setRawMode?.(true);
+    let got = ''; process.stdin.on('data', d => { got += d; });
+    for (let i = 1; i <= ${LINES}; i++) { console.log('L' + String(i).padStart(4, '0') + (i % 3 ? ' short' : ' a long one'.repeat(14))); await new Promise(r => setTimeout(r, 8)); }
+    got = ''; process.stdout.write('\\x1b[6n'); await new Promise(r => setTimeout(r, 500));
+    console.log('answers ' + got.split('R').length + ' done'); setInterval(() => {}, 1000);`, { mode: 0o755 });
+  process.env.TINY_FOREMEN_CLAUDE = writer;
+  const all = new Terminals();
+  try {
+    // Two pages, drawn as the real ones do (client/city/ui/terminalView.ts): one from the start, one that comes in the middle.
+    const id = all.start(project), pages = [0, 1].map(() => new Screen({ cols: 80, rows: 30, scrollback: 3000, allowProposedApi: true }));
+    const open = (page: Screen) => all.watch(id, m => { if (m.type === 'end') return; if (m.type !== 'output') page.write(m.type === 'screen' ? '\x1bc' : '', () => page.resize(m.cols, m.rows)); if ('data' in m) page.write(m.data); });
+    const text = (page: Screen) => { let all = ''; const b = page.buffer.active; for (let i = 0; i < b.length; i++) all += (b.getLine(i)!.isWrapped ? '' : '\n') + b.getLine(i)!.translateToString(true); return all; };
+    open(pages[0]!);
+    await until(() => text(pages[0]!).includes('L0020'), 'it writes');
+    for (const [i, [cols, rows]] of ([[60, 20], [110, 35], [70, 45], [120, 25], [80, 18], [100, 38]] as const).entries()) {
+      if (i === 3) open(pages[1]!);
+      all.resize(id, cols, rows);
+      await new Promise(r => setTimeout(r, 300));
+    }
+    await until(() => pages.every(p => text(p).includes(' done')), 'its last line');
+    for (const page of pages) {
+      assert.deepEqual([...text(page).matchAll(/L(\d{4})/g)].map(m => Number(m[1])), Array.from({ length: LINES }, (_, i) => i + 1));
+      assert.match(text(page), /answers 2 done/, 'one answer: in two parts round its R');
+      assert.deepEqual([page.cols, page.rows], [100, 38]);
+    }
+  } finally {
+    await all.closeAll();
+    delete process.env.TINY_FOREMEN_CLAUDE;
+  }
+});
+
+test('on Windows the server ends only after its agents: Node could wait for them for good', { skip: !WINDOWS }, async () => {
+  process.env.TINY_FOREMEN_CLAUDE = PRETEND;
+  const over: string[] = [], all = new Terminals(undefined, (_, id) => over.push(id));
+  try {
+    const ids = [all.start(project), all.start(project)], seen = new Set<string>();
+    for (const id of ids) all.watch(id, m => { if ('data' in m && m.data.includes('> ')) seen.add(id); });
+    await until(() => seen.size === 2, 'both run');
+    await all.closeAll();
+    assert.deepEqual(over.sort(), ids.sort());
+  } finally {
     delete process.env.TINY_FOREMEN_CLAUDE;
   }
 });
@@ -123,12 +203,16 @@ test('only a page of ours with the key gets to a terminal', async () => {
   const elsewhere = { method: 'POST', body: JSON.stringify({ elsewhere: true }) }, workers = async () => (await (await fetch(here + '/api/projects')).json() as { workers: number }[])[0]!.workers;
   assert.equal((await fetch(list, elsewhere)).status, 403, 'not told without the key');
   const recipe = await (await fetch(list, { ...elsewhere, headers: mine })).json() as Recipe;
-  assert.deepEqual([recipe.file, recipe.cwd, recipe.args.slice(0, 2)], [PRETEND, project, ['--session-id', recipe.id]]);
+  const { file, args } = programOf(PRETEND);
+  assert.deepEqual([recipe.file, recipe.cwd, recipe.args.slice(0, args.length + 2)], [file, project, [...args, '--session-id', recipe.id]]);
   assert.equal((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals.length, 1);
-  await until(async () => await workers() === 1, 'the first one arrives');
-  await fetch(`${here}/hooks/claude`, { method: 'POST', body: JSON.stringify({ session_id: recipe.id, cwd: project, hook_event_name: 'SessionStart' }) });
-  await until(async () => await workers() === 2, 'the one in the editor arrives');
-  const over = `${here}/api/terminals/ended?project=${encodeURIComponent(project)}`, which = { method: 'POST', body: JSON.stringify({ id: recipe.id }) };
+  await until(async () => await workers() === 1, 'the first arrives, though Claude Code sends no SessionStart');
+  const over = `${here}/api/terminals/ended?project=${encodeURIComponent(project)}`, begun = over.replace('ended', 'began'), which = { method: 'POST', body: JSON.stringify({ id: recipe.id }) };
+  assert.equal(await workers(), 1, 'the one in the editor is only prepared');
+  assert.equal((await fetch(begun, which)).status, 403);
+  assert.equal((await fetch(begun, { method: 'POST', headers: mine, body: '{}' })).status, 400);
+  assert.equal((await fetch(begun, { ...which, headers: mine })).status, 200);
+  assert.equal(await workers(), 2, 'and arrives when the editor says it runs');
   assert.equal((await fetch(over, which)).status, 403);
   assert.equal((await fetch(over, { ...which, headers: mine })).status, 200);
   await until(async () => await workers() === 1, 'it leaves');
@@ -162,4 +246,23 @@ test('only a page of ours with the key gets to a terminal', async () => {
 
   assert.equal((await fetch(`${here}/api/terminals/close?project=${encodeURIComponent(project)}`, { method: 'POST', headers: mine, body: JSON.stringify({ id }) })).status, 200);
   assert.deepEqual((await (await fetch(list, { headers: mine })).json() as TerminalState).terminals, []);
+
+  await until(async () => await workers() === 0, 'the closed one leaves: its program takes a moment to end');
+  const now = await workers(), stranger = { method: 'POST', body: JSON.stringify({ session_id: 'stranger', cwd: project, hook_event_name: 'SessionStart' }) };
+  await fetch(here + '/hooks/claude', { ...stranger, headers: { Origin: 'https://example.com' } });
+  assert.equal(await workers(), now, 'a website sends nobody in');
+  await fetch(here + '/hooks/claude', stranger);
+  assert.equal(await workers(), now + 1, 'Claude Code does');
+
+  // A project opened through a link: Claude Code says the folder's real name, and its files must still be found.
+  const link = path.join(dir, 'Orchard by another way');
+  fs.symlinkSync(project, link, 'junction'); // the kind Windows lets everybody make
+  await fetch(here + '/api/projects', { method: 'POST', body: JSON.stringify({ folder: link }) });
+  const linked = `project=${encodeURIComponent(link)}`, real = fs.realpathSync(project), { id: byLink } = await (await fetch(`${here}/api/terminals?${linked}`, { ...elsewhere, headers: mine })).json() as Recipe;
+  await fetch(here + '/hooks/claude', { method: 'POST', body: JSON.stringify({ session_id: byLink, cwd: real, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: path.join(real, 'a.ts') } }) });
+  const stream = (await fetch(`${here}/api/events?${linked}`)).body!.pipeThrough(new TextDecoderStream()).getReader();
+  let told = '';
+  await until(async () => { told += (await stream.read()).value ?? ''; return told.includes('event: snapshot') && told.includes('event: projects'); }, 'who is there');
+  await stream.cancel();
+  assert.match(told, /"kind":"read"[^}]*"file":"a\.ts"/);
 });

@@ -31,7 +31,8 @@ export async function pageServer(server: http.Server): Promise<PageServer> {
     configFile: false,
     root: CLIENT_DIR,
     appType: 'spa',
-    server: { middlewareMode: true, hmr: { server } },
+    // The art is thousands of files. On Windows, watching each holds the server up for seconds: there, new art needs a restart.
+    server: { middlewareMode: true, hmr: { server }, watch: process.platform === 'win32' ? { ignored: ['**/public/art/**'] } : undefined },
   });
   const fromSource: Serve = (req, res) => vite.middlewares(req, res, () => res.writeHead(404).end());
   const packed = new PackedPage(), files = serveFiles([packed.dir, path.join(CLIENT_DIR, 'public')]);

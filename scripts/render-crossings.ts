@@ -1,6 +1,7 @@
 // Road and rail crossing review (docs/crossing-review.md): a map of each generated town and a
 // sheet of the awkward cases. Generated towns only. It measures the plans and changes nothing.
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { CELL } from '../shared/city/cityPlan.ts';
 import { small, developed, crowded, harbour, vale, bridged, busy, farBridge } from './migration/fixtures.ts';
@@ -83,7 +84,7 @@ try {
     const file = new URL(name + '.html', out);
     fs.writeFileSync(file, html);
     await tab.goto(file.href);
-    await tab.screenshot({ path: new URL(name + '.png', out).pathname, fullPage: true });
+    await tab.screenshot({ path: fileURLToPath(new URL(name + '.png', out)), fullPage: true });
   }
 } finally { await browser.close(); }
 for (const t of towns) {

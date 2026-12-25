@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ProjectState } from '../shared/chart.ts';
 import { tidyName } from '../shared/town.ts';
+import { sameName, swapIn } from './folders.ts';
 import { DIR, savedProjects } from './town/saved.ts';
 
 type Saved = { version: 1; started: Record<string, { visited: number }>; hidden: string[]; names?: Record<string, string> }; // names: those the user gave
@@ -44,6 +45,12 @@ export class Registry {
 
   has(folder: string): boolean {
     return this.started.has(folder);
+  }
+
+  // The started project a page means, however it writes the name. Only compared, never looked up: any website can make a browser ask,
+  // and looking up \\somewhere\x makes Windows call that computer.
+  named(asked: string): string {
+    return this.has(asked) ? asked : this.folders().find(f => sameName(f, path.resolve(asked))) ?? asked;
   }
 
   isHidden(folder: string): boolean {
@@ -91,7 +98,7 @@ export class Registry {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const draft = `${this.file}.${process.pid}.tmp`; // swapped in whole, like the towns (town/saved.ts)
       fs.writeFileSync(draft, JSON.stringify(saved, null, 2));
-      fs.renameSync(draft, this.file);
+      swapIn(draft, this.file);
     } catch (err) {
       console.warn('could not save the list of projects:', (err as Error).message);
     }
