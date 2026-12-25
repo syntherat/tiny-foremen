@@ -1,5 +1,7 @@
 # Docs
 
+Tiny Foremen is designed and made by [syntherat](https://github.com/syntherat). "Approved" in these docs means approved by syntherat, with the date.
+
 How each part of Tiny Foremen works. New here? Read [architecture.md](architecture.md)
 first, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 

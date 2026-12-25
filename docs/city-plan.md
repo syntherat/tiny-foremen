@@ -70,7 +70,7 @@ Expose city statistics and overlays as each system arrives. Keep the city automa
 | 8.8 | Functional parking at kerbs, driveways, surface lots and garages. Provide entrances and loading bays. |
 | 9 | US right-hand traffic. Destination trips, lanes, turns, signals, queues, roundabout priority, bridges, grade separation and deadlock prevention. Headlights and tail lights at night. Longer agent journeys can use vehicles. |
 | 10 | Pedestrians with daily routines distinct from agent workers. Local-time rush hours, lighter idle activity and an optional accelerated clock. |
-| 11 | Progressively introduce buses, taxis, trams, metro, ferries and trains. Connect transport to actual destinations. Trains run on the planned rail network: each line its own loop out of the central junction and back another way, so trains never reverse, reaching other islands over rail bridges; each line with its own trains, times and route (the user's design, 2026-12-20). |
+| 11 | Progressively introduce buses, taxis, trams, metro, ferries and trains. Connect transport to actual destinations. Trains run on the planned rail network: each line its own loop out of the central junction and back another way, so trains never reverse, reaching other islands over rail bridges; each line with its own trains, times and route (designed by syntherat, 2026-12-20). |
 | 12 | Simulated currency, revenue and expenses. No manual tax management, bankruptcy or destructive decline. Farms supply factories, warehouses and shops, with harbour imports and exports. |
 | 13 | District utility capacity, public services and rare, non-destructive emergencies. |
 | 14 | Pollution, weather and land value influence future choices. Preserve agent-related effects. |

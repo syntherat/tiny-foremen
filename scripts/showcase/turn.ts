@@ -97,7 +97,7 @@ export class LiveTurn {
     this.renderer.setSize(w, h);
     const from = (t.from * Math.PI) / 2, sweep = (t.dir * Math.PI) / 2;
     const frame = (k: number) => {
-      // Soft at both ends but already moving: 40% steady speed, 60% a sine ease (user, 2026-12-21).
+      // Soft at both ends but already moving: 40% steady speed, 60% a sine ease (chosen 2026-12-21).
       const e = 0.4 * k + 0.6 * (1 - Math.cos(Math.PI * k)) / 2;
       const angle = from + sweep * e;
       city.rotation.y = angle;

@@ -35,7 +35,7 @@ Nobody outside the project can push to `main`. Every contribution goes through a
 A pull request can be merged when the CI check passes, the code owner
 ([@syntherat](https://github.com/syntherat)) has approved it, and review comments are
 resolved. A new push after an approval needs a new approval. Pull requests are squashed
-into one commit. If it's your first one, CI waits until the maintainer starts it.
+into one commit. If it's your first one, CI waits until the maintainer, syntherat, starts it.
 
 ## Setting up
 

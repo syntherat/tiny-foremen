@@ -2,7 +2,7 @@
 
 [City structure rules](city-details.md#6-city-structure-and-spacing-approved-2026-12-20) · [City plan](city-plan.md) · [Architecture](city-architecture.md) · [City store](city-store.md)
 
-**Status, 2026-12-20: built, tested and approved by the user (layout and every number below).** Nothing here is used by towns yet. Today's towns keep `shared/masterPlan.ts`. The new planner replaces it in the approved one-time rebuild (8.6E), after test migrations are reviewed (8.6D).
+**Status: built, tested and approved on 2026-12-20 (layout and every number below).** Every new city is planned with it since 2026-12-22, see [The rebuild](rebuild.md). Before that, towns used `shared/masterPlan.ts`.
 
 ![City plan sheet](images/city-plans/sheet.png)
 
@@ -33,7 +33,7 @@ The [access study](access-review.md) reserves a reachable hall before allocating
    The airport's land is for the biggest it can ever be, inside the main island, with its street side to the town. Sites, stations and buildings keep off it and from under its planes ([airport.md](airport.md)).
 7. **Open land.** Countryside coast becomes beach, then forest spreads over farmland until 30% of the land is natural (hills and green belts count).
 8. **Roads.** The outside road, six radials and a ring road round each city centre, every centre, village and site joined in, bridges between islands (up to 11 cells of water, or 32 for a rebuilt town that had already built a bridge). Freight avoids neighbourhoods.
-9. **Railway network** (the user's design, 2026-12-20): see [The railway](#the-railway) below.
+9. **Railway network** (designed by syntherat, 2026-12-20): see [The railway](#the-railway) below.
    Then any road bridge within 2 cells of the railway moves to a clear crossing between the same islands (approved 2026-12-22, `clearBridges`). The railway never moves for it.
 10. **Streets** by zone (every 6 or 12 cells, lined up from the main centre, some stretches dropped). A street network cut off by hills, rail or green belts gets a road joining it to the rest, crossing the railway on the level if it must; anything still unreachable is removed.
 11. **Plots** along every street, sizes drawn from each zone's list. A zone over its built share gives plots back as parks (on farmland, as fields).
@@ -41,9 +41,9 @@ The [access study](access-review.md) reserves a reachable hall before allocating
 
 ## The railway
 
-**Approved by the user on 2026-12-20**, as drawn on the sheet: loop lines through the Central junction, rail viaducts, gentle curves, railway size by world.
+**Approved on 2026-12-20**, as drawn on the sheet: loop lines through the Central junction, rail viaducts, gentle curves, railway size by world.
 
-The user's design (2026-12-20): no line circles the city. Each line is a loop of its own, out of the central station to different places and back by another way, so trains always run forward and never reverse. Lines reach other islands over proper rail bridges. Central is a junction with tracks side by side. Track is curved, never at right angles. How many tracks and how big the stations are varies from world to world. The plan lays track and stations now; trains, times and timetables per line come with public transport (step 11).
+The design (syntherat, 2026-12-20): no line circles the city. Each line is a loop of its own, out of the central station to different places and back by another way, so trains always run forward and never reverse. Lines reach other islands over proper rail bridges. Central is a junction with tracks side by side. Track is curved, never at right angles. How many tracks and how big the stations are varies from world to world. The plan lays track and stations now; trains, times and timetables per line come with public transport (step 11).
 
 | Line | Route |
 |---|---|
@@ -55,7 +55,7 @@ The user's design (2026-12-20): no line circles the city. Each line is a loop of
 - **A loop per line.** A line leaves Central from one end of its own platform, runs out past a point to one side of the straight way, circles its destination on a turning loop about 7 cells across, comes back past a point on the other side and enters the other end of the same platform. Away from Central most of its track is its own; lines cross each other rather than run together.
 - **Central is the junction** (`railScale`, varies by world): 3 to 8 platform tracks side by side (2 + 3.5 x city size, one more in a metro, a little seeded variation), 7 to 12 cells long. Lines leave and enter straight for a few cells before curving, fanning out on the side of their destination. Central is placed with open ground beyond both ends of its platforms, and keeps 3 cells from the city centre (where the main roads start). A world with no room for the full size gets a smaller junction.
 - **Rail bridges.** An island is reached at its narrowest straight crossings (up to 32 cells of water or rough shore, `RAIL.bridge`; longer than road bridges). A line goes out on one crossing and comes back on another; with only one crossing it comes back on a second bridge built 2 cells alongside, so it never reverses. Only crossings the track can reach and return from are used.
-- **Curves** (`RailLine.curve`, `radius`; fixed at the user's request, 2026-12-20): track is routed the way real track is built (`Grid.railRoute`). It moves cell by cell in eight headings and may turn only 45 degrees at a time, and only after `RAIL.straight` (4) cells straight since its last turn. Every line carries its heading from leg to leg, leaves its platform and arrives at the other end straight for 4 cells, enters and leaves each bridge on the bridge's line, and joins the network straight. So every corner has room for an arc of at least 4.8 cells (4 / 2 / tan 22.5 degrees); the curve is the routed corners rounded with the widest arc that fits (up to `RAIL.wide`, 12). Over 8 test worlds all 46 lines keep every curve at 4.8 cells or wider. The routing never crosses open sea (bridges are laid on their own), may cross lakes and hills at a cost (bridges, cuttings and tunnels), and never crosses a reserved site.
+- **Curves** (`RailLine.curve`, `radius`; fixed on 2026-12-20): track is routed the way real track is built (`Grid.railRoute`). It moves cell by cell in eight headings and may turn only 45 degrees at a time, and only after `RAIL.straight` (4) cells straight since its last turn. Every line carries its heading from leg to leg, leaves its platform and arrives at the other end straight for 4 cells, enters and leaves each bridge on the bridge's line, and joins the network straight. So every corner has room for an arc of at least 4.8 cells (4 / 2 / tan 22.5 degrees); the curve is the routed corners rounded with the widest arc that fits (up to `RAIL.wide`, 12). Over 8 test worlds all 46 lines keep every curve at 4.8 cells or wider. The routing never crosses open sea (bridges are laid on their own), may cross lakes and hills at a cost (bridges, cuttings and tunnels), and never crosses a reserved site.
 - **Track counts** (varies by world): lines are double track in cities of size 0.7 or more, single track in smaller ones; the Airport Express is always double, freight single. **Station sizes** (varies by world): 4x2 cells in big cities, 3x2 in smaller ones; interchanges 5x3 or 4x2. Each station records its platform tracks.
 - **Stations** sit beside the track: one about every 14 cells (`RAIL.every`), never nearer than 12 to another (`RAIL.apart`), one at each turning loop. Where a line passes an existing station it stops there, making an interchange (filled black on the sheet). Every station has a street to its door, crossing the track on the level if it must.
 - Station names: a landmark within 9 cells (Airport, University, Stadium, Hospital, Harbour), else the line and a number (Red 3, Airport 1).
@@ -68,12 +68,12 @@ The user's design (2026-12-20): no line circles the city. Each line is a loop of
 
 ## Step 8.6C: buildings on the plan (decided 2026-12-20)
 
-The user's choices before 8.6C started:
+Decisions by syntherat before 8.6C started:
 
 | Question | Decision |
 |---|---|
 | How a building changes as it levels up (0 to 4) | **Grow, then a larger sibling.** Low buildings first gain wings and floors; at higher levels they become a larger design of the same kind and the same architectural style (a brick villa becomes a brick estate, never a glass one). Towers gain floors. The building's history records every step. |
-| Building types the 81 designs lack | **Design them, sheets first.** About 12 kinds, 3 variants each, in the style of the 81: laboratory (tests), library or archive (docs), data centre (data), workshop or garage (scripts), administrative building (config), town hall or headquarters (project root), barn, silo, farmhouse, greenhouse, church, motel. Shown on comparison sheets; used only after the user approves. |
+| Building types the 81 designs lack | **Design them, sheets first.** About 12 kinds, 3 variants each, in the style of the 81: laboratory (tests), library or archive (docs), data centre (data), workshop or garage (scripts), administrative building (config), town hall or headquarters (project root), barn, silo, farmhouse, greenhouse, church, motel. Shown on comparison sheets; used only once approved. |
 
 ### Comparison sheets
 
@@ -88,7 +88,7 @@ The user's choices before 8.6C started:
 
 Run `node scripts/render-scale.ts` for all sixteen sheets or `node scripts/render-proposed.ts` for the historical comparison. Both use the approved rows in `shared/city/designs.ts` and builders in `scripts/render/cityBuildings.ts`. The full render reproduced all 36 added model images byte for byte and the original eleven PNGs including the scale study pixel for pixel.
 
-**Test city approved by the user, 2026-12-21.** See [Cedar Bay](test-city.md) for the implementation, choices, limits and screenshots. The test follows the approved order. (1) Design approval and merge. (2) [catalogue properties](catalogue-review.md) for every design (zones, kind, family, style, level range, footprints); (3) choosing a design for each folder and supporting site from the folder preferences, zone, plot and the world's 60/30/10 style mix; (4) levels: growth, larger siblings, annexes and campuses, recorded in history; (5) a generated test city to review before 8.6D.
+**Test city approved, 2026-12-21.** See [Cedar Bay](test-city.md) for the implementation, choices, limits and screenshots. The test follows the approved order. (1) Design approval and merge. (2) [catalogue properties](catalogue-review.md) for every design (zones, kind, family, style, level range, footprints); (3) choosing a design for each folder and supporting site from the folder preferences, zone, plot and the world's 60/30/10 style mix; (4) levels: growth, larger siblings, annexes and campuses, recorded in history; (5) a generated test city to review before 8.6D.
 
 ## Numbers
 

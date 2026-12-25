@@ -6,6 +6,8 @@
 
 Watch Claude Code agents work, live, as little workers in a town built from your codebase.
 
+Made by [syntherat](https://github.com/syntherat).
+
 ![A city built from a project: folders are buildings with their names on them, and three agents read and edit files](docs/images/town.jpg)
 
 Every project gets its own island. Folders are buildings, files are desks inside them, and
@@ -137,7 +139,7 @@ pull request; [CONTRIBUTING.md](CONTRIBUTING.md) has the steps. Please also read
 
 ## Licence and credits
 
-The code is [MIT](LICENSE). The art keeps its own licences:
+Tiny Foremen is designed and made by [syntherat](https://github.com/syntherat). The code is [MIT](LICENSE). The art keeps its own licences:
 
 | Art | By | Licence |
 |---|---|---|

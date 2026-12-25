@@ -1,6 +1,6 @@
 # Cedar Bay, step 8.6C
 
-A fictional project on [city plan](city-planning.md) seed 88. The [catalogue rules](catalogue-review.md) are approved for this test. The user approved the fictional city preview on 2026-12-21. Migrated worlds require a separate review. Nothing here reads a real project or a saved town.
+A fictional project on [city plan](city-planning.md) seed 88. The [catalogue rules](catalogue-review.md) are approved for this test. The fictional city preview was approved on 2026-12-21. Migrated worlds require a separate review. Nothing here reads a real project or a saved town.
 
 ![Project root after three earned levels](images/test-city/centre.png)
 
@@ -18,7 +18,7 @@ With the art packs and Chrome installed, run `node scripts/render-test-city.ts`.
 
 ## Decisions and implementation
 
-The user approved these choices on 2026-12-21.
+These choices were approved on 2026-12-21.
 
 1. Start with a central project root. Prefer a folder's purpose, then use zone, size, architectural fit and actual street distance to choose between suitable sites. Use the approved [folder preferences](city-details.md#4-urban-planning-step-86). When those fail, try an ordinary office or workshop, then share the closest ancestor's address. Inspection shows alternative and shared addresses.
 2. At 1, 20 and 80 files prefer small, medium and large designs. Following the approved plot classes, the test groups designs by area up to 6, up to 12 and above 12 road cells. File counts never unlock a level. The 60/30/10 style preference uses traditional, contemporary and accents here.

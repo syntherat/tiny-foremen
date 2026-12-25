@@ -2,7 +2,7 @@
 
 [City plan](city-plan.md) · [Architecture](city-architecture.md) · [138 designs](buildings.md) · [Demonstration](showcase.md)
 
-Approved 2026-12-20. This is the full detail of the design discussion behind the city plan: every table and list the user approved, in the order it was discussed. The [city plan](city-plan.md) is the short version and the [architecture](city-architecture.md) covers storage, layers, history and rendering.
+Approved 2026-12-20. This is the full detail of the design discussion behind the city plan: every approved table and list, in the order it was discussed. The [city plan](city-plan.md) is the short version and the [architecture](city-architecture.md) covers storage, layers, history and rendering.
 
 **Which wins.** Where two documents disagree, the later decision wins: architecture over city plan, city plan over this file. Footprints and heights in the [catalogue](buildings.md) replace the early size tables below. The roadmap in the [city plan](city-plan.md#roadmap-and-simulation) replaces the early orders of work. Numbers marked as starting values are for balancing later, not fixed.
 
@@ -20,7 +20,7 @@ Approved 2026-12-20. This is the full detail of the design discussion behind the
 
 ### Driving
 
-- **Right-hand traffic, as in the USA** (the user's choice; the left-hand suggestion was declined).
+- **Right-hand traffic, as in the USA** (the left-hand suggestion was declined).
 - Follow lanes and turn smoothly through bends.
 - Stop at red lights and queue behind other vehicles.
 - Give way at roundabouts.
@@ -116,7 +116,7 @@ Architectural styles: glass towers, brick buildings, concrete offices, rooftop g
 
 | Question | Decision |
 |---|---|
-| Rebuild existing worlds once for larger plots | Yes, with the user's approval of the result first |
+| Rebuild existing worlds once for larger plots | Yes, after a review of the result first |
 | Grow vertically and horizontally | Both, with expansion space reserved from the start |
 | Smaller characters | Yes, about 20% smaller, still readable |
 | Skyscrapers only in developed downtowns | Yes |
@@ -151,7 +151,7 @@ Keep the dramatic skyline and keep street level easy to read. Today a building f
 | Street view | Tall buildings cut down to their first few floors |
 | Planning view | Footprints, roads, parking, districts and infrastructure |
 
-Q and E rotate the whole world in quarter turns, so a blocking tower can be seen past from another side. Requested 2026-12-21: the turn should play as a short transition, not a snap. With four pre-rendered views this means blending between views (for example a crossfade, or a brief turn of the old view while the new one fades in). The user chose a quick turn plus crossfade (2026-12-21) to try in Harbour City: the old view swings about 18 degrees on the ground plane in the turn's direction and fades out over 0.38 s while the new view turns in from the other side. Reduced motion gives a plain crossfade. `rotate()` and `blend()` in `scripts/showcase/viewer.ts`. Rejected by the user the same day: the fade does not look right, the city must visibly turn. Options under discussion: pre-render in-between angles, render the city live in 3D, or switch to live 3D only during the turn (the pictures already come from three.js models, so the same models and lights can be drawn live). The user chose live 3D during the turn. Prototype built in Harbour City the same day (crossfade removed): on Q or E the part of the city in view is drawn live from the same models, camera angle and lights as the pictures, turns 90 degrees in 0.2 s (0.65 s at first, then 0.4 s and 0.25 s, shortened three times at the user's request, with quicker starts and ends: 40% steady speed blended with a sine ease instead of a cubic ease) around the centre of the screen, then the pictures for the new direction take over. The first and last live frames line up with the pictures; the live frames are a little sharper and have no drop shadows. A press during a turn runs after it. Plan mode, the cutaway and the worker walk still switch at once. `scripts/showcase/turn.ts`; `?slow=10` slows it for review. Approved by the user 2026-12-21 at 0.2 s with this curve. Buildings, roads, bridges, terrain, vehicles and animations all have to respect the direction (four pre-rendered views, see [architecture](city-architecture.md#13-quarter-turn-rotation)).
+Q and E rotate the whole world in quarter turns, so a blocking tower can be seen past from another side. Requested 2026-12-21: the turn should play as a short transition, not a snap. With four pre-rendered views this means blending between views (for example a crossfade, or a brief turn of the old view while the new one fades in). A quick turn plus crossfade was chosen (2026-12-21) to try in Harbour City: the old view swings about 18 degrees on the ground plane in the turn's direction and fades out over 0.38 s while the new view turns in from the other side. Reduced motion gives a plain crossfade. `rotate()` and `blend()` in `scripts/showcase/viewer.ts`. Rejected the same day: the fade does not look right, the city must visibly turn. Options under discussion: pre-render in-between angles, render the city live in 3D, or switch to live 3D only during the turn (the pictures already come from three.js models, so the same models and lights can be drawn live). Live 3D during the turn was chosen. Prototype built in Harbour City the same day (crossfade removed): on Q or E the part of the city in view is drawn live from the same models, camera angle and lights as the pictures, turns 90 degrees in 0.2 s (0.65 s at first, then 0.4 s and 0.25 s, shortened three times, with quicker starts and ends: 40% steady speed blended with a sine ease instead of a cubic ease) around the centre of the screen, then the pictures for the new direction take over. The first and last live frames line up with the pictures; the live frames are a little sharper and have no drop shadows. A press during a turn runs after it. Plan mode, the cutaway and the worker walk still switch at once. `scripts/showcase/turn.ts`; `?slow=10` slows it for review. Approved 2026-12-21 at 0.2 s with this curve. Buildings, roads, bridges, terrain, vehicles and animations all have to respect the direction (four pre-rendered views, see [architecture](city-architecture.md#13-quarter-turn-rotation)).
 
 ### Layout that avoids blocked views
 
@@ -414,7 +414,7 @@ The city answers demand when agent work has earned development. Example: a new o
 
 ### Economy
 
-Commercial revenue, industrial production, residential spending, imports and exports, infrastructure spending, district prosperity and city wealth. Prosperous areas get better landscaping, premium businesses, renovations and public works. Fully automatic: no taxes, budgets or loans to manage, no bankruptcy. A weak economy can never stop an agent working or a real folder getting its building. The user approved a real in-world currency (see the ledger in [architecture](city-architecture.md#10-idle-behaviour-and-ledger)).
+Commercial revenue, industrial production, residential spending, imports and exports, infrastructure spending, district prosperity and city wealth. Prosperous areas get better landscaping, premium businesses, renovations and public works. Fully automatic: no taxes, budgets or loans to manage, no bankruptcy. A weak economy can never stop an agent working or a real folder getting its building. A real in-world currency is approved (see the ledger in [architecture](city-architecture.md#10-idle-behaviour-and-ledger)).
 
 ### Supply chains
 
@@ -479,7 +479,7 @@ Local clock by default, with an optional faster city clock to watch a whole day.
 | Sanitation depot | Rubbish collection |
 | Maintenance depot | Road repairs, municipal vehicles |
 
-Rare, small, non-destructive incidents (a breakdown, a minor fire, a medical call): vehicles leave the station, drive through traffic, respond and return. They never damage codebase buildings. Approved by the user.
+Rare, small, non-destructive incidents (a breakdown, a minor fire, a medical call): vehicles leave the station, drive through traffic, respond and return. They never damage codebase buildings. Approved.
 
 ### Utilities
 
@@ -532,7 +532,7 @@ Added gradually. Decided 2026-12-23: a city has weather of its own, by climate, 
 | Downtown | Parade or celebration |
 | Airport | Busy holiday period |
 
-Events bring temporary traffic, crowds, parking demand and lighting (a stadium lights up at night, buses arrive, spectators stream in). Approved by the user.
+Events bring temporary traffic, crowds, parking demand and lighting (a stadium lights up at night, buses arrive, spectators stream in). Approved.
 
 ### Construction and municipal work (high priority)
 
@@ -544,7 +544,7 @@ A collapsible dashboard: population, employment, businesses, buildings, district
 
 ### Regional connections (much later)
 
-Cargo ships between project islands, passenger ferries, flights between airports, trade in simulated goods, regional specialisations and tourism. Simulated only: no project file or code ever moves between projects. Approved by the user.
+Cargo ships between project islands, passenger ferries, flights between airports, trade in simulated goods, regional specialisations and tourism. Simulated only: no project file or code ever moves between projects. Approved.
 
 ### Left out on purpose
 
@@ -562,10 +562,10 @@ Cargo ships between project islands, passenger ferries, flights between airports
 ### Three permanent principles
 
 1. Real coding work drives permanent development.
-2. The city manages itself with no input from the user.
+2. The city manages itself with no input from whoever watches it.
 3. Simulation never blocks real agent work or destroys earned progress.
 
-### The user's answers
+### Decisions by syntherat
 
 | Question | Answer |
 |---|---|
@@ -576,7 +576,7 @@ Cargo ships between project islands, passenger ferries, flights between airports
 
 ## 6. City structure and spacing (approved 2026-12-20)
 
-Raised by the user after approving the demo: in Harbour City, industry and suburbs sit directly against downtown, and every block is filled. Real cities have structure: zones in sensible places, distance and buffers between incompatible uses, and plenty of land left open. Today `shared/masterPlan.ts` ranks districts by distance from the start, picks industrial estates from any non-city district with no spacing rule, and lays streets and plots across every district. This applies from step 8.6B (geography and permanent plots) onwards. The demo stays as approved; it is an exhibition of designs, not a city plan.
+Noticed after the demo was approved: in Harbour City, industry and suburbs sit directly against downtown, and every block is filled. Real cities have structure: zones in sensible places, distance and buffers between incompatible uses, and plenty of land left open. Today `shared/masterPlan.ts` ranks districts by distance from the start, picks industrial estates from any non-city district with no spacing rule, and lays streets and plots across every district. This applies from step 8.6B (geography and permanent plots) onwards. The demo stays as approved; it is an exhibition of designs, not a city plan.
 
 ### Rings and corridors
 
@@ -628,7 +628,7 @@ Plus parks and squares inside every centre, and open countryside between settlem
 
 ### How it is checked
 
-A plan sheet first: one generated world drawn as zones with distances and buffers marked, for the user's review, before any town uses it. Tests then enforce every minimum distance and open-land share on many seeds.
+A plan sheet first: one generated world drawn as zones with distances and buffers marked, for review, before any town uses it. Tests then enforce every minimum distance and open-land share on many seeds.
 
 ## Still open
 

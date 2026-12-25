@@ -810,7 +810,7 @@ class Planner {
     }
   }
 
-  // The railway (the user's design, 2026-12-20). Every passenger line is a loop of its own: it
+  // The railway (designed by syntherat, 2026-12-20). Every passenger line is a loop of its own: it
   // leaves Central from one end of its own platform, runs out to its places (the airport, another
   // town, a village, a far part of the island), turns there and comes back another way into the
   // other end of the same platform, so its trains always run forward. Central is the junction:

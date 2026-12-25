@@ -1,6 +1,6 @@
 # Catalogue properties
 
-The [138 designs and dimensions](buildings.md) are approved. The user also approved a primary style preserved through upgrades, secondary styles for compatibility, preferred and neighbouring zones subject to all separation rules, and individual minimum levels. Modest designs stay eligible through level 4. Only downtown can have skyscrapers at levels 3 and 4 and landmark towers at 4.
+The [138 designs and dimensions](buildings.md) are approved. Also approved: a primary style preserved through upgrades, secondary styles for compatibility, preferred and neighbouring zones subject to all separation rules, and individual minimum levels. Modest designs stay eligible through level 4. Only downtown can have skyscrapers at levels 3 and 4 and landmark towers at 4.
 
 `shared/city/designRules.ts` checks style compatibility, level eligibility, preferred or neighbouring zones, and plot fit with the correct street frontage in all four directions. The zone check takes the surrounding zones as input. Callers still need to check access, clearance and spacing.
 

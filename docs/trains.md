@@ -13,7 +13,7 @@ The trains of the new cities, which run by the clock. The railway they run on:
 | Goods | the freight line | an orange shunter with box, gravel, tank and container wagons, six in all |
 
 - Each line's trains wear its colour on the map.
-- A passenger train is about 4 road cells long (the user asked for longer ones), as most platforms. At the shortest, 3
+- A passenger train is about 4 road cells long, as most platforms. At the shortest, 3
   cells, its ends stand a little past the platform. A carriage is 0.67 tiles wide; two tracks lie
   1.12 apart, so trains pass each other.
 ## How they run (`shared/city/trains.ts`)

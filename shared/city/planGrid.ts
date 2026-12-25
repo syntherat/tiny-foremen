@@ -210,7 +210,7 @@ export class Grid {
     return undefined;
   }
 
-  // Track routing that can only turn gently (step 8.6B railway, the user's request: no right
+  // Track routing that can only turn gently (step 8.6B railway: no right
   // angles). A step goes one cell straight on in one of eight headings; the heading may change by
   // 45 degrees only after `straight` cells since the last change. So every corner can take an arc
   // of radius at least straight / 2 / tan(22.5 degrees). Open sea is never crossed here (bridges are

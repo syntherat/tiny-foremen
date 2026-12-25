@@ -167,7 +167,7 @@ up to its character's top (`STREET_TOP`: farmland 1, village 2, the rest 4):
 The outside road and the bridges are paved from the start. Where gravel meets asphalt there's a join piece
 (`made-gravel-join`: gravel one side, the kit's asphalt the other): on the gravel cell if it runs straight on
 into gravel, else on the asphalt cell if that runs straight on into asphalt; where neither can, the gravel
-cell is paved too, so there's never a hard cut (the user's rule). Main roads get curved lamps, streets square ones.
+cell is paved too, so there's never a hard cut (a fixed rule). Main roads get curved lamps, streets square ones.
 
 ### Permanent level 4 streets
 

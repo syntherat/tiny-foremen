@@ -11,3 +11,5 @@ Tiny Foremen itself is part of this extension. It asks before it starts, and bef
 You need [Claude Code](https://claude.com/claude-code). An agent in the editor's terminal stops when you close the editor; its chat stays, and can be carried on from "Chats" in the city.
 
 Source, credits and everything else: [github.com/syntherat/tiny-foremen](https://github.com/syntherat/tiny-foremen).
+
+Made by [syntherat](https://github.com/syntherat).

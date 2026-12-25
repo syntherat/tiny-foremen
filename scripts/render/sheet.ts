@@ -1,4 +1,4 @@
-// The parts sheet: every piece of the modern world, by section, for the user to approve
+// The parts sheet: every piece of the modern world, by section, to be approved
 // before any layout work (see docs/art.md, "The modern kits"). Single pieces first, then a few
 // small scenes that show how they fit together.
 

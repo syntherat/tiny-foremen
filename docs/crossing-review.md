@@ -1,6 +1,6 @@
 # Road and rail crossings (8.6D review, 2026-12-22)
 
-Every place a road meets the railway in the eight generated towns. The rules were **approved by the user on 2026-12-22 and are built in the test rebuilds only**. The findings below are from before the rules.
+Every place a road meets the railway in the eight generated towns. The rules were **approved on 2026-12-22 and are built in the test rebuilds only**. The findings below are from before the rules.
 
 Run `node scripts/render-crossings.ts` (Node 24, Chrome). It writes `built.html` and `towns.html`, both after the rules, to `assets/rendered/crossings/`.
 
@@ -110,7 +110,7 @@ An underpass needs the same ramps. 18 of the 27 busy crossings are within 12 cel
 | Shared bridge | Move the road bridge at least two cells clear of the railway, or as far as the strait allows. The railway stays |
 | Drawn curve | Counts as railway when placing buildings. The five buildings above move |
 
-### Asked for by the user, 2026-12-22
+### Asked for on 2026-12-22
 
 To build with the trains (step 11). The plan holds only track and stations today.
 
