@@ -25,7 +25,7 @@ export type Ask = { kind: 'start'; view: CityView; city: number; part: Part; mat
 type Known = { city: number; scenery?: Scenery; grid?: Float32Array };
 export type Hills = { at: Float32Array; colours: Uint8Array; order: Uint32Array; snow: Uint8Array };
 export type Crossings = { picture: ImageBitmap; cells: { x: number; y: number }[]; across: number };
-export type Plan = { scenery: Scenery; plants: Wild[]; lanes: Lanes; places: Place[] }; // what the page needs to know of a city that grew
+export type Plan = { scenery: Scenery; plants: Wild[]; lanes: Lanes; points: Float64Array; places: Place[] }; // what the page needs to know of a city that grew
 export type Answer = { kind: 'square'; key: string; picture: ImageBitmap; snow?: Uint8Array | undefined } | { kind: 'land'; city: number; hills?: Hills | undefined; crossings?: Crossings | undefined; changed: Box[] } | { kind: 'scenery'; scenery: Scenery } | { kind: 'plan'; plan: Partial<Plan> } // the scenery first, by itself: then what stands there can be made already // hills: only the first time; changed: what lies there is another now; plan: only once it grew
   | { kind: 'fleet'; fleet: Fleet };
 
@@ -56,8 +56,8 @@ function start(ask: Ask & { kind: 'start' }): void {
     const now = sceneryOf(view, raw);
     for (const m of mates) m.postMessage({ city: ask.city, scenery: now } satisfies Known);
     post({ kind: 'scenery', scenery: now }, []);
-    const lanes = new Lanes(view, now);
-    post({ kind: 'plan', plan: { scenery: now, lanes, places: placesOf(view, now, lanes) } }, []);
+    const lanes = new Lanes(view, now), places = placesOf(view, now, lanes);
+    lanes.sent(points => post({ kind: 'plan', plan: { scenery: now, lanes, points, places } }, [points.buffer]));
     learn({ city: ask.city, scenery: now });
   }
   if (part.grid && first) { const now = gridOf(terrain, FINE); for (const m of mates) m.postMessage({ city: 0, grid: now } satisfies Known); learn({ city: 0, grid: now }); }

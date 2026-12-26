@@ -16,7 +16,7 @@ import type { Lifts } from './lifts.ts';
 import type { Lanes, Path } from './lanes.ts';
 import { touching } from './parking.ts';
 import type { Pose } from './traffic.ts';
-import type { Trips } from './trips.ts';
+import type { Far, Trips } from './trips.ts';
 
 const QUEUE = 10; //        tiles before a closed level crossing where it isn't stuck, only waiting
 export const FAR = 36; //                      tiles: nearer than this it walks
@@ -88,7 +88,7 @@ export class Drive {
   // Which lane it is on, and how far along.
   get lane(): { path: Path; s: number; before?: Path } { const n = this.part(this.s), before = this.parts[n - 1]?.path; return { path: this.parts[n]!.path, s: this.s - this.parts[n]!.from, ...(before ? { before } : {}) }; }
 
-  private way(to: number): Map<Path, number> {
+  private way(to: number): Far {
     const { lanes, trips, places } = this.roads;
     if (this.rush) { const path = lanes.paths.get(this.rush.path.key); return path ? trips.to(path, [path]) : new Map(); }
     let place = places.get(to);
@@ -96,7 +96,7 @@ export class Drive {
     return trips.to(place, [...lanes.paths.values()].filter(p => p.cell === to && stops(p)));
   }
   // The line it follows: these paths, and on from the last to where it is going.
-  private lay(paths: Path[], far: Map<Path, number>): boolean {
+  private lay(paths: Path[], far: Far): boolean {
     let last = paths.at(-1)!;
     if (!far.has(last)) return false;
     while (far.get(last)! > 0) {

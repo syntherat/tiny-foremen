@@ -44,6 +44,7 @@ const outside = (r: Rect, p: Point) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r
 
 export class Riders {
   waits: Wait[] = [];
+  private named = new Map<string, Wait>(); // the same, by their ids
   private readonly traffic: Traffic | undefined;
   private readonly trains: Trains | undefined;
   private pieces: StationPiece[] = [];
@@ -64,6 +65,7 @@ export class Riders {
       w.doors = doors.filter(s => view.isle[s.door] === view.isle[w.cell] && s.door !== w.cell && Math.abs(s.door % view.cols - x) + Math.abs(Math.floor(s.door / view.cols) - y) <= NEAR[w.by]);
     }
     this.waits = this.waits.filter(w => w.doors.length);
+    this.named = new Map(this.waits.map(w => [w.id, w]));
   }
 
   private stops({ buses }: Pick<Scenery, 'buses'>): Wait[] {
@@ -142,15 +144,15 @@ export class Riders {
 
   // Does anything call there now?
   private served(w: Wait): boolean { return w.halt ? this.trains!.all.some(t => t.way === w.halt!.way && !t.goods && !t.leaving) : this.lines(w).length > 0; }
-  private lines(w: Wait) { const { buses } = this.traffic!; return buses.runs.filter(r => r.paths.some((p, n) => p.key === w.id && r.calls.has(n)) && buses.on(r).some(c => !c.bus!.ends)); }
+  private lines(w: Wait) { const { buses } = this.traffic!; return buses.runs.filter(r => r.at.has(w.id) && buses.on(r).some(c => !c.bus!.ends)); }
   // Where one can get to from there, not much further than half way round.
   reach(w: Wait, when: When): { to: Wait; school: boolean }[] {
     if (w.halt) { const { way, at } = w.halt; return this.waits.filter(o => { const d = o.halt?.way === way ? mod(o.halt.at.at - at.at, way.round) : 0; return o.house !== w.house && d > 12 && d < way.round * FURTHEST; }).map(to => ({ to, school: false })); }
     const out: { to: Wait; school: boolean }[] = [];
     for (const r of this.lines(w)) {
-      const from = r.paths.findIndex((p, n) => p.key === w.id && r.calls.has(n)), all = r.paths.length;
+      const from = r.at.get(w.id)!, all = r.paths.length;
       for (const { n, stop } of r.stops) {
-        const ahead = mod(n - from, all), to = this.waits.find(o => o.id === stop);
+        const ahead = mod(n - from, all), to = this.named.get(stop);
         if (!to || to === w) continue;
         // The school's: there in the morning, home in the afternoon.
         if (r.school ? when.hour < 12 ? n === 0 : from === 0 : ahead < all * FURTHEST) out.push({ to, school: r.school });

@@ -4,7 +4,7 @@
 import type { Path } from './lanes.ts';
 import type { Space } from './parking.ts';
 import type { Car } from './traffic.ts';
-import type { Trips } from './trips.ts';
+import type { Far, Trips } from './trips.ts';
 
 export type Round = { calls: number; since: number }; // streets it still has to come by, and when it set out
 const REST = [80, 300] as const, CALLS = [2, 4] as const; // seconds at the station between two rounds, and streets on one
@@ -20,7 +20,7 @@ export function nextOn(car: Car, home: Space | undefined, stops: { path: Path }[
   const { round } = car;
   if (round && round.calls > 0 && stops.length) {
     round.calls--;
-    let best: { far: Map<Path, number>; off: number } | undefined;
+    let best: { far: Far; off: number } | undefined;
     for (let n = 0; n < 4; n++) {
       const { path } = stops[Math.floor(luck() * stops.length)]!, far = trips.to(path, [path]), d = far.get(car.path);
       if (d === undefined) continue;

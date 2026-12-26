@@ -1,8 +1,7 @@
 # The city in 3D
 
 The city drawn in 3D all the time (three.js) instead of from pictures (Phaser). It stands beside the city you see in the app and
-has everything that one has. The app still shows the pictures: the switch comes once this has been tried on Windows, a weak
-computer and a phone. It is not in the npm package or the extension.
+has everything that one has. The app still shows the pictures; the switch to 3D comes next. It is not in the npm package or the extension.
 
 Open it while the app runs from a clone of this repository: `http://127.0.0.1:4000/three/?project=<folder>`
 
@@ -24,7 +23,7 @@ them is another. For trying things out, the address takes what the app's does (`
 | 2 | people, trains, ships, planes | built |
 | 3 | clicking, names, following, the city growing live in the app | built |
 | 4 | weather, seasons, building sites, events, emergencies | built |
-| 5 | Windows, a weak computer, a phone; then the app shows this city | not yet |
+| 5 | the app shows this city, and the pictures go. Tried on Windows; not on a weak computer or a phone | next |
 
 People stay drawn pictures that stand in the 3D city and always face you: the agents, everybody on foot, crews, crowds and
 players. Trains, planes, ships, machines, stages and stalls are the 3D models their pictures were made from.
@@ -72,7 +71,8 @@ wild plants stand comes from `shared/city/plants.ts`.
 | People in one go | each sheet of pictures is one order to the graphics card. A stadium's audience is worked out a part at a time, 14 times a second near and twice from afar |
 | Off the page's thread | every shape is made on other threads: buildings, vehicles, trains, ships, planes, half-built sites, stages, Christmas models |
 | All at once while it opens | the threads start as soon as the city's data is there. One plans streets and railway, one the land's colours, one the hills. The cars' shapes are made meanwhile, the buildings' as soon as the plan says which there are. Planes and ships come after the first picture |
-| Only what changed | when the city grows, the thread that paints works out what changed; only those squares of land are painted again. The rest of the work is spread over many pictures |
+| Only what changed | when the city grows, the thread that paints works out what changed; only those squares of land are painted again. The rest of the work is spread over many pictures. A road bridge that stands as it did is kept, and the level crossings keep their material: with its last user three.js forgets a drawing program, and making it again takes a slow card a quarter of a second |
+| Lanes come over as numbers | a big city's lanes have 115,000 points. The painter sends them in one array, not as small objects, which the page took 35 ms to unpack (`sent` and `back` in `shared/city/lanes.ts`) |
 
 ### Windows at night
 
@@ -100,7 +100,7 @@ A picture took 3.9 ms near and 4.2 to 6.4 ms from afar at rest, 7 to 12 ms in a 
 
 ### Zooming on a slow card
 
-The same zoom step by step, with and without stretching, on the same Mac with stretching switched on by hand. Not measured on a slow card yet.
+The same zoom step by step, with and without stretching, on the same Mac with stretching switched on by hand.
 
 | | All drawn anew | Stretched between |
 |---|---|---|
@@ -109,6 +109,9 @@ The same zoom step by step, with and without stretching, on the same Mac with st
 | A step of the slow zoom, on average, with the card's work | 12.1 ms | 4.3 ms |
 
 A stretched picture lies exactly over the same view drawn anew, only softer.
+
+On a Windows PC with a slow graphics card, zooming for 20 s in a city of 1081 buildings: 36 to 49 pictures took over 50 ms when all was drawn anew,
+18 to 28 with stretching, 6 to 9 since what arrives meanwhile waits.
 
 ### With step 1 only
 
@@ -129,7 +132,7 @@ One picture, in ms, with the graphics card's work (there are 16.7 for 60 a secon
 | At `sharp=2` | 4.3 to 4.5 at rest, 10.8 to 13.6 in a turn |
 | Sliding, zooming and turning for 18 s at night | 60 pictures a second, none late |
 | Land sharp after going elsewhere | 0.13 to 0.24 s |
-| The city grows | longest pause 50 to 83 ms; a changed field paints 7 of 98 squares again |
+| The city grows | no pause over 50 ms, also with agents at work (before: up to 200 ms on this Mac, 263 on a Windows PC with a slow card). The longest piece of work, telling the traffic and the people, takes about 38 ms; a changed field paints 7 of 98 squares again |
 
 ### The first test against the app's city
 

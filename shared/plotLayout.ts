@@ -45,26 +45,28 @@ export function layOutPlot(look: ModernLook, rect: Rect, front: Dir, baseOf: (ke
 
   for (const extra of look.extras) {
     const wish = placeOnPlot(rect, front, extra.u, extra.v);
-    const places = placesBy(rect, wish);
-    const free = (s: Spot) => !spots.some((o) => touches(s.box, o.box));
-    search: for (const smaller of SMALLER) {
-      for (const at of places) {
-        const spot = spotFor(extra, at, (extra.size ?? 1) * smaller, false);
-        if (!free(spot)) continue;
-        spots.push(spot);
-        break search;
-      }
+    const freeAt = (at: Point, scale: number) => {
+      const spot = spotFor(extra, at, scale, false);
+      return spots.some((o) => touches(spot.box, o.box)) ? undefined : spot;
+    };
+    for (const smaller of SMALLER) {
+      const scale = (extra.size ?? 1) * smaller, spot = freeAt(wish, scale) ?? nearest(rect, wish, (at) => freeAt(at, scale));
+      if (!spot) continue;
+      spots.push(spot);
+      break;
     }
   }
   return backToFront(spots);
 }
 
-// Places to try on the plot, the nearest to the wish first.
-function placesBy(rect: Rect, wish: Point): Point[] {
-  const places: Point[] = [wish];
-  for (let x = rect.x; x <= rect.x + rect.w; x += STEP) for (let y = rect.y; y <= rect.y + rect.h; y += STEP) places.push({ x, y });
-  const far = (p: Point) => Math.hypot(p.x - wish.x, p.y - wish.y);
-  return places.sort((a, b) => far(a) - far(b));
+// What is found at the place on the plot nearest to the wish that has something.
+function nearest<T>(rect: Rect, wish: Point, at: (p: Point) => T | undefined): T | undefined {
+  let best: T | undefined, least = Infinity;
+  for (let x = rect.x; x <= rect.x + rect.w; x += STEP) for (let y = rect.y; y <= rect.y + rect.h; y += STEP) {
+    const far = Math.hypot(x - wish.x, y - wish.y), found = far < least ? at({ x, y }) : undefined;
+    if (found) { best = found; least = far; }
+  }
+  return best;
 }
 
 export function touches(a: Box, b: Box, gap = GAP): boolean {

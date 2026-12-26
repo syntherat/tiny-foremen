@@ -192,7 +192,7 @@ export type Ride = {
   halt: number; //               seconds it still stands at one
   seen: number; ends: boolean; // 0 to 1, as it comes and goes; ends: its day is over
 };
-type Run = Line & { paths: Path[]; calls: Set<number>; first: Path };
+type Run = Line & { paths: Path[]; calls: Set<number>; at: Map<string, number>; first: Path }; // at: the first of its lanes with each stop
 type Road = {
   cars: Car[]; clock: number; when?: When | undefined;
   luck(): number; quiet(p: Path): boolean; tied(car: Car): boolean; unseen(at: Point): boolean; remove(car: Car): void;
@@ -212,7 +212,7 @@ export class Buses {
     if (!plan || !this.share) return;
     for (const l of plan.lines) {
       const paths = l.keys.map(k => lanes.paths.get(k));
-      if (paths.every(p => p !== undefined)) this.runs.push({ ...l, paths: paths as Path[], first: paths[0]!, calls: new Set(l.stops.map(s => s.n)) });
+      if (paths.every(p => p !== undefined)) this.runs.push({ ...l, paths: paths as Path[], first: paths[0]!, calls: new Set(l.stops.map(s => s.n)), at: new Map([...l.stops].sort((a, b) => b.n - a.n).map(s => [s.stop, s.n])) });
     }
     const city = this.runs.filter(r => !r.school);
     for (let k = 0; k < MOST; k++) for (const r of city) if (k < Math.max(1, Math.round(r.long / PER_BUS))) this.slots.push(r);

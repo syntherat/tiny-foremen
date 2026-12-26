@@ -17,10 +17,31 @@
       #blueprint .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
       #blueprint .roll { position: absolute; top: -4px; bottom: -4px; left: -4px; width: 36px; border-radius: 8px; background: linear-gradient(90deg, #0c2a49, #3b6c9d 45%, #0c2a49); box-shadow: 12px 0 18px rgb(0 0 0 / .4); will-change: transform; }
       #blueprint .block { position: absolute; right: 32px; bottom: 28px; min-width: 300px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 18px; border: 2px solid #c4dcf2; background: #123a63; }
-      #blueprint :is(small, b, span) { display: block; }
+      #blueprint :is(small, b, span, em:not([hidden])) { display: block; }
       #blueprint small { font-size: 17px; }
       #blueprint b { margin-bottom: 7px; padding-bottom: 5px; border-bottom: 2px solid rgb(196 220 242 / .4); color: #fff; font-size: clamp(28px, 4vw, 42px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
       @media (max-width: 700px) { #blueprint .block { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); min-width: 0; } }
+      #blueprint em { max-width: 34ch; margin-top: 8px; color: #8fb6d8; font-style: normal; }
+      /* Something moves till it opens: a scale bar with a piece for each step, a survey line, and a sketch while there is no plan. */
+      #blueprint .bar { display: flex; margin-top: 10px; height: 10px; border: 2px solid #c4dcf2; }
+      #blueprint .bar i { flex: 1; }
+      #blueprint .bar i + i { border-left: 2px solid #c4dcf2; }
+      #blueprint .bar .done { background: #c4dcf2; }
+      #blueprint .bar .now { position: relative; }
+      #blueprint .bar .now::after { content: ""; position: absolute; inset: 0; background: #ffd23c; animation: beat 1.1s ease-in-out infinite alternate; }
+      #blueprint .line { position: absolute; top: 0; bottom: 0; left: -180px; width: 180px; border-right: 2px solid rgb(255 255 255 / .55); background: linear-gradient(90deg, transparent, rgb(196 220 242 / .13)); will-change: transform; animation: survey 3.6s linear infinite; }
+      #blueprint .rough { position: absolute; inset: 40px 40px 130px; transition: opacity .45s; }
+      #blueprint .rough.gone { opacity: 0; }
+      #blueprint .rough svg { width: 100%; height: 100%; }
+      #blueprint .rough g { fill: none; stroke: #8fb6d8; stroke-width: 1.5; stroke-linejoin: round; opacity: .16; animation: sketched 2.8s ease-in-out infinite; }
+      #blueprint .rough .plot { stroke: #5f8db6; stroke-dasharray: 5 4; }
+      #blueprint.stopped :is(.bar, .line) { display: none; }
+      #blueprint.stopped .rough g { animation: none; }
+      @keyframes beat { from { opacity: .3; } to { opacity: 1; } }
+      @keyframes survey { to { transform: translateX(calc(100vw + 180px)); } }
+      @keyframes sketched { 0%, 70%, 100% { opacity: .16; } 30% { opacity: .85; } }
+      @media (max-width: 700px) { #blueprint .rough { inset: 30px 14px 230px; } }
+      @media (prefers-reduced-motion: reduce) { #blueprint .line { display: none; } #blueprint .rough g { opacity: .5; animation: none; } }
       #blueprint button { margin: 12px 8px 0 0; padding: 7px 14px; border: 2px solid #c4dcf2; border-radius: 4px; background: none; color: #fff; font: inherit; cursor: pointer; }
       #blueprint button:hover { background: #1b4a78; }
       #blueprint button:focus-visible { outline: 3px solid #ffd23c; outline-offset: 2px; }

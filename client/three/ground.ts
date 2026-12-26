@@ -36,6 +36,8 @@ export class Ground {
   private readonly painters: Worker[] = [];
   private readonly again = new Set<string>(); // to be painted once more: something else lies there now
   private laid?: THREE.Mesh; // the railway over the streets
+  // One look for all of them: with its last user three.js forgets a drawing program, and making it again takes a slow card a quarter of a second.
+  private readonly rails = dim(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })) as THREE.MeshBasicMaterial;
   changes = 0; //         goes up with whatever is to be seen of it
   painted = 0; //         squares, since the page opened
   onFleet: (fleet: Fleet) => void = () => {};
@@ -49,7 +51,7 @@ export class Ground {
       w.onmessage = ({ data }: MessageEvent<Answer>) => {
         if (data.kind === 'fleet') this.onFleet(data.fleet);
         else if (data.kind === 'scenery') this.onScenery(data.scenery);
-        else if (data.kind === 'plan') { const { scenery, plants, lanes, places } = this.known = { ...this.known, ...data.plan }; if (scenery && plants && lanes && places) this.planned({ scenery, plants, lanes, places }); }
+        else if (data.kind === 'plan') { const { scenery, plants, lanes, points, places } = this.known = { ...this.known, ...data.plan }; if (scenery && plants && lanes && points && places) { this.known = {}; this.planned({ scenery, plants, lanes, points, places }); } }
         else if (data.kind === 'land') { this.city = data.city; if (data.hills) this.hills(data.hills); this.crossings(data.crossings); this.repaint(data.changed); this.land = true; this.changes++; }
         else { this.idle.push(w); this.hand(); this.take(data); }
       };
@@ -164,7 +166,7 @@ export class Ground {
 
   // The railway over the streets, just above them.
   private crossings(all?: Crossings): void {
-    if (this.laid) { this.drop(this.laid); delete this.laid; }
+    if (this.laid) { this.group.remove(this.laid); this.laid.geometry.dispose(); this.rails.map?.dispose(); delete this.laid; }
     if (!all) return;
     const { picture, cells, across } = all;
     const at: number[] = [], uv: number[] = [], order: number[] = [], size = CELL * DEEP, { width, height } = picture;
@@ -176,6 +178,7 @@ export class Ground {
     const g = new THREE.BufferGeometry(), map = new THREE.Texture(picture);
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(order);
     map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
-    this.group.add(this.laid = new THREE.Mesh(g, dim(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }))));
+    this.rails.map = map;
+    this.group.add(this.laid = new THREE.Mesh(g, this.rails));
   }
 }

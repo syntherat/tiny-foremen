@@ -85,7 +85,7 @@ export class SiteTrucks {
     const trip = 2 * freight.farOf(job) / PACE + STOP, want = Math.min(MOST, Math.max(loads.length, Math.ceil(trip / EACH)));
     if (mine.length >= want && many(load)) return; // but at least one for everything it needs
     const at: Path[] = [];
-    for (const [p, d] of far) if (d > NEAR && d < FAR && p.kind === 'street' && !lanes.junctions.has(p.cell) && !lanes.blind.has(p.to) && road.unseen(spotAt(p, p.long / 2))) at.push(p);
+    for (const p of lanes.paths.values()) { const d = far.get(p) ?? 0; if (d > NEAR && d < FAR && p.kind === 'street' && !lanes.junctions.has(p.cell) && !lanes.blind.has(p.to) && road.unseen(spotAt(p, p.long / 2))) at.push(p); }
     for (let tries = 0; tries < 6 && at.length; tries++) {
       const path = at.splice(Math.floor(road.luck() * at.length), 1)[0]!;
       if (!road.quiet(path)) continue;

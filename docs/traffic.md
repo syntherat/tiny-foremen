@@ -19,7 +19,7 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | `shared/city/parking.ts` | every space, its way in and out, and what stands on a car park |
 | `shared/city/parkers.ts` | who parks where, and when they come and go |
 | `shared/city/day.ts` | the day: how busy each hour is, where people want to be, what drives |
-| `shared/city/trips.ts` | the way to a place from everywhere |
+| `shared/city/trips.ts` | the way to a place from everywhere, worked out with numbers in arrays: a big city asks for dozens at once when it grows |
 | `shared/city/drivers.ts` | the agents' own cars |
 | `shared/city/buses.ts` | the buses' lines and stops ([buses.md](buses.md)) |
 | `shared/city/dropOff.ts` | cars, taxis and people before an airport's doors ([airport.md](airport.md)) |

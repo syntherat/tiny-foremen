@@ -30,13 +30,18 @@ again. Everything is saved, so nothing is lost.
 1. A blueprint unrolls over the page, with the next project's name. The page loads again behind it.
 2. The city is drawn on it as it loads: the land, then the streets and buildings, then the railway,
    lined up with the city beneath. The name block says the step.
+   Something always moves meanwhile, so it never looks stuck: a survey line passes over the paper, and the
+   name block has a scale bar with a piece for each step, the one it is at in yellow. While there is no plan yet,
+   a sketch of a city is drawn row by row where the plan comes.
 3. It rolls up when the city is on screen.
 
 | When | The blueprint says |
 |---|---|
-| the city's first plan is still being made | "Planning the city", and asks again every 0.4 s |
+| the city's first plan is still being made | "Planning the city", and asks again every 0.4 s. After 3.5 s also "The first time takes longest. After that it opens quicker." |
+| any other opening takes more than 7 s | "Big cities take a little longer." |
 | there is no city (say, the project isn't started) | "No city here yet", with "Try again" and "Open another city" |
 | something failed | "The city could not be opened", with "Try again" |
 
-- The roll is moved by the browser, so it keeps going while the page is busy. With reduced motion it only fades.
+- The browser moves the roll, the survey line, the bar and the sketch, so they keep going while the page is busy.
+  With reduced motion the roll only fades, there is no line, and the sketch stands still.
 - The URL keeps the project (`?project=`): reload stays.

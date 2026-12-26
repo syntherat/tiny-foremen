@@ -29,7 +29,7 @@ import { SiteTrucks } from './siteTrucks.ts';
 import { Ploughs } from './ploughs.ts';
 import { nextOn, overdue, setOut, type Round } from './patrols.ts';
 import { ofStadium } from './stadiumGround.ts';
-import { Trips } from './trips.ts';
+import { Trips, type Far } from './trips.ts';
 import type { CityView } from './view.ts';
 
 const PER = [100, 40, 15, 8, 5]; //         street cells to a car at rush hour, by the street's level
@@ -70,7 +70,7 @@ export type Car = {
   tail: number; //                      tiles from its middle back to where those behind it have to stay
   goal?: Goal; //                       the space it heads for
   spot?: Spot; //                       the space it is in, or on its way in or out of: then it's in no lane
-  to?: { place?: Place; far: Map<Path, number>; near: boolean }; // where it is going, and how far that is from everywhere
+  to?: { place?: Place; far: Far; near: boolean }; // where it is going, and how far that is from everywhere
   astray: number; //                    till then it goes any way: the one it wanted was blocked
   still: number; //                     how long it has stood on the street
   gone?: boolean; //                    taken away

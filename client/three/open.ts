@@ -77,7 +77,7 @@ async function start(city: Scene3, opening: Opening, based: (of: ConstructorPara
     return { view, terrain, scenery, plants, names: [...names.keys()], flats: undefined as unknown as World['flats'] };
   };
   await breathe();
-  const { scenery, plants, lanes: ways, places } = await planned, lanes = Lanes.back(ways), world = worldOf(land, scenery, plants);
+  const { scenery, plants, lanes: ways, points, places } = await planned, lanes = Lanes.back(ways, points), world = worldOf(land, scenery, plants);
   placesAre(places, land, scenery, lanes);
   opening.onPlanned();
   files.url = path => path.replace(/^\/assets\//, ART_AT + 'models/');

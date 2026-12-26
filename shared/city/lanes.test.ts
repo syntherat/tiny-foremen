@@ -141,3 +141,15 @@ test('which junction has what: lights where it is busy, signs where a road ends,
   assert.equal(rule(['#####'], 1, [at(2, 0)]).get(at(2, 0))!.kind, 'rail');
   for (let s = 0; s < 60; s += 0.1) assert.ok(lampOf(cross, { x: 1, y: 0 }, s) === 'red' || lampOf(cross, { x: 0, y: 1 }, s) === 'red', 'never both ways at once');
 });
+
+test('lanes come back from another thread as they were', () => {
+  const { lanes } = town(LOOP), was = structuredClone([...lanes.paths.values()]);
+  let points!: Float64Array, there!: Lanes;
+  lanes.sent(p => { points = p; there = structuredClone(lanes); });
+  assert.deepEqual([...lanes.paths.values()], was, 'here nothing changed');
+  assert.ok([...there.paths.values()].every(p => !p.line.length && !p.at.length), 'their points go as numbers');
+  const back = Lanes.back(there, points);
+  assert.ok(back instanceof Lanes);
+  assert.deepEqual([...back.paths.values()], was);
+  assert.equal(back.gates.get(was[0]!.from)!.find(p => p.key === was[0]!.key), back.paths.get(was[0]!.key), 'and are the same ones everywhere');
+});

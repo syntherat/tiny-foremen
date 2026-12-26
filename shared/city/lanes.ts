@@ -81,7 +81,19 @@ export class Lanes {
   }
 
   // As it comes from another thread, which takes only what is in it.
-  static back(lanes: Lanes): Lanes { return Object.setPrototypeOf(lanes, Lanes.prototype) as Lanes; }
+  static back(lanes: Lanes, points: Float64Array): Lanes {
+    let n = 0;
+    for (const p of lanes.paths.values()) { const many = points[n++]!; for (let i = 0; i < many; i++) { p.line.push({ x: points[n++]!, y: points[n++]!, z: points[n++]! }); p.at.push(points[n++]!); } }
+    return Object.setPrototypeOf(lanes, Lanes.prototype) as Lanes;
+  }
+  // What to send there: a big city's lanes have a hundred thousand points, and as plain numbers they are across at once.
+  // Everything else goes in `send`, while the paths are without them.
+  sent(send: (points: Float64Array) => void): void {
+    const all = [...this.paths.values()], points = new Float64Array(all.reduce((n, p) => n + 1 + 4 * p.line.length, 0)), were = all.map(({ line, at }) => ({ line, at }));
+    let n = 0;
+    for (const p of all) { points[n++] = p.line.length; p.line.forEach(({ x, y, z }, i) => { points.set([x, y, z, p.at[i]!], n); n += 4; }); p.line = []; p.at = []; }
+    try { send(points); } finally { all.forEach((p, i) => Object.assign(p, were[i])); }
+  }
 
   private add(p: Path): void { this.paths.set(p.key, p); this.gates.get(p.from)!.push(p); }
 

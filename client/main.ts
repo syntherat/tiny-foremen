@@ -16,8 +16,8 @@ async function start(): Promise<void> {
   void sheet.close('Plan of', folder.split(/[/\\]/).filter(Boolean).at(-1) ?? 'Tiny Foremen', 0.8, true);
   try {
     let city = await fetchCity();
+    if (city === 'planning') sheet.say('Planning the city', 'The first time takes longest. After that it opens quicker.');
     while (city === 'planning') {
-      sheet.say('Planning the city');
       await new Promise((r) => setTimeout(r, ASK_AGAIN_MS));
       city = await fetchCity();
     }

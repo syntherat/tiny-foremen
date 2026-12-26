@@ -2,6 +2,7 @@
 // and clear what they pass; when it is gone they go. Like all traffic: worked out in the page, never saved.
 import type { Path } from './lanes.ts';
 import { spotAt } from './lanes.ts';
+import type { Far } from './trips.ts';
 import { lying, type Sky } from './sky.ts';
 import type { Point } from '../town.ts';
 import type { Car, Traffic } from './traffic.ts';
@@ -67,7 +68,7 @@ export class Ploughs {
   // The way to the street that is most worth it: full of snow and not far. With none left where it can drive, it goes.
   send(car: Car): void {
     const { trips } = this.road, others = this.all.filter(c => c !== car), taken = others.map(c => c.plough!.to), spots = others.flatMap(c => [mid(c.path), ...(c.plough!.at ? [c.plough!.at] : [])]);
-    let best: { path: Path; far: Map<Path, number>; worth: number } | undefined;
+    let best: { path: Path; far: Far; worth: number } | undefined;
     const here = this.part.get(car.path), from = this.streets.filter(p => this.part.get(p) === here && this.on(p.cell) > IN && !taken.includes(p.cell));
     if (!from.length && !this.road.tied(car)) car.plough!.home = true;
     for (let n = 0; n < TRIES && from.length; n++) {

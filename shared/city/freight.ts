@@ -15,7 +15,7 @@ import { CELL } from './planGrid.ts';
 import type { Scenery } from './scenery.ts';
 import type { Load } from './siteTrucks.ts';
 import type { Car } from './traffic.ts';
-import type { Trips } from './trips.ts';
+import type { Far, Trips } from './trips.ts';
 import { WORKS } from './utilities.ts';
 import type { CityView, ViewSite } from './view.ts';
 
@@ -257,7 +257,7 @@ export class Freight {
   private readonly fars = new WeakMap<Job, number>();
   farOf(job: Job): number { return this.fars.get(job) ?? 0; } // tiles by road from the site
   // How far every street is from a site's gate.
-  wayTo(id: string): Map<Path, number> | undefined { const kerb = this.gate(id) && this.docks.get(GATE + id)?.kerb; return kerb && this.road.trips.to(kerb, [kerb]); }
+  wayTo(id: string): Far | undefined { const kerb = this.gate(id) && this.docks.get(GATE + id)?.kerb; return kerb && this.road.trips.to(kerb, [kerb]); }
   // Where the lorry on this errand stops next.
   private dockOf(h: Haul): Dock | undefined { const { id } = h.leg === 'get' ? h.job.from : h.job.to; return h.job.step === 'site' && this.docks.get(GATE + id) || this.docks.get(id); }
 

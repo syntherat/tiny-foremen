@@ -144,8 +144,8 @@ export class City3 extends LiveTurn {
     return this.growing ??= (async () => { try { while (this.later) { const next = this.later; this.later = undefined; await this.become(next); } } finally { this.growing = undefined; } })();
   }
   private async become(view: CityView): Promise<void> {
-    const { scenery, plants, lanes, places } = await this.ground.renew(view), pause = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done)));
-    const ways = Lanes.back(lanes); placesAre(places, view, scenery, ways);
+    const { scenery, plants, lanes, points, places } = await this.ground.renew(view), pause = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done)));
+    const ways = Lanes.back(lanes, points); placesAre(places, view, scenery, ways);
     await pause();
     const was = this.world, world = this.world = this.starts.worldOf(view, scenery, plants);
     this.grew(was, world, ways);

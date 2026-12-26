@@ -369,7 +369,8 @@ export class Trains {
   private see(signals: Signal[]): void {
     const found = signals.map(s => this.ways.flatMap((w, way) => {
       let best = 1.7, at = -1;
-      w.points.forEach((p, i) => { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d < best) { best = d; at = i; } });
+      // Its points are a step apart, so from far away the next ones can't be near enough either.
+      for (let i = 0; i < w.points.length;) { const p = w.points[i]!, d = Math.hypot(p.x - s.x, p.y - s.y); if (d < best) { best = d; at = i; } i += Math.max(1, Math.floor((d - best) / w.step)); }
       if (at < 0) return [];
       const n = w.points.length, a = w.points[w.closed ? mod(at - 1, n) : Math.max(0, at - 1)]!, b = w.points[w.closed ? (at + 1) % n : Math.min(n - 1, at + 1)]!, d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const ahead = -((b.x - a.x) * s.facing.x + (b.y - a.y) * s.facing.y) / d, right = ((s.x - a.x) * -(b.y - a.y) + (s.y - a.y) * (b.x - a.x)) / d;

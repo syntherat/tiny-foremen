@@ -196,8 +196,9 @@ export class LiveTurn {
     for (const { mesh } of slots) this.town.add(mesh);
     if (this.over) { this.town.remove(this.over); this.over.geometry.dispose(); }
     this.town.add(this.over = this.flyovers(world));
-    if (this.spans) { for (const m of this.spans) { this.town.remove(m); m.geometry.dispose(); } }
-    this.spans = [...this.rails(world), ...await roadBridges(world, this.leaves)];
+    const were = this.spans ?? [], spans = [...this.rails(world), ...await roadBridges(world, this.leaves, this.bridges)], stay = new Set(spans);
+    for (const m of were) if (!stay.has(m)) { this.town.remove(m); m.geometry.dispose(); }
+    this.spans = spans;
     if (this.spans.length) this.town.add(...this.spans); // with none three.js reports an error
     for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
   }
@@ -225,6 +226,7 @@ export class LiveTurn {
 
   protected spans?: THREE.Mesh[];
   protected readonly leaves: Leaves = new Map();
+  private readonly bridges: Bridges = new Map();
   // Roads over the railway, in the shape and colours of their pictures (flyover.ts).
   private over?: THREE.Mesh;
   protected flyovers({ scenery }: World): THREE.Mesh {
@@ -700,11 +702,12 @@ function spent(material: THREE.Material): void {
 // the water whatever its height, and the deck and all above it as usual.
 // The road bridges over the sea: the models their pictures are made from.
 export type Leaves = Map<string, (l?: { open: number; bars: number; red: boolean }) => void>; // draws what moves of a bridge that opens as it is now
-export async function roadBridges({ scenery }: World, leaves: Leaves): Promise<THREE.Mesh[]> {
-  leaves.clear();
+export type Bridges = Map<string, { meshes: THREE.Mesh[]; leaf?: ReturnType<Leaves['get']> }>; // those that stand, by all there is to know of each
+export async function roadBridges({ scenery }: World, leaves: Leaves, had: Bridges = new Map()): Promise<THREE.Mesh[]> {
+  const were = new Map(had); leaves.clear(); had.clear();
   if (!scenery.roadBridges.length) return [];
   const { triangles } = await import('../../scripts/render/roadBridgeModels.ts');
-  return scenery.roadBridges.flatMap(b => {
+  const make = (b: World['scenery']['roadBridges'][number]): THREE.Mesh[] => {
     // The snow on its deck: as much as lies when the turn starts.
     const edge = b.line.flatMap((p, i) => { const d = sideways(b.line, i), up = (deckAt(b, b.long * i / (b.line.length - 1)) + 0.12) / CELL; return [-DECK, DECK].flatMap(o => [(p.x + d.x * o) / CELL, up, (p.y + d.y * o) / CELL]); });
     const cover = new THREE.BufferGeometry(), snow = new THREE.Mesh(cover, dim(new THREE.MeshBasicMaterial({ color: '#f7fafd', side: THREE.DoubleSide, transparent: true, depthWrite: false })));
@@ -726,7 +729,19 @@ export async function roadBridges({ scenery }: World, leaves: Leaves): Promise<T
     const moving = (l: { open: number; bars: number; red: boolean }) => triangles({ ...of, ...l, part: { ...whole, moves: true } }, b.line), shut = { open: 0, bars: 0, red: false }, own = meshes(moving(shut)); for (const m of own) m.name = 'moves'; let was = JSON.stringify(shut);
     leaves.set(b.key, (l = shut) => { const now = JSON.stringify(l); if (now === was) return; was = now; shapes(moving(l)).forEach((g, i) => { own[i]!.geometry.dispose(); own[i]!.geometry = g; }); });
     return [snow, ...meshes(triangles({ ...of, part: { ...whole, moves: false } }, b.line)), ...own];
-  });
+  };
+  const out: THREE.Mesh[] = [];
+  for (const b of scenery.roadBridges) {
+    const key = JSON.stringify(b), old = were.get(key);
+    if (old) { // it stands as it did, all of it: works on it may be over
+      had.set(key, old); if (old.leaf) leaves.set(b.key, old.leaf);
+      for (const m of old.meshes) { m.geometry.setDrawRange(0, Infinity); m.visible = m.name !== 'snow'; }
+      out.push(...old.meshes); continue;
+    }
+    const meshes = make(b); had.set(key, { meshes, leaf: leaves.get(b.key) }); out.push(...meshes);
+    await breathe(); // each takes a while
+  }
+  return out;
 }
 export function seaBridges({ scenery }: World): THREE.Mesh[] {
   const parts = [0, 1].map(() => ({ at: [] as number[], colours: [] as number[] })), c = new THREE.Color();
