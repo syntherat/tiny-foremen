@@ -17,7 +17,7 @@ export class Pace {
   slow(now: number): boolean { return now - this.since < HOLDS; }
 }
 
-export const LARGEST = 1.25, SMALLEST = 0.7, QUIET = 90, OLDEST = 250; // how far it is stretched at most, and shrunk; ms after the last step till it is drawn sharp; ms it is shown at most
+export const LARGEST = 1.25, SMALLEST = 0.7, QUIET = 200, OLDEST = 250; // how far it is stretched at most, and shrunk; ms after the last step till it is drawn sharp (the notches of a mouse wheel come up to 150 apart); ms it is shown at most
 
 // Does the kept picture still fill the screen (w, h: its points) when it is stretched so much and has slid so far? room: its margin.
 export const fills = (w: number, h: number, by: number, slid: { x: number; y: number }, room: number): boolean =>

@@ -385,8 +385,9 @@ void main() {
     if (zoom !== this.zoomed.to) this.zoomed = { to: zoom, at: now, out: zoom < this.zoomed.to };
     const alike = !!was && was.angle === angle && was.w === w && was.h === h, by = alike ? zoom / was.zoom : 1, same = alike && by === 1, d = alike ? this.along(centre.x - was.x, centre.y - was.y) : { x: 0, y: 0 }, slid = same ? { x: Math.round(d.x * ratio), y: Math.round(d.y * ratio) } : { x: d.x * ratio, y: d.y * ratio };
     this.rest = same ? this.rest + 1 : 0;
-    if (same && !this.stale && !this.stands.changed && was.changes === ground.changes && Math.abs(slid.x) <= room && Math.abs(slid.y) <= room && (was.whole || this.rest < RESTS)) { this.anewAt = now; return { ...slid, by }; }
     const zooms = alike && now - this.zoomed.at < QUIET && this.pace.slow(now);
+    // On a slow card sharper land and the margin wait till the zoom is over: each would draw all of it once more between two steps.
+    if (same && !this.stale && !this.stands.changed && Math.abs(slid.x) <= room && Math.abs(slid.y) <= room && (zooms || was.changes === ground.changes && (was.whole || this.rest < RESTS))) { this.anewAt = now; return { ...slid, by }; }
     if (zooms && !same && !this.stale && !this.stands.changed && now - this.anewAt < OLDEST && fills(w, h, by, slid, room)) return { ...slid, by };
     const more = same || zooms && this.zoomed.out ? MARGIN : 0; // while it turns or zooms, only what is seen, or soon will be
     this.gather();
