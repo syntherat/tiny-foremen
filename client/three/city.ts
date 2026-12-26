@@ -27,6 +27,7 @@ import { drawnOf, type Drawn } from './drawn.ts';
 import { Ground } from './ground.ts';
 import type { Plan } from './groundWorker.ts';
 import { Kept } from './kept.ts';
+import { fills, OLDEST, Pace, QUIET } from './pace.ts';
 import { PX } from './lights.ts';
 import { Moving } from './moving.ts';
 import { People } from './people.ts';
@@ -61,6 +62,8 @@ export class City3 extends LiveTurn {
   private readonly kept = new Kept();
   private was?: Shown;
   protected stale = true; private rest = 0;
+  private readonly pace = new Pace(); private anew = false; // the last picture had all of it drawn anew
+  private zoomed = { to: 1, at: -Infinity, out: false }; private anewAt = 0; // the last step of a zoom, when, and whether it went farther off; when the kept picture was last as sharp as can be
   private readonly live = new THREE.Scene();
   protected readonly moves = new THREE.Group();
   private readonly eye = new THREE.OrthographicCamera();
@@ -375,13 +378,17 @@ void main() {
     }
   }
 
-  // All that stands still: drawn anew only when it has to be. Returns how far the view has slid since, in the screen's points.
-  private still(ratio: number): { x: number; y: number } {
+  // All that stands still: drawn anew only when it has to be. Returns how far the view has slid since, in the screen's points,
+  // and how much larger it is now: a slow card doesn't draw it for every step of a zoom (pace.ts).
+  private still(ratio: number, now: number): { x: number; y: number; by: number } {
     const { zoom, angle, centre, was, ground } = this, w = Math.floor(this.width * ratio), h = Math.floor(this.height * ratio), room = was?.whole ? MARGIN : 0;
-    const same = !!was && was.zoom === zoom && was.angle === angle && was.w === w && was.h === h, d = same ? this.along(centre.x - was.x, centre.y - was.y) : { x: 0, y: 0 }, slid = { x: Math.round(d.x * ratio), y: Math.round(d.y * ratio) };
+    if (zoom !== this.zoomed.to) this.zoomed = { to: zoom, at: now, out: zoom < this.zoomed.to };
+    const alike = !!was && was.angle === angle && was.w === w && was.h === h, by = alike ? zoom / was.zoom : 1, same = alike && by === 1, d = alike ? this.along(centre.x - was.x, centre.y - was.y) : { x: 0, y: 0 }, slid = same ? { x: Math.round(d.x * ratio), y: Math.round(d.y * ratio) } : { x: d.x * ratio, y: d.y * ratio };
     this.rest = same ? this.rest + 1 : 0;
-    if (same && !this.stale && !this.stands.changed && was.changes === ground.changes && Math.abs(slid.x) <= room && Math.abs(slid.y) <= room && (was.whole || this.rest < RESTS)) return slid;
-    const more = same ? MARGIN : 0; // while it turns or zooms, only what is seen
+    if (same && !this.stale && !this.stands.changed && was.changes === ground.changes && Math.abs(slid.x) <= room && Math.abs(slid.y) <= room && (was.whole || this.rest < RESTS)) { this.anewAt = now; return { ...slid, by }; }
+    const zooms = alike && now - this.zoomed.at < QUIET && this.pace.slow(now);
+    if (zooms && !same && !this.stale && !this.stands.changed && now - this.anewAt < OLDEST && fills(w, h, by, slid, room)) return { ...slid, by };
+    const more = same || zooms && this.zoomed.out ? MARGIN : 0; // while it turns or zooms, only what is seen, or soon will be
     this.gather();
     this.camera(zoom, (w + more * 2) / ratio, (h + more * 2) / ratio, centre, angle, 0);
     if (this.sun?.castShadow) {
@@ -392,14 +399,14 @@ void main() {
     this.kept.size(w + MARGIN * 2, h + MARGIN * 2);
     this.kept.draw(this.renderer, this.scene, this.view, MARGIN - more, MARGIN - more, w + more * 2, h + more * 2);
     this.redrawn++; this.calls = this.renderer.info.render.calls; this.triangles = this.renderer.info.render.triangles;
-    this.was = { x: centre.x, y: centre.y, zoom, angle, w, h, changes: ground.changes, whole: more > 0 }; this.stale = false;
-    return { x: 0, y: 0 };
+    this.was = { x: centre.x, y: centre.y, zoom, angle, w, h, changes: ground.changes, whole: more > 0 }; this.stale = false; this.anew = true; this.anewAt = now;
+    return { x: 0, y: 0, by: 1 };
   }
 
   private frame(now: number): void {
     requestAnimationFrame(t => this.frame(t));
     const start = performance.now(), dt = Math.min(0.25, (now - this.last) / 1000);
-    if (this.last) this.gaps.push(now - this.last);
+    if (this.last) { this.gaps.push(now - this.last); this.pace.add(now - this.last, this.anew, start); } this.anew = false;
     this.last = now;
     this.before(dt, start);
     if (Math.floor(now / 1000) !== this.lookedAt) { this.lookedAt = Math.floor(now / 1000); this.looks(); }
@@ -416,16 +423,16 @@ void main() {
     this.after(dt, start);
     night.zoom.value = this.zoom * ratio;
     this.weather.update(dt, this.width, this.height, this.zoom, this.centre, (x, y) => this.step(x, y), this.light);
-    this.draw(ratio);
+    this.draw(ratio, start);
     this.costs.push(performance.now() - start);
     if (this.costs.length > 600) this.costs.shift(); if (this.gaps.length > 600) this.gaps.shift();
   }
-  draw(ratio = this.renderer.getPixelRatio()): void {
-    const slid = this.still(ratio), { view, eye } = this, by = PX * this.zoom * ratio, w = Math.floor(this.width * ratio), h = Math.floor(this.height * ratio);
+  draw(ratio = this.renderer.getPixelRatio(), now = performance.now()): void {
+    const slid = this.still(ratio, now), { view, eye } = this, by = PX * this.zoom * ratio, w = Math.floor(this.width * ratio), h = Math.floor(this.height * ratio);
     eye.position.copy(view.position); eye.quaternion.copy(view.quaternion); eye.near = view.near; eye.far = view.far;
     eye.left = (slid.x - w / 2) / by; eye.right = (slid.x + w / 2) / by; eye.top = (h / 2 - slid.y) / by; eye.bottom = (-h / 2 - slid.y) / by; eye.updateProjectionMatrix();
     this.moves.rotation.y = this.angle; shadeFor(eye, h);
-    this.kept.show(this.renderer, MARGIN + slid.x, MARGIN - slid.y);
+    this.kept.show(this.renderer, MARGIN + slid.x, MARGIN - slid.y, slid.by, w, h);
     this.renderer.render(this.live, eye);
   }
   touch(): void { this.stale = true; } // for measuring: all of it is drawn anew

@@ -66,6 +66,7 @@ wild plants stand comes from `shared/city/plants.ts`.
 | Idea | How |
 |---|---|
 | What stands still is drawn once | land and buildings are kept as a picture with a margin of 256 pixels round the screen, and how far away each point is. While the view rests or slides, that picture is laid down and only cars, arms and lamps are drawn over it. It is drawn anew when you zoom, turn, or slide past the margin |
+| A slow graphics card doesn't draw every step of a zoom | if pictures come clearly later while all is drawn anew than while the view rests (`client/three/pace.ts`), the kept picture is stretched between two new ones, at most to 1.25 times or 0.7, and only while it fills the screen. It is sharp again about 0.1 s after the last step. A card that keeps up draws every step, as before; every 30 s it is tried again |
 | Less detail from afar | every model has six versions; parts smaller than about a pixel are merged. One is chosen for the zoom |
 | One material | all models share it, their colours are in the shapes, so many of one model are one order to the graphics card |
 | People in one go | each sheet of pictures is one order to the graphics card. A stadium's audience is worked out a part at a time, 14 times a second near and twice from afar |
@@ -80,7 +81,7 @@ Each pane is split into rooms. Six in ten are lit, in four warm colours, others 
 
 ## Measured
 
-On one Mac (4 fast cores and 6 slow ones), December 2026, a city of about 900 buildings, 1468 by 819 pixels. Not tried yet: Windows, a weak graphics card, a phone.
+On one Mac (4 fast cores and 6 slow ones), December 2026, a city of about 900 buildings, 1468 by 819 pixels. Not tried yet: a phone.
 
 ### Opening and memory, with steps 1 to 4
 
@@ -96,6 +97,18 @@ The page as users get it, packed, opened again and again. The Mac was busier in 
 | 40 s later | 2.2 GB | 1.5 GB |
 
 A picture took 3.9 ms near and 4.2 to 6.4 ms from afar at rest, 7 to 12 ms in a turn, on the busier Mac.
+
+### Zooming on a slow card
+
+The same zoom step by step, with and without stretching, on the same Mac with stretching switched on by hand. Not measured on a slow card yet.
+
+| | All drawn anew | Stretched between |
+|---|---|---|
+| Slow zoom (1.2% a step), steps that draw the whole city | 440 of 440 | 30 of 440 |
+| Quick zoom (4% a step) | 240 of 240 | 38 of 240 |
+| A step of the slow zoom, on average, with the card's work | 12.1 ms | 4.3 ms |
+
+A stretched picture lies exactly over the same view drawn anew, only softer.
 
 ### With step 1 only
 
