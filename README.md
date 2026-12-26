@@ -144,7 +144,7 @@ the work done before and your chats). More in [SECURITY.md](SECURITY.md).
 ## How it works
 
 Claude Code's hooks post each event to a small local Node server. The server works out which city
-it belongs to and pushes it to the page, which draws it with [Phaser](https://phaser.io). Working on
+it belongs to and pushes it to the page, which draws it in 3D with [three.js](https://threejs.org). Working on
 the code needs no build step: Node runs the TypeScript directly.
 
 | Read | For |

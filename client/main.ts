@@ -7,9 +7,10 @@ import { projectInUrl } from './projects.ts';
 import { takeKey } from './terminalKey.ts';
 
 const ASK_AGAIN_MS = 400;
-const IN_3D = location.pathname.startsWith('/three/'); // to try it (docs/city-3d.md)
 
 takeKey();
+
+const draws3D = (): boolean => !!document.createElement('canvas').getContext('webgl2');
 
 async function start(): Promise<void> {
   const sheet = new Blueprint(), folder = projectInUrl();
@@ -23,12 +24,12 @@ async function start(): Promise<void> {
     }
     if (!city) return sheet.stop('No city here yet', folder ? { text: 'Open another city', go: () => { location.search = ''; } } : undefined);
     sheet.draw(city.view, 'land');
-    const [{ openCity }, show] = await Promise.all([import('./city/app.ts'), IN_3D ? import('./three/open.ts').then(m => m.open3) : import('./city/flat.ts').then(m => m.openFlat)]);
-    await openCity(city, new Bell(), sheet, show);
+    const [{ openCity }, { open3 }] = await Promise.all([import('./city/app.ts'), import('./three/open.ts')]);
+    await openCity(city, new Bell(), sheet, open3);
     await sheet.open(0.8);
   } catch (err) {
     console.error('could not show the city:', err);
-    sheet.stop('The city could not be opened');
+    sheet.stop(draws3D() ? 'The city could not be opened' : 'This browser can\'t draw in 3D. Switch on graphics acceleration in its settings, or try another one');
   }
 }
 void start();

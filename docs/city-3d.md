@@ -1,12 +1,12 @@
 # The city in 3D
 
-The city drawn in 3D all the time (three.js) instead of from pictures (Phaser). It stands beside the city you see in the app and
-has everything that one has. The app still shows the pictures; the switch to 3D comes next. It is not in the npm package or the extension.
+The city the app shows, drawn in 3D all the time (three.js): in the browser, the VS Code extension and on a phone. The city in pictures
+that was there before (Phaser) isn't opened any more; its code and pictures are still in the repository, and go next.
 
-Open it while the app runs from a clone of this repository: `http://127.0.0.1:4000/three/?project=<folder>`
+It needs a browser that draws in 3D (WebGL 2), as all of today's do. One with graphics acceleration switched off says so on the
+blueprint, with a button to try again.
 
-It is the app itself, with the same buttons, keys, cards, chats and terminal ([interface.md](interface.md)). Only the city behind
-them is another. For trying things out, the address takes what the app's does (`&hour=22`, `&date=2026-12-24`, `&event=match`,
+The buttons, keys, cards, chats and terminal are in [interface.md](interface.md). For trying things out, the address takes (`&hour=22`, `&date=2026-12-24`, `&event=match`,
 `&emergency=fire`, `&weather=rain`), and:
 
 | Also | What it does |
@@ -23,7 +23,8 @@ them is another. For trying things out, the address takes what the app's does (`
 | 2 | people, trains, ships, planes | built |
 | 3 | clicking, names, following, the city growing live in the app | built |
 | 4 | weather, seasons, building sites, events, emergencies | built |
-| 5 | the app shows this city, and the pictures go. Tried on Windows; not on a weak computer or a phone | next |
+| 5 | the app shows this city | built. Tried on Windows; not on a weak computer or a real phone |
+| 6 | the city in pictures goes: its code, its engine and its art | next |
 
 People stay drawn pictures that stand in the 3D city and always face you: the agents, everybody on foot, crews, crowds and
 players. Trains, planes, ships, machines, stages and stalls are the 3D models their pictures were made from.
@@ -81,7 +82,8 @@ Each pane is split into rooms. Six in ten are lit, in four warm colours, others 
 
 ## Measured
 
-On one Mac (4 fast cores and 6 slow ones), December 2026, a city of about 900 buildings, 1468 by 819 pixels. Not tried yet: a phone.
+On one Mac (4 fast cores and 6 slow ones), December 2026, a city of about 900 buildings, 1468 by 819 pixels. A real phone is not measured
+yet, only a page of its size on a computer ([phone.md](phone.md)).
 
 ### Opening and memory, with steps 1 to 4
 

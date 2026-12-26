@@ -67,7 +67,7 @@ To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to anot
 
 | Folder | What's in it |
 |---|---|
-| `client/` | the page: everything drawn with Phaser |
+| `client/` | the page: everything you see; the city is drawn in 3D with three.js |
 | `server/` | hooks in, towns and cities built and saved, events out to the page |
 | `shared/` | code both sides use: formats, the land, paths, rules |
 | `cli/` | the `tiny-foremen` command |

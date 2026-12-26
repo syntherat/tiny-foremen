@@ -1,5 +1,5 @@
 // Opens a made-up city in two real pages, one of them turned a quarter, lets it grow, and fails if a page throws,
-// stands still, or loses the sky over the city. The unit tests can't see any of that: it needs Phaser and a browser.
+// stands still, shows an empty picture, or loses the rain or a building. The unit tests can't see any of that: it needs a browser that draws in 3D.
 //
 // Usage:  npm run check:page      (about a minute; needs a Chrome, as scripts/render/browser.ts finds it)
 //
@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser } from 'playwright-core';
-import type { CityScene } from '../client/city/scene.ts';
+import type { CityView } from '../shared/city/view.ts';
 import { withLevels } from '../shared/work.ts';
 import { setPeople } from '../server/city/people.ts';
 import { switchWorlds } from '../server/city/switch.ts';
@@ -46,9 +46,11 @@ async function edits(): Promise<void> {
   for (let i = 0; i < EDITS; i++) for (const event of ['PreToolUse', 'PostToolUse']) await hook(event, { tool_name: 'Edit', tool_input: { file_path: path.join(project, FILES[i * 7 % FILES.length]!) } });
 }
 
-// The scene's insides, which only a check may look at. The clouds' shadows are two pictures, for near and far.
-type Shown = { displayList: unknown };
-type Inside = { events: { once(name: string, then: () => void): unknown }; arms?: unknown; view: CityScene['city']; turn: number; sides: { list: unknown }[]; growth: { works: Map<string, unknown> }; crews: Map<string, unknown>; above: Record<'rain' | 'veil' | 'shadows' | 'flash', Shown | Shown[]>; growing: boolean; game: { loop: { frame: number } }; rotate(by: number): Promise<void> };
+// The 3D city's insides (client/three/scene.ts), which only a check may look at.
+type Inside = {
+  isReady: boolean; growing3: boolean; last: number; city: CityView; canvas: HTMLCanvasElement; draw(): void; rotate(by: number): Promise<void>;
+  up: { crews: Map<string, unknown>; growth: { works: Map<string, unknown> } }; stands: { has(id: string): boolean }; weather: { drops: { visible: boolean } };
+};
 declare global { interface Window { city: Inside } }
 
 // One page, turned so many quarters. What it gives back watches the city grow in it.
@@ -64,27 +66,33 @@ async function watch(browser: Browser, name: string, turns: number): Promise<() 
     console.log(`ok  ${what} (${name})`);
   };
   const whole = async (what: string) => {
-    // A side just turned to gets its sky with the next frame, before that is drawn: look after it.
-    await page.evaluate(() => new Promise<void>(done => { window.city.events.once('postupdate', () => done()); }));
-    const lost = await page.evaluate(() => { const { above, sides, turn } = window.city; return (['rain', 'veil', 'shadows', 'flash'] as const).filter(k => [above[k]].flat().some(o => o.displayList !== sides[turn]!.list)); });
+    const { colours, rain, lost } = await page.evaluate(() => {
+      const { city } = window, small = Object.assign(document.createElement('canvas'), { width: 90, height: 60 }), pen = small.getContext('2d')!;
+      city.draw(); pen.drawImage(city.canvas, 0, 0, 90, 60); // at once: the browser empties the canvas after each picture
+      const { data } = pen.getImageData(0, 0, 90, 60), seen = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) seen.add(data[i]! >> 4 << 8 | data[i + 1]! >> 4 << 4 | data[i + 2]! >> 4);
+      return { colours: seen.size, rain: city.weather.drops.visible, lost: city.city.sites.filter(s => !city.stands.has(s.id)).map(s => s.id) };
+    });
     fine();
-    assert.deepEqual(lost, [], `the sky is over the side in view (${name})`);
-    const frame = () => page.evaluate(() => window.city.game.loop.frame), before = await frame();
+    assert.ok(colours > 20, `the city is drawn: ${colours} colours (${name})`);
+    assert.ok(rain, `it rains over the city (${name})`);
+    assert.deepEqual(lost, [], `every building stands (${name})`);
+    const frame = () => page.evaluate(() => window.city.last), before = await frame();
     await wait(1000);
     assert.ok(await frame() > before, `the page still moves (${name})`);
     fine();
-    console.log(`ok  ${what} (${name})`);
+    console.log(`ok  ${what}, ${colours} colours (${name})`);
   };
 
-  // Rain, by day: so there is something in the sky to lose.
+  // Rain, by day: so there is something in the sky, and light to see the city by.
   await page.goto(`${here}/?weather=rain&hour=13&weekend=0&project=${encodeURIComponent(project)}`, { timeout: PATIENCE });
-  await until('the city opens', () => !!window.city?.arms && !!document.getElementById('blueprint')?.hidden);
+  await until('the city opens', () => !!window.city?.isReady && !!document.getElementById('blueprint')?.hidden);
   if (turns) await page.evaluate(n => window.city.rotate(n), turns);
   await whole('all well before it grows');
-  const count = () => page.evaluate(() => window.city.view.sites.length), before = await count();
+  const count = () => page.evaluate(() => window.city.city.sites.length), before = await count();
   return async () => {
-    await until('builders come', () => window.city.crews.size > 0);
-    await until('they finish', () => !window.city.growing && !window.city.growth.works.size);
+    await until('builders come', () => window.city.up.crews.size > 0);
+    await until('they finish', () => !window.city.growing3 && !window.city.up.growth.works.size);
     const after = await count();
     assert.ok(after > before, `the city has more buildings (${before}, then ${after})`);
     await whole(`all well after it grew from ${before} to ${after}`);

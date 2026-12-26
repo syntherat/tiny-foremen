@@ -41,7 +41,7 @@ function clockOf(search: string, plain: CityView, land: Terrain): () => Date {
   return () => new Date(from.getTime() + (Date.now() - began) * pace);
 }
 
-// Resolves when the city is on screen. show: in pictures (flat.ts), or in 3D (client/three/open.ts).
+// Resolves when the city is on screen. show: what draws it (client/three/open.ts).
 export async function openCity(city: City, bell: Bell, sheet: Blueprint, show: (opening: Opening) => Promise<Shown>): Promise<void> {
   setProject(city.folder, false); // the server may have picked it
   const page = document.body.appendChild(document.createElement('div'));

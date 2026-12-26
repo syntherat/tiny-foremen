@@ -7,6 +7,7 @@ import type { CityView } from '../../shared/city/view.ts';
 import type { Box } from '../city/flats.ts';
 import { night } from '../city/lightNow.ts';
 import { dim } from '../city/turn.ts';
+import { PHONE } from '../device.ts';
 import { UP } from '../city/side.ts';
 import { DEEP, SIZE, type Answer, type Ask, type Crossings, type Hills, type Plan } from './groundWorker.ts';
 
@@ -45,7 +46,7 @@ export class Ground {
   // It starts to paint at once, and to plan (plan), while the page fetches what else it needs. Snow comes with lie().
   constructor(renderer: THREE.WebGLRenderer, view: CityView) {
     this.renderer = renderer; this.view = view;
-    const many = Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1));
+    const many = PHONE ? 2 : Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1));
     for (let i = 0; i < many; i++) {
       const w = new Worker(new URL('./groundWorker.ts', import.meta.url), { type: 'module' });
       w.onmessage = ({ data }: MessageEvent<Answer>) => {

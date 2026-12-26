@@ -47,21 +47,20 @@ A screen that is touched and has no mouse (`TOUCH`) also gets the lighter city. 
 
 | Lighter by | How |
 |---|---|
-| one side of the city, not four | the next one is drawn when you turn (1 to 4 seconds the first time in a large city; the button pulses meanwhile), and the last one let go |
-| pictures loaded a few at a time | the full ones are let go as soon as the graphics card has them (`client/city/pictures.ts`) |
-| hills and land from afar at half size | `SHARP` in `client/hills.ts`, `FINE` in `client/city/worker.ts` |
-| fewer helpers | one painter, one worker for 3D models, gone when idle |
+| fewer helpers | two threads that make the shapes (up to four on a computer), gone after 3 seconds without work, not 20 (`client/three/shapes.ts`) |
+| two threads for the land | up to three on a computer (`client/three/ground.ts`) |
 | at most 2 pixels to a point | sharp, without the third that many phones have (`DENSE`) |
 
-Measured in Chrome at a phone's size, as the memory's footprint some 8 seconds after the city was ready:
+Measured on a Mac with a page of a phone's size and `?light=1`, a city of 931 buildings, as the memory's footprint. "In pictures" is the
+city from before the 3D one:
 
-| City | Page | Graphics card |
+| | In pictures | In 3D |
 |---|---|---|
-| 1,771 buildings, before | 3.4 GB | 2.0 GB |
-| 1,771 buildings, now | 1.2 GB | 0.9 GB |
-| the same, close to a building | 1.5 GB | 1.2 GB |
+| The page, at its highest while it opens | 1.5 GB | 1.8 GB (2.3 with a computer's helpers) |
+| The page, half a minute later | 1.2 GB | 1.3 GB |
+| Added on the graphics card, at its highest | 1.0 GB | 0.5 GB |
 
-It moves at 60 pictures a second there. Memory on a real phone is not measured yet; a phone reloads a page that takes too much.
+It moves at 60 pictures a second there. Memory and speed on a real phone are not measured yet; a phone reloads a page that takes too much.
 
 ## Opening it
 
@@ -71,11 +70,11 @@ What is nothing on the computer itself is slow over a phone's line. So the phone
 |---|---|---|
 | Code | 633 files, 31 MB | 11 files, 2 MB, packed |
 | The city | 1.5 MB | 0.2 MB, packed (`server/send.ts`) |
-| Pictures | one request each, some 640 | in about 20 bundles (`client/artBundles.ts`), the buildings' already on the way while the land is loaded |
+| Art | one request each | the same: some 110 small files, 2 MB, as the city in 3D is made from models |
 | The next time | asks for everything again | keeps code and art: their addresses have a version in them |
 
-Opening a city of 243 buildings, on a line of 25 Mbit/s with 40 ms each way and a computer slowed down three times: 33 seconds before, 11 now;
-the second time 26 before, 8 now. What is left is mostly the phone working the city out.
+Opening a city of 931 buildings, on a line of 25 Mbit/s with 40 ms each way and a computer slowed down three times: 27 seconds with the
+city in pictures, 12 in 3D; the second time 28 and 7. What is left is mostly the phone working the city out.
 
 The page is packed by itself, in 1 to 2 seconds, when a phone opens it and something in `client/` or `shared/` has changed since
 (`scripts/pack-page.ts`; kept in `phone-page` in the data folder). If the source has a mistake, the phone gets the page from before.

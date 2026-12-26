@@ -1,4 +1,4 @@
-// What the app and its interface (app.ts, ui/) ask of the city on the screen: in pictures (scene.ts), or in 3D (client/three/scene.ts).
+// What the app and its interface (app.ts, ui/) ask of the city on the screen (client/three/scene.ts).
 import type { Trouble } from '../../shared/city/emergencies.ts';
 import type { Sky } from '../../shared/city/sky.ts';
 import type { CityView } from '../../shared/city/view.ts';

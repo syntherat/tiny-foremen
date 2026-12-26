@@ -1,5 +1,5 @@
-// A phone has a small part of a computer's memory, so it gets a lighter city (docs/phone.md): one side of it at a time, one
-// painter, no 3D models, and no building pictures kept in the page. ?light=1 tries it on a computer, ?light=0 the whole city.
+// A phone has a small part of a computer's memory, so it gets a lighter city (docs/phone.md): fewer helpers, gone sooner.
+// ?light=1 tries it on a computer, ?light=0 the whole city.
 const has = typeof matchMedia === 'function';
 export const TOUCH = has && matchMedia('(hover: none) and (pointer: coarse)').matches; // a finger, and no mouse
 export const WINDOWS = typeof navigator === 'object' && navigator.userAgent.includes('Windows');

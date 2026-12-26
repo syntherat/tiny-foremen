@@ -112,7 +112,7 @@ export class City3 extends LiveTurn {
     const moves = Promise.all([this.cars?.warm(), this.moving.first()]); // those in the streets and on the rails are there in the first picture
     this.renderer.autoClear = false; // it is drawn in two parts, one over the other
     Object.assign(this.canvas.style, { display: 'block' });
-    this.canvas.addEventListener('webglcontextrestored', () => location.reload()); // the graphics card lost its pictures and is back: start again, as client/city/flat.ts
+    this.canvas.addEventListener('webglcontextrestored', () => location.reload()); // the graphics card lost its pictures and is back: start again
     this.resize();
     addEventListener('resize', () => this.resize());
     this.set();

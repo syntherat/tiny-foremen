@@ -4,6 +4,9 @@ How the new city plans are drawn: land, sea, streets, railway, bridges, stations
 from four sides. The app shows it for every project (see "In the app").
 It only draws what is saved: no address or level changes.
 
+**The app now draws the city in 3D** ([city-3d.md](city-3d.md)). What this page says about pictures, sides, painters and Phaser
+(`client/city/scene.ts`, `flat.ts`) is the city in pictures from before: still in the repository, not opened any more, and going next.
+
 ```bash
 node scripts/render-city-art.ts     # the pictures, into assets/rendered/city/art (git-ignored); names redraw only those
 node scripts/render-roofs.ts        # where snow can lie on them (docs/weather.md)
@@ -19,7 +22,7 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 |---|---|---|
 | The page | `client/main.ts`, `client/city/view.ts` | asks for the project's city and shows it; while it is being planned, the blueprint waits ([map.md](map.md)) |
 | The city | `client/city/app.ts` | the scene, the interface, live events, and a new view when the city grows |
-| In pictures, or in 3D | `client/city/flat.ts`, `client/three/open.ts` | what draws it; `client/city/shown.ts` lists what the interface asks of either ([city-3d.md](city-3d.md)) |
+| What draws it | `client/three/open.ts` | the city in 3D; `client/city/shown.ts` lists what the interface asks of it ([city-3d.md](city-3d.md)) |
 | The view | `GET /api/city`, `server/city/{keeper,worker}.ts` | how the saved city looks now; `event: city` says when that changes |
 | The art | `client/public/art/{city,models}` | put there by `node scripts/city-app-art.ts`, about 66 MB; a page fetches only what its city uses |
 
@@ -287,7 +290,7 @@ Memory the browser has given back still counts in `ps`; look at the footprint (`
 - `scene.tell(event)` is an event, `scene.setView(view)` the city after it grew. The new picture is made a
   little per frame and swapped in whole.
 - The old picture takes everything on it away. So whatever is not part of one side (agents, cars, trains, people, sky,
-  smoke) moves to the side in view first: `side.take()`. `npm run check:page` checks this for the sky.
+  smoke) moves to the side in view first: `side.take()`.
 - Growing costs one or two frames of 70 to 100 ms; the rest stays at 60 fps.
 - **Where somebody works** (`Structures.work`): a warm light at the door, and one lit floor in anything that rises more than
   45 pixels above the far corner of its plot. The lit floor is in the same slices as the building, each just over its own,

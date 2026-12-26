@@ -5,7 +5,7 @@ How the app runs. Why it is built this way: [the decisions about the cities](cit
 ## Data flow
 
 ```
-Claude Code ──POST /hooks/claude──> server ──SSE /api/events──> browser (Phaser)
+Claude Code ──POST /hooks/claude──> server ──SSE /api/events──> browser (three.js)
    (http hooks, one per event)        │                            │
                                       ├─ adapter: hook -> WorldEvent
                                       └─ a Project per folder:
@@ -146,7 +146,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `shared/weather.ts` | recent test and build results to the weather, and its tint |
 | `client/main.ts` | the page: the blueprint, then the project's city |
 | `client/city/` | the city on screen (see `city-view.md`, `interface.md`) |
-| `client/three/` | the city in 3D, beside the one in the app (see `city-3d.md`) |
+| `client/three/` | the city you see, in 3D (see `city-3d.md`) |
 | `client/blueprint.ts` | the blueprint that covers the page while travelling |
 | `client/projects.ts` | the page's project (`?project=`, `api()`), asking the server about projects |
 | `client/modernBridges.ts` | a modern town's bridges: suspension, cable-stayed, arches, trusses, girders, viaducts |
@@ -184,12 +184,12 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
   `NO_OPEN=1` skips the browser. `npm install -g tiny-foremen` puts the command on the PATH.
 - `npm test` (node's test runner), `npm run check` (TypeScript), `npm run demo`.
 - `npm run check:page` (`scripts/check-page.ts`): opens a made-up city in two headless Chrome pages, one of them turned a
-  quarter, sends made-up edits so it grows, and fails if a page throws, misses a file, stands still or loses its sky.
+  quarter, sends made-up edits so it grows, and fails if a page throws, misses a file, stands still, shows an empty picture, or loses the rain or a building.
   It uses a throwaway folder and its own port. CI runs it as a job of its own (`page`).
 - Hook changes apply to new Claude Code sessions.
 - Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).
 - The npm package holds only `dist/` (`npm run build`): the command and the server as plain JavaScript, since
-  Node won't run TypeScript inside `node_modules`, and the page bundled with Phaser. Its few dependencies are for the terminal ([terminal.md](terminal.md)): `ws`, `@xterm/headless`, `@xterm/addon-serialize` and, optional, `@lydell/node-pty`.
+  Node won't run TypeScript inside `node_modules`, and the page as Vite packs it. Its few dependencies are for the terminal ([terminal.md](terminal.md)): `ws`, `@xterm/headless`, `@xterm/addon-serialize` and, optional, `@lydell/node-pty`.
   Releases and updates: [releasing.md](releasing.md).
 - Server code doesn't hot-reload: restart it after changing `server/` or `shared/`.
   Client code reloads in the page by itself (Vite).

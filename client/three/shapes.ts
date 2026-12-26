@@ -3,11 +3,13 @@
 // all it had loaded.
 import * as THREE from 'three';
 import type { Ask } from '../city/siteBuild.ts';
+import { PHONE } from '../device.ts';
 import type { Shine } from './shines.ts';
 import type { Bare, Piece, Site } from './siteWorker.ts';
 import type { Solid } from './solids.ts';
 
-const MOST = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) >> 1)), AT_ONCE = 3, IDLE = 20_000; // helpers; jobs one has, as most of it may be waiting for a file; ms
+// Helpers (each has what it loaded in memory, so a phone gets the fewest); jobs one has, as most of it may be waiting for a file; ms
+const MOST = PHONE ? 2 : Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) >> 1)), AT_ONCE = 3, IDLE = PHONE ? 3_000 : 20_000;
 export type Job = Ask | { piece: string } | { stands: string; windows: boolean } | { moves: string; windows: boolean };
 type Waits = { done: (got: never) => void; fail: (err: Error) => void };
 type Helper = { worker: Worker; jobs: Map<number, Waits>; rest?: ReturnType<typeof setTimeout> | undefined };
