@@ -1,10 +1,9 @@
 // The slow painting, off the page's own thread so the city never stutters: the land a square at a
 // time, the hills, and from far away the trees and hills too. Answers one message at a time.
-import { wildsOf, type WildKind } from '../../shared/wilds.ts';
 import { cuttings } from '../../shared/city/cuttings.ts';
 import { sceneryOf, type Scenery } from '../../shared/city/scenery.ts';
-import { Terrain, type Biome } from '../../shared/terrain.ts';
-import { treesAt } from '../../shared/city/airportWorks.ts';
+import { Terrain } from '../../shared/terrain.ts';
+import { plantsOf, type Wild } from '../../shared/city/plants.ts';
 import { Turn, TurnedTerrain } from '../../shared/city/turned.ts';
 import { fleetOf, type Fleet } from '../../shared/city/shipping.ts';
 import type { CityView } from '../../shared/city/view.ts';
@@ -19,10 +18,9 @@ import { LESS, paintHillSnow, paintSnow } from './snowPainter.ts';
 
 export const SQUARE = 512; // pixels a side
 export const STEP = 510; //   from one square to the next: they overlap a little, so no seam shows
-const PLANTED: Record<Biome, WildKind> = { meadow: 'tree', autumn: 'tree', boreal: 'pine', desert: 'palm', tropics: 'palm', blossom: 'tree' }; // round the airport
 const FINE = PHONE ? 1 : 2; // points of the land's colours per tile, each way
 
-export type Wild = { x: number; y: number; kind: WildKind; variant: number; up: number };
+export type { Wild };
 export type Plants = { image: ImageBitmap; small: Uint8Array; wilds: Float32Array; frames: Float32Array }; // six numbers a plant: x, y, up, frame, scale x, scale y; a frame: x, y, w, h, base x, y
 // What is another way on the land since the city before: on the ground, and the wild plants, which only the squares seen from afar have on them.
 export type Changed = { ground: Box[]; wild: Box[] };
@@ -89,8 +87,7 @@ self.onmessage = ({ data: ask }: MessageEvent<Ask>) => {
     for (const side of sides.values()) delete side.order;
     const scenery = seaside = sceneryOf(view, raw);
     flats = new Flats(scenery, terrain);
-    const wilds = wildsOf(terrain).filter(w => !scenery.bare[w.y * view.width + w.x]).map(w => ({ ...w, up: terrain.heightAt(w.x + 0.5, w.y + 0.5) }));
-    if (scenery.airport) for (const [i, t] of treesAt(scenery.airport).entries()) wilds.push({ x: t.x - 0.5, y: t.y - 0.5, kind: t.large ? PLANTED[terrain.biome] : i % 2 ? 'bush' : PLANTED[terrain.biome], variant: (i * 389) % 1000, up: 0 });
+    const wilds = plantsOf(terrain, scenery);
     const now = { ground: flats.parts(), wild: new Map(wilds.map(w => [[w.x, w.y, w.kind, w.variant].join(), { x0: w.x, y0: w.y, x1: w.x + 1, y1: w.y + 1 }])) }, was = before;
     const other = (kind: 'ground' | 'wild') => was ? [...[...now[kind]].filter(([k]) => !was[kind].has(k)), ...[...was[kind]].filter(([k]) => !now[kind].has(k))].map(([, box]) => box) : [];
     before = now;

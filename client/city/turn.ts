@@ -44,13 +44,13 @@ import type { Light } from '../../shared/daylight.ts';
 import { tilesOf, isCarried, standingOf, type Decks, type World } from './side.ts';
 
 const PX = TILE_W * CELL / Math.SQRT2; // screen pixels a road unit, at zoom 1
-const UP_PX = PX * Math.cos(Math.PI / 6); // and a unit of height
+export const UP_PX = PX * Math.cos(Math.PI / 6); // and a unit of height
 const UP = Math.PI / 6, ROUND = Math.PI / 4;
 const VIEW = new THREE.Vector3(Math.cos(UP) * Math.sin(ROUND), Math.sin(UP), Math.cos(UP) * Math.cos(ROUND));
 const SLOW = typeof location === 'undefined' ? 1 : Number(new URLSearchParams(location.search).get('slow')) || 1; // ?slow=10, for review
 const MS = 200 * SLOW;
 
-type Placed = { model: string; x: number; z: number; y?: number; turn: number; size?: number }; // road units
+export type Placed = { model: string; x: number; z: number; y?: number; turn: number; size?: number }; // road units
 export type Floor = { canvas: HTMLCanvasElement; x: number; y: number; size: number }; // a painted square: where it lies, in one side's pixels
 // The lower edge of a card comes towards you, or the ground would cut off what is drawn below its foot: a car's wheels.
 const inFront = (shader: { vertexShader: string }) => { shader.vertexShader = shader.vertexShader.replace('mvPosition.xy += rotatedPosition;', 'mvPosition.xy += rotatedPosition; mvPosition.z += max(0.0, -rotatedPosition.y) * 1.8;'); };
@@ -130,15 +130,35 @@ export function modelsOf(world: Pick<World, 'view' | 'scenery'>, baseOf: (key: s
   return out;
 }
 
+// The street lamps, and those of the bridges over the sea, in cells: their heads, and the pools of light under them.
+export function lampsOf(scenery: World['scenery']): { x: number; y: number; z: number; pool: boolean }[] {
+  const out: ReturnType<typeof lampsOf> = [], add = (x: number, y: number, z: number, pool = false) => { out.push({ x, y, z, pool }); };
+  for (const { props } of scenery.streets) for (const p of props) {
+    if (!p.id.startsWith('roads-light')) continue;
+    const a = p.turn * Math.PI / 2, x = p.x / CELL + Math.sin(a) * 0.14, z = p.y / CELL + Math.cos(a) * 0.14;
+    add(x, (p.id === 'roads-light-curved' ? 38 : 34) / UP_PX, z); add(x, 0.02, z, true);
+  }
+  for (const b of scenery.roadBridges) {
+    const at = (s: number) => { const i = Math.round(s / (b.long / (b.line.length - 1))); return { p: b.line[i]!, d: sideways(b.line, i) }; };
+    for (const s of roadBridgeLamps(b)) {
+      const { p, d } = at(s), h = deckAt(b, s) / CELL;
+      for (const e of [-0.8, 0.8]) add((p.x + d.x * e) / CELL, h + 0.5, (p.y + d.y * e) / CELL);
+      add(p.x / CELL, h + 0.02, p.y / CELL, true);
+    }
+    for (const { s, side } of roadBridgeTowers(b)) { const { p, d } = at(s); for (const h of TOWER.windows) add((p.x + d.x * side) / CELL, (deckAt(b, s) + h) / CELL, (p.y + d.y * side) / CELL); }
+  }
+  return out;
+}
+
 export class LiveTurn {
   readonly canvas: HTMLCanvasElement;
   ready = false;
   frames = 0; // drawn in the last turn, and how long it took: for the checks
   took = 0;
-  protected readonly renderer: THREE.WebGLRenderer; // these: for the 3D test too (client/three)
+  protected readonly renderer: THREE.WebGLRenderer; // these: for the city in 3D too (client/three)
   protected readonly scene = new THREE.Scene();
   protected readonly city = new THREE.Group();
-  private readonly baseOf: (key: string) => Base;
+  protected readonly baseOf: (key: string) => Base;
   protected slots: { model: string; mesh: THREE.InstancedMesh; at: Float32Array; matrices: Float32Array }[] = [];
 
   constructor(parent: HTMLElement, baseOf: (key: string) => Base) {
@@ -181,8 +201,21 @@ export class LiveTurn {
   // The city grew: its new models, while the old ones still turn. The land and its trees stay as they were.
   async renew(world: World): Promise<void> { if (this.ready) await this.stand(world); }
 
+  protected rails(world: World): THREE.Mesh[] { return seaBridges(world); }
   // Every model where it stands, in place of those there were.
-  private async stand(world: World): Promise<void> {
+  protected async stand(world: World): Promise<void> {
+    const slots = await this.models(world), gone = this.slots;
+    for (const { mesh } of gone) this.city.remove(mesh);
+    this.slots = slots;
+    for (const { mesh } of slots) this.city.add(mesh);
+    if (this.over) { this.city.remove(this.over); this.over.geometry.dispose(); }
+    this.city.add(this.over = this.flyovers(world));
+    if (this.spans) { for (const m of this.spans) { this.city.remove(m); m.geometry.dispose(); } }
+    this.spans = [...this.rails(world), ...await roadBridges(world, this.leaves)];
+    this.city.add(...this.spans);
+    for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
+  }
+  protected async models(world: World): Promise<typeof this.slots> {
     const slots: typeof this.slots = [];
     const groups = new Map<string, Placed[]>();
     for (const p of modelsOf(world, this.baseOf)) { const list = groups.get(p.model); if (list) list.push(p); else groups.set(p.model, [p]); }
@@ -201,23 +234,14 @@ export class LiveTurn {
       }
       await new Promise(r => setTimeout(r));
     }
-    const gone = this.slots;
-    for (const { mesh } of gone) this.city.remove(mesh);
-    this.slots = slots;
-    for (const { mesh } of slots) this.city.add(mesh);
-    if (this.over) { this.city.remove(this.over); this.over.geometry.dispose(); }
-    this.city.add(this.over = this.flyovers(world));
-    if (this.spans) { for (const m of this.spans) { this.city.remove(m); m.geometry.dispose(); } }
-    this.spans = [...seaBridges(world), ...await roadBridges(world, this.leaves)];
-    this.city.add(...this.spans);
-    for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
+    return slots;
   }
 
-  private spans?: THREE.Mesh[];
-  private readonly leaves: Leaves = new Map();
+  protected spans?: THREE.Mesh[];
+  protected readonly leaves: Leaves = new Map();
   // Roads over the railway, in the shape and colours of their pictures (flyover.ts).
   private over?: THREE.Mesh;
-  private flyovers({ scenery }: World): THREE.Mesh {
+  protected flyovers({ scenery }: World): THREE.Mesh {
     const at: number[] = [], colours: number[] = [], c = new THREE.Color(), UPP = 0.5 * HIGH;
     const quad = (p: number[][], colour: number) => { c.set(colour); for (const i of [0, 1, 2, 0, 2, 3]) { const [x, y, z] = p[i]!; at.push(x! / CELL, z! * UPP, y! / CELL); colours.push(c.r, c.g, c.b); } };
     for (const f of scenery.flyovers) {
@@ -272,7 +296,7 @@ export class LiveTurn {
   }
 
   // What the town's code draws by hand: quays, piers, the big bridges and the depot's yard, as plain slabs.
-  private flat({ view, scenery }: World): THREE.Object3D {
+  protected flat({ view, scenery }: World): THREE.Object3D {
     const group = new THREE.Group(), slabs: { x: number; y: number; w: number; h: number; up: number; colour: number }[] = [];
     for (const b of scenery.bridges) for (const p of deckTiles(b)) slabs.push({ x: p.x - 1, y: p.y - 1, w: 3, h: 3, up: 0.05, colour: 0x7b7f86 });
     const h = scenery.harbour;
@@ -291,7 +315,7 @@ export class LiveTurn {
   }
 
   // Trees stay the pictures they are: cards that always face you, standing where they grow.
-  private trees({ plants: { wilds, frames } }: World, atlas: HTMLCanvasElement): THREE.Object3D {
+  protected trees({ plants: { wilds, frames } }: World, atlas: HTMLCanvasElement): THREE.Object3D {
     const n = wilds.length / 6, at = new Float32Array(n * 3), size = new Float32Array(n * 4), cut = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       const k = i * 6, f = wilds[k + 3]! * 6, sx = wilds[k + 4]!, sy = wilds[k + 5]!;
@@ -333,25 +357,9 @@ export class LiveTurn {
   }
 
   // The street lamps' light: round each head, and flat on the road under it.
-  private lamps({ scenery }: World): THREE.Object3D {
+  protected lamps({ scenery }: World): THREE.Object3D {
     const at: number[] = [], flat: number[] = [], hue: number[] = [], to: number[] = []; // to: which way it shines, if only one
-    for (const { props } of scenery.streets) for (const p of props) {
-      if (!p.id.startsWith('roads-light')) continue;
-      const a = p.turn * Math.PI / 2, x = p.x / CELL + Math.sin(a) * 0.14, z = p.y / CELL + Math.cos(a) * 0.14;
-      at.push(x, (p.id === 'roads-light-curved' ? 38 : 34) / UP_PX, z, x, 0.02, z);
-      flat.push(0, 1);
-      hue.push(1, 0.84, 0.52, 1, 0.84, 0.52);
-      to.push(0, 0, 0, 0);
-    }
-    for (const b of scenery.roadBridges) for (const s of roadBridgeLamps(b)) {
-      const pitch = b.long / (b.line.length - 1), i = Math.round(s / pitch), p = b.line[i]!, d = sideways(b.line, i), h = deckAt(b, s) / CELL;
-      for (const e of [-0.8, 0.8]) { at.push((p.x + d.x * e) / CELL, h + 0.5, (p.y + d.y * e) / CELL); flat.push(0); hue.push(1, 0.84, 0.52); to.push(0, 0); }
-      at.push(p.x / CELL, h + 0.02, p.y / CELL); flat.push(1); hue.push(1, 0.84, 0.52); to.push(0, 0);
-    }
-    for (const b of scenery.roadBridges) for (const { s, side } of roadBridgeTowers(b)) {
-      const i = Math.round(s / (b.long / (b.line.length - 1))), p = b.line[i]!, d = sideways(b.line, i);
-      for (const h of TOWER.windows) { at.push((p.x + d.x * side) / CELL, (deckAt(b, s) + h) / CELL, (p.y + d.y * side) / CELL); flat.push(0); hue.push(1, 0.84, 0.52); to.push(0, 0); }
-    }
+    for (const l of lampsOf(scenery)) { at.push(l.x, l.y, l.z); flat.push(l.pool ? 1 : 0); hue.push(1, 0.84, 0.52); to.push(0, 0); }
     for (const s of scenery.signals) {
       const c = new THREE.Color().setHex(SIGNAL_GLOW[s.light], THREE.LinearSRGBColorSpace);
       at.push(s.x / CELL, LAMP_UP[s.light], s.y / CELL); flat.push(-1); hue.push(c.r, c.g, c.b); to.push(s.facing.x, s.facing.y);
@@ -703,7 +711,7 @@ function spent(material: THREE.Material): void {
 
 // Between two pieces of a long job: the page gets its turn when this one has had a few milliseconds.
 let since = 0;
-async function breathe(): Promise<void> {
+export async function breathe(): Promise<void> {
   if (performance.now() - since < 5) return;
   await new Promise(done => setTimeout(done));
   since = performance.now();
@@ -712,6 +720,7 @@ async function breathe(): Promise<void> {
 // A model as few meshes as it has materials.
 const built = new Map<string, Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material }[]>>();
 const shared = new Map<string, THREE.Material>();
+export const forget = (id: string): void => { built.delete(id); }; // for who has made something else of it
 export function merged(id: string) {
   let got = built.get(id);
   if (!got) built.set(id, got = (async () => {
@@ -758,8 +767,8 @@ export function merged(id: string) {
 // is under the deck goes down past the water's surface, which is flat here: it's painted first, over
 // the water whatever its height, and the deck and all above it as usual.
 // The road bridges over the sea: the models their pictures are made from.
-type Leaves = Map<string, (l?: { open: number; bars: number; red: boolean }) => void>; // draws what moves of a bridge that opens as it is now
-async function roadBridges({ scenery }: World, leaves: Leaves): Promise<THREE.Mesh[]> {
+export type Leaves = Map<string, (l?: { open: number; bars: number; red: boolean }) => void>; // draws what moves of a bridge that opens as it is now
+export async function roadBridges({ scenery }: World, leaves: Leaves): Promise<THREE.Mesh[]> {
   leaves.clear();
   if (!scenery.roadBridges.length) return [];
   const { triangles } = await import('../../scripts/render/roadBridgeModels.ts');
@@ -782,12 +791,12 @@ async function roadBridges({ scenery }: World, leaves: Leaves): Promise<THREE.Me
       return mesh;
     });
     if (b.kind !== 'opening') return [snow, ...meshes(triangles(of, b.line))];
-    const moving = (l: { open: number; bars: number; red: boolean }) => triangles({ ...of, ...l, part: { ...whole, moves: true } }, b.line), shut = { open: 0, bars: 0, red: false }, own = meshes(moving(shut)); let was = JSON.stringify(shut);
+    const moving = (l: { open: number; bars: number; red: boolean }) => triangles({ ...of, ...l, part: { ...whole, moves: true } }, b.line), shut = { open: 0, bars: 0, red: false }, own = meshes(moving(shut)); for (const m of own) m.name = 'moves'; let was = JSON.stringify(shut);
     leaves.set(b.key, (l = shut) => { const now = JSON.stringify(l); if (now === was) return; was = now; shapes(moving(l)).forEach((g, i) => { own[i]!.geometry.dispose(); own[i]!.geometry = g; }); });
     return [snow, ...meshes(triangles({ ...of, part: { ...whole, moves: false } }, b.line)), ...own];
   });
 }
-function seaBridges({ scenery }: World): THREE.Mesh[] {
+export function seaBridges({ scenery }: World): THREE.Mesh[] {
   const parts = [0, 1].map(() => ({ at: [] as number[], colours: [] as number[] })), c = new THREE.Color();
   const quad = (into: number, dots: Spot[], colour: number) => { c.set(colour); const { at, colours } = parts[into]!; for (const i of dots.length > 3 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]) { const [x, y, z] = dots[i]!; at.push(x / CELL, z / CELL, y / CELL); colours.push(c.r, c.g, c.b); } };
   for (const b of scenery.seaBridges) {

@@ -43,7 +43,7 @@ first, then [CONTRIBUTING.md](../CONTRIBUTING.md).
 | [riders.md](riders.md) | townspeople going by bus and train: stops, platforms, getting on and off | `shared/city/riders.ts` |
 | [buses.md](buses.md) | the buses of the cities: lines, stops, school buses, by the hour | `shared/city/buses.ts`, `scripts/render/busStopModels.ts` |
 | [city-view.md](city-view.md) | the city on screen and in the app: land, streets, railway, stations and their roads, turning, day and night, names and details | `client/city/`, `shared/city/{view,scenery,laidTrack,stations,forecourt,turned}.ts`, `scripts/render-city-{art,view}.ts` |
-| [three-test.md](three-test.md) | the city in 3D all the time, a test beside it: how to open it, what it showed | `client/three/`, `client/city/turn.ts` |
+| [city-3d.md](city-3d.md) | the city in 3D all the time, being built beside the one in the app: how to open it, how it works, how fast it is | `client/three/`, `client/city/turn.ts`, `shared/city/plants.ts` |
 | [interface.md](interface.md) | the cities' interface: name plate, tools, names, job sheet, alerts, map, plan drawer, keys | `client/city/ui/`, `client/city/{labels,card}.ts`, `client/city/city.css` |
 | [growing-up.md](growing-up.md) | how a city goes from village to modern city with the work done: old and modern buildings, paving, stations, lines and sea bridges (test cities only) | `shared/city/starters.ts`, `shared/city/railAge.ts`, `shared/city/seaBridges.ts`, `scripts/render/starterModels.ts`, `server/city/view.ts` |
 | [city-store.md](city-store.md) | the city database: world identity, saved plans, history, migrations, backups and restores (step 8.6A) | `server/city/persistence/`, the `backup` command |

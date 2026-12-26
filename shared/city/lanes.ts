@@ -80,6 +80,9 @@ export class Lanes {
     this.findBlind();
   }
 
+  // As it comes from another thread, which takes only what is in it.
+  static back(lanes: Lanes): Lanes { return Object.setPrototypeOf(lanes, Lanes.prototype) as Lanes; }
+
   private add(p: Path): void { this.paths.set(p.key, p); this.gates.get(p.from)!.push(p); }
 
   private middle(i: number): Point { return { x: i % this.cols * CELL + HALF, y: Math.floor(i / this.cols) * CELL + HALF }; }

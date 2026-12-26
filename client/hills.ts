@@ -66,7 +66,7 @@ export function paintHills<Sheet>(terrain: Terrain, keep: (sheet: ImageData) => 
   return { sheets, strips: strips.map(({ cells: _, ...s }) => s), shadow: paintShadow(surface, terrain) };
 }
 
-// The same surface as a shape, for the 3D test (client/three): in tiles, and pixels up. Colours: red, green, blue, and how solid.
+// The same surface as a shape, for the city in 3D (client/three): in tiles, and pixels up. Colours: red, green, blue, and how solid.
 export function shapeHills(terrain: Terrain): { at: Float32Array; colours: Uint8Array; order: Uint32Array } {
   const surface = new Surface(terrain), index = new Map<number, number>(), at: number[] = [], colours: number[] = [], order: number[] = [], across = terrain.width * FINE + 1;
   const point = (u: number, v: number): number => {

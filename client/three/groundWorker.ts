@@ -1,12 +1,16 @@
-// The ground of the 3D test, painted from straight above, a square at a time: as sharp from every side, so nothing is painted
+// The ground of the 3D city, painted from straight above, a square at a time: as sharp from every side, so nothing is painted
 // again after a turn. The same land, fields, tracks and snow as the city's own painter (client/city/worker.ts).
 import { cuttings } from '../../shared/city/cuttings.ts';
+import { Lanes } from '../../shared/city/lanes.ts';
 import { levelCrossings } from '../../shared/city/levelCrossings.ts';
+import { placesOf, type Place } from '../../shared/city/parking.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
+import { plantsOf, type Wild } from '../../shared/city/plants.ts';
 import { sceneryOf, type Scenery } from '../../shared/city/scenery.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import { Terrain } from '../../shared/terrain.ts';
-import { Flats } from '../city/flats.ts';
+import { fleetOf, type Fleet } from '../../shared/city/shipping.ts';
+import { Flats, type Box } from '../city/flats.ts';
 import { deepAt, HILL, paintSnow } from '../city/snowPainter.ts';
 import { gridOf, paintLand, shoreAt } from '../groundPainter.ts';
 import { hillShade, shapeHills } from '../hills.ts';
@@ -14,11 +18,14 @@ import { PALETTES } from '../palette.ts';
 
 export const SIZE = 512, FINE = 2, DEEP = 48; // DEEP: pixels a tile of the level crossings
 const SHADED = 4; // the hills' shade: points a tile
-export type Ask = { kind: 'start'; view: CityView; snow: number; first: boolean } | { kind: 'square'; key: string; x: number; y: number; sharp: number }; // x, y: its corner, in tiles; sharp: pixels a tile
+export type Ask = { kind: 'start'; view: CityView; snow: number; first: boolean } | { kind: 'square'; key: string; x: number; y: number; sharp: number } | { kind: 'fleet' }; // x, y: its corner, in tiles; sharp: pixels a tile
 export type Hills = { at: Float32Array; colours: Uint8Array; order: Uint32Array; snow: Uint8Array };
 export type Crossings = { picture: ImageBitmap; cells: { x: number; y: number }[]; across: number };
-export type Answer = { kind: 'square'; key: string; picture: ImageBitmap } | { kind: 'land'; hills: Hills; crossings?: Crossings | undefined };
+export type Plan = { scenery: Scenery; plants: Wild[]; lanes: Lanes; places: Place[] }; // what the page needs to know of a city that grew
+export type Answer = { kind: 'square'; key: string; picture: ImageBitmap } | { kind: 'land'; hills?: Hills | undefined; crossings?: Crossings | undefined; changed: Box[]; plan?: Plan | undefined } // hills: only the first time; changed: what lies there is another now; plan: only once it grew
+  | { kind: 'fleet'; fleet: Fleet };
 
+let raw: Terrain, before: Map<string, Box> | undefined;
 let terrain: Terrain, grid: Float32Array, flats: Flats, view: CityView, snow = 0, scenery: Scenery, shade: (x: number, y: number) => number;
 const post = (answer: Answer, move: Transferable[]) => (self as unknown as Worker).postMessage(answer, move);
 const canvas = new OffscreenCanvas(SIZE, SIZE), pen = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -27,15 +34,20 @@ const layer = new OffscreenCanvas(SIZE / 2, SIZE / 2), brush = layer.getContext(
 self.onmessage = ({ data: ask }: MessageEvent<Ask>) => {
   if (ask.kind === 'start') {
     ({ view, snow } = ask);
-    const raw = new Terrain(view.world, view.width, view.height);
-    terrain = cuttings(raw, view); grid = gridOf(terrain, FINE); scenery = sceneryOf(view, raw); flats = new Flats(scenery, terrain); shade = hillShade(terrain);
+    // The city may grow: the land stays as it was, with more on it.
+    const first = !terrain;
+    if (first) { raw = new Terrain(view.world, view.width, view.height); terrain = cuttings(raw, view); grid = gridOf(terrain, FINE); shade = hillShade(terrain); }
+    scenery = sceneryOf(view, raw); flats = new Flats(scenery, terrain);
     flats.down = () => [0, 0];
     if (ask.first) {
-      const hills = hillsOf(), crossings = crossingsOf();
-      post({ kind: 'land', hills, crossings }, [hills.at.buffer, hills.colours.buffer, hills.order.buffer, hills.snow.buffer, ...crossings ? [crossings.picture] : []]);
+      const now = flats.parts(), was = before, hills = first ? hillsOf() : undefined, crossings = crossingsOf(); before = now;
+      const changed = was ? [...[...now].filter(([k]) => !was.has(k)), ...[...was].filter(([k]) => !now.has(k))].map(([, box]) => box) : [];
+      const lanes = first ? undefined : new Lanes(view, scenery), plan = lanes && { scenery, plants: plantsOf(terrain, scenery), lanes, places: placesOf(view, scenery, lanes) };
+      post({ kind: 'land', hills, crossings, changed, plan }, [...hills ? [hills.at.buffer, hills.colours.buffer, hills.order.buffer, hills.snow.buffer] : [], ...crossings ? [crossings.picture] : []]);
     }
     return;
   }
+  if (ask.kind === 'fleet') { post({ kind: 'fleet', fleet: fleetOf(view, raw, scenery) }, []); return; }
   const { x, y, sharp } = ask, by = 1 / sharp, image = new ImageData(SIZE, SIZE), seen = { x0: x, y0: y, x1: x + SIZE * by, y1: y + SIZE * by };
   paintLand(new Uint32Array(image.data.buffer), SIZE, SIZE, { x: x + by / 2, y: y + by / 2, right: [by, 1e-12], down: [1e-12, by] }, terrain, grid, FINE);
   pen.setTransform(1, 0, 0, 1, 0, 0);

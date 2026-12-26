@@ -1,12 +1,15 @@
-// The ground of the 3D test: the whole land, coarse, and sharp squares over it where the camera looks.
+// The ground of the 3D city: the whole land, coarse, and sharp squares over it where the camera looks.
 import * as THREE from 'three';
 import { CELL } from '../../shared/city/planGrid.ts';
+import type { Fleet } from '../../shared/city/shipping.ts';
 import type { CityView } from '../../shared/city/view.ts';
+import type { Box } from '../city/flats.ts';
 import { dim, night } from '../city/turn.ts';
 import { UP } from '../city/side.ts';
-import { DEEP, SIZE, type Answer, type Ask, type Crossings, type Hills } from './groundWorker.ts';
+import { DEEP, SIZE, type Answer, type Ask, type Crossings, type Hills, type Plan } from './groundWorker.ts';
 
 const COARSE = 4, LEVELS = [12, 24, 48], KEPT = 72; // pixels a tile; sharp squares kept
+const cornerOf = (key: string) => { const [sharp, i, j] = key.split(':').map(Number) as [number, number, number], side = (SIZE - 2) / sharp; return { sharp, side, x: i * side, y: j * side }; };
 type Square = { mesh: THREE.Mesh; sharp: number; used: number };
 
 export class Ground {
@@ -15,10 +18,16 @@ export class Ground {
   private readonly waiting: (Ask & { kind: 'square' })[] = [];
   private readonly idle: Worker[] = [];
   private readonly renderer: THREE.WebGLRenderer;
-  private readonly view: CityView;
+  private view: CityView;
   private clock = 0;
   private land = false; // the hills are there
   private readonly snow: number;
+  private readonly painters: Worker[] = [];
+  private readonly again = new Set<string>(); // to be painted once more: something else lies there now
+  private laid?: THREE.Mesh; // the railway over the streets
+  changes = 0; //         goes up with whatever is to be seen of it
+  painted = 0; //         squares, since the page opened
+  onFleet: (fleet: Fleet) => void = () => {};
 
   constructor(renderer: THREE.WebGLRenderer, view: CityView, snow: number, painters: number) {
     this.renderer = renderer; this.view = view; this.snow = snow;
@@ -26,26 +35,41 @@ export class Ground {
       const w = new Worker(new URL('./groundWorker.ts', import.meta.url), { type: 'module' });
       w.postMessage({ kind: 'start', view, snow, first: i === 0 } satisfies Ask);
       w.onmessage = ({ data }: MessageEvent<Answer>) => {
-        if (data.kind === 'land') { this.hills(data.hills); if (data.crossings) this.crossings(data.crossings); this.land = true; return; }
+        if (data.kind === 'fleet') { this.onFleet(data.fleet); return; }
+        if (data.kind === 'land') { if (data.hills) this.hills(data.hills); this.crossings(data.crossings); this.repaint(data.changed); this.land = true; this.changes++; if (data.plan) this.planned?.(data.plan); return; }
         this.idle.push(w); this.hand(); this.take(data);
       };
-      this.idle.push(w);
+      this.idle.push(w); this.painters.push(w);
     }
     this.want(COARSE, 0, 0, view.width, view.height);
   }
 
-  get busy(): boolean { return !this.land || [...this.squares.values()].some(s => !s); }
+  get busy(): boolean { return !this.land || this.waiting.length > 0 || this.idle.length < this.painters.length; }
+
+  private planned?: (plan: Plan) => void;
+  // The city grew: only the squares where something else lies on the ground are painted again. The rest of its plan is worked
+  // out there too, so the page needn't stop for it.
+  renew(view: CityView): Promise<Plan> { this.view = view; this.land = false; const plan = new Promise<Plan>(done => { this.planned = done; }); this.painters.forEach((w, i) => w.postMessage({ kind: 'start', view, snow: this.snow, first: i === 0 } satisfies Ask)); return plan; }
+  fleet(): void { this.painters.at(-1)!.postMessage({ kind: 'fleet' } satisfies Ask); } // its ships, worked out while nobody waits
+  private repaint(boxes: Box[]): void {
+    for (const key of this.squares.keys()) {
+      const { x, y, sharp, side } = cornerOf(key);
+      if (this.waiting.some(a => a.key === key) || !boxes.some(b => b.x0 < x + side + 1 && b.x1 > x - 1 && b.y0 < y + side + 1 && b.y1 > y - 1)) continue;
+      this.again.add(key); this.waiting.push({ kind: 'square', key, x, y, sharp });
+    }
+    this.hand();
+  }
 
   // What the camera sees, a box in tiles; zoom: the screen's pixels for each of the city's.
   look(x0: number, y0: number, x1: number, y1: number, zoom: number): void {
     const need = 22.6 * zoom, sharp = LEVELS.find(l => l >= need * 0.8) ?? LEVELS.at(-1)!;
     this.clock++;
-    this.waiting.splice(0).forEach(a => { if (a.sharp === COARSE) this.waiting.push(a); else this.squares.delete(a.key); }); // not wanted any more
+    this.waiting.splice(0).forEach(a => { if (a.sharp === COARSE || this.again.has(a.key)) this.waiting.push(a); else this.squares.delete(a.key); }); // not wanted any more
     if (need > COARSE * 1.5) this.want(sharp, x0, y0, x1, y1);
     const sharpest = need > COARSE * 1.5 ? sharp : COARSE;
-    for (const s of this.squares.values()) if (s) s.mesh.visible = s.sharp <= sharpest || s.sharp === COARSE;
+    for (const s of this.squares.values()) if (s) { const on = s.sharp <= sharpest || s.sharp === COARSE; if (on !== s.mesh.visible) { s.mesh.visible = on; this.changes++; } }
     const old = [...this.squares].filter((e): e is [string, Square] => !!e[1] && e[1].sharp !== COARSE).sort((a, b) => a[1].used - b[1].used);
-    for (const [key, s] of old.slice(0, Math.max(0, old.length - KEPT))) if (s.used !== this.clock) { this.group.remove(s.mesh); s.mesh.geometry.dispose(); const m = s.mesh.material as THREE.MeshBasicMaterial; m.map?.dispose(); m.dispose(); this.squares.delete(key); }
+    for (const [key, s] of old.slice(0, Math.max(0, old.length - KEPT))) if (s.used !== this.clock) { this.drop(s.mesh); this.squares.delete(key); this.again.delete(key); }
   }
 
   private want(sharp: number, x0: number, y0: number, x1: number, y1: number): void {
@@ -61,11 +85,12 @@ export class Ground {
     this.waiting.push(...asks.sort((a, b) => far(a) - far(b)));
     this.hand();
   }
-  private hand(): void { while (this.idle.length && this.waiting.length) this.idle.pop()!.postMessage(this.waiting.shift()!); }
+  private hand(): void { while (this.idle.length && this.waiting.length) { const ask = this.waiting.shift()!; this.again.delete(ask.key); this.idle.pop()!.postMessage(ask); } }
+  private drop(mesh: THREE.Mesh): void { this.group.remove(mesh); mesh.geometry.dispose(); const m = mesh.material as THREE.MeshBasicMaterial; m.map?.dispose(); m.dispose(); }
 
   private take({ key, picture }: Answer & { kind: 'square' }): void {
     if (!this.squares.has(key)) { picture.close(); return; }
-    const [sharp, i, j] = key.split(':').map(Number) as [number, number, number], side = (SIZE - 2) / sharp, whole = SIZE / sharp / CELL, x = i * side / CELL, z = j * side / CELL;
+    const { sharp, ...corner } = cornerOf(key), whole = SIZE / sharp / CELL, x = corner.x / CELL, z = corner.y / CELL, had = this.squares.get(key);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([x, -0.02, z, x + whole, -0.02, z, x + whole, -0.02, z + whole, x, -0.02, z + whole], 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
@@ -76,7 +101,9 @@ export class Ground {
     this.renderer.initTexture(map);
     picture.close(); // it is on the graphics card now
     this.group.add(mesh);
+    if (had) { mesh.visible = had.mesh.visible; this.drop(had.mesh); }
     this.squares.set(key, { mesh, sharp, used: this.clock });
+    this.changes++; this.painted++;
   }
 
   // The hills as their pictures have them: lit already, see-through at the foot, so they run into the land.
@@ -95,7 +122,10 @@ export class Ground {
   }
 
   // The railway over the streets, just above them.
-  private crossings({ picture, cells, across }: Crossings): void {
+  private crossings(all?: Crossings): void {
+    if (this.laid) { this.drop(this.laid); delete this.laid; }
+    if (!all) return;
+    const { picture, cells, across } = all;
     const at: number[] = [], uv: number[] = [], order: number[] = [], size = CELL * DEEP, { width, height } = picture;
     cells.forEach(({ x, y }, n) => {
       const u = n % across * size / width, v = Math.floor(n / across) * size / height, a = x / CELL, b = y / CELL;
@@ -105,6 +135,6 @@ export class Ground {
     const g = new THREE.BufferGeometry(), map = new THREE.Texture(picture);
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(order);
     map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
-    this.group.add(new THREE.Mesh(g, dim(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }))));
+    this.group.add(this.laid = new THREE.Mesh(g, dim(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }))));
   }
 }

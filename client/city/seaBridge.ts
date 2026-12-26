@@ -17,11 +17,11 @@ export type Built = { bars: Bar[]; faces: Face[] };
 
 const STEEL = [0x9c4a3c, 0x4f7f6b, 0x5f7f9c, 0xd9d3c2], RUST = [0x7c4636, 0x43584f, 0x4a5560, 0x6b4a3a]; // the city's paint; and its older ironwork
 const WOOD = 0x8a6440, WOOD_DARK = 0x684930, ROCK = 0xa39c8d, CONCRETE = 0xcfccc3, PALE = 0xe6e3da, GRAVEL = 0xa39a8a, SLEEPER = 0x6f5b48, RAIL = 0xc9ced4, RAIL_DARK = 0x4c4f55;
-const END = 1.3; // tiles at each end that lie on the land
+export const END = 1.3; // tiles at each end that lie on the land
 const PART = 0.25; // tiles: a railing beside another deck goes up in lengths this short
 const GORE = 1.1; // tiles between two decks that part, as far as one deck still fills it
 const APART = 0.56, GAUGE = 0.23, LONGEST = 3; // LONGEST: tiles of one bar, so each length of bridge holds its own part
-const DEEP = { timber: 1.35, truss: 1.5, arch: 1.7, viaduct: 1.9, cables: 2 }; // from the track down to the water
+export const DEEP = { timber: 1.35, truss: 1.5, arch: 1.7, viaduct: 1.9, cables: 2 }; // from the track down to the water
 
 export function built(b: SeaBridge): Built {
   const out: Built = { bars: [], faces: [] }, { line, kind, form } = b, n = line.length - 1, long = n * STEP, edge = b.half + 0.12;

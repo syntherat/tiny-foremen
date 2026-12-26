@@ -245,6 +245,8 @@ export function placesOf(view: Pick<CityView, 'cols' | 'bays' | 'sites'>, scener
   known.set(lanes, { view, scenery, places });
   return places;
 }
+// They were worked out on another thread, together with these lanes.
+export const placesAre = (places: Place[], view: object, scenery: object, lanes: Lanes): void => { known.set(lanes, { view, scenery, places }); };
 function workOut(view: Pick<CityView, 'cols' | 'bays' | 'sites'>, scenery: Pick<Scenery, 'streets' | 'stations'>, lanes: Lanes): Place[] {
   const { cols } = view, into = new Map<string, Path[]>(), places: Place[] = [];
   const calm = new Set<Path['kind']>(['street', 'bend', 'back']), plain = (p: Path | undefined) => p && calm.has(p.kind) && !lanes.junctions.has(p.cell) ? p : undefined; // no junction, flyover or map's edge
