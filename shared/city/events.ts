@@ -1,7 +1,7 @@
 // What is on in a city, and when (docs/events.md): matches, films, markets and festivals. Worked out from what the
 // city has built, its seed and the date, as its weather is: the same for everybody who looks, nothing saved. It only
 // says what there is; it never builds anything, closes anything or holds up an agent.
-import { SPORTS } from './stands.ts';
+import { BOWLS, SPORTS } from './stands.ts';
 import { noise } from '../noise.ts';
 import type { Biome } from '../terrain.ts';
 import { naturalSky } from './sky.ts';
@@ -53,7 +53,8 @@ export function eventsOn(view: CityView, biome: Biome, when: Date): CityEvent[] 
   const living = view.sites.reduce((sum, s) => sum + (s.people?.residents ?? 0), 0) || view.sites.length * 10;
   const out: CityEvent[] = [];
   // Always the first of its kind, the oldest: a new one doesn't move it. which: another one, where there is.
-  const place = (kinds: string[], which = 0): ViewSite | undefined => { for (const k of kinds) { const all = view.sites.filter(s => s.kind === k); if (all.length) return all[Math.min(which, all.length - 1)]; } return undefined; };
+  // Not a stadium without seats for a crowd (stands.ts), such as one that stands for a file: it would stay empty.
+  const place = (kinds: string[], which = 0): ViewSite | undefined => { for (const k of kinds) { const all = view.sites.filter(s => s.kind === k && (k !== 'Stadium' || !!BOWLS[s.design])); if (all.length) return all[Math.min(which, all.length - 1)]; } return undefined; };
   const add = (kind: EventKind, name: string, from: number, hours: number, { at = RULES[kind].at, which = 0, busy = 1, open = RULES[kind].open } = {}) => {
     const { share, most } = RULES[kind], site = place(at, which);
     if (!site) return;

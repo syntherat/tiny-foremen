@@ -9,7 +9,7 @@ export type State = { alpha: number; low: number; high: number }; // how solid; 
 const FADED = 0.22, STAYS = 800, TALL = 60 / 58.8, HIDES = 6; // as client/city/structures.ts: how solid what is in the way stays; ms; cells high; spots
 const FAINT = /^(street|hydrant|signal|air-tree|was)/; // nothing to click, and in nobody's way
 const up = new THREE.Vector3(0, 1, 0);
-export type Thing = { id: string; model: string; at: THREE.Matrix4; box: THREE.Box3; solid: Solid };
+export type Thing = { id: string; model: string; at: THREE.Matrix4; box: THREE.Box3; glass?: THREE.Box3 | undefined; solid: Solid }; // glass: round its clear glass
 
 export class Stands {
   readonly soft = new Soft();
@@ -24,9 +24,8 @@ export class Stands {
   set(all: { p: Placed; solid: Solid }[]): void {
     this.by.clear();
     this.things = all.filter(({ p }) => p.id).map(({ p, solid }) => {
-      const at = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y ?? 0, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.turn * Math.PI / 2), new THREE.Vector3().setScalar(p.size ?? 1)), g = solid.levels[0]!;
-      if (!g.boundingBox) g.computeBoundingBox();
-      const t = { id: p.id!, model: p.model, at, box: g.boundingBox!.clone().applyMatrix4(at), solid }, list = this.by.get(t.id);
+      const at = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y ?? 0, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.turn * Math.PI / 2), new THREE.Vector3().setScalar(p.size ?? 1)), round = (g: THREE.BufferGeometry) => { if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox!.clone().applyMatrix4(at); };
+      const t = { id: p.id!, model: p.model, at, box: round(solid.levels[0]!), glass: solid.clear && round(solid.clear), solid }, list = this.by.get(t.id);
       if (list) list.push(t); else this.by.set(t.id, [t]);
       return t;
     });
@@ -82,20 +81,21 @@ export class Stands {
 
   // ---------- pointing ----------
 
-  // All that is met on the way, the nearest first.
-  hits({ from, way }: Ray, only?: (id: string) => boolean): { id: string; far: number }[] {
+  // All that is met on the way, the nearest first. glass: clear glass counts too; it hides nothing, but it can be clicked.
+  hits({ from, way }: Ray, only?: (id: string) => boolean, glass = false): { id: string; far: number }[] {
     const ray = new THREE.Ray(from, way), out: { id: string; far: number }[] = [], spot = new THREE.Vector3(), own = new THREE.Ray(), back = new THREE.Matrix4();
     for (const t of this.things) {
-      if (FAINT.test(t.id) || this.gone.has(t.id) || only && !only(t.id) || !ray.intersectBox(t.box, spot)) continue;
-      const g = t.solid.levels[1] ?? t.solid.levels[0]!, at = g.getAttribute('position').array, order = g.index!.array, { origin: o, direction: d } = own.copy(ray).applyMatrix4(back.copy(t.at).invert()), far = nearest(at, order, o, d);
-      if (far === undefined) continue;
-      const y = from.y + far * way.y, s = this.states.get(t.id); if (s && (y < s.low || y > s.high)) continue;
+      if (FAINT.test(t.id) || this.gone.has(t.id) || only && !only(t.id)) continue;
+      const shapes = [ray.intersectBox(t.box, spot) && (t.solid.levels[1] ?? t.solid.levels[0]!), glass && t.glass && ray.intersectBox(t.glass, spot) && t.solid.clear].filter(g => !!g); if (!shapes.length) continue;
+      const { origin: o, direction: d } = own.copy(ray).applyMatrix4(back.copy(t.at).invert()), s = this.states.get(t.id);
+      const there = (far: number) => { const y = from.y + far * way.y; return !s || y >= s.low && y <= s.high; }; // a part not built yet is not met: what stands behind it is
+      const far = Math.min(...shapes.map(g => nearest(g.getAttribute('position').array, g.index?.array, o, d, there) ?? Infinity)); if (far === Infinity) continue;
       const had = out.find(h => h.id === t.id); if (!had) out.push({ id: t.id, far }); else if (far < had.far) had.far = far;
     }
     return out.sort((a, b) => a.far - b.far);
   }
   // What is there: the front one first, and a solid one before a faded one.
-  at(ray: Ray): string | undefined { const all = this.hits(ray); return (all.find(h => (this.states.get(h.id)?.alpha ?? 1) > 0.6) ?? all[0])?.id; }
+  at(ray: Ray): string | undefined { const all = this.hits(ray, undefined, true); return (all.find(h => (this.states.get(h.id)?.alpha ?? 1) > 0.6) ?? all[0])?.id; }
 
   // ---------- in the way ----------
 
@@ -120,16 +120,16 @@ export class Stands {
   }
 }
 
-// How far along it the ray meets the nearest of these triangles.
-function nearest(at: ArrayLike<number>, order: ArrayLike<number>, o: THREE.Vector3, d: THREE.Vector3): number | undefined {
+// How far along it the ray meets the nearest of these triangles, of the places that are there.
+function nearest(at: ArrayLike<number>, order: ArrayLike<number> | undefined, o: THREE.Vector3, d: THREE.Vector3, there: (far: number) => boolean): number | undefined {
   let best = Infinity;
-  for (let i = 0; i < order.length; i += 3) {
-    const a = order[i]! * 3, b = order[i + 1]! * 3, c = order[i + 2]! * 3, ax = at[a]!, ay = at[a + 1]!, az = at[a + 2]!;
+  for (let i = 0, n = order?.length ?? at.length / 3; i < n; i += 3) {
+    const a = (order ? order[i]! : i) * 3, b = (order ? order[i + 1]! : i + 1) * 3, c = (order ? order[i + 2]! : i + 2) * 3, ax = at[a]!, ay = at[a + 1]!, az = at[a + 2]!;
     const ux = at[b]! - ax, uy = at[b + 1]! - ay, uz = at[b + 2]! - az, vx = at[c]! - ax, vy = at[c + 1]! - ay, vz = at[c + 2]! - az, px = d.y * vz - d.z * vy, py = d.z * vx - d.x * vz, pz = d.x * vy - d.y * vx, det = ux * px + uy * py + uz * pz;
     if (Math.abs(det) < 1e-12) continue;
     const sx = o.x - ax, sy = o.y - ay, sz = o.z - az, u = (sx * px + sy * py + sz * pz) / det; if (u < 0 || u > 1) continue;
     const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d.x * qx + d.y * qy + d.z * qz) / det; if (v < 0 || u + v > 1) continue;
-    const t = (vx * qx + vy * qy + vz * qz) / det; if (t > 1e-4 && t < best) best = t;
+    const t = (vx * qx + vy * qy + vz * qz) / det; if (t > 1e-4 && t < best && there(t)) best = t;
   }
   return best === Infinity ? undefined : best;
 }

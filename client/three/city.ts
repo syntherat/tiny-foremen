@@ -164,6 +164,7 @@ export class City3 extends LiveTurn {
     this.folk.setCity(view, scenery); // last: their buses and trains are there again
     this.grown();
     if (this.sun?.castShadow) this.shade(true);
+    this.ground.fleet(); // its ships: a new bridge may stand where one lay at anchor
   }
 
   // ---------- what stands there ----------

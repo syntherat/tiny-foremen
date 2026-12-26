@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { crowdAt, eventsNow, eventsOn, type CityEvent } from './events.ts';
 import type { CityView, ViewSite } from './view.ts';
 
-const site = (id: string, kind: string, people?: ViewSite['people']): ViewSite => ({ id, use: 'support', design: '', name: id, kind, rect: { x: 0, y: 0, w: 1, h: 1 }, front: 'S', door: 0, level: 0, ...(people ? { people } : {}) });
+const site = (id: string, kind: string, people?: ViewSite['people'], design = kind === 'Stadium' ? 'oval' : ''): ViewSite => ({ id, use: 'support', design, name: id, kind, rect: { x: 0, y: 0, w: 1, h: 1 }, front: 'S', door: 0, level: 0, ...(people ? { people } : {}) });
 const HOMES = site('homes', 'Apartments', { residents: 10000, jobs: 0, serves: 0 });
 const ALL = [HOMES, site('bowl', 'Stadium', { residents: 0, jobs: 100, serves: 5000 }), site('cinema', 'Theatre', { residents: 0, jobs: 10, serves: 200 }), site('square', 'Fountain'), site('square2', 'Fountain'), site('hall', 'Town hall or headquarters'), site('garden', 'Botanic garden')];
 const city = (sites: ViewSite[], seed = 7) => ({ name: 'Orchard', world: { seed }, sites }) as unknown as CityView;
@@ -24,6 +24,15 @@ test('a city has only events it has a place for', () => {
   // A new square or stadium doesn't move what was there.
   assert.deepEqual(of(year(city([...ALL, site('square3', 'Fountain'), site('bowl2', 'Stadium')])), 'match'), of(year(city(ALL)), 'match'));
   assert.deepEqual(of(year(city([...ALL, site('square3', 'Fountain')])), 'food'), of(year(city(ALL)), 'food'));
+});
+
+test('no match or concert at a stadium without seats for a crowd, such as one that stands for a file', () => {
+  const bare = site('bare', 'Stadium', { residents: 0, jobs: 60, serves: 5000 }, 'structure-42'), games = (sites: ViewSite[]) => year(city(sites)).filter(e => e.kind === 'match' || e.kind === 'concert');
+  assert.deepEqual(games([HOMES, bare]), []);
+  assert.ok(games([bare, ...ALL]).length > 20 && games([bare, ...ALL]).every(e => e.site === 'bowl'), 'at the next one with seats');
+  const inside = games([HOMES, bare, site('hall', 'Arena')]);
+  for (const kind of ['match', 'concert']) assert.ok(inside.some(e => e.kind === kind), `a ${kind} in the arena`);
+  assert.ok(inside.every(e => e.site === 'hall'), 'and all of them there');
 });
 
 test('matches: a season of about thirty at home, never in June or July, never on a festival or at Christmas', () => {

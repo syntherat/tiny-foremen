@@ -114,7 +114,8 @@ export class Moving {
     this.cranes = cranes.map(c => new Load(c)); for (const c of this.cranes) this.group.add(c.group);
     this.lamps(bulbs);
   }
-  sail(fleet: Fleet, hour: number): void { this.moored = false; this.sea.set(fleet, { hour, storm: false }); this.lifts.start(this.sea.clock); this.fleet = fleet; }
+  // Its ships, again each time the city grows. The bridges are put right for them only the first time: later somebody may be on one.
+  sail(fleet: Fleet, hour: number): void { this.sea.set(fleet, { hour, storm: false }); if (this.moored) this.lifts.start(this.sea.clock); this.moored = false; this.fleet = fleet; }
   private fleet: Fleet = [];
   // The ferries sail on unless there is another one, or another way.
   private sails(): void {
