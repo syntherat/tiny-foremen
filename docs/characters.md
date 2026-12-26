@@ -10,7 +10,8 @@ Our own people for the cities. They play the agents, and the townspeople and cre
 | `scripts/render-people.ts`, `render/castSheet.{html,ts}` | draws the sheets into `client/public/art/cast/`, then the review pictures |
 | `scripts/render/castReview.{html,ts}` | the finished sheets, every move and all 8 ways round; add `?play` to watch |
 | `shared/city/people.ts` | who there is, the moves on a sheet, which frame to show when, who plays which agent |
-| `client/city/foreman.ts` | one of them on screen: fetches the sheet, plays its moves |
+| `client/city/moves.ts` | one of them at their moves: which picture of the sheet shows them now, and the sign beside them |
+| `client/city/foreman.ts` | one of them on screen: fetches the sheet and shows it |
 | `scripts/render/castMoves.html`, `castMovesPage.ts` | the moves side by side; add `?play` to watch, `?who=Juno,Moss` for some |
 | `scripts/render/cast.{html,ts}` | the review sheet: close by, walking, and as small as the city shows them |
 
@@ -101,7 +102,7 @@ in their own way.
 - A feeling waits until they stand still: nobody cheers in a car.
 - A small sign floats up beside the head (♥ ♪ ✦ !! ! ? • • • z): each has their own for each feeling. Their sheet says which. None for work or ask, as the label says that.
 - A page that opens or reconnects shows what's so (stuck, resting, asking), not what they felt before.
-- Rules: `shared/stuck.ts` (the old towns' too) and `feels()` in `client/city/agent.ts`; signs: `client/city/foreman.ts`.
+- Rules: `shared/stuck.ts` (the old towns' too) and `feels()` in `client/city/agent.ts`; signs: `client/city/moves.ts`.
 
 ## The sheets
 

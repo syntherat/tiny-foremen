@@ -3,7 +3,7 @@
 import type { Limits } from '../../../shared/terminal.ts';
 import type { WorldEvent } from '../../../shared/events.ts';
 import type { LightMode } from '../../../shared/daylight.ts';
-import type { CityScene } from '../scene.ts';
+import type { Shown } from '../shown.ts';
 import { noNews, type PulledNews } from '../../../shared/pulled.ts';
 import { AlertBook, newAlerts, pulledAlerts, type Alert } from './alertBook.ts';
 import { Drawer, type Plans } from './drawer.ts';
@@ -31,7 +31,7 @@ const LAMP: Record<Alert['kind'], Icon> = { asks: 'hand', whose: 'follow', faile
 export type DeskOptions = { name: string; project: string; rename: (name: string) => Promise<void>; plans: () => Plans | Promise<Plans>; light?: LightMode; tools?: HTMLElement[]; limits?: () => Limits | undefined; phone?: () => boolean; meet?: (agent: string) => void; covered?: (on: boolean) => void }; // meet: the user goes to one who needs them; covered: a sheet lies over the city, or no longer
 
 export class Desk {
-  private readonly scene: CityScene;
+  private readonly scene: Shown;
   private readonly page: HTMLElement;
   private readonly options: DeskOptions;
   private readonly book: AlertBook;
@@ -61,7 +61,7 @@ export class Desk {
   private sheet?: { root: HTMLElement; focus(): void; draw?(): void; tick?(): void; close?(): void } | undefined;
   private before?: Element | null;
 
-  constructor(scene: CityScene, page: HTMLElement, options: DeskOptions) {
+  constructor(scene: Shown, page: HTMLElement, options: DeskOptions) {
     this.book = new AlertBook((agent, type) => scene.callOf(agent, type));
     this.scene = scene; this.page = page; this.options = options;
     this.light = options.light ?? 'auto';

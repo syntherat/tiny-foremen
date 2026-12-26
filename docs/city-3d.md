@@ -1,50 +1,65 @@
 # The city in 3D
 
-The city drawn in 3D all the time (three.js) instead of from pictures (Phaser). It is being built step by step beside the city
-you see in the app: nothing in the app uses it yet, and it is not in the npm package or the extension. The app's city stays as
-it is until this one has everything.
+The city drawn in 3D all the time (three.js) instead of from pictures (Phaser). It stands beside the city you see in the app and
+has everything that one has. The app still shows the pictures: the switch comes once this has been tried on Windows, a weak
+computer and a phone. It is not in the npm package or the extension.
 
 Open it while the app runs from a clone of this repository: `http://127.0.0.1:4000/three/?project=<folder>`
 
-| Control | What it does |
+It is the app itself, with the same buttons, keys, cards, chats and terminal ([interface.md](interface.md)). Only the city behind
+them is another. For trying things out, the address takes what the app's does (`&hour=22`, `&date=2026-12-24`, `&event=match`,
+`&emergency=fire`, `&weather=rain`), and:
+
+| Also | What it does |
 |---|---|
-| Drag, wheel | move and zoom |
-| Q and E | turn; pressed again on the way, it goes on from where it is |
-| S | shadows on or off (off at first) |
-| `&hour=22` `&snow=1` `&wet=1` `&traffic=0` | the time, how much snow lies and how wet the streets are (0 to 1), how busy the streets are |
+| `&snow=1` `&wet=1` | how much snow lies and how wet the streets are (0 to 1) |
 | `&sharp=2` | four times the pixels, for smooth edges |
 | `&x=300&y=300&zoom=1&turn=1` | a place (in tiles), how near, and which side |
-| `&quiet` | without the panel |
 
 ## What is there
 
 | Step | What | State |
 |---|---|---|
 | 1 | land, everything built, cars and night | built |
-| 2 | people, trains, ships, planes | not yet |
-| 3 | clicking, names, following, the city growing live in the app | not yet |
-| 4 | weather, seasons, building sites | not yet |
+| 2 | people, trains, ships, planes | built |
+| 3 | clicking, names, following, the city growing live in the app | built |
+| 4 | weather, seasons, building sites, events, emergencies | built |
+| 5 | Windows, a weak computer, a phone; then the app shows this city | not yet |
 
-People will stay drawn pictures that stand in the 3D city and always face you.
+People stay drawn pictures that stand in the 3D city and always face you: the agents, everybody on foot, crews, crowds and
+players. Trains, planes, ships, machines, stages and stalls are the 3D models their pictures were made from.
 
 ## How it works (`client/three/`)
 
 | File | What it does |
 |---|---|
-| `main.ts` | the page, the camera, what is drawn and when, and the city growing |
+| `open.ts` | fetches what the city is made of, and opens it |
+| `city.ts` | all that stands and moves, what is drawn and when, and the city growing |
+| `scene.ts` | the city as you use it: moving, turning, clicking, following, names and cards, crews. The interface asks it the same things as the city in pictures (`client/city/shown.ts`) |
 | `kept.ts` | the picture of all that stands still, kept from one moment to the next |
 | `solids.ts` | makes light shapes of the models, simpler ones for afar, with their windows; the one material they share |
-| `ground.ts`, `groundWorker.ts` | the land, painted from straight above in squares on another thread, so a turn needs no new ones; hills, level crossings |
+| `stands.ts` | what stands where: what is clicked, what is in the way and is seen through, what is only partly there |
+| `ground.ts`, `groundWorker.ts` | the land, painted from straight above in squares on two or three other threads, so a turn needs no new ones; hills, level crossings. They also plan the city, each a part of it, and tell each other |
 | `drawn.ts` | what the app's city draws by hand and has no model for: river bridges, the harbour, the depot's yard, fences |
 | `raised.ts` | roads over the railway, and the railway's bridges over the sea |
-| `moving.ts` | what moves on its spot: barriers, signals, traffic lights, opening bridges, container cranes |
-| `lights.ts` | lamps with their glow and their pools of light |
-| `puddles.ts` | puddles on wet streets |
-| `cars.ts` | the city's own traffic, ploughs and the agents' cars, with their lamps |
+| `moving.ts` | what moves on its spot: barriers, signals, traffic lights, opening bridges, container cranes; and it keeps trains, ships and planes going |
+| `stock.ts` | whatever drives, sails, flies or rolls: every kind is one shape, drawn once for all of its kind in view |
+| `cars.ts`, `trains.ts`, `ships.ts`, `planes.ts` | the traffic, the trains (each car bends into the curve by itself), ships and ferries with their foam, the airport |
+| `cards.ts`, `people.ts` | pictures that stand in the city and face you, one order to the graphics card for each sheet; everybody on foot |
+| `lights.ts` | lamps with their glow and their pools of light, beams, little clouds |
+| `puddles.ts`, `weather.ts`, `smoke.ts`, `dust.ts` | puddles on wet streets; clouds' shadows, mist, rain, snowfall, lightning; chimneys; dust |
+| `works.ts`, `crews.ts`, `scaffold.ts`, `crane.ts`, `words.ts` | what goes up, who builds it, and the words that float up |
+| `shapes.ts`, `siteWorker.ts`, `models.ts` | makes the shapes of all that stands and moves on up to four other threads. A thread with nothing to do for 20 seconds stops, and its memory is free again |
+| `sites.ts`, `cut.ts` | large projects and road works; half-built buildings are cut from the finished model |
+| `feast.ts`, `festive.ts`, `fairy.ts`, `shines.ts` | Christmas and New Year, fetched only then |
+| `shows.ts` | matches, concerts and markets: the audience, players, band, stage, stalls, screens and lamps |
+| `trouble.ts` | small emergencies |
 
-Everything else is `LiveTurn` in `client/city/turn.ts`, which already stood the whole city in 3D for the turn: the same
-models, light, night and snow. Trees stay flat pictures that face you. Where the wild plants stand comes from
-`shared/city/plants.ts`, for both cities.
+What decides where everybody goes and what they do is the same code for both cities: `shared/city/`, and in `client/city/`
+`ferries.ts`, `onField.ts`, `everybody.ts`, `moves.ts`, `overhead.ts`, `siteBuild.ts`, `siteCrew.ts`, `field.ts` and
+`lightNow.ts`, with `client/builders.ts`. The land, buildings, trees, light and snow come from `LiveTurn` in
+`client/city/turn.ts`, which already stood the whole city in 3D for the turn; `client/city/merged.ts` puts each model together. Trees stay flat pictures that face you. Where the
+wild plants stand comes from `shared/city/plants.ts`.
 
 ### Why it is fast
 
@@ -53,6 +68,9 @@ models, light, night and snow. Trees stay flat pictures that face you. Where the
 | What stands still is drawn once | land and buildings are kept as a picture with a margin of 256 pixels round the screen, and how far away each point is. While the view rests or slides, that picture is laid down and only cars, arms and lamps are drawn over it. It is drawn anew when you zoom, turn, or slide past the margin |
 | Less detail from afar | every model has six versions; parts smaller than about a pixel are merged. One is chosen for the zoom |
 | One material | all models share it, their colours are in the shapes, so many of one model are one order to the graphics card |
+| People in one go | each sheet of pictures is one order to the graphics card. A stadium's audience is worked out a part at a time, 14 times a second near and twice from afar |
+| Off the page's thread | every shape is made on other threads: buildings, vehicles, trains, ships, planes, half-built sites, stages, Christmas models |
+| All at once while it opens | the threads start as soon as the city's data is there. One plans streets and railway, one the land's colours, one the hills. The cars' shapes are made meanwhile, the buildings' as soon as the plan says which there are. Planes and ships come after the first picture |
 | Only what changed | when the city grows, the thread that paints works out what changed; only those squares of land are painted again. The rest of the work is spread over many pictures |
 
 ### Windows at night
@@ -62,7 +80,24 @@ Each pane is split into rooms. Six in ten are lit, in four warm colours, others 
 
 ## Measured
 
-On one Mac, December 2026, a city of about 900 buildings, 1468 by 819 pixels. Not tried yet: Windows, a weak graphics card, a phone.
+On one Mac (4 fast cores and 6 slow ones), December 2026, a city of about 900 buildings, 1468 by 819 pixels. Not tried yet: Windows, a weak graphics card, a phone.
+
+### Opening and memory, with steps 1 to 4
+
+The page as users get it, packed, opened again and again. The Mac was busier in one round than in the other, so only compare within a row.
+
+| | The app's city | In 3D |
+|---|---|---|
+| Opens after, one round | 7.1 to 7.7 s | 5.4 to 5.6 s |
+| Opens after, a slower round | 9.9 to 10.6 s | 6.6 to 7.0 s |
+| The page stands still meanwhile, in all | 3.3 to 5.6 s | 2.0 to 2.7 s |
+| Longest of these | 1.0 to 1.5 s | 0.3 to 0.8 s |
+| The page's memory while it opens | 2.6 GB | 2.2 GB |
+| 40 s later | 2.2 GB | 1.5 GB |
+
+A picture took 3.9 ms near and 4.2 to 6.4 ms from afar at rest, 7 to 12 ms in a turn, on the busier Mac.
+
+### With step 1 only
 
 One picture, in ms, with the graphics card's work (there are 16.7 for 60 a second):
 
@@ -80,13 +115,12 @@ One picture, in ms, with the graphics card's work (there are 16.7 for 60 a secon
 | With shadows | at rest the same; up to 14 in a turn and 17.2 in a slide, so they stay off at first |
 | At `sharp=2` | 4.3 to 4.5 at rest, 10.8 to 13.6 in a turn |
 | Sliding, zooming and turning for 18 s at night | 60 pictures a second, none late |
-| Ready after | 4 to 5.5 s, a few times over 6 s (the app's city: 4.3 to 4.6 s) |
 | Land sharp after going elsewhere | 0.13 to 0.24 s |
 | The city grows | longest pause 50 to 83 ms; a changed field paints 7 of 98 squares again |
 
 ### The first test against the app's city
 
-What decided for 3D. Memory was measured with the first test and not again since.
+What decided for 3D.
 
 | | The app's city | The first 3D test |
 |---|---|---|

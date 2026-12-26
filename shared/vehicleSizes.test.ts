@@ -7,7 +7,7 @@ const read = (f: string) => fs.readFileSync(new URL('../client/' + f, import.met
 const sheet = Object.entries(JSON.parse(read('public/art/kenney/vehicles/vehicles.json')) as VehicleSheet);
 
 test('vehicles are drawn bigger than people, and still fit their half of the street', () => {
-  const tall = Number(/UNIT = ([\d.]+)/.exec(read('city/foreman.ts'))![1]); // pixels to a person's height
+  const tall = Number(/UNIT = ([\d.]+)/.exec(read('city/moves.ts'))![1]); // pixels to a person's height
   for (const [id, row] of sheet) {
     const k = drawnAt(row.wide);
     assert.ok(row.long * k * 32 > tall, `${id} is hardly longer than a person is tall`);

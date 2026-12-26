@@ -1,13 +1,12 @@
 // One agent in a new city: who it is, where it's going and what it does there. It lives in tiles as
-// the plan has them, so turning the view changes only how it's drawn (agents.ts gives it `Eyes`).
+// the plan has them, so turning the view changes only how it's drawn (agentDrawn.ts, client/three/people.ts).
 //
 //   walking -> its place -> working -> (done, and shown a moment) -> resting
 //   walking -> its car (shared/city/drivers.ts) -> the kerb by its place -> walks on
-//   walking -> a pier -> waits -> aboard the ferry (boats.ts) -> ashore, walks on
+//   walking -> a pier -> waits -> aboard the ferry (ferries.ts) -> ashore, walks on
 //
 // New work comes faster than anybody walks, so a trip never takes much longer than LONGEST:
 // close by is a stroll, across the city a run.
-import type * as Phaser from 'phaser';
 import type { Barriers, Live } from '../../shared/city/barriers.ts';
 import type { Lifts } from '../../shared/city/lifts.ts';
 import { FAR, type Drive } from '../../shared/city/drivers.ts';
@@ -18,8 +17,7 @@ import { facingOf } from '../../shared/walk.ts';
 import { directionOf } from '../art.ts';
 import { ICON, SHOWS_RESULT, type Activity, type Goal } from '../agentLooks.ts';
 import type { StuckReason } from '../../shared/stuck.ts';
-import { Foreman } from './foreman.ts';
-import { inkable, shade } from './night.ts';
+import type { Moves } from './moves.ts';
 
 const STROLL = 5; //      tiles a second
 const LONGEST = 5; //     seconds on foot, about, for the longest trip
@@ -38,7 +36,6 @@ type Ride = { ferry: number; from: 0 | 1 };
 
 export class Agent {
   readonly look: Look;
-  readonly root: Phaser.GameObjects.Container;
   pos: Point;
   goal: Goal = 'resting';
   bubble = '';
@@ -68,21 +65,13 @@ export class Agent {
   private clock = 0;
   private since = 0;
   private label = '';
-  private heading: Point = { x: 1, y: 1 };
+  heading: Point = { x: 1, y: 1 };
   private facing = YOU;
   private carrying = false;
-  private readonly person: Foreman;
+  readonly person: Moves;
   walking: Walking; // the streets as they are now
 
-  constructor(scene: Phaser.Scene, walking: Walking, look: Look, start: Place) {
-    this.look = look; this.walking = walking; this.place = start; this.pos = { ...start.at };
-    const done = inkable(scene), ring = scene.add.graphics().setData('light', 1)
-      .fillStyle(look.colour, 0.55).fillEllipse(0, 0, 14, 7).lineStyle(1.3, look.colour, 1).strokeEllipse(0, 0, 14, 7);
-    this.person = new Foreman(scene, look.who);
-    done();
-    this.root = scene.add.container(0, 0, [ring, this.person.sprite, this.person.sign]).setData('light', 1);
-    if (look.small) this.root.setScale(0.85);
-  }
+  constructor(walking: Walking, look: Look, start: Place, person: Moves) { this.look = look; this.walking = walking; this.place = start; this.pos = { ...start.at }; this.person = person; }
 
   get isLeaving(): boolean { return this.leaving; }
   get isAsking(): boolean { return this.tone === 'hand'; }
@@ -92,7 +81,8 @@ export class Agent {
   get busy(): boolean { return this.goal !== 'resting' && !this.asleep; }
   get working(): Activity | undefined { return this.state === 'there' && this.goal !== 'resting' && !this.asleep ? this.goal : undefined; }
   // Where the camera should look: a ride goes on the boat's deck.
-  get head(): number { return this.driving ? INCAR : this.person.tall * this.root.scale; }
+  get head(): number { return this.driving ? INCAR : this.person.tall * this.scale; }
+  get scale(): number { return this.look.small ? 0.85 : 1; }
 
   goTo(to: Place, goal: Goal, label: string, icon?: string, instant = false): void {
     if (this.leaving) return;
@@ -296,7 +286,7 @@ export class Agent {
     if (this.leaving) this.gone = true;
   }
 
-  // ---------- the ferry (boats.ts) ----------
+  // ---------- the ferry (ferries.ts) ----------
 
   private step = 0; // 0 on the pier, 1 on deck
   // Every frame aboard: where its spot on deck is. `off`: the ferry is in at the other side.
@@ -320,7 +310,8 @@ export class Agent {
 
   // ---------- every frame ----------
 
-  update(dt: number, eyes: Eyes): void {
+  // turn: a direction on the plan, as the city is seen now.
+  live(dt: number, turn: (d: Point) => Point): void {
     this.clock += dt;
     if (this.car) this.rideOn();
     if (this.moving && !this.aboard && !this.driving) this.walk(dt);
@@ -328,13 +319,9 @@ export class Agent {
     if (this.working && this.done && this.clock - this.since > WORK) { this.goal = 'resting'; if (this.tone === 'plain') this.tone = 'faint'; }
 
     const stepping = this.moving && !this.ride && !this.barred, there = this.place.face;
-    const look = stepping || this.barred || !there ? this.heading : { x: there.x - this.pos.x, y: there.y - this.pos.y }, seen = eyes.turn(this.ride ? { x: 1, y: 1 } : look);
+    const look = stepping || this.barred || !there ? this.heading : { x: there.x - this.pos.x, y: there.y - this.pos.y }, seen = turn(this.ride ? { x: 1, y: 1 } : look);
     this.facing = stepping || this.barred ? facingOf(seen.x, seen.y, this.facing) : this.goal === 'resting' || this.ride ? YOU : directionOf(seen.x, seen.y);
-    const at = eyes.at(this.pos, this.heading);
-    this.root.setPosition(at.x, at.y).setVisible(!this.driving);
     if (this.driving) return;
-    if (this.root.depth !== at.depth) this.root.setDepth(at.depth);
-
     // Walking keeps up with the ground as well as it can: a step is quicker the faster it goes.
     const quick = Math.min(this.speed, RUNS) / STROLL * 1.3;
     if (stepping) this.person.show(this.carrying ? 'carry' : 'walk', this.facing, dt * quick);
@@ -357,10 +344,7 @@ export class Agent {
   // What's wrong, for its label.
   get note(): string { return !this.trouble || this.asleep || this.isAsking || this.leaving ? '' : this.trouble === 'failing' ? 'keeps failing' : 'stuck a while'; }
 
-  // The picture of it now, for the live turn.
+  // It can be seen: its pictures are here, and it isn't in its car.
   get drawn(): boolean { return this.person.ready && !this.driving; }
-  card() { const { frame, originX, originY, scaleX } = this.person.sprite; return { frame, originX, originY, scale: scaleX * this.root.scale }; }
-
-  light(tint: number): void { for (const o of this.root.list) shade(o, tint); }
-  destroy(): void { this.getOut(); this.gone = true; this.root.destroy(); }
+  destroy(): void { this.getOut(); this.gone = true; }
 }

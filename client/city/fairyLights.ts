@@ -12,15 +12,15 @@ import { noise } from '../../shared/noise.ts';
 import type { Snow } from './snow.ts';
 
 const APART = 5, LEAST = 26, FEWER = 5; // small pixels from bulb to bulb, and the shortest edge that has any; from afar one in so many, bigger
-const COLOURS: Record<Feast, string[]> = { // the last two are for what hangs: warm and icy white
+export const COLOURS: Record<Feast, string[]> = { // the last two are for what hangs: warm and icy white
   christmas: ['255,62,62', '255,196,70', '52,214,112', '70,165,255', '255,110,195', '255,222,150', '176,222,255'],
   newyear: ['255,190,70', '255,236,190', '255,206,110', '205,226,255', '255,214,130', '255,205,105', '214,230,255'],
 }, MIXED = 5;
 const TALL = 50, CURTAIN = 44, ICICLE = 12, DROP = 5; // small pixels: of wall from which a building is tall, how far down its curtains reach at most, how long the short ones of a low house are, and from bulb to bulb down a string
 const LIT = { tall: 0.92, low: 0.75 }, HUNG = { tall: 0.6, low: 0.3 }; // the share of the buildings with lights, and of all of them with some that hang
 const NEAR = 12, AFAR = 26; //  a bulb with its glow, in the city's pixels
-const NONE = /^(parking|lot|signal|station|platform|airport|apron|fair|roads|made|solar|wind|barn|field)/;
-const GROUNDS = /^(football|ballpark|arena|stadium|grounds|oval|stands)/; // always lit, always with curtains
+export const NONE = /^(parking|lot|signal|station|platform|airport|apron|fair|roads|made|solar|wind|barn|field|industrial-detail-tank)/;
+export const GROUNDS = /^(football|ballpark|arena|stadium|grounds|oval|stands)/; // always lit, always with curtains
 const A_FRAME = 12; // roofs looked up in one frame
 
 export class FairyLights {

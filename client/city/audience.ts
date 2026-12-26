@@ -2,10 +2,8 @@
 // screen. What they do: shared/city/audience.ts. The audience is painted into one picture, some times a second, and
 // that is cut into the same slices as the stadium's own picture, so what stands in front of it stays in front.
 import * as Phaser from 'phaser';
-import { baseballAt, ballplayersAt } from '../../shared/city/baseball.ts';
-import { gridBallAt, griddersAt } from '../../shared/city/gridiron.ts';
 import { bandAt, beamsAt, cameToo, facing, grooveAt, layoutIn, onStage, STAGE, seesStage, sellersOf, standersOf, standing as danceOf, strollAt, type Layout, type Musician } from '../../shared/city/concert.ts';
-import { ballAt, doing, moodAt, playersAt, playing, taken, type Mood, type Show } from '../../shared/city/audience.ts';
+import { doing, moodAt, playing, taken, type Mood, type Show } from '../../shared/city/audience.ts';
 import { AWAY_FANS, BALL_SHOWS, BAND_SHOWS, CROWD_IDS, CROWD_SHOWS, GRID_SHOWS, FAN_SHOWS, folkFrame, HOME_FANS, PLAYER_SHOWS, type FolkSheet } from '../../shared/city/folk.ts';
 import { drawnAs, sheetName, type Pieces } from '../../shared/city/stagePieces.ts';
 import { APART, BOWLS, FAIR, grassAt, SCREENS, seatsOf, seenAt, SPORTS } from '../../shared/city/stands.ts';
@@ -13,6 +11,7 @@ import { noise } from '../../shared/noise.ts';
 import type { Point } from '../../shared/town.ts';
 import { facingOf } from '../../shared/walk.ts';
 import { tileAt } from '../iso.ts';
+import { field } from './field.ts';
 import { ART } from './foreman.ts';
 import { HIGH, paintScreen, paintWall, WIDE } from './screen.ts';
 import type { Side } from './side.ts';
@@ -34,15 +33,6 @@ export type Standing3 = { image: CanvasImageSource & { width: number; height: nu
 export type Stage3 = { x: number; z: number; turn: number; up: number; layout: Layout }; // the stage and the stalls, for the live turn: the middle of the plot, in cells
 export type Screen3 = { canvas?: HTMLCanvasElement; shine?: number; // no canvas: light, this bright
   corners: { at: Point; up: number }[] };
-
-// Who is on the field and where the ball is, whatever they play. way: where they look or run; up: in cells.
-type Team = { x: number; z: number; who: string; doing: string; way: { x: number; z: number }; t: number }[];
-type Ball = { x: number; z: number; up: number; hidden?: boolean };
-function field(t: number, s: Show): { team: Team; ball: Ball } {
-  if (s.sport) return { ball: (s.sport === 'baseball' ? baseballAt : gridBallAt)(t, s.seed), team: (s.sport === 'baseball' ? ballplayersAt : griddersAt)(t, s.seed).map((p, i) => ({ ...p, t: p.t ?? t * 1.7 + i * 0.13 })) };
-  const ball = ballAt(t, s.seed);
-  return { ball: { ...ball, up: ball.up * 0.35 }, team: playersAt(t, s).map((p, i) => ({ ...p, way: p.doing === 'run' ? p.way : { x: ball.x - p.x, z: ball.z - p.z }, t: t * 1.7 + i * 0.13 })) };
-}
 
 type Sorted = { step: Step; y: number; behind: boolean };
 const turnOf = (name: string): number => Number(name.slice(name.lastIndexOf('-') + 1)); // of a picture: which side it shows

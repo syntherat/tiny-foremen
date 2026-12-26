@@ -1,7 +1,5 @@
 // Names over the city: HTML above the picture, so they stay sharp and one size. Where two would
 // touch, the one that matters more shows.
-import type * as Phaser from 'phaser';
-import { DENSE } from '../device.ts';
 import { el } from './ui/parts.ts';
 
 export type Label = { id: string; text: string; x: number; y: number; rank: number; from: number; station?: string[]; look?: 'hall' | 'yard'; more?: number; works?: boolean }; // x, y: the map; from: the zoom it appears at; station: its lines' colours; more: folders that share it; works: being built
@@ -23,8 +21,9 @@ export class Labels {
   set(list: Label[]): void { this.list = [...list].sort((a, b) => b.rank - a.rank); this.last = ''; }
   show(on: boolean): void { this.root.style.display = on ? '' : 'none'; }
 
-  update(cam: Phaser.Cameras.Scene2D.Camera, picked?: string): void {
-    const { midPoint: m } = cam, [zoom, width, height] = [cam.zoom / DENSE, cam.width / DENSE, cam.height / DENSE], key = [zoom, width, height, m.x, m.y, picked].join();
+  // m: the middle of the view, on the map. width, height: of the page.
+  update({ m, zoom, width, height }: { m: { x: number; y: number }; zoom: number; width: number; height: number }, picked?: string): void {
+    const key = [zoom, width, height, m.x, m.y, picked].join();
     if (key === this.last) return;
     this.last = key;
     const taken: { x0: number; y0: number; x1: number; y1: number }[] = [], now = new Set<string>();

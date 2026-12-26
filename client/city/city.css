@@ -29,6 +29,8 @@
 /* ---------- names: tags on stakes (labels.ts) ---------- */
 /* As wide as the picture, which goes on under the panels beside the city. */
 .city-labels, .city-agents { position: absolute; inset: 0 calc(-1 * var(--beside, 0px)) 0 calc(-1 * var(--left, 0px)); overflow: hidden; pointer-events: none; }
+.city-words { position: absolute; inset: 0 calc(-1 * var(--beside, 0px)) 0 calc(-1 * var(--left, 0px)); overflow: hidden; pointer-events: none; }
+.city-words b { position: absolute; left: 0; top: 0; font: 700 14px/1.2 system-ui, sans-serif; white-space: nowrap; text-shadow: 1px 0 #1d1d1d, -1px 0 #1d1d1d, 0 1px #1d1d1d, 0 -1px #1d1d1d, 1px 1px #1d1d1d, -1px -1px #1d1d1d, 1px -1px #1d1d1d, -1px 1px #1d1d1d; }
 .city-labels > div { position: absolute; left: 0; top: 0; visibility: hidden; display: flex; align-items: center; gap: 6px; max-width: 260px; padding: 0 8px; border-radius: 5px; background: var(--yellow); color: var(--ink); font-weight: 600; font-size: 14px; line-height: 20px; white-space: nowrap; }
 .city-labels > div::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 12px; margin-left: -1px; background: var(--ink); }
 .city-labels em { opacity: .7; }

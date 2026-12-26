@@ -47,7 +47,8 @@ import { Pictures, type Art } from './pictures.ts';
 import { RoadSite } from './roadSite.ts';
 import { COARSEST, inSquare, placesOn, Side, standingOf, stood, tilesOf, UP, type Dig, type World } from './side.ts';
 import { Structures } from './structures.ts';
-import { Agents, colourOf, kindOf } from './agents.ts';
+import { Agents } from './agents.ts';
+import { colourOf, kindOf } from './everybody.ts';
 import { drawsOf, type Draw } from '../../shared/city/crowds.ts';
 import { todayIn, type Happening } from '../../shared/city/today.ts';
 import { airOf, whenOf, type When } from '../../shared/city/day.ts';
@@ -59,6 +60,7 @@ import { loadTrains, Rails } from './trains.ts';
 import { loadVehicles } from './vehicle.ts';
 import { nameOf } from './ui/alertBook.ts';
 import type { Agent } from './agent.ts';
+import type { DrawnAgent } from './agentDrawn.ts';
 import { Growth, looksOf, type Work } from './growth.ts';
 import { Crew } from '../crew.ts';
 import { free } from '../hills.ts';
@@ -409,7 +411,7 @@ export class CityScene extends Phaser.Scene {
     for (const id of this.lookAhead(side, time)) using.add(id);
     this.above.onto(side);
     this.above.update(dt, this.cameras.main, this.light);
-    if (!this.turning) this.labels.update(this.cameras.main, this.picked?.ids[0]);
+    if (!this.turning) { const { midPoint: m, zoom, width, height } = this.cameras.main; this.labels.update({ m, zoom: zoom / DENSE, width: width / DENSE, height: height / DENSE }, this.picked?.ids[0]); }
     this.pictures.tidy(using, gone => { for (const s of [...this.sides, this.coming]) s?.structures.forget(gone); });
   }
 
@@ -546,7 +548,7 @@ export class CityScene extends Phaser.Scene {
   private arms?: CrossingArt;
   private rails?: Rails; // the trains, and the signals (docs/trains.md)
   private cars?: Cars; // the traffic (docs/traffic.md); only parked cars while it's off
-  private followed?: Agent | undefined;
+  private followed?: DrawnAgent | undefined;
   private readonly diffs = new Map<string, [number, number]>();
 
   // Something an agent did. `instant`: it was already so when the page opened.
@@ -572,7 +574,7 @@ export class CityScene extends Phaser.Scene {
 
   // Keep the camera on one agent: the one clicked, or with W the lead, then the next one.
   private unfollow(): void { if (this.followed) this.follow(undefined); if (this.lorry) this.pick(undefined); }
-  follow(agent: Agent | undefined): void {
+  follow(agent: DrawnAgent | undefined): void {
     if (agent && this.lorry) this.pick(undefined);
     this.followed = agent;
     if (agent && this.cameras.main.zoom < DENSE) this.glide = CLOSE;
@@ -942,6 +944,7 @@ export class CityScene extends Phaser.Scene {
   // Pixels of the picture under the panels beside the city (ui/sides.ts). They never move it; only what is looked for is put
   // in the middle of what is still open, this far from the picture's own.
   covered = { left: 0, right: 0 };
+  readonly dense = DENSE; // of them for each of the page's
   private get aside(): number { return (this.covered.left - this.covered.right) / 2; }
   private aim(x: number, y: number): void { const cam = this.cameras.main; cam.centerOn(x - this.aside / cam.zoom, y); }
 

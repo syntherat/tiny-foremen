@@ -3,7 +3,7 @@
 // light, so it visibly turns. Then the pictures of the next side take over.
 import * as THREE from 'three';
 import type * as Phaser from 'phaser';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { HYDRANT_PICTURES } from '../../shared/city/hydrants.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { built as bridgeParts, type Spot } from './seaBridge.ts';
 import { banks, country, HIGH, sideways, SOLID, spread, STONE, wideOf } from '../../shared/city/flyover.ts';
@@ -20,21 +20,11 @@ import { DOCK_LOOKS } from '../../shared/modernLooks.ts';
 import { layOutPlot, type Base } from '../../shared/plotLayout.ts';
 import { PLAIN } from './sheets.ts';
 import type { Dir } from '../../shared/masterPlan.ts';
-import '../../scripts/render/scale.ts'; // registers the made models, as the picture maker does
-import '../../scripts/render/districts.ts';
-import '../../scripts/render/cityBuildings.ts';
-import '../../scripts/render/stationModels.ts';
-import '../../scripts/render/signalModels.ts';
-import '../../scripts/render/starterModels.ts';
-import '../../scripts/render/towerModels.ts';
-import '../../scripts/render/oldStationModels.ts';
-import '../../scripts/render/airportModels.ts';
-import { isAirPicture } from '../../shared/city/airportWorks.ts';
 import { light, place } from '../../scripts/render/build.ts';
 import { isPane } from '../../scripts/render/windows.ts';
-import { cityModels } from '../../scripts/render/cityModels.ts';
-import type { Kit, Piece } from '../../scripts/render/scene.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
+import { night, treeSnow, white } from './lightNow.ts';
+import { breathe, merged } from './merged.ts';
 import { SIGNAL_GLOW, SOFT, through } from './night.ts';
 import { MADE } from '../../scripts/render/made.ts';
 import type { Screen3, Stage3, Standing3 } from './audience.ts';
@@ -50,7 +40,7 @@ const VIEW = new THREE.Vector3(Math.cos(UP) * Math.sin(ROUND), Math.sin(UP), Mat
 const SLOW = typeof location === 'undefined' ? 1 : Number(new URLSearchParams(location.search).get('slow')) || 1; // ?slow=10, for review
 const MS = 200 * SLOW;
 
-export type Placed = { model: string; x: number; z: number; y?: number; turn: number; size?: number }; // road units
+export type Placed = { model: string; x: number; z: number; y?: number; turn: number; size?: number; id?: string }; // road units; id: whose it is, a building's or 'street:' and its cell
 export type Floor = { canvas: HTMLCanvasElement; x: number; y: number; size: number }; // a painted square: where it lies, in one side's pixels
 // The lower edge of a card comes towards you, or the ground would cut off what is drawn below its foot: a car's wheels.
 const inFront = (shader: { vertexShader: string }) => { shader.vertexShader = shader.vertexShader.replace('mvPosition.xy += rotatedPosition;', 'mvPosition.xy += rotatedPosition; mvPosition.z += max(0.0, -rotatedPosition.y) * 1.8;'); };
@@ -75,9 +65,6 @@ export type Bar = { at: { x: number; y: number }; over: { x: number; y: number }
 export type Card = Shot & { at: { x: number; y: number }; up: number; scale: number; heads?: Heads; lit?: boolean; glow?: Glow };
 export type Glow = { colour: number; alpha: number; faces?: { x: number; y: number } }; // a light, added to what is under it. faces: only seen from that side
 
-// Night in 3D, as the pictures have it (night.ts): the finished colour darkened, glass lit, over it.
-export const white = { value: 0 }, treeSnow = { value: new THREE.Texture() }; // how much snow lies, and what lies on the trees
-export const night = { tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: 0 }, zoom: { value: 1 } };
 export function dim(material: THREE.Material, glass?: boolean): THREE.Material { // glass: known already, not told by its colour
   const m = material as THREE.MeshStandardMaterial, textured = !!m.map;
   // The same panes as in the pictures: upright ones, and clear glass at any angle. Another skin may have roofs as blue as glass.
@@ -101,31 +88,29 @@ export function dim(material: THREE.Material, glass?: boolean): THREE.Material {
 }
 
 const placeOf = (p: { x: number; y: number }) => p.x.toFixed(1) + ',' + p.y.toFixed(1);
-const ofAirport = (id: string): Piece[] => { const [model, tilt] = id.split('~'); return [{ kit: 'made', model: model!, turn: Number(tilt ?? 0) / 90 }]; };
-const piecesOf = (id: string): Piece[] => isAirPicture(id) ? ofAirport(id) : cityModels[id] ?? [{ kit: id.slice(0, id.indexOf('-')) as Kit, model: id.slice(id.indexOf('-') + 1) }];
 
 // Which models a city needs: the page fetches these.
 export function modelsOf(world: Pick<World, 'view' | 'scenery'>, baseOf: (key: string) => Base): Placed[] {
   const { view, scenery } = world, out: Placed[] = [], add = (model: string, x: number, y: number, turn: number, more: Partial<Placed> = {}) => out.push({ model, x: x / CELL, z: y / CELL, turn, ...more });
-  for (const s of standingOf(world)) add(s.design, s.rect.x + s.rect.w / 2, s.rect.y + s.rect.h / 2, s.turn);
+  for (const s of standingOf(world)) add(s.design, s.rect.x + s.rect.w / 2, s.rect.y + s.rect.h / 2, s.turn, { id: s.id.split('#')[0]! });
   const over = new Set(scenery.flyovers.flatMap(f => f.cells));
   for (const s of scenery.streets) {
     if (over.has(s.cy * view.cols + s.cx)) continue;
-    const x = s.cx * CELL + 1.5, y = s.cy * CELL + 1.5, kind = s.upgrade?.kind, { id, turn } = s.piece;
+    const x = s.cx * CELL + 1.5, y = s.cy * CELL + 1.5, kind = s.upgrade?.kind, { id, turn } = s.piece, own = { id: 'street:' + (s.cy * view.cols + s.cx) };
     if (kind === 'arm') continue;
-    if (kind === 'divided') for (const side of [-CELL / 2, CELL / 2]) add(id, x + side * (turn % 2), y + side * (1 - turn % 2), turn);
-    else add(id, x, y, turn);
-    if (kind === 'flyover') add('roads-road-straight', x, y, 1 - turn % 2, { y: 0.5 });
-    for (const p of s.props) add(p.id, p.x, p.y, p.turn);
+    if (kind === 'divided') for (const side of [-CELL / 2, CELL / 2]) add(id, x + side * (turn % 2), y + side * (1 - turn % 2), turn, own);
+    else add(id, x, y, turn, own);
+    if (kind === 'flyover') add('roads-road-straight', x, y, 1 - turn % 2, { y: 0.5, ...own });
+    for (const p of s.props) add(p.id, p.x, p.y, p.turn, p.id === HYDRANT_PICTURES[0] ? { id: 'hydrant:' + own.id.slice(7) } : own);
   }
   const looks = [
-    ...view.sites.filter(isCarried).map(s => ({ look: carriedLook(s), rect: tilesOf(s.rect), front: s.front })),
+    ...view.sites.filter(isCarried).map(s => ({ id: s.id, look: carriedLook(s), rect: tilesOf(s.rect), front: s.front })),
     ...(scenery.harbour ? scenery.harbour.frontage.map(({ dock, ...rect }) => {
       const { out: o } = scenery.harbour!;
-      return { look: DOCK_LOOKS[dock], rect, front: (o.x > 0 ? 'E' : o.x < 0 ? 'W' : o.y > 0 ? 'S' : 'N') as Dir };
+      return { id: 'harbour', look: DOCK_LOOKS[dock], rect, front: (o.x > 0 ? 'E' : o.x < 0 ? 'W' : o.y > 0 ? 'S' : 'N') as Dir };
     }) : []),
   ];
-  for (const { look, rect, front } of looks) if (look) for (const s of layOutPlot(look, rect, front, baseOf)) add(s.id, s.at.x, s.at.y, s.turn, { size: s.scale });
+  for (const { id, look, rect, front } of looks) if (look) for (const s of layOutPlot(look, rect, front, baseOf)) add(s.id, s.at.x, s.at.y, s.turn, { size: s.scale, id });
   for (const l of scenery.landings) add(l.id, l.x, l.y, l.turn);
   return out;
 }
@@ -150,6 +135,7 @@ export function lampsOf(scenery: World['scenery']): { x: number; y: number; z: n
   return out;
 }
 
+export type Slot = { model: string; mesh: THREE.InstancedMesh; at: Float32Array; matrices: Float32Array; ids?: (string | undefined)[] }; // ids: whose each is
 export class LiveTurn {
   readonly canvas: HTMLCanvasElement;
   ready = false;
@@ -157,9 +143,9 @@ export class LiveTurn {
   took = 0;
   protected readonly renderer: THREE.WebGLRenderer; // these: for the city in 3D too (client/three)
   protected readonly scene = new THREE.Scene();
-  protected readonly city = new THREE.Group();
+  protected readonly town = new THREE.Group();
   protected readonly baseOf: (key: string) => Base;
-  protected slots: { model: string; mesh: THREE.InstancedMesh; at: Float32Array; matrices: Float32Array }[] = [];
+  protected slots: Slot[] = [];
 
   constructor(parent: HTMLElement, baseOf: (key: string) => Base) {
     this.baseOf = baseOf;
@@ -170,7 +156,7 @@ export class LiveTurn {
     Object.assign(this.canvas.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', display: 'none' });
     parent.appendChild(this.canvas);
     light(this.scene);
-    this.scene.add(this.city);
+    this.scene.add(this.town);
   }
 
   // Build it all once, a little at a time, so the first turn starts at once.
@@ -180,7 +166,7 @@ export class LiveTurn {
     this.scene.background = new THREE.Color(PALETTES[world.terrain.biome].sea);
     await this.stand(world);
     this.sea = new THREE.Color(PALETTES[world.terrain.biome].sea);
-    this.city.add(this.hills(world), this.flat(world), this.trees(world, atlas), this.lamps(world));
+    this.town.add(this.hills(world), this.flat(world), this.trees(world, atlas), this.lamps(world));
     this.renderer.setSize(64, 64, false);
     this.camera(1, 64, 64, { x: 0, y: 0 }, 0, 0);
     await this.renderer.compileAsync(this.scene, this.view);
@@ -205,14 +191,14 @@ export class LiveTurn {
   // Every model where it stands, in place of those there were.
   protected async stand(world: World): Promise<void> {
     const slots = await this.models(world), gone = this.slots;
-    for (const { mesh } of gone) this.city.remove(mesh);
+    for (const { mesh } of gone) this.town.remove(mesh);
     this.slots = slots;
-    for (const { mesh } of slots) this.city.add(mesh);
-    if (this.over) { this.city.remove(this.over); this.over.geometry.dispose(); }
-    this.city.add(this.over = this.flyovers(world));
-    if (this.spans) { for (const m of this.spans) { this.city.remove(m); m.geometry.dispose(); } }
+    for (const { mesh } of slots) this.town.add(mesh);
+    if (this.over) { this.town.remove(this.over); this.over.geometry.dispose(); }
+    this.town.add(this.over = this.flyovers(world));
+    if (this.spans) { for (const m of this.spans) { this.town.remove(m); m.geometry.dispose(); } }
     this.spans = [...this.rails(world), ...await roadBridges(world, this.leaves)];
-    this.city.add(...this.spans);
+    this.town.add(...this.spans);
     for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
   }
   protected async models(world: World): Promise<typeof this.slots> {
@@ -221,7 +207,7 @@ export class LiveTurn {
     for (const p of modelsOf(world, this.baseOf)) { const list = groups.get(p.model); if (list) list.push(p); else groups.set(p.model, [p]); }
     const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), y = new THREE.Vector3(0, 1, 0);
     for (const [model, list] of groups) {
-      const meshes = await merged(model);
+      const meshes = await merged(model, dim);
       for (const { geometry, material } of meshes) {
         const mesh = new THREE.InstancedMesh(geometry, material, list.length), at = new Float32Array(list.length * 2);
         list.forEach((p, i) => {
@@ -393,7 +379,7 @@ export class LiveTurn {
     const unit = PX * zoom, cam = this.view;
     cam.left = (-w / 2 - aside) / unit; cam.right = (w / 2 - aside) / unit; cam.top = h / 2 / unit; cam.bottom = -h / 2 / unit; cam.near = 1; cam.far = 2000;
     cam.updateProjectionMatrix();
-    this.city.rotation.y = angle;
+    this.town.rotation.y = angle;
     const x = centre.x / CELL, z = centre.y / CELL;
     const target = new THREE.Vector3(x * Math.cos(angle) + z * Math.sin(angle), 0, -x * Math.sin(angle) + z * Math.cos(angle));
     cam.position.copy(VIEW).multiplyScalar(800).add(target);
@@ -610,7 +596,7 @@ export class LiveTurn {
     // Only what can come into view in this turn; what flies, from further off.
     const reach = Math.hypot(r.width + Math.abs(r.aside) * 2, r.height * 2) / (PX * r.zoom) / 2 + 6, cx = r.centre.x / CELL, cz = r.centre.y / CELL;
     const cards = r.cards.filter(c => Math.hypot(c.at.x / CELL - cx, c.at.y / CELL - cz) < reach + 6 + c.up / UP_PX * 2);
-    this.city.add(land, arms, smoke, ships, ...cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
+    this.town.add(land, arms, smoke, ships, ...cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
     // Each signal stands there in both its lights: the other one is left out.
     const dark = new Set(r.signals.map(s => signalPiece({ facing: s.facing, light: s.light === 'red' ? 'green' : 'red' }).id + placeOf(s)));
     this.shine(r.signals);
@@ -650,7 +636,7 @@ export class LiveTurn {
     this.took = performance.now() - began; this.turning = false;
     await arrived;
     this.canvas.style.display = 'none';
-    this.city.remove(land, arms, smoke, ships, ...this.cards);
+    this.town.remove(land, arms, smoke, ships, ...this.cards);
     for (const s of smoke.children) spent((s as THREE.Sprite).material);
     arms.traverse(o => { const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>; if (mesh.isMesh) { mesh.geometry.dispose(); spent(mesh.material); } });
     this.heading.length = 0;
@@ -670,7 +656,7 @@ export class LiveTurn {
     // To the graphics card now, not during a turn, and one after the other.
     for (const o of group.children) { const { map } = (o as THREE.Mesh).material as THREE.MeshBasicMaterial; if (map) this.renderer.initTexture(map); await breathe(); }
     while (this.turning) await breathe();
-    this.city.add(group);
+    this.town.add(group);
   }
   private floor?: THREE.Group;
   // One of its pictures was painted anew: to the graphics card now, not during a turn.
@@ -709,60 +695,6 @@ function spent(material: THREE.Material): void {
   if (m.map) m.map = null;
 }
 
-// Between two pieces of a long job: the page gets its turn when this one has had a few milliseconds.
-let since = 0;
-export async function breathe(): Promise<void> {
-  if (performance.now() - since < 5) return;
-  await new Promise(done => setTimeout(done));
-  since = performance.now();
-}
-
-// A model as few meshes as it has materials.
-const built = new Map<string, Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material }[]>>();
-const shared = new Map<string, THREE.Material>();
-export const forget = (id: string): void => { built.delete(id); }; // for who has made something else of it
-export function merged(id: string) {
-  let got = built.get(id);
-  if (!got) built.set(id, got = (async () => {
-    const group = new THREE.Group(), parts = new Map<string, { material: THREE.Material; list: THREE.BufferGeometry[] }>();
-    for (const piece of piecesOf(id)) { await place(piece, group as unknown as THREE.Scene); await breathe(); }
-    group.updateMatrixWorld(true);
-    const meshes: THREE.Mesh[] = [];
-    group.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
-    for (const mesh of meshes) {
-      const whole = mesh.geometry, many = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      many.forEach((material, n) => {
-        const m = material as THREE.MeshStandardMaterial;
-        const key = [m.type, m.color?.getHex(), m.map?.uuid, m.flatShading, m.side, m.transparent, m.opacity, m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.vertexColors].join();
-        let g = whole.index ? whole.toNonIndexed() : whole.clone();
-        if (many.length > 1) {
-          const spans = whole.groups.filter(s => s.materialIndex === n), keep = new THREE.BufferGeometry();
-          for (const name of Object.keys(g.attributes)) {
-            const a = g.getAttribute(name);
-            keep.setAttribute(name, new THREE.Float32BufferAttribute(spans.flatMap(s => Array.from(a.array.slice(s.start * a.itemSize, (s.start + s.count) * a.itemSize))), a.itemSize));
-          }
-          g = keep;
-        }
-        if (!g.getAttribute('position')?.count) return;
-        const clean = new THREE.BufferGeometry(), count = g.getAttribute('position').count;
-        if (!g.getAttribute('normal')) g.computeVertexNormals();
-        for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ...(m.vertexColors ? [['color', 3] as const] : [])] as const) {
-          const a = g.getAttribute(name), out = new Float32Array(count * size);
-          if (a) for (let i = 0; i < count; i++) for (let c = 0; c < size; c++) out[i * size + c] = a.getComponent(i, c);
-          clean.setAttribute(name, new THREE.BufferAttribute(out, size));
-        }
-        clean.applyMatrix4(mesh.matrixWorld);
-        let part = parts.get(key);
-        if (!part) { let mat = shared.get(key); if (!mat) shared.set(key, mat = dim(m) as THREE.MeshStandardMaterial); parts.set(key, part = { material: mat, list: [] }); }
-        part.list.push(clean);
-      });
-      await breathe();
-    }
-    return [...parts.values()].map(({ material, list }) => ({ material, geometry: mergeGeometries(list)! }));
-  })());
-  return got;
-}
-
 // The railway's bridges over the sea, the same bars and faces as their pictures (seaBridge.ts). What
 // is under the deck goes down past the water's surface, which is flat here: it's painted first, over
 // the water whatever its height, and the deck and all above it as usual.
@@ -777,7 +709,7 @@ export async function roadBridges({ scenery }: World, leaves: Leaves): Promise<T
     const edge = b.line.flatMap((p, i) => { const d = sideways(b.line, i), up = (deckAt(b, b.long * i / (b.line.length - 1)) + 0.12) / CELL; return [-DECK, DECK].flatMap(o => [(p.x + d.x * o) / CELL, up, (p.y + d.y * o) / CELL]); });
     const cover = new THREE.BufferGeometry(), snow = new THREE.Mesh(cover, dim(new THREE.MeshBasicMaterial({ color: '#f7fafd', side: THREE.DoubleSide, transparent: true, depthWrite: false })));
     cover.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3)); cover.setIndex(b.line.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]));
-    snow.name = 'snow'; snow.frustumCulled = false; snow.visible = false;
+    snow.name = 'snow'; snow.userData.bridge = b.key; snow.frustumCulled = false; snow.visible = false;
     const of = { kind: b.kind, long: b.long, wet: b.wet, body: b.body, rise: b.rise, climb: b.climb, paint: b.paint }, whole = { from: 0, to: b.long };
     const shapes = (t: Triangles) => [0, 1].map(plain => {
       const n = t.flat.length, own = Array.from({ length: n }, (_, i) => i).filter(i => t.flat[i] === plain), at = new Float32Array(own.length * 9), normal = new Float32Array(own.length * 9), hue = new Float32Array(own.length * 9), g = new THREE.BufferGeometry();
@@ -787,7 +719,7 @@ export async function roadBridges({ scenery }: World, leaves: Leaves): Promise<T
     });
     const meshes = (t: Triangles) => shapes(t).map((g, plain) => {
       const mesh = new THREE.Mesh(g, dim(plain ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12, side: THREE.DoubleSide })));
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = false; mesh.userData.bridge = b.key;
       return mesh;
     });
     if (b.kind !== 'opening') return [snow, ...meshes(triangles(of, b.line))];

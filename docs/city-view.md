@@ -19,6 +19,7 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 |---|---|---|
 | The page | `client/main.ts`, `client/city/view.ts` | asks for the project's city and shows it; while it is being planned, the blueprint waits ([map.md](map.md)) |
 | The city | `client/city/app.ts` | the scene, the interface, live events, and a new view when the city grows |
+| In pictures, or in 3D | `client/city/flat.ts`, `client/three/open.ts` | what draws it; `client/city/shown.ts` lists what the interface asks of either ([city-3d.md](city-3d.md)) |
 | The view | `GET /api/city`, `server/city/{keeper,worker}.ts` | how the saved city looks now; `event: city` says when that changes |
 | The art | `client/public/art/{city,models}` | put there by `node scripts/city-app-art.ts`, about 66 MB; a page fetches only what its city uses |
 
@@ -261,7 +262,7 @@ all four sides were ready:
 | The hills are as sharp as the ground, a pixel to a pixel (`SHARP`) | twice as sharp took four times the memory, and looks the same even at the nearest zoom |
 | A painter keeps the hills `SMALLER` times smaller, and of their shadow only the blocks with something in them | it only draws them from afar. For the page, and for the snow on them, it paints the full ones again: half a second at most |
 | Big pictures are handed over, not copied, and given back at once (`free`) | the browser is slow to collect them, and hundreds of MB pile up |
-| Hills, their snow and trimmed buildings go straight to the graphics card, and the page keeps no copy (`addPixels` in `sheets.ts`) | so if the card ever loses its pictures, the page loads again (`client/city/app.ts`) |
+| Hills, their snow and trimmed buildings go straight to the graphics card, and the page keeps no copy (`addPixels` in `sheets.ts`) | so if the card ever loses its pictures, the page loads again (`client/city/flat.ts`) |
 | Phaser's extra copy of every drawn picture is dropped (`preload` in `scene.ts`) | it is there for `getPixel`, `getPixels` and `setPixel`, so those don't work here |
 
 A phone keeps one side and smaller pictures: [phone.md](phone.md).
@@ -273,13 +274,13 @@ Memory the browser has given back still counts in `ps`; look at the footprint (`
 | Part | Where | What it does |
 |---|---|---|
 | Ways | `shared/city/walking.ts` | routes on pavements, footpaths, bridges and ferries, to every door |
-| Agents | `client/city/agents.ts`, `agent.ts` | each event sends its agent to the right place: a file's building, a yard, the harbour or depot. They come and go by Central |
+| Agents | `client/city/everybody.ts`, `agent.ts`; drawn by `agents.ts`, `agentDrawn.ts`, their names by `tags.ts` | each event sends its agent to the right place: a file's building, a yard, the harbour or depot. They come and go by Central |
 | Who they are | `client/city/foreman.ts` | the twelve characters ([characters.md](characters.md)) |
 | Ferries and ships | `client/city/{boats,afloat}.ts` | ferries carry agents between islands, about 6 s; ships lie in the harbour ([sea.md](sea.md)) |
 | What to build | `client/city/growth.ts` | compares the last city with the new one; never decides what is earned |
 | Crews | `client/city/scaffold.ts`, `structures.ts`, `side.ts` | scaffold and builders: about 18 s for a new building, 11 s for a level, 45 s where the old one is taken down first |
 | Road works | `client/city/roadSite.ts`, `shared/city/roadWorks.ts` | a street's new surface, lane by lane ([building-works.md](building-works.md#road-works)) |
-| Large projects | `client/city/bigSite.ts`, `siteShot.ts`, `siteWorker.ts` | minutes long, in stages ([building-works.md](building-works.md)) |
+| Large projects | `client/city/bigSite.ts`, `siteBuild.ts`, `siteShot.ts`, `siteWorker.ts` | minutes long, in stages ([building-works.md](building-works.md)) |
 
 - Trips of more than 36 tiles go by car ([traffic.md](traffic.md)). Whoever can't drive runs, so the longest takes about 5 s on foot.
 - Buildings hiding an agent fade; one with an agent at work glows at its door.

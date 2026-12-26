@@ -33,11 +33,15 @@ export function load(url: string): Promise<GLTF> {
   return got;
 }
 
+// Off the page's own thread there are no img elements.
+const pictureOf = (url: string): Promise<THREE.Texture> => typeof document !== 'undefined' ? new THREE.TextureLoader(manager).loadAsync(url)
+  : new THREE.ImageBitmapLoader(manager).setOptions({ premultiplyAlpha: 'none' }).loadAsync(url).then((image) => Object.assign(new THREE.Texture(image), { needsUpdate: true }));
+
 function skinOf(piece: Piece): Promise<THREE.Texture> {
   const url = `/assets/${KITS[piece.kit].folder}/Models/Textures/${piece.skin}.png`;
   let got = textures.get(url);
   if (!got) {
-    got = new THREE.TextureLoader(manager).loadAsync(url).then((t) => {
+    got = pictureOf(url).then((t) => {
       t.flipY = false; // as glTF has it
       t.colorSpace = THREE.SRGBColorSpace;
       t.magFilter = THREE.NearestFilter;

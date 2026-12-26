@@ -12,7 +12,7 @@ a new city; so do the review pages of [city-view.md](city-view.md).
 | Ticket | what is on today, or comes next; click to go there ([events.md](events.md#on-the-name-plate-and-the-map)) | `client/city/ui/today.ts` |
 | Tools | turn, whole city, streets, light, follow; words go on narrow windows, icons stay | `desk.ts` |
 | Names | yellow for folders (`+2`: more share it), black for the town hall, blue for stations with their lines' colours, striped while being built | `client/city/labels.ts` |
-| Agents | a round counter with their letter and colour, name, what they do; yellow: needs your OK, red: failed | `client/city/agents.ts` |
+| Agents | a round counter with their letter and colour, name, what they do; yellow: needs your OK, red: failed | `client/city/tags.ts` |
 | Job sheet | a picked building: a storey for each level, edits to the next one, who is there now | `client/city/card.ts` |
 | Alerts | see below | `ui/alertBook.ts` (what), `desk.ts` (how) |
 | Small map | what's on screen, everybody, flags for today's events, click or drag to go there | `desk.ts` |

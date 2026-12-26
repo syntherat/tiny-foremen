@@ -2,9 +2,10 @@
 // its windows on its corners, and simpler ones of it for looking from afar. So a model is drawn in one go, whatever it is
 // made of. The same light, night and snow as the pictures (client/city/turn.ts has them for the turn).
 import * as THREE from 'three';
+import { GLASS, SKY } from '../../scripts/render/carModels.ts';
 import { isGlass, isPane } from '../../scripts/render/windows.ts';
 import { noise } from '../../shared/noise.ts';
-import { night, white } from '../city/turn.ts';
+import { night, white } from '../city/lightNow.ts';
 
 // One corner after the other, three to a triangle. paint: red, green, blue, how solid (0 to 255); feel: rough, metal, shines
 // by itself, more snow lies on it; pane: which window (0: none), where on it in rooms (across, up), and how it is lit.
@@ -81,7 +82,7 @@ const pictures = new Map<THREE.Texture, { data: Uint8ClampedArray; w: number; h:
 function colourAt(map: THREE.Texture, u: number, v: number): [number, number, number] {
   let p = pictures.get(map);
   if (!p) {
-    const image = map.image as HTMLImageElement, c = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!;
+    const image = map.image as HTMLImageElement, c = new OffscreenCanvas(image.width, image.height).getContext('2d')!; // also off the page's thread
     c.drawImage(image, 0, 0);
     pictures.set(map, p = { data: c.getImageData(0, 0, image.width, image.height).data, w: image.width, h: image.height });
   }
@@ -112,14 +113,15 @@ function places(at: Float32Array, n: number, step: number): { ids: Int32Array; f
 }
 const FINE = 1 / 4096; // cells: nearer than this is the same place
 
-// parts: its geometry, three corners to a triangle. windows: does anybody turn the light on?
-export function solidOf(parts: Part[], windows = true): Solid {
+// parts: its geometry, three corners to a triangle. windows: does anybody turn the light on? 'all': in every one, as in a train.
+// many: how many levels.
+export function solidOf(parts: Part[], windows: boolean | 'all' = true, many = CELLS.length): Solid {
   let solid = 0, clear = 0;
   const kinds = parts.map(({ geometry, material }) => { const m = material as THREE.MeshStandardMaterial, see = m.transparent && m.opacity < 0.9, n = geometry.getAttribute('position').count * (m.side === THREE.DoubleSide ? 2 : 1); if (see) clear += n; else solid += n; return { m, see }; });
   const all = massOf(solid), glass = massOf(clear);
   parts.forEach(({ geometry: g }, part) => {
     const { m, see } = kinds[part]!, into = see ? glass : all, at = g.getAttribute('position').array, normal = g.getAttribute('normal').array, uv = m.map && g.getAttribute('uv').array, own = m.vertexColors ? g.getAttribute('color').array : undefined;
-    const plain = shown(m.color), kit = (m.userData.kitMap ?? m.map) as THREE.Texture | null, feel = [byte(m.roughness ?? 1), byte(m.metalness ?? 0), byte((m.emissive?.getHex() ? m.emissiveIntensity : 0) / 2), own ? 255 : 0], whole = byte(m.transparent ? m.opacity : 1), glazed = windows && !own && !see && !kit && isPane(m.color?.getHex() ?? 0), c = new THREE.Color();
+    const plain = shown(m.color), kit = (m.userData.kitMap ?? m.map) as THREE.Texture | null, feel = [byte(m.roughness ?? 1), byte(m.metalness ?? 0), byte((m.emissive?.getHex() ? m.emissiveIntensity : 0) / 2), own ? 255 : 0], whole = byte(m.transparent ? m.opacity : 1), glazed = windows && !own && !see && !kit && (isPane(m.color?.getHex() ?? 0) || windows === 'all' && [GLASS, SKY].includes(m.color?.getHex() ?? 0)), c = new THREE.Color();
     const turns = m.side === THREE.DoubleSide ? [1, -1] : [1]; // what is seen from both sides is there twice, once for each
     for (let i = 0; i < at.length / 9; i++) {
       const p = i * 9, t = i * 6, ux = at[p + 3]! - at[p]!, uy = at[p + 4]! - at[p + 1]!, uz = at[p + 5]! - at[p + 2]!, vx = at[p + 6]! - at[p]!, vy = at[p + 7]! - at[p + 1]!, vz = at[p + 8]! - at[p + 2]!;
@@ -135,12 +137,12 @@ export function solidOf(parts: Part[], windows = true): Solid {
     }
   });
   const halos: Halos = { at: [], spot: [], room: [] };
-  if (windows) { panes(all, halos); panes(glass, halos); }
+  if (windows === true) { panes(all, halos); panes(glass, halos); }
   let reach = 0;
   for (const { at, n } of [all, glass]) for (let i = 0; i < n * 3; i += 3) reach = Math.max(reach, at[i]! ** 2 + at[i + 1]! ** 2 + at[i + 2]! ** 2);
   const levels: THREE.BufferGeometry[] = [];
   let now: Simple = { mass: all, order: undefined };
-  for (const cell of CELLS) { now = simpler(now, cell); levels.push(packed(now.mass.at, now.mass.normal, now.mass.paint, now.mass.feel, now.mass.pane, now.order)); }
+  for (const cell of CELLS.slice(0, many)) { now = simpler(now, cell); levels.push(packed(now.mass.at, now.mass.normal, now.mass.paint, now.mass.feel, now.mass.pane, now.order)); }
   return { levels, clear: glass.n ? packed(glass.at, glass.normal, glass.paint, glass.feel, glass.pane) : undefined, halo: halos.at.length ? haloOf(halos) : undefined, reach: Math.sqrt(reach) };
 }
 
@@ -217,6 +219,7 @@ function simpler({ mass: s, order }: Simple, cell: number): Simple {
 // ---------- how it is drawn ----------
 
 export const wet = { value: 0 }; // how wet the streets are
+export const cleared = { value: null as THREE.Texture | null }, plan = { value: new THREE.Vector2(1, 1) }; // how much snow the ploughs left, cell by cell, and how many cells there are each way
 export const WET = 'vec3(0.62, 0.659, 0.714)'; // their colour then (client/city/side.ts)
 // Which rooms have their light on (luck up to 0.6), and what colour it is.
 const LUCK = `float grain(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
@@ -224,47 +227,50 @@ float luckOf(vec2 room, float window, float whose) { return fract(grain(room + w
 vec3 warmOf(float luck) { float lamp = fract(luck * 7.3); return lamp < 0.25 ? vec3(1.0, 0.824, 0.478) : lamp < 0.5 ? vec3(1.0, 0.784, 0.38) : lamp < 0.75 ? vec3(1.0, 0.886, 0.651) : vec3(1.0, 0.941, 0.8); }`;
 const WHOSE = 'whose = fract(dot(floor(instanceMatrix[3].xz * 6.0 + 0.5), vec2(0.7548, 0.5698)));';
 // fades: each of them has how much of it there is (seen), and comes and goes in fine dots.
-// street: gets wet.
-function material(clear: boolean, fades = false, street = false): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ transparent: clear, depthWrite: !clear });
+// street: gets wet. soft: each has how solid it is, and stands only from one height to another.
+function material(clear: boolean, fades = false, street = false, soft = false): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ transparent: clear || soft, depthWrite: !clear });
   m.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { nightTint: night.tint, nightGlow: night.glow, white, wet: street ? wet : { value: 0 } });
+    Object.assign(shader.uniforms, { nightTint: night.tint, nightGlow: night.glow, white, cleared, plan, wet: street ? wet : { value: 0 } });
     shader.vertexShader = shader.vertexShader.replace('void main() {', `attribute vec4 paint; attribute vec4 feel; attribute vec4 pane;
-varying vec4 hue; varying vec4 touch; varying vec4 window; varying vec3 inCity; varying float whose;${fades ? '\nattribute float seen; varying float there;' : ''}
-void main() {${fades ? '\n  there = seen;' : ''}
+varying vec4 hue; varying vec4 touch; varying vec4 window; varying vec3 inCity; varying float whose;${fades ? '\nattribute vec3 seen; varying float there; varying float bright;' : soft ? '\nattribute vec3 state; varying vec3 stands;' : ''}
+void main() {${fades ? '\n  there = seen.x; bright = seen.z;' : soft ? '\n  stands = state;' : ''}
   hue = vec4(mix(paint.rgb / 12.92, pow((paint.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, paint.rgb)), paint.a); touch = feel; window = pane;
   vec4 whole = vec4(position, 1.0); whose = 0.0;
 #ifdef USE_INSTANCING
   whole = instanceMatrix * whole; ${WHOSE}
 #endif
   inCity = whole.xyz;`);
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform vec3 nightTint; uniform float nightGlow; uniform float white; uniform float wet;
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform vec3 nightTint; uniform float nightGlow; uniform float white; uniform float wet; uniform sampler2D cleared; uniform vec2 plan;
 varying vec4 hue; varying vec4 touch; varying vec4 window; varying vec3 inCity; varying float whose;
 ${LUCK}
-float drifts(vec2 p) { vec2 i = floor(p), t = fract(p); t = t * t * (3.0 - 2.0 * t); return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), t.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + 1.0), t.x), t.y); }${fades ? '\nvarying float there;' : ''}
-void main() {${fades ? '\n  if (there < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= there) discard;' : ''}`)
+float drifts(vec2 p) { vec2 i = floor(p), t = fract(p); t = t * t * (3.0 - 2.0 * t); return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), t.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + 1.0), t.x), t.y); }${fades ? '\nvarying float there; varying float bright;' : soft ? '\nvarying vec3 stands;' : ''}
+void main() {${soft ? '\n  if (inCity.y < stands.y || inCity.y > stands.z) discard;' : fades ? '\n  if (inCity.y < 0.0) discard; // under water\n  if (there < 0.999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) >= there) discard;' : ''}`)
       .replace('#include <color_fragment>', 'diffuseColor = hue;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = touch.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = touch.y;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += hue.rgb * touch.z * 2.0;')
       .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
 if (white > 0.0) { // on whatever faces up, in patches; less on the streets
   float up = abs(normalize(cross(dFdx(inCity), dFdy(inCity))).y), deep = drifts(inCity.xz * 5.0) * 0.7 + drifts(inCity.xz * 13.0) * 0.3, line = mix(0.95, mix(0.42, 0.24, touch.w), white); bool street = inCity.y < 0.04 || abs(touch.y - 0.008) < 0.003;
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.95, 0.97, 0.985), step(0.5, up) * smoothstep(line - (street ? 0.12 : 0.05), line + (street ? 0.2 : 0.05), deep) * (street ? 0.42 : 0.95));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.95, 0.97, 0.985), step(0.5, up) * smoothstep(line - (street ? 0.12 : 0.05), line + (street ? 0.2 : 0.05), deep) * (street ? 0.42 * clamp((min(white, texture2D(cleared, (floor(inCity.xz) + 0.5) / plan).r) - 0.25) / 0.75, 0.0, 1.0) : 0.95));
 }
 if (wet > 0.0 && inCity.y < 0.04) gl_FragColor.rgb *= mix(vec3(1.0), ${WET}, wet);
-gl_FragColor.rgb *= nightTint;
+gl_FragColor.rgb *= ${fades ? 'bright < 0.0 ? mix(nightTint, vec3(1.0), max(step(0.1, touch.z) * nightGlow, -1.0 - bright)) : mix(nightTint, vec3(1.0, 0.95, 0.863), bright * nightGlow)' : 'nightTint'}; // bright below 0: what shines on it is as bright at night, and below -1 all of it more and more
 if (nightGlow > 0.0 && window.x > 0.0) { // room by room, others in every house
   vec2 at = window.yz * ${ROOMS}.0, room = floor(at + 0.0005), in_ = at - room; bool soft = window.w < 0.75;
   float luck = luckOf(room, floor(window.x * 65535.0 + 0.5), whose);
-  float lit = soft ? 0.42 : step(luck, 0.6) * 0.88;
-  vec3 warm = warmOf(luck);
+  float lit = ${fades ? '0.88' : 'soft ? 0.42 : step(luck, 0.6) * 0.88'};
+  vec3 warm = ${fades ? 'vec3(0.95, 0.76, 0.455)' : 'warmOf(luck)'};
   gl_FragColor.rgb = mix(gl_FragColor.rgb, warm, lit * nightGlow); gl_FragColor.a = max(gl_FragColor.a, lit * nightGlow);
-}`);
+}${soft ? '\ngl_FragColor.a *= stands.x;' : ''}`);
   };
-  m.customProgramCacheKey = () => 'solid' + clear + fades + street;
+  m.customProgramCacheKey = () => 'solid' + clear + fades + street + soft;
   return m;
 }
 export const SOLID = material(false), CLEAR = material(true), FADES = material(false, true), STREET = material(false, false, true);
+// What you see through, or what goes up: first only how far away it is, so nothing of its inside shows, then itself.
+export const SOFT = material(false, false, false, true), SOFT_GLASS = material(true, false, false, true), BEFORE = material(false, false, false, true);
+BEFORE.colorWrite = false; BEFORE.transparent = true;
 // Round the lit windows, only at night.
 export const HALOS = new THREE.ShaderMaterial({
   uniforms: { glow: night.glow }, transparent: true, depthWrite: false,
@@ -277,4 +283,12 @@ void main() {
 }`,
   fragmentShader: `uniform float glow; varying vec4 at; varying vec3 warm;
 void main() { vec2 off = max(abs(at.xy) - at.zw, 0.0); float d = length(off) / ${HALO}; if (d <= 0.0 || d >= 1.0) discard; gl_FragColor = vec4(warm, 0.42 * (1.0 - d) * (1.0 - d) * glow); }`,
+});
+// Only the windows between two heights, with their lights on: where somebody works.
+export const LIT_FLOOR = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  vertexShader: `attribute vec4 pane; attribute vec3 state; varying float glass; varying float high; varying vec3 stands;
+void main() { vec4 at = instanceMatrix * vec4(position, 1.0); glass = pane.x; high = at.y; stands = state; gl_Position = projectionMatrix * modelViewMatrix * at; gl_Position.z -= 0.0002 * gl_Position.w; }`,
+  fragmentShader: `varying float glass; varying float high; varying vec3 stands;
+void main() { if (glass <= 0.0 || high < stands.y || high > stands.z) discard; gl_FragColor = vec4(1.0, 0.86, 0.5, stands.x); }`,
 });

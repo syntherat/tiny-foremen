@@ -1,6 +1,6 @@
-// What moves in the 3D city besides those who drive: the arms and lamps of the level crossings, the railway's signals, the
+// What moves in the 3D city besides those who drive: trains, ships and planes, the arms and lamps of the level crossings, the railway's signals, the
 // traffic lights, the bridges that open for ships, the airport's beacon. They are the city's own (shared/city), at work all
-// the time. Trains and ships run already, so everything goes when it should, but aren't drawn yet.
+// the time.
 import * as THREE from 'three';
 import { FLASH, PIVOT, Barriers } from '../../shared/city/barriers.ts';
 import { placedAt } from '../../shared/city/airportSite.ts';
@@ -16,11 +16,16 @@ import { LAMP_UP, signalPiece } from '../../shared/city/signals.ts';
 import type { Traffic } from '../../shared/city/traffic.ts';
 import { Trains } from '../../shared/city/trains.ts';
 import type { CityView } from '../../shared/city/view.ts';
+import { Walking } from '../../shared/city/walking.ts';
 import { AGES, lengthOf, type TrainSheets } from '../../shared/trains.ts';
+import { Ferries, type Rider } from '../city/ferries.ts';
 import { lampsOf, UP_PX } from '../city/turn.ts';
 import { DOT, GLOW, Lights, POOL, PX, SOFT } from './lights.ts';
 import type { Bulb, Crane, Drawn } from './drawn.ts';
+import { Flying } from './planes.ts';
+import { Afloat3 } from './ships.ts';
 import { Shape, SOLID, type Solid } from './solids.ts';
+import { Rolling } from './trains.ts';
 
 const STANDS = 1.45, BEHIND = 0.2, STRIPES = 7, FLASHES = 0.55; // as client/city/barriers.ts
 const RED = 0xff3b30, HUE: Record<Lamp, number> = { red: RED, yellow: 0xffc21a, green: 0x2bea74 }, SIGNAL = { red: 0xff5a48, green: 0x4cf08c }, LENS = 0.035;
@@ -67,6 +72,8 @@ export class Moving {
   readonly group = new THREE.Group();
   readonly bars: Barriers; readonly lifts = new Lifts(); readonly sea = new Sea(Date.now() / 1000);
   readonly trains: Trains;
+  walking: Walking; ferries: Ferries; private sailings: string; private moored = true;
+  private readonly rolling: Rolling; private readonly afloat = new Afloat3(); readonly flying: Flying;
   readonly still = new Lights(); // lamps that are always there
   private readonly lit = new Lights();
   private view: CityView; private scenery: Scenery; private readonly sheets: TrainSheets;
@@ -83,14 +90,16 @@ export class Moving {
     this.trains = new Trains(view, scenery.signals, this.lengths(), when, this.bars);
     if (traffic) { traffic.bars = this.bars; traffic.lifts = this.lifts; this.bars.users.push(traffic); this.lifts.users.push(l => traffic.onLift(l)); }
     this.lifts.next = (b, after) => this.sea.pass(b.key, after);
-    this.group.add(this.still.mesh, this.lit.mesh);
+    this.walking = new Walking(view, scenery); this.ferries = new Ferries(view, scenery, this.walking, this.sea, when.hour); this.sailings = JSON.stringify(scenery.sailings);
+    this.rolling = new Rolling(sheets); this.flying = new Flying(view);
+    this.group.add(this.still.mesh, this.lit.mesh, this.rolling.stock.group, this.afloat.stock.group, this.flying.stock.group);
     this.trains.update(0); this.bars.start();
   }
   private lengths() { const { line, goods } = { line: this.sheets[AGES[Math.min(4, this.view.townLevel) as 0]]!, goods: this.sheets.goods! }; return { line: lengthOf(line), goods: lengthOf(goods) }; }
 
   // The city as it is now. signal: the model of a signal; drawn: what is drawn by hand, for its lamps and cranes.
   async set(view: CityView, scenery: Scenery, { bulbs, cranes }: Drawn, signal: (id: string) => Promise<Solid>): Promise<void> {
-    if (view !== this.view) { this.view = view; this.scenery = scenery; this.bars.set(view.cols, scenery.barriers, scenery.track); this.trains.lengths = this.lengths(); this.trains.setCity(view, scenery.signals); }
+    if (view !== this.view) { this.view = view; this.scenery = scenery; this.bars.set(view.cols, scenery.barriers, scenery.track); this.trains.lengths = this.lengths(); this.trains.setCity(view, scenery.signals); this.flying.field.setCity(view); this.sails(); }
     this.lifts.set(scenery.roadBridges.filter(b => standing(b)));
     const posts: THREE.InstancedMesh[] = [];
     for (const id of new Set(scenery.signals.flatMap(s => (['red', 'green'] as const).map(light => signalPiece({ facing: s.facing, light }).id)))) { const mesh = new THREE.InstancedMesh((await signal(id)).levels[0]!, SOLID, scenery.signals.length); mesh.name = id; posts.push(mesh); }
@@ -105,7 +114,17 @@ export class Moving {
     this.cranes = cranes.map(c => new Load(c)); for (const c of this.cranes) this.group.add(c.group);
     this.lamps(bulbs);
   }
-  sail(fleet: Fleet, hour: number): void { this.sea.set(fleet, { hour, storm: false }); this.lifts.start(this.sea.clock); }
+  sail(fleet: Fleet, hour: number): void { this.moored = false; this.sea.set(fleet, { hour, storm: false }); this.lifts.start(this.sea.clock); this.fleet = fleet; }
+  private fleet: Fleet = [];
+  // The ferries sail on unless there is another one, or another way.
+  private sails(): void {
+    this.walking = new Walking(this.view, this.scenery); const now = JSON.stringify(this.scenery.sailings);
+    if (now !== this.sailings) { this.sailings = now; for (const f of this.ferries.all) for (const r of f.aboard) r.land(); this.ferries = new Ferries(this.view, this.scenery, this.walking, this.sea, this.trains.when.hour); }
+  }
+  riders: Rider[] = [];
+  // All that may come by, before it does.
+  first(): Promise<void> { return this.rolling.warm(this.trains, this.view); }
+  async warm(): Promise<void> { await this.first(); await this.flying.warm(); await this.afloat.warm(this.fleet, this.ferries); }
 
   private lamps(bulbs: Bulb[]): void {
     const { still } = this, { airport } = this.scenery; still.clear();
@@ -125,7 +144,7 @@ export class Moving {
     still.done();
   }
 
-  update(dt: number, when: When, unseen: (p: { x: number; y: number }) => boolean, x: number, y: number, reach: number, zoom: number): void {
+  update(dt: number, when: When, unseen: (p: { x: number; y: number }) => boolean, x: number, y: number, reach: number, zoom: number, level: number): void {
     this.time += dt;
     this.trains.when = when; this.trains.unseen = unseen; this.trains.update(dt);
     this.sea.update(dt, { hour: when.hour, storm: !!when.air?.storm }); this.lifts.update(this.sea.clock); this.bars.update(dt);
@@ -139,6 +158,10 @@ export class Moving {
     this.signals();
     const { lit } = this, near = (p: { x: number; y: number }) => Math.hypot(p.x - x, p.y - y) < reach;
     lit.clear();
+    this.ferries.update(dt, this.riders, { hour: when.hour, storm: !!when.air?.storm });
+    this.rolling.update(this.trains, this.view, lit, x, y, reach, level);
+    this.afloat.update(dt, this.sea, this.ferries, this.moored ? this.scenery.moored : [], lit, x, y, reach, level);
+    this.flying.update(dt, when.hour, lit, x, y, reach, level);
     this.scenery.signals.forEach((s, i) => { if (near(s)) { const light = this.trains.lights[i] ?? s.light; lit.add(GLOW, s.x / CELL, LAMP_UP[light], s.y / CELL, 20 / PX, SIGNAL[light], 0, 1, s.facing); } });
     if (zoom >= 0.35) { // small things: only from near
       const flash = Math.floor(this.time / FLASHES) % 2 ? 1 : -1;

@@ -15,8 +15,6 @@
 //
 // The shadow that hills throw is one more image, lying on the ground.
 
-import type * as Phaser from 'phaser';
-import { addPixels } from './city/sheets.ts';
 import { PHONE } from './device.ts';
 import { depthOf, iso, shade, tileAt } from './iso.ts';
 import { PALETTES, type Palette } from './palette.ts';
@@ -35,8 +33,7 @@ const Z_PER_TILE = 16; //        pixels of height ~ one tile, for directions (as
 const BRIGHT = 0.45; //          how much facing the light brightens
 const DARK = 0.62; //            and facing away darkens
 
-const SHADOW_DEPTH = -0.95; //   on the ground and roads, under everything raised
-const SHADOW_SCALE = 4; //       world pixels per shadow pixel: coarse, which makes it soft
+export const SHADOW_SCALE = 4; //       world pixels per shadow pixel: coarse, which makes it soft
 const SHADOW_REACH = 5; //       tiles
 const SHADOW_FALL = 11; //       pixels the shadow's edge drops per tile
 const SHADOW_DARK = 0.24;
@@ -49,7 +46,6 @@ type Strip = {
   sheet: number; sheetX: number; sheetY: number;
 };
 
-let made = 0; // gives every set of textures its own name
 
 // The hills painted, with no Phaser needed: a background worker can do it (client/city/worker.ts).
 export type HillPicture = { depth: number; left: number; top: number; w: number; h: number; sheet: number; sheetX: number; sheetY: number };
@@ -86,30 +82,6 @@ export function shapeHills(terrain: Terrain): { at: Float32Array; colours: Uint8
 export function hillShade(terrain: Terrain): (x: number, y: number) => number {
   const surface = new Surface(terrain);
   return (x, y) => SHADOW_DARK * surface.shadowAt(x, y, terrain.heightAt(x, y));
-}
-
-export function showHills(scene: Phaser.Scene, pictures: HillPictures | undefined): Phaser.GameObjects.GameObject[] {
-  if (!pictures) return [];
-  const { sheets, strips, shadow } = pictures;
-  const name = `hills-${made++}`;
-  const keys = sheets.map((pixels, i) => addTexture(scene, `${name}-${i}`, pixels));
-  const objects = strips.map((s, i) => {
-    const key = keys[s.sheet]!;
-    scene.textures.get(key).add(`${i}`, 0, s.sheetX, s.sheetY, s.w, s.h);
-    return scene.add.image(s.left / SHARP, s.top / SHARP, key, `${i}`).setOrigin(0).setScale(1 / SHARP).setDepth(s.depth);
-  });
-  addTexture(scene, `${name}-shadow`, shadow.pixels);
-  objects.push(scene.add.image(shadow.left, shadow.top, `${name}-shadow`).setOrigin(0).setScale(SHADOW_SCALE).setDepth(SHADOW_DEPTH));
-  keys.push(`${name}-shadow`);
-
-  // The textures go when the last image that shows them goes.
-  let left = objects.length;
-  for (const o of objects) {
-    o.once('destroy', () => {
-      if (--left === 0) for (const key of keys) scene.textures.remove(key);
-    });
-  }
-  return objects;
 }
 
 // ---------- cutting the hills into strips ----------
@@ -334,10 +306,6 @@ function paintShadow(surface: Surface, terrain: Terrain): Shadow {
     }
   }
   return { pixels, left, top };
-}
-
-function addTexture(scene: Phaser.Scene, key: string, pixels: ImageData): string {
-  return addPixels(scene, key, pixels);
 }
 
 // Gives a big picture's memory back at once. Left to the browser, hundreds of MB of used ones pile up first.

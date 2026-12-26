@@ -28,7 +28,7 @@ const HIDES = 6; //    spots hidden, 8 pixels apart, before it counts as in the 
 const STAYS = 800; //  milliseconds it stays faded after it last hid somebody
 const KEPT = 24; //    pixels of the old building are left above its land when the new one takes over
 export const DOWN = [0.1, 0.36] as const; // when the old one is taken down, from the top
-const SWAP = [0.37, 0.43] as const, AGAIN = [0.46, 0.88] as const; // when the new one takes over, and when it rises
+export const SWAP = [0.37, 0.43] as const, AGAIN = [0.46, 0.88] as const; // when the new one takes over, and when it rises
 const FLOOR = 11; //   pixels: a floor's height
 export type Building = { id: string; fresh: boolean; big?: boolean; was?: Standing | undefined; quick?: number; takes?: number; old?: Standing }; // big: a large project (shared/city/bigWorks.ts), or a small one that takes the place of another, in so many seconds (quick); old: what is taken down for it first
 type Site = { shown: Shown; was?: Shown | undefined; fresh: boolean; scaffold?: Scaffold; big?: BigSite };

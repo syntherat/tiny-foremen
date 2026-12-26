@@ -57,6 +57,8 @@ export class Ploughs {
 
   // On the lanes of this cell, 0 to 1.
   on(cell: number): number { return Math.min(this.snow, this.cleared.get(cell) ?? 1); }
+  // Where a plough has been, by cell: how much lies there now.
+  get marks(): ReadonlyMap<number, number> { return this.cleared; }
   // Of all streets together.
   get mean(): number { return this.streets.length ? this.streets.reduce((n, p) => n + this.on(p.cell), 0) / this.streets.length : 0; }
   get all(): Car[] { return this.road.cars.filter(c => c.plough); }

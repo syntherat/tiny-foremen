@@ -32,11 +32,11 @@ built into it.
 | `shared/route.ts` | finds the way for a new road or path over the land |
 | `server/town/settle.ts` | picks sites for buildings, yards and structures; lays roads and paths |
 | `client/palette.ts` | colours per biome |
-| `client/hills.ts` | hills as lit slopes |
+| `client/hills.ts` | hills as lit slopes; `client/city/showHills.ts` puts them on the screen in the city in pictures |
 | `client/nature.ts` | loads, recolours and places the nature kit's pieces |
 | `client/structures.ts` | statues, windmills, lighthouses... |
 | `client/groundPainter.ts` | the painted ground and water |
-| `client/crew.ts` | the builders |
+| `client/builders.ts`, `client/crew.ts` | the builders: what they do, and how they are drawn |
 
 ## Ways
 

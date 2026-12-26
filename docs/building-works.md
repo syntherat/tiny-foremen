@@ -90,8 +90,8 @@ When a street gets a new surface, up to four stretches of 3 to 5 road cells in a
 
 ## How it is drawn
 
-`client/city/siteShot.ts` draws the building's own 3D model cut off where the walls end, with the frame, machines and scaffolding of `scripts/render/siteModels.ts`. It runs in a thread of its own (`siteWorker.ts`), started only when a city has a large project. `client/city/bigSite.ts` asks for a new picture every 6 seconds while the site is on screen, and draws the moving crane itself.
+`client/city/siteBuild.ts` puts it together and `siteShot.ts` draws it: the building's own 3D model cut off where the walls end, with the frame, machines and scaffolding of `scripts/render/siteModels.ts`. It runs in a thread of its own (`siteWorker.ts`), started only when a city has a large project. `client/city/bigSite.ts` asks for a new picture every 6 seconds while the site is on screen, and draws the moving crane itself.
 
-What moves is drawn once, in the same thread, on one sheet for each side of the city: the parts of the machines in every direction they need. `client/city/siteLife.ts` moves them. Each picture of a site comes with a second one of what stands before them (the fence, a stadium's near stands), so they pass behind it, and says where there is work: the footing, the top floor, the hoist.
+What moves is drawn once, in the same thread, on one sheet for each side of the city: the parts of the machines in every direction they need. `client/city/siteCrew.ts` says which machines and gangs are at work at each stage, `siteLife.ts` moves them. Each picture of a site comes with a second one of what stands before them (the fence, a stadium's near stands), so they pass behind it, and says where there is work: the footing, the top floor, the hoist.
 
 Tests: `shared/city/bigWorks.test.ts`, `shared/city/siteWork.test.ts`, `shared/city/siteTrucks.test.ts`, `shared/city/roadWorks.test.ts`, `server/city/begun.test.ts`, `client/city/growth.test.ts`.

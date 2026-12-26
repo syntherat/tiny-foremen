@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL } from '../../shared/city/planGrid.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
 import { noise } from '../../shared/noise.ts';
-import { night } from '../city/turn.ts';
+import { night } from '../city/lightNow.ts';
 import { PX } from './lights.ts';
 import { wet } from './solids.ts';
 

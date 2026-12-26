@@ -1,6 +1,6 @@
 // The map over the whole window: find a folder, a station or an agent, and click to go there.
 import { cityName } from '../../../shared/city/view.ts';
-import type { CityScene } from '../scene.ts';
+import type { Shown } from '../shown.ts';
 import { CityMap, DISTRICTS, middle, Names, type Layers } from './map.ts';
 import { LandView, type LandTab } from './land.ts';
 import { button, count, el, icon, inkOn, ofProject, type Icon } from './parts.ts';
@@ -32,13 +32,13 @@ export class MapSheet {
   private readonly chips = el('div', 'chips');
   private readonly services = new ServicesView(() => this.draw());
   private readonly land = new LandView();
-  private readonly scene: CityScene;
+  private readonly scene: Shown;
   private readonly leave: () => void;
   private map!: CityMap;
   private hits: Found[] = [];
   private chosen = 0;
 
-  constructor(scene: CityScene, leave: () => void) {
+  constructor(scene: Shown, leave: () => void) {
     this.scene = scene; this.leave = leave;
     this.root.setAttribute('aria-label', 'Map');
     this.field.type = 'search'; this.field.placeholder = 'Find a folder, station or agent';

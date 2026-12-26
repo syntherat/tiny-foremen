@@ -16,9 +16,9 @@ import { put, sheetOf, SIZE } from './townspeople.ts';
 // One, two or three crates. They look the same from every side.
 const CRATES = 'freight-crates', BOX = { w: 7, h: 3.5, up: 5.5 }, FINE = 4; // pixels: half as wide, half as deep, as high; drawn so much sharper
 const HUES = [['#d9a562', '#b9803f', '#96632d'], ['#e8c07d', '#c79a55', '#a37a3c']];
-function crates(scene: Phaser.Scene): string {
-  if (scene.textures.exists(CRATES)) return CRATES;
-  const W = 32, H = 26, t = scene.textures.createCanvas(CRATES, W * 3 * FINE, H * FINE)!, c = t.context;
+const W = 32, H = 26;
+export const CRATE = { width: W * 3 * FINE, height: H * FINE, w: W * FINE, h: H * FINE, scale: 0.76 / FINE }; // the sheet, one pile on it, and how big that is on the map
+export function drawCrates(c: CanvasRenderingContext2D): void {
   c.scale(FINE, FINE);
   const face = (hue: string, ...p: number[]) => { c.fillStyle = hue; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i]!, p[i + 1]!); c.closePath(); c.fill(); };
   const box = (x: number, y: number, n: number) => { // its lowest corner
@@ -27,7 +27,13 @@ function crates(scene: Phaser.Scene): string {
     face(top!, x, y - up, x - w, y - h - up, x, y - 2 * h - up, x + w, y - h - up);
     face(right!, x - w, y - h - up * 0.6, x, y - up * 0.6, x, y - up * 0.42, x - w, y - h - up * 0.42);
   };
-  for (let n = 0; n < 3; n++) { const x = W * n + W / 2; if (n) box(x + 7, H - 5, 1); box(x - 7 * Number(n > 0), H - 5, 0); if (n > 1) box(x, H - 5 - BOX.up + 0.5, 0); t.add(n, 0, W * n * FINE, 0, W * FINE, H * FINE); }
+  for (let n = 0; n < 3; n++) { const x = W * n + W / 2; if (n) box(x + 7, H - 5, 1); box(x - 7 * Number(n > 0), H - 5, 0); if (n > 1) box(x, H - 5 - BOX.up + 0.5, 0); }
+}
+function crates(scene: Phaser.Scene): string {
+  if (scene.textures.exists(CRATES)) return CRATES;
+  const t = scene.textures.createCanvas(CRATES, CRATE.width, CRATE.height)!;
+  drawCrates(t.context);
+  for (let n = 0; n < 3; n++) t.add(n, 0, W * n * FINE, 0, W * FINE, H * FINE);
   t.refresh();
   return CRATES;
 }
@@ -67,7 +73,7 @@ export class Porters {
       s.person.setPosition(p.x, p.y).setDepth(deep).setAlpha(hand.seen).setTint(light.tint);
       const heap = waiting(h);
       if (!heap) continue;
-      if (!s.pile) { s.pile = this.scene.add.image(0, 0, crates(this.scene)).setOrigin(0.5, 0.84).setScale(0.76 / FINE); side.take([s.pile]); }
+      if (!s.pile) { s.pile = this.scene.add.image(0, 0, crates(this.scene)).setOrigin(0.5, 0.84).setScale(CRATE.scale); side.take([s.pile]); }
       s.where = heap.at;
       const q = side.by.point(heap.at), o = iso(q.x, q.y);
       s.pile.setFrame(heap.n - 1).setPosition(o.x, o.y).setDepth(q.x + q.y).setAlpha(heap.seen).setTint(light.tint);

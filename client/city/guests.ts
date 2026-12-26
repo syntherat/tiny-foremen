@@ -16,12 +16,10 @@ export const guestOf = (site: ViewSite, crews: Crews): string | undefined => {
   return crew && crew.level === own.level ? crew.name : undefined;
 };
 
-const SHARP = 4, HIGH = 21, POSTS = 9, MOST = 68, FONT = 'system-ui, sans-serif', RED = '#d63c2f', INK = '#1f1d18';
+export const SHARP = 4;
+const HIGH = 21, POSTS = 9, MOST = 68, FONT = 'system-ui, sans-serif', RED = '#d63c2f', INK = '#1f1d18';
 
-// Drawn once for each name.
-function boardOf({ textures }: Phaser.Scene, name: string): string {
-  const key = 'guests-board:' + name;
-  if (textures.exists(key)) return key;
+export function drawBoard(name: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!;
   // The whole name, or as "Alex P.", or the first name alone, in smaller letters if need be.
   const [first = '', ...rest] = name.split(/\s+/), set = (size: number) => { pen.font = `700 ${size}px ${FONT}`; }, fits = (s: string) => pen.measureText(s).width <= MOST - 10;
@@ -41,7 +39,12 @@ function boardOf({ textures }: Phaser.Scene, name: string): string {
   pen.fillStyle = '#fff'; pen.font = `600 5px ${FONT}`; pen.fillText('BUILT BY', wide / 2, 4.1);
   pen.fillStyle = INK; set(size); pen.fillText(text, wide / 2, 14.3);
   pen.beginPath(); pen.roundRect(0, 0, wide, HIGH, 2.5); pen.strokeStyle = INK; pen.lineWidth = 0.9; pen.stroke();
-  textures.addCanvas(key, canvas);
+  return canvas;
+}
+// Drawn once for each name.
+function boardOf({ textures }: Phaser.Scene, name: string): string {
+  const key = 'guests-board:' + name;
+  if (!textures.exists(key)) textures.addCanvas(key, drawBoard(name));
   return key;
 }
 

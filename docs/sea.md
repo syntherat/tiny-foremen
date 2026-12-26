@@ -34,6 +34,7 @@ live turn shows the models themselves, made ready beforehand. Nothing of this is
 | Sizes, kinds, colours | `shared/city/ships.ts` | how long and wide each is in metres; which ferry sails where; what lies in a harbour |
 | Landings and ways | `shared/city/landings.ts` | where each ferry calls, and its way over |
 | The timetable | `shared/city/ferryTimes.ts` | when a ferry leaves, by the hour and with or without a bridge beside it |
+| How the ferries sail | `client/city/ferries.ts` | by the timetable, or at once when an agent waits |
 | Ferries and ships drawn | `client/city/boats.ts` | who is aboard and where they stand on deck; every ship where the sea has it |
 | Where a ship can go | `shared/city/chart.ts` | room round every place at sea, the ways between, the gaps under bridges, curves a ship can steer |
 | Ships' trips | `shared/city/shipping.ts` | `fleetOf` works out each ship's trips (in the painter), `Sea` sends them out and says where each is |

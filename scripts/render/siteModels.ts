@@ -194,11 +194,11 @@ function hull(points: [number, number][]): [number, number][] {
   return out.filter((q, i) => { const n = out[(i + 1) % out.length]!; return Math.hypot(q[0] - n[0], q[1] - n[1]) > 0.02; });
 }
 
-// Poles, planks and a net on the two sides we see, w by d and so high.
-export function scaffolding(w: number, d: number, from: number, to: number): THREE.Group {
+// Poles, planks and a net on the two sides we see, w by d and so high; round: on all four.
+export function scaffolding(w: number, d: number, from: number, to: number, round = false): THREE.Group {
   const g = group(), o = 0.07, step = 0.185, net = { transparent: true, opacity: 0.34 };
-  for (const [long, along] of [[w, true], [d, false]] as const) {
-    const off = (along ? d : w) / 2 + o, put = (u: number, y: number, l: number, h: number, t: number, color: number, more = {}, out = 0) => g.add(along ? box(l, h, t, color, u, y, off + out, 0, more) : box(t, h, l, color, off + out, y, u, 0, more));
+  for (const [long, along] of [[w, true], [d, false]] as const) for (const side of round ? [1, -1] : [1]) {
+    const off = (along ? d : w) / 2 + o, put = (u: number, y: number, l: number, h: number, t: number, color: number, more = {}, out = 0) => g.add(along ? box(l, h, t, color, u, y, side * (off + out), 0, more) : box(t, h, l, color, side * (off + out), y, u, 0, more));
     const n = Math.round(long / 0.3);
     for (let i = 0; i <= n; i++) put((i / n - 0.5) * (long + 0.1), from, 0.012, to - from + 0.06, 0.012, STEEL, {}, 0.035);
     for (let y = from + step; y <= to + 0.01; y += step) put(0, y, long + 0.12, 0.012, 0.08, WOOD);

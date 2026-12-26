@@ -5,7 +5,8 @@
 import { CELL } from '../../shared/city/planGrid.ts';
 import { harbourTile, pavedOf, type Harbour } from '../../shared/harbour.ts';
 import type { Dir } from '../../shared/masterPlan.ts';
-import type { Crossing, Stretch } from '../../shared/modernBridges.ts';
+import { seaBridgeKey } from '../../shared/city/seaBridges.ts';
+import { crossingKey, type Crossing, type Stretch } from '../../shared/modernBridges.ts';
 import { DOCK_LOOKS } from '../../shared/modernLooks.ts';
 import { noise } from '../../shared/noise.ts';
 import { layOutPlot, type Base } from '../../shared/plotLayout.ts';
@@ -13,6 +14,7 @@ import type { Terrain } from '../../shared/terrain.ts';
 import type { Point } from '../../shared/town.ts';
 import { STONE } from '../harbour.ts';
 import { lighten, shade } from '../iso.ts';
+import type { Work } from '../city/growth.ts';
 import { tilesOf, type World } from '../city/side.ts';
 import { UP_PX } from '../city/turn.ts';
 import { flyover, railBridge } from './raised.ts';
@@ -20,22 +22,30 @@ import { Shape } from './solids.ts';
 
 type Dot = readonly [number, number, number];
 export type Bulb = { x: number; y: number; z: number; size: number; colour: number; bright: number }; // in tiles, and pixels up; size: of its glow, in pixels
-export type Drawn = { solid: Shape; clear: Shape; bulbs: Bulb[]; cranes: Crane[]; more: { model: string; x: number; y: number; turn: number }[] }; // more: models it has too
+export type Drawn = { solid: Shape; clear: Shape; bulbs: Bulb[]; cranes: Crane[]; more: { model: string; x: number; y: number; turn: number; id?: string }[]; apart: Map<string, { solid: Shape; clear: Shape }> }; // more: models it has too; apart: what a crew works on, by work, and what it takes the place of ('was:')
 export type Crane = { x: number; z: number; out: { x: number; y: number }; scale: number }; // in cells; out: over the water
 const WIDE = 48 * Math.SQRT2; // pixels across a cell
 export const at = (x: number, y: number, z: number): Dot => [x / CELL, z / UP_PX, y / CELL]; // tiles, and pixels up
 export const wide = (pixels: number) => pixels / WIDE;
 
-export function drawnOf({ view, scenery, terrain }: Pick<World, 'view' | 'scenery' | 'terrain'>, baseOf: (key: string) => Base): Drawn {
-  const out: Drawn = { solid: new Shape(), clear: new Shape(), bulbs: [], cranes: [], more: [] };
-  for (const b of scenery.bridges) new Bridge(b, terrain, view, out).draw();
+export function drawnOf({ view, scenery, terrain }: Pick<World, 'view' | 'scenery' | 'terrain'>, baseOf: (key: string) => Base, works: ReadonlyMap<string, Work> = new Map()): Drawn {
+  const out: Drawn = { solid: new Shape(), clear: new Shape(), bulbs: [], cranes: [], more: [], apart: new Map() };
+  // Unfinished, its lamps and cranes aren't there yet.
+  const into = (id: string, old = false): Drawn => { if (!old && !works.has(id)) return out; const own = { solid: new Shape(), clear: new Shape() }; out.apart.set(old ? 'was:' + id : id, own); return { ...out, ...own, bulbs: [], cranes: [] }; };
+  for (const b of scenery.bridges) new Bridge(b, terrain, view, into('bridge:' + crossingKey(b))).draw();
   for (const f of scenery.flyovers) flyover(f, out);
-  for (const b of scenery.seaBridges) railBridge(b, out);
-  if (scenery.harbour) harbour(scenery.harbour, terrain, out, baseOf);
+  for (const b of scenery.seaBridges) railBridge(b, into(seaBridgeKey(b)));
+  if (scenery.harbour) harbour(scenery.harbour, terrain, into('harbour'), baseOf);
+  for (const [id, w] of works) {
+    if (w.span?.was) railBridge(w.span.was, into(id, true));
+    if (id === 'harbour' && w.old?.harbour) harbour(w.old.harbour, terrain, into(id, true), baseOf);
+  }
   for (const s of view.sites) if (s.use === 'depot' || s.use === 'yard') {
     // The gate is where its street cell's middle meets the plot.
     const [dx, dy] = { N: [0, 1], S: [0, -1], W: [1, 0], E: [-1, 0] }[s.front] as [number, number], r = tilesOf(s.rect), gate = { x: s.door % view.cols * CELL + 1 + dx * 2, y: Math.floor(s.door / view.cols) * CELL + 1 + dy * 2 };
-    if (s.use === 'depot') depot(r, s.front, gate, out); else fence(r, gate, out.solid);
+    const to = works.get(s.id)?.kind === 'new' ? into(s.id) : out, n = out.more.length;
+    if (s.use === 'depot') depot(r, s.front, gate, to); else fence(r, gate, to.solid);
+    for (const m of out.more.slice(n)) m.id = s.id;
   }
   return out;
 }

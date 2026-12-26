@@ -15,7 +15,7 @@ import type { Point } from '../../shared/town.ts';
 import type { Light } from '../../shared/daylight.ts';
 import { rowId, type VehicleSheet } from '../../shared/vehicles.ts';
 import { iso } from '../iso.ts';
-import { DECK } from './agents.ts';
+import { DECK } from './everybody.ts';
 import type { Details } from './card.ts';
 import { EmergencyArt } from './emergency.ts';
 import { Porters } from './porters.ts';

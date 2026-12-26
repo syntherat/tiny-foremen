@@ -170,7 +170,7 @@ one is built there the ground moves. As long as nothing round it changes, it sta
 - Only one thing at a time is held there.
 - Who comes walks there from home, as to a match. Its people wear everyday clothes (sheet `crowd`), a size nearer to the townspeople's than in a stadium.
 - The stage, stalls and tables are cut out once for every side by `node scripts/render-stages.ts` (`client/public/art/stages`), with what the near stand of each stadium hides. Their models: `scripts/render/eventModels.ts`.
-- Drawn as the audience in a stadium is (`client/city/audience.ts`): one picture, 14 times a second. It takes 0.1 ms in a middling frame, 2.3 ms in the slowest twentieth.
+- Drawn as the audience in a stadium is (`client/city/audience.ts`; in 3D `client/three/shows.ts`): one picture, 14 times a second. It takes 0.1 ms in a middling frame, 2.3 ms in the slowest twentieth.
 
 To look: `?event=concert&after=-60&hour=19`, `?event=festival&after=-200`, `?event=market&after=-120`, `?event=food&after=-60`, `?event=winter&after=-60`.
 Tests: `shared/city/{concert,fair}.test.ts`.
