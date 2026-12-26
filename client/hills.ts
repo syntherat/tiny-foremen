@@ -66,6 +66,28 @@ export function paintHills<Sheet>(terrain: Terrain, keep: (sheet: ImageData) => 
   return { sheets, strips: strips.map(({ cells: _, ...s }) => s), shadow: paintShadow(surface, terrain) };
 }
 
+// The same surface as a shape, for the 3D test (client/three): in tiles, and pixels up. Colours: red, green, blue, and how solid.
+export function shapeHills(terrain: Terrain): { at: Float32Array; colours: Uint8Array; order: Uint32Array } {
+  const surface = new Surface(terrain), index = new Map<number, number>(), at: number[] = [], colours: number[] = [], order: number[] = [], across = terrain.width * FINE + 1;
+  const point = (u: number, v: number): number => {
+    const key = v * across + u, had = index.get(key);
+    if (had !== undefined) return had;
+    const p = surface.at(u, v), n = index.size;
+    index.set(key, n); at.push(u / FINE, iso(u / FINE, v / FINE).y - p.y, v / FINE); colours.push(p.r, p.g, p.b, p.a);
+    return n;
+  };
+  for (let y = 0; y < terrain.height; y++) for (let x = 0; x < terrain.width; x++) if (terrain.isHill(x, y)) for (let j = 0; j < FINE; j++) for (let i = 0; i < FINE; i++) {
+    const u = x * FINE + i, v = y * FINE + j, a = point(u, v), b = point(u, v + 1), c = point(u + 1, v + 1), d = point(u + 1, v);
+    order.push(a, b, c, a, c, d);
+  }
+  return { at: Float32Array.from(at), colours: Uint8Array.from(colours), order: Uint32Array.from(order) };
+}
+// And the shade the hills throw at a place on the ground, 0 to 1 (black).
+export function hillShade(terrain: Terrain): (x: number, y: number) => number {
+  const surface = new Surface(terrain);
+  return (x, y) => SHADOW_DARK * surface.shadowAt(x, y, terrain.heightAt(x, y));
+}
+
 export function showHills(scene: Phaser.Scene, pictures: HillPictures | undefined): Phaser.GameObjects.GameObject[] {
   if (!pictures) return [];
   const { sheets, strips, shadow } = pictures;

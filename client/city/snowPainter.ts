@@ -4,7 +4,7 @@ import { noise } from '../../shared/noise.ts';
 import { SHARP, type HillPictures } from '../hills.ts';
 
 const COVER = [0.53, 0.35] as const, SOFT = 0.06; // above this the patches of each layer lie, and how gently they end
-const HILL = 0.42, SHORE = 1.3; //                  the same on the hills, in one layer; tiles from the water where it gets less
+export const HILL = 0.42, SHORE = 1.3; //                  the same on the hills, in one layer; tiles from the water where it gets less
 export const LESS = 2; //                            its pictures are this many times smaller than the ground's
 
 function soft(x: number, y: number, size: number, salt: number): number {
@@ -12,7 +12,7 @@ function soft(x: number, y: number, size: number, salt: number): number {
   const top = noise(i, j, salt) * (1 - a) + noise(i + 1, j, salt) * a, low = noise(i, j + 1, salt) * (1 - a) + noise(i + 1, j + 1, salt) * a;
   return top * (1 - b) + low * b;
 }
-const deepAt = (x: number, y: number, seed: number) => soft(x, y, 5.5, seed + 701) * 0.5 + soft(x, y, 1.6, seed + 702) * 0.35 + soft(x, y, 0.5, seed + 703) * 0.15;
+export const deepAt = (x: number, y: number, seed: number) => soft(x, y, 5.5, seed + 701) * 0.5 + soft(x, y, 1.6, seed + 702) * 0.35 + soft(x, y, 0.5, seed + 703) * 0.15;
 // Whiter on top of a drift, bluer in its hollows.
 const put = (data: Uint8ClampedArray, i: number, shade: number, alpha: number) => { data[i] = 222 + 26 * shade; data[i + 1] = 231 + 20 * shade; data[i + 2] = 243 + 10 * shade; data[i + 3] = 255 * alpha; };
 

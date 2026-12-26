@@ -76,9 +76,9 @@ export type Card = Shot & { at: { x: number; y: number }; up: number; scale: num
 export type Glow = { colour: number; alpha: number; faces?: { x: number; y: number } }; // a light, added to what is under it. faces: only seen from that side
 
 // Night in 3D, as the pictures have it (night.ts): the finished colour darkened, glass lit, over it.
-const white = { value: 0 }, treeSnow = { value: new THREE.Texture() }; // how much snow lies, and what lies on the trees
-const night = { tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: 0 }, zoom: { value: 1 } };
-function dim(material: THREE.Material, glass?: boolean): THREE.Material { // glass: known already, not told by its colour
+export const white = { value: 0 }, treeSnow = { value: new THREE.Texture() }; // how much snow lies, and what lies on the trees
+export const night = { tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: 0 }, zoom: { value: 1 } };
+export function dim(material: THREE.Material, glass?: boolean): THREE.Material { // glass: known already, not told by its colour
   const m = material as THREE.MeshStandardMaterial, textured = !!m.map;
   // The same panes as in the pictures: upright ones, and clear glass at any angle. Another skin may have roofs as blue as glass.
   const panes = glass !== undefined ? glass ? 'clear' : 'none' : material instanceof THREE.MeshBasicMaterial || material.vertexColors ? 'none' : textured ? m.userData.kitMap ? 'none' : 'kit' : m.transparent && m.opacity < 0.9 ? 'clear' : m.color && isPane(m.color.getHex()) ? 'upright' : 'none';
@@ -135,11 +135,11 @@ export class LiveTurn {
   ready = false;
   frames = 0; // drawn in the last turn, and how long it took: for the checks
   took = 0;
-  private readonly renderer: THREE.WebGLRenderer;
-  private readonly scene = new THREE.Scene();
-  private readonly city = new THREE.Group();
+  protected readonly renderer: THREE.WebGLRenderer; // these: for the 3D test too (client/three)
+  protected readonly scene = new THREE.Scene();
+  protected readonly city = new THREE.Group();
   private readonly baseOf: (key: string) => Base;
-  private slots: { model: string; mesh: THREE.InstancedMesh; at: Float32Array; matrices: Float32Array }[] = [];
+  protected slots: { model: string; mesh: THREE.InstancedMesh; at: Float32Array; matrices: Float32Array }[] = [];
 
   constructor(parent: HTMLElement, baseOf: (key: string) => Base) {
     this.baseOf = baseOf;
@@ -253,7 +253,7 @@ export class LiveTurn {
     return mesh;
   }
 
-  private hills({ terrain }: World): THREE.Object3D {
+  protected hills({ terrain }: World): THREE.Object3D {
     const at: number[] = [], colours: number[] = [], palette = PALETTES[terrain.biome], grass = new THREE.Color(palette.grass), rock = new THREE.Color(palette.rock), c = new THREE.Color();
     for (let y = 0; y < terrain.height; y++) for (let x = 0; x < terrain.width; x++) {
       if (!terrain.isHill(x, y)) continue;
@@ -313,7 +313,7 @@ export class LiveTurn {
     return this.upright(at, size, cut, image, { value: 0 }, name); // the floodlights are on: never dark, and in front of the step behind them
   }
   private readonly maps = new Map<string, THREE.Texture>();
-  private upright(at: Float32Array, size: Float32Array, cut: Float32Array, atlas: CanvasImageSource, white: { value: number }, name?: string): THREE.Mesh {
+  protected upright(at: Float32Array, size: Float32Array, cut: Float32Array, atlas: CanvasImageSource, white: { value: number }, name?: string): THREE.Mesh {
     const n = at.length / 3, g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], 3));
     g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3));
@@ -378,10 +378,10 @@ export class LiveTurn {
     at.forEach((key, i) => { const light = now.get(key); if (!light) return; c.setHex(SIGNAL_GLOW[light], THREE.LinearSRGBColorSpace); place.setY(first + i, LAMP_UP[light]); hue.setXYZ(first + i, c.r, c.g, c.b); });
     place.needsUpdate = hue.needsUpdate = true;
   }
-  private sea = new THREE.Color();
+  protected sea = new THREE.Color();
 
-  private readonly view = new THREE.OrthographicCamera();
-  private camera(zoom: number, w: number, h: number, centre: { x: number; y: number }, angle: number, aside: number): void {
+  protected readonly view = new THREE.OrthographicCamera();
+  protected camera(zoom: number, w: number, h: number, centre: { x: number; y: number }, angle: number, aside: number): void {
     const unit = PX * zoom, cam = this.view;
     cam.left = (-w / 2 - aside) / unit; cam.right = (w / 2 - aside) / unit; cam.top = h / 2 / unit; cam.bottom = -h / 2 / unit; cam.near = 1; cam.far = 2000;
     cam.updateProjectionMatrix();
@@ -712,7 +712,7 @@ async function breathe(): Promise<void> {
 // A model as few meshes as it has materials.
 const built = new Map<string, Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material }[]>>();
 const shared = new Map<string, THREE.Material>();
-function merged(id: string) {
+export function merged(id: string) {
   let got = built.get(id);
   if (!got) built.set(id, got = (async () => {
     const group = new THREE.Group(), parts = new Map<string, { material: THREE.Material; list: THREE.BufferGeometry[] }>();
