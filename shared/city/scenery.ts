@@ -350,10 +350,10 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   });
 
   // What lies in the harbour: on open water, clear of the ferries' ways and of the bridges.
-  const pierTiles = new Set(harbour ? [...harbour.quay, ...harbour.pier].map(p => p.y * v.width + p.x) : []), lanes = sailings.filter(s => s.way.length).flatMap(s => smooth(s.way).filter((_, i) => i % 4 === 0)), rails = [...seaBridges, ...roadBridges].flatMap(b => b.line.filter((_, i) => i % 4 === 0));
+  const pierTiles = new Set(harbour ? [...harbour.quay, ...harbour.pier].map(p => p.y * v.width + p.x) : []), lanes = sailings.filter(s => s.way.length).flatMap(s => smooth(s.way).filter((_, i) => i % 4 === 0)), spanned = [...bridges, ...seaBridges, ...roadBridges].flatMap(b => b.line.filter((_, i) => i % 4 === 0));
   const moored = harbour ? mooredIn(harbour, v.harbour!.level, v.world.seed, p => {
     const x = Math.floor(p.x), y = Math.floor(p.y), far = (q: Point) => Math.hypot(q.x - p.x, q.y - p.y) > 4;
-    return x >= 0 && y >= 0 && x < v.width && y < v.height && terrain.isWater(x, y) && !pierTiles.has(y * v.width + x) && lanes.every(far) && rails.every(far);
+    return x >= 0 && y >= 0 && x < v.width && y < v.height && terrain.isWater(x, y) && !pierTiles.has(y * v.width + x) && lanes.every(far) && spanned.every(far);
   }) : [];
 
   // Signals stand on open ground: off every street, building, station, landing and flyover.

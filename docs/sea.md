@@ -62,7 +62,7 @@ live turn shows the models themselves, made ready beforehand. Nothing of this is
 - **The way over** is the shortest that keeps off the shore and 4 tiles off every bridge, pulled straight. Only where there is
   no other way does it pass under a bridge.
 - **The harbour** fills as it grows: fishing and sailing boats, then a tug and a yacht, then a barge at the piers and
-  a coaster at anchor, then a container ship. Each lies only where the water is open and off the ferries' ways, and
+  a coaster at anchor, then a container ship. Each lies only where the water is open, off the ferries' ways and off every bridge, and
   one at anchor has 13 tiles of open water before and behind it, so it can leave.
 
 ## Road bridges in the cities

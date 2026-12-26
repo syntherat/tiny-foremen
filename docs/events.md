@@ -25,6 +25,7 @@ same for everybody who looks. Nothing is saved, no city changes, nothing closes 
 
 - A city without a place for an event doesn't have it. A small one has fewer people at it.
 - It is always the first of its kind (the oldest stadium, the oldest fountain), so building another doesn't move an event.
+  A stadium without seats for a crowd (its design is not in `stands.ts`, such as one that stands for a file) has no matches or concerts.
 - No match on a festival weekend, and no match, market or street food on 24 and 25 December.
 - Markets, street food, festivals and concerts on the green are called off in steady rain or hard frost (below -8 degrees; -15 in a northern forest, where people are
   used to it). It goes by the city's own weather, never by failed tests. Matches and concerts in a stadium go on.

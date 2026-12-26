@@ -198,7 +198,7 @@ export class LiveTurn {
     this.town.add(this.over = this.flyovers(world));
     if (this.spans) { for (const m of this.spans) { this.town.remove(m); m.geometry.dispose(); } }
     this.spans = [...this.rails(world), ...await roadBridges(world, this.leaves)];
-    this.town.add(...this.spans);
+    if (this.spans.length) this.town.add(...this.spans); // with none three.js reports an error
     for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
   }
   protected async models(world: World): Promise<typeof this.slots> {

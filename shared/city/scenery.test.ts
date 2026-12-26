@@ -7,6 +7,7 @@ import { Terrain } from '../terrain.ts';
 import type { Rect } from '../town.ts';
 import { CELL } from './planGrid.ts';
 import { pieceIds, sceneryOf, trackCells } from './scenery.ts';
+import { longOf } from './ships.ts';
 import { LOOKS, lookOf, stationPieces } from './stations.ts';
 import { Turn, TurnedTerrain } from './turned.ts';
 import { pack, unpack } from './view.ts';
@@ -113,4 +114,17 @@ test('station looks differ between worlds, and each has every part', () => {
   const { plan, city } = rebuild(bridged()), all = new Set(LOOKS.flatMap(l => stationPieces(l.id)));
   const town = bridged(), view = viewOf(plan, city, town), ids = pieceIds(view, sceneryOf(view, new Terrain(view.world, view.width, view.height)));
   for (const id of ids) if (id.startsWith('station-')) assert.ok(all.has(id), id);
+});
+
+test('no ship lies at anchor across a street bridge', () => {
+  const town = bridged(), { plan, city } = rebuild(town), view = viewOf(plan, city, town), terrain = new Terrain(view.world, view.width, view.height);
+  const anchored = (s: ReturnType<typeof sceneryOf>) => s.moored.find(m => m.kind === 'container')!, before = anchored(sceneryOf(view, terrain)), cx = Math.floor(before.at.x / CELL), cy = Math.floor(before.at.y / CELL);
+  // A street straight over the place where it lies, from the shore behind it to a new island in front.
+  const isle = cy + 14, first = cy - 18, dry = (x: number, y: number) => Math.floor(x / CELL) === cx && (y < (first + 3) * CELL || y >= isle * CELL) && y < (isle + 3) * CELL && y >= first * CELL;
+  const land = Object.assign(Object.create(terrain) as Terrain, { isWater: (x: number, y: number) => !dry(x, y) && terrain.isWater(x, y) });
+  const built = Array.from({ length: isle + 3 - first }, (_, k) => (first + k) * view.cols + cx), road = view.road.slice(); for (const i of built) road[i] = 1;
+  const s = sceneryOf({ ...view, road, streets: { ...view.streets, built: [...new Set([...view.streets.built, ...built])] } }, land), over = s.bridges.filter(b => b.line.every(p => Math.floor(p.x / CELL) === cx));
+  const gap = (m: typeof before) => { const l = longOf(m.kind) / 2; return Math.min(...over.flatMap(b => b.line.map(p => Math.hypot(Math.max(0, Math.abs(p.x - m.at.x) - Math.abs(m.way.x) * l), Math.max(0, Math.abs(p.y - m.at.y) - Math.abs(m.way.y) * l))))); };
+  assert.ok(over.length > 0 && gap(before) < 1, 'the bridge leads over where it lay');
+  assert.ok(gap(anchored(s)) > 4, `only ${gap(anchored(s)).toFixed(1)} tiles away`);
 });
