@@ -57,6 +57,13 @@ export function withNames(plan: CityPlan, city: City, level: number): City {
   return fresh.length ? { ...city, stations: { ...city.stations, ...Object.fromEntries(fresh.map(s => [stationKey(s.rect), s.name])) } } : city;
 }
 
+// A new city while its railway is still being laid (worker.ts): the same land, streets and buildings, with no track or stations yet,
+// as they may still move.
+export function viewBeforeRailway(plan: CityPlan, city: City, town: Parameters<typeof viewOf>[2]): CityView {
+  const { ends: _, routes: __, later: ___, ...view } = viewOf(plan, city, town);
+  return { ...view, rail: new Uint8Array(view.rail.length), lines: [], stations: [], crossings: [], unlaid: true };
+}
+
 // whole: with all of its railway, whatever the city's level.
 export function viewOf(saved: CityPlan, city: City, town: Pick<TownMap, 'name' | 'world' | 'harbour' | 'levels'>, whole = false): CityView {
   const plan = withStreets(saved, city);

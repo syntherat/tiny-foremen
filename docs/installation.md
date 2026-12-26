@@ -109,7 +109,7 @@ and restart. The VS Code extension updates itself, and its server too ([releasin
 |---|---|
 | `Unknown file extension ".ts"` or a syntax error on start | Node is too old: install 24 or newer |
 | The city shows but no workers come | run `tiny-foremen hooks`, then start a new Claude Code session in a project you started |
-| The page says "Planning the city" | a project's first plan takes from tens of seconds to over two minutes, once |
+| The page says "Planning the city" | a project's first plan takes a few seconds, once. Its railway follows, within a minute or so |
 | A project doesn't show workers | only started projects do: run `tiny-foremen` in its folder, or press `C` and pick it under "Not started yet" |
 | `EADDRINUSE` | another program uses port 4000: set `PORT`, and let it update the hooks |
 | Some files are missing | a town shows at most 5,000 files; leave out what you don't need with `.tinyforemenignore` |

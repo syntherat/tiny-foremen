@@ -143,6 +143,8 @@ function groupByFolder(files: string[]): Map<string, string[]> {
   return groups;
 }
 
+const NEAR = 24; // tiles: what stands is looked up by squares this wide
+
 class Planner {
   map: TownMap;
   private plan: MasterPlan;
@@ -358,10 +360,20 @@ class Planner {
     return this.hall ? centre(this.hall.rect) : cellMiddle(this.plan.start);
   }
 
+  private reached: { plot: Plot; squares: string[] }[] | undefined; // the plots you can drive to
   // Plots nothing stands on (a building, a yard; a cleared lot is free again).
   private freePlots(): Plot[] {
     const used = [...this.map.buildings.map((b) => b.rect), ...this.map.structures.map((s) => s.rect), this.map.testingGround, this.map.farmland, this.map.pasture, ...(this.map.depot ? [this.map.depot.rect] : [])].filter((r) => r.w > 0);
-    return this.plan.plots.filter((p) => this.reach.has(this.cellIndex(frontCell(p))) && !used.some((r) => overlaps(r, p.rect)));
+    // Each plot is compared with what stands near it only: a large town has thousands of plots, and hundreds of buildings.
+    const near = new Map<string, Rect[]>();
+    const squares = (r: Rect) => {
+      const out: string[] = [];
+      for (let y = Math.floor((r.y - 1) / NEAR); y <= Math.floor((r.y + r.h + 1) / NEAR); y++) for (let x = Math.floor((r.x - 1) / NEAR); x <= Math.floor((r.x + r.w + 1) / NEAR); x++) out.push(`${x},${y}`);
+      return out;
+    };
+    for (const r of used) for (const s of squares(r)) { const list = near.get(s); if (list) list.push(r); else near.set(s, [r]); }
+    this.reached ??= this.plan.plots.filter((p) => this.reach.has(this.cellIndex(frontCell(p)))).map((plot) => ({ plot, squares: squares(plot.rect) }));
+    return this.reached.filter(({ plot, squares }) => !squares.some((s) => near.get(s)?.some((r) => overlaps(r, plot.rect)))).map(({ plot }) => plot);
   }
 
   private isleOf(p: Plot): number {

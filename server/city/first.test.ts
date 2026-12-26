@@ -10,7 +10,7 @@ import { firstCity } from './first.ts';
 import { follow } from './grow.ts';
 import { offTrack } from './railway/offTrack.ts';
 import { relay } from './railway/relay.ts';
-import { viewOf } from './view.ts';
+import { viewBeforeRailway, viewOf } from './view.ts';
 
 test('a big project: every folder finds land, also those that come later, and the street round the stadium is whole', () => {
   const work: Record<string, [number, number]> = { '': [8, 4000], src: [40, 4000] };
@@ -22,6 +22,12 @@ test('a big project: every folder finds land, also those that come later, and th
   assert.equal(city.addresses.length, 272);
   assert.deepEqual(city.addresses.filter(a => a.how === 'parent').map(a => a.folder), []);
   assert.ok(city.sites.filter(s => s.use === 'support').length > 500, 'and there are homes');
+
+  // The page shows the city before its railway (worker.ts): no track in it yet. When it comes, only what is in its way moves.
+  const early = viewBeforeRailway(draft, first, town), at = (s: { rect: object }) => Object.values(s.rect).join(), movedIn = (c: typeof city) => { const now = new Set(c.sites.map(at)); return early.sites.filter(s => !now.has(at(s))).length; };
+  assert.ok(plan.lines.length && early.unlaid && !early.lines.length && !early.stations.length && !early.rail.some(Boolean));
+  assert.equal(movedIn(laid.city), 0);
+  assert.ok(movedIn(city) <= early.sites.length / 100, `${movedIn(city)} of ${early.sites.length} buildings move`);
 
   const later = follow(plan, city, town, [...files, ...Array.from({ length: 30 }, (_, i) => `later/n${i}/x.ts`)]).city.addresses.filter(a => a.folder.startsWith('later/'));
   assert.deepEqual(later.filter(a => a.how !== 'own').map(a => a.folder), [], 'homes leave land for folders to come');

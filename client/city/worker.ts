@@ -13,7 +13,7 @@ import { gridOf, paintLand, shoreAt } from '../groundPainter.ts';
 import { free, paintHills, SHARP, shrunk, SMALLER, type HillPicture, type HillPictures, type Shadow } from '../hills.ts';
 import { iso, tileAt, TILE_W } from '../iso.ts';
 import { PALETTES } from '../palette.ts';
-import { Flats } from './flats.ts';
+import { Flats, type Box } from './flats.ts';
 import { snowOfPlants } from './treeSnow.ts';
 import { LESS, paintHillSnow, paintSnow } from './snowPainter.ts';
 
@@ -24,15 +24,18 @@ const FINE = PHONE ? 1 : 2; // points of the land's colours per tile, each way
 
 export type Wild = { x: number; y: number; kind: WildKind; variant: number; up: number };
 export type Plants = { image: ImageBitmap; small: Uint8Array; wilds: Float32Array; frames: Float32Array }; // six numbers a plant: x, y, up, frame, scale x, scale y; a frame: x, y, w, h, base x, y
+// What is another way on the land since the city before: on the ground, and the wild plants, which only the squares seen from afar have on them.
+export type Changed = { ground: Box[]; wild: Box[] };
 export type Ask = { kind: 'start'; view: CityView; epoch: number } | { kind: 'plants'; plants: Plants } | { kind: 'hills'; turn: number }
   | { kind: 'square'; key: string; turn: number; scale: number; cx: number; cy: number; far: boolean; snow?: 'too' | 'only' }
   | { kind: 'hillsnow'; turn: number } | { kind: 'fleet'; epoch: number };
-export type Answer = { kind: 'fleet'; fleet: Fleet; epoch: number } | { kind: 'ready'; wilds: Wild[]; scenery: Scenery; epoch: number } | { kind: 'hills'; turn: number; hills: HillPictures | undefined }
+export type Answer = { kind: 'fleet'; fleet: Fleet; epoch: number } | { kind: 'ready'; wilds: Wild[]; scenery: Scenery; epoch: number; changed: Changed } | { kind: 'hills'; turn: number; hills: HillPictures | undefined }
   | { kind: 'square'; key: string; pixels?: ImageData | undefined; snow?: ImageData[] | undefined; ms: number } | { kind: 'hillsnow'; turn: number; sheets: ImageData[] };
 
 type SmallHills = { strips: HillPicture[]; sheets: OffscreenCanvas[]; shadow: { canvas: OffscreenCanvas; left: number; top: number }[] };
 type Side = { by: Turn; order?: { depth: number; plant?: number; strip?: number }[]; hills?: SmallHills; white?: OffscreenCanvas[] };
 let terrain: Terrain, view: CityView, grid: Float32Array, flats: Flats, plants: Plants | undefined;
+let before: { ground: Map<string, Box>; wild: Map<string, Box> } | undefined; // of the city as last planned
 let seaside: Scenery | undefined; // the city as last planned, for its ships
 let raw: Terrain; // before the cuttings: the city is planned on it
 const sides = new Map<number, Side>();
@@ -82,15 +85,17 @@ self.onmessage = ({ data: ask }: MessageEvent<Ask>) => {
   if (ask.kind === 'start') {
     const grown = !!terrain; // the same land, with more built on it
     view = ask.view;
-    plants = undefined;
     if (!grown) { raw = new Terrain(view.world, view.width, view.height); terrain = cuttings(raw, view); grid = gridOf(terrain, FINE); }
     for (const side of sides.values()) delete side.order;
     const scenery = seaside = sceneryOf(view, raw);
     flats = new Flats(scenery, terrain);
     const wilds = wildsOf(terrain).filter(w => !scenery.bare[w.y * view.width + w.x]).map(w => ({ ...w, up: terrain.heightAt(w.x + 0.5, w.y + 0.5) }));
     if (scenery.airport) for (const [i, t] of treesAt(scenery.airport).entries()) wilds.push({ x: t.x - 0.5, y: t.y - 0.5, kind: t.large ? PLANTED[terrain.biome] : i % 2 ? 'bush' : PLANTED[terrain.biome], variant: (i * 389) % 1000, up: 0 });
-    answer({ kind: 'ready', wilds, scenery, epoch: ask.epoch });
-  } else if (ask.kind === 'plants') plants = ask.plants;
+    const now = { ground: flats.parts(), wild: new Map(wilds.map(w => [[w.x, w.y, w.kind, w.variant].join(), { x0: w.x, y0: w.y, x1: w.x + 1, y1: w.y + 1 }])) }, was = before;
+    const other = (kind: 'ground' | 'wild') => was ? [...[...now[kind]].filter(([k]) => !was[kind].has(k)), ...[...was[kind]].filter(([k]) => !now[kind].has(k))].map(([, box]) => box) : [];
+    before = now;
+    answer({ kind: 'ready', wilds, scenery, epoch: ask.epoch, changed: { ground: other('ground'), wild: other('wild') } });
+  } else if (ask.kind === 'plants') { plants = ask.plants; for (const side of sides.values()) delete side.order; } // until then the ones of before: a square without any trees would be kept
   else if (ask.kind === 'hills') { const hills = hillsFrom(sideOf(ask.turn), sheet => sheet); answer({ kind: 'hills', turn: ask.turn, hills }, hills ? [...hills.sheets, hills.shadow.pixels].map(p => p.data.buffer) : []); }
   else if (ask.kind === 'fleet') answer({ kind: 'fleet', fleet: fleetOf(view, raw, seaside!), epoch: ask.epoch });
   else if (ask.kind === 'hillsnow') { const sheets = snowOn(sideOf(ask.turn)); answer({ kind: 'hillsnow', turn: ask.turn, sheets }, sheets.map(p => p.data.buffer)); }

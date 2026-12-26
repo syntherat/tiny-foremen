@@ -1,7 +1,7 @@
 // The road bridges over the sea on the page (shared/city/roadBridges.ts, docs/sea.md). Their pictures are made from the
 // 3D models in the picture worker (modelShot.ts), a few tiles of bridge each, and go straight to the graphics card. They
 // stay there as long as the bridge does, for every picture of the city that shows this side.
-import type * as Phaser from 'phaser';
+import * as Phaser from 'phaser';
 import { deckAt, roadBridgeLamps, roadBridgeTowers, TOWER, WIDE, type RoadBridge } from '../../shared/city/roadBridges.ts';
 import type { Turn } from '../../shared/city/turned.ts';
 import { iso } from '../iso.ts';
@@ -67,7 +67,7 @@ export class RoadSpans {
       const cast = (i: number, off: number) => { const h = deckAt(b, i * pitch), s = beside(i), q = line[i]!, w = off * Math.min(1, h * 4); const at = iso(q.x + s.x * w, q.y + s.y * w); return { x: at.x + h * 11, y: at.y + h * 3 }; };
       const run = Array.from({ length: p.to - p.from + 1 }, (_, i) => p.from + i), dots = [...run.map(i => cast(i, -WIDE)), ...run.reverse().map(i => cast(i, WIDE))];
       const left = Math.floor(Math.min(...dots.map(d => d.x))) - 2, top = Math.floor(Math.min(...dots.map(d => d.y))) - 2, w = Math.ceil(Math.max(...dots.map(d => d.x))) + 2 - left, h = Math.ceil(Math.max(...dots.map(d => d.y))) + 2 - top;
-      const key = `road-bridge-shadow ${by.turn} ${b.key} ${k} ${textures.length}`; if (scene.textures.exists(key)) scene.textures.remove(key);
+      const key = 'road-bridge-shadow-' + Phaser.Utils.String.UUID(); // its own: the picture of this side from before the city grew may still be shown
       const t = scene.textures.createCanvas(key, Math.ceil(w * SHADE), Math.ceil(h * SHADE))!, c = t.context;
       c.scale(SHADE, SHADE); c.translate(-left, -top); c.fillStyle = 'rgba(15,45,65,0.28)'; c.beginPath(); dots.forEach((d, i) => i ? c.lineTo(d.x, d.y) : c.moveTo(d.x, d.y)); c.fill(); t.refresh();
       textures.push(key);

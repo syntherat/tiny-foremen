@@ -33,3 +33,14 @@ for (const [name, town] of [['island city', bridged()], ['crowded city', crowded
     assert.equal(view.sites.length, sites);
   });
 }
+
+test('the festival ground stays where it is while the city grows elsewhere, and moves when somebody builds on it', () => {
+  const town = bridged(), { plan, city } = rebuild(town), view = viewOf(plan, city, town), land = new Terrain(view.world, view.width, view.height), site = fairIn(view, land)!;
+  assert.ok(site);
+  let looked = 0;
+  const bare = new Proxy([] as never[], { get: (all, key) => { looked++; return Reflect.get(all, key) as unknown; } }) as never;
+  assert.deepEqual(fairIn({ ...view, savings: view.savings + 1 }, land, bare), site);
+  assert.equal(looked, 0, 'found again without looking for land');
+  const { x, y } = site.rect, built = { ...view, sites: [...view.sites, { ...view.sites[0]!, id: 'new', rect: { x, y, w: 2, h: 2 } }] }, moved = fairIn(built, land);
+  if (moved) assert.ok(moved.rect.x >= x + 2 || moved.rect.x + moved.rect.w <= x || moved.rect.y >= y + 2 || moved.rect.y + moved.rect.h <= y);
+});

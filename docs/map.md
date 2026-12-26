@@ -34,7 +34,7 @@ again. Everything is saved, so nothing is lost.
 
 | When | The blueprint says |
 |---|---|
-| the city's first plan is still being made | "Planning the city, a minute or two", and asks again every 3 s |
+| the city's first plan is still being made | "Planning the city", and asks again every 0.4 s |
 | there is no city (say, the project isn't started) | "No city here yet", with "Try again" and "Open another city" |
 | something failed | "The city could not be opened", with "Try again" |
 

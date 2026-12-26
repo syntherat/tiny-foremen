@@ -76,12 +76,14 @@ Stations moved: 26, 32 and 16, by 6 to 8 cells on average and 18 at most. 30 new
 
 ## A new project
 
-However big the project already is when it is first opened, its city is worked out in a thread of its own (`server/city/worker.ts`, `railway/layer.ts`), up to about a minute and a half:
+However big the project already is when it is first opened, its city is worked out in a thread of its own (`server/city/worker.ts`, `railway/layer.ts`), in a few seconds or up to over a minute:
 
-1. Its buildings are placed.
+1. Its buildings are placed. The page shows the city from here on, without its railway ([city view](city-view.md)); a building that gets another plot in step 3 is seen to change place.
 2. The railway is laid round them.
 3. Any building the track or its gravel still touches gets another plot (`railway/offTrack.ts`): folders' buildings and structures all together, or else each that can; homes and shops go and are built again elsewhere.
-4. Only then is the city saved and shown.
+4. Only then is the city saved, and shown with its railway.
+
+Nearly all of the time goes into `route()` in `railway/tracks.ts`. What a step costs is kept for each line, distances are looked up, and the large arrays are used again, so nothing is made anew in its loop. That made it about twice as fast with exactly the same railways.
 
 What is built later keeps off the gravel too (`clearOfTrack()` in `grow.ts`). `offTrack.test.ts` holds this for three projects, also after more work. Twenty-seven made-up projects were tried as well: none had a building on the gravel in the end. If a building ever found no other plot, the page would still draw it clear of the rails (`docs/city-view.md`).
 

@@ -12,10 +12,25 @@ const SETUP = 3, CLEAR = 1.5; // hours: up so long before it starts, gone so lon
 
 // The nearest free land to the middle of the city that is big enough, with its front on a street.
 const known = new WeakMap<CityView, ViewSite | null>();
+// Where it was last, by the land it is on. While nothing round it changes it stays there: looking for land takes long, and the
+// city changes every few seconds while agents work.
+const last = new Map<string, { site: ViewSite; round: string }>();
+const MARGIN = 2; // cells round it
+function roundIt(view: CityView, { rect: r }: ViewSite): string {
+  const box = { x: r.x - MARGIN, y: r.y - MARGIN, w: r.w + MARGIN * 2, h: r.h + MARGIN * 2 }, inside: number[] = [], built = new Set(view.streets.built);
+  const near = (o: { x: number; y: number; w: number; h: number }) => o.x < box.x + box.w && o.x + o.w > box.x && o.y < box.y + box.h && o.y + o.h > box.y;
+  for (let y = Math.max(0, box.y); y < Math.min(view.rows, box.y + box.h); y++) for (let x = Math.max(0, box.x); x < Math.min(view.cols, box.x + box.w); x++) { const i = y * view.cols + x; if (built.has(i) || view.rail[i]) inside.push(built.has(i) ? i : -i); }
+  return JSON.stringify([inside, view.sites.filter(s => near(s.rect)).map(s => s.rect), view.stations.filter(s => near(s.rect)).map(s => s.rect), view.airport && near(view.airport.rect) ? view.airport.now?.ground : 0, view.harbour?.level]);
+}
 // `bare`: this city's, if it is known already (scenery.ts); working it out takes the most time.
 export function fairIn(view: CityView, land: Terrain, bare?: Uint8Array): ViewSite | undefined {
   let had = known.get(view);
-  if (had === undefined) known.set(view, had = find(view, land, bare ?? sceneryOf(view, land).bare) ?? null);
+  if (had === undefined) {
+    const where = JSON.stringify([view.world, view.width, view.height]), was = last.get(where);
+    had = was && roundIt(view, was.site) === was.round ? was.site : find(view, land, bare ?? sceneryOf(view, land).bare) ?? null;
+    known.set(view, had);
+    if (had) last.set(where, { site: had, round: roundIt(view, had) });
+  }
   return had ?? undefined;
 }
 function find(view: CityView, land: Terrain, bare: Uint8Array): ViewSite | undefined {

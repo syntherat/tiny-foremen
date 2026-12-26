@@ -23,7 +23,7 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 | The art | `client/public/art/{city,models}` | put there by `node scripts/city-app-art.ts`, about 66 MB; a page fetches only what its city uses |
 
 - Another city loads the page again behind the blueprint ([map.md](map.md)), so nothing of the last one stays in memory.
-- A project without a city gets one the first time it is opened. The plan is made in a thread of its own: tens of seconds, sometimes over two minutes. The blueprint waits meanwhile.
+- A project without a city gets one the first time it is opened. Its land, streets and buildings are there after one to seven seconds. The railway takes longer, from a few seconds to over a minute, in threads of its own: until then the page shows the city without (`unlaid`, `viewBeforeRailway` in `server/city/view.ts`). When it comes, its track, stations and the streets that go round it are simply there; crews only build what is new later on.
 - There is no other view: the old town, its button (T) and its replays were removed on 2026-12-23.
 
 ## From a saved city to a picture
@@ -37,12 +37,18 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 | 5 | `client/city/scene.ts` | the camera, the four sides and the turn |
 
 `shared/city/turned.ts` turns positions first, so every side uses the same code. Three more sides are
-prepared after the first. The last picture of a turn stays until the land under it is there, so a
-turn right after opening a big city takes longer, but never shows bare sea. A turn is a live 3D quarter turn of 0.2 s (`client/city/turn.ts`), standing
+prepared after the first. While the view rests, the two sides a turn can go to get everything they would show from here:
+sharp land, trees and snow (`lookAhead` in `scene.ts`; not on a phone). The last picture of a turn stays until the land
+under it is there, so a turn right after opening a big city takes longer, but never shows bare sea. A turn asked for
+during a turn comes right after it. A turn is a live 3D quarter turn of 0.2 s (`client/city/turn.ts`), standing
 on a coarse picture of the whole land with the sharp squares on top; then the new side's pictures take over.
 Cars and trains turn with their road or track, and the turn goes by the screen's own clock, so every step is even.
 
 Each painter has one square at a time and takes what is on screen first, sharp before coarse.
+
+When the city grows, the painters compare the ground and the wild plants with those of the city before (`Flats.parts()`,
+`changed`). Only the squares where something is different are painted again; the new sides take over all others, with
+their snow (`takeLand` in `side.ts`). The ground for the turn is laid once and mended the same way (`layFloor`).
 
 ## The railway (`shared/city/laidTrack.ts`)
 
@@ -215,6 +221,16 @@ The largest city (some 1,500 buildings, 30,000 pictures on a side), snow lying, 
 | Longest pause in the first half minute | 670 ms | about 280 ms |
 | Longest pause at the first turn to a side | 770 ms | about 140 ms |
 
+While five made-up agents work in a very large project (some 900 buildings) and a new building starts every few seconds,
+on a busy laptop, December 2026:
+
+| | Before | Now |
+|---|---|---|
+| A turn to a side that is ready | sharp after 0.7 to 1.4 s the first time | 0.07 to 0.15 s, and sharp at once |
+| A turn just after opening or after the city grew | up to 8 s, when it met the city growing | 0.5 to 2 s |
+| Longest pause when the city changes | 480 to 600 ms, at every change during a festival, concert or market | about 300 ms, only when it grows |
+| The server's slowest answer, with a git as slow as on Windows (150 ms a call) | 337 ms | about 110 ms |
+
 | What makes it so | Where |
 |---|---|
 | Each side has a painter of its own in place of Phaser's: only what is in view, pictures of one kind together, lights in the same go as everything else. The result is the same to the pixel, but for a few that differ by a shade | `client/city/painter.ts` |
@@ -224,6 +240,10 @@ The largest city (some 1,500 buildings, 30,000 pictures on a side), snow lying, 
 | Building pictures are made ready beside the page's own work, then sent, two a frame | `pictures.ts`, `readied` in `sheets.ts` |
 | Long jobs are cut up: ground squares, small copies, hills' snow, 3D models, new snow and lights (`Allowance`) | `scene.ts`, `side.ts`, `turn.ts`, `structures.ts` |
 | The turn's ground, sheets and shaders are ready before it starts and stay for the next | `turn.ts` (`relay`, `warm`, `spent`), `scene.ts` (`snowFloor`) |
+| When the city grows, its cars' parking places are worked out once and beforehand, with a picture in between (`placesOf`) | `scene.ts`, `shared/city/parking.ts` |
+| The festival ground stays where it is while nothing round it changes, instead of being looked for at every change | `shared/city/fair.ts` |
+| Pictures and streets are made in larger portions while somebody waits for a turn (`hurry`, `awaited`) | `pictures.ts`, `scene.ts` |
+| The project's files are listed in a thread of their own, so terminals and chats never wait for git | `server/town/scanner.ts` |
 | The land from another side takes over the corners that are known, instead of working them out again | `shared/city/turned.ts` |
 
 ## Memory (`client/hills.ts`, `client/city/{worker,scene,side}.ts`)

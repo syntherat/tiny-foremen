@@ -1,5 +1,5 @@
 // A new city's buildings that the railway still touches once it is laid (relay.ts): each gets another
-// plot, clear of the track and its gravel, before the city is ever saved or seen. Never for a saved
+// plot, clear of the track and its gravel, before the city is ever saved. Never for a saved
 // city: what stands there keeps its place.
 import { AssertionError } from 'node:assert/strict';
 import { bedCells } from '../../../shared/city/drawnTrack.ts';

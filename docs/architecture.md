@@ -110,6 +110,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `server/stream.ts` | SSE to the pages, each only its project's; `forProject()`, `projectOf()` |
 | `server/roster.ts` | who's in the town now, and each session's latest to-do list, for pages that connect mid-session |
 | `server/town/scan.ts` | list the project's files (git, else a walk), minus `.tinyforemenignore`, up to 5,000 |
+| `server/town/{scanner,scanWorker}.ts` | the same list after every change, in a thread of its own: terminals, chats and events never wait for git or the disk |
 | `server/town/layout.ts` | files to a town (see `town.md`) |
 | `server/town/settle.ts` | finds sites and lays ways on the island (see `world.md`) |
 | `server/town/grow.ts` | grow the town in place as files change |

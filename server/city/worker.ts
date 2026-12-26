@@ -26,9 +26,9 @@ import type { City } from './rebuild/rebuild.ts';
 import { linesOf, peopleOn, turnOn } from './people.ts';
 import { support } from './support.ts';
 import { settleWorld } from './switch.ts';
-import { viewOf, withNames } from './view.ts';
+import { viewBeforeRailway, viewOf, withNames } from './view.ts';
 
-// ended: that's all for the message it answers. planning: its first plan is still being made.
+// ended: that's all for the message it answers. planning: its first plan is still being made; with a view, all but its railway is there.
 export type Answer = { project: string; ended: boolean; view?: string; planning?: boolean; problem?: string };
 type World = { id: string; plan: CityPlan; city: City; people: boolean; begun?: Begun; town?: TownMap }; // begun: its large projects; town: as it was last
 
@@ -91,8 +91,8 @@ function step(db: Store, world: World, { town, files }: Update, first = false): 
 }
 
 // A project with no city yet: its world is planned now, like the user's other worlds, and kept.
-// Undefined: its railway is being laid in a thread of its own, which takes most of a minute.
-function begin(db: Store, update: Update): undefined {
+// Its railway is laid in a thread of its own, which can take most of a minute: until then it gives back how the city looks without.
+function begin(db: Store, update: Update): string {
   const { town, files } = update, joins = joinsOf(db), { plan, city } = firstCity(town, files, joins.people);
   planning.set(town.project, update);
   const here = import.meta.url, job: Job = { plan, city, town, fresh: files, airport: joins.airport };
@@ -107,7 +107,7 @@ function begin(db: Store, update: Update): undefined {
     return { view: look(latest.town, step(db, settle(db, town, r.plan, r.city, joins), latest, true)) };
   }));
   layer.once('error', err => end(() => { throw err; }));
-  return undefined;
+  return JSON.stringify(pack(viewBeforeRailway(plan, city, town)));
 }
 
 function attempt(project: string, go: () => Omit<Answer, 'project' | 'ended'>): Omit<Answer, 'project' | 'ended'> {
@@ -124,7 +124,6 @@ parentPort!.on('message', ({ town, files }: { town: TownMap; files?: string[] })
     const world = open.get(project) ?? saved(db, project);
     if (!files) return world ? { view: look(town, world) } : {}; // only to look at
     if (planning.has(project)) { planning.set(project, { town, files }); return { planning: true }; }
-    const now = world ?? begin(db, { town, files });
-    return now ? { view: look(town, step(db, now, { town, files })) } : { planning: true };
+    return world ? { view: look(town, step(db, world, { town, files })) } : { planning: true, view: begin(db, { town, files }) };
   }) });
 });

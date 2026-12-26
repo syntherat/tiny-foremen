@@ -91,9 +91,18 @@ test('the server\'s keeper follows each town, new projects too', async (t) => {
 
 test('with no cities at all, the first project gets one by itself, with everything on; looking makes none', async (t) => {
   const { dir, saves } = setUp(t), before = saves(), files = ['a.ts', 'src/b.ts'], town = withLevels(buildModernTown('/fixtures/Later', files), { ...noWork(), flights: 1 }), keeper = new CityKeeper(dir);
+  t.after(() => keeper.close()); // also when a check fails: its worker would keep the test running
   assert.equal(await keeper.look(town.project, town), undefined);
   keeper.follow(town, files);
-  assert.equal(await keeper.look(town.project), 'planning');
+  // Its railway takes a while to work out. Until then the page has all the rest, and nothing that is saved yet.
+  const viewNow = async () => { const shown = await keeper.look(town.project); assert.ok(shown && shown !== 'planning'); return { version: shown.version, view: unpack(JSON.parse(shown.view) as Packed) }; };
+  const early = await viewNow();
+  assert.deepEqual([early.view.unlaid, early.view.lines, early.view.stations, early.view.rail.some(Boolean)], [true, [], [], false]);
+  assert.ok(early.view.streets.built.length && early.view.sites.length);
+  await keeper.settled();
+  const late = await viewNow(), standing = new Map(late.view.sites.map(s => [s.id, s.rect]));
+  assert.ok(late.version > early.version && !late.view.unlaid);
+  for (const s of early.view.sites) assert.deepEqual(standing.get(s.id), s.rect, 'the buildings stay where they were first seen');
   await keeper.close();
   const db = openStore(storeFile(dir)), [world, ...others] = allWorlds(db), city = loadCity(db, world!.id)!, kinds = eventsOf(db, world!.id).map(e => e.kind);
   db.close();

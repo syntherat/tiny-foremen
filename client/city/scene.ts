@@ -45,7 +45,7 @@ import { loadPieces } from './art.ts';
 import { Flats } from './flats.ts';
 import { Pictures, type Art } from './pictures.ts';
 import { RoadSite } from './roadSite.ts';
-import { COARSEST, Side, standingOf, stood, tilesOf, UP, type Dig, type World } from './side.ts';
+import { COARSEST, inSquare, placesOn, Side, standingOf, stood, tilesOf, UP, type Dig, type World } from './side.ts';
 import { Structures } from './structures.ts';
 import { Agents, colourOf, kindOf } from './agents.ts';
 import { drawsOf, type Draw } from '../../shared/city/crowds.ts';
@@ -72,8 +72,10 @@ import { DENSE, PHONE, TOUCH } from '../device.ts';
 import type { Card as Seen, Floor, LiveTurn } from './turn.ts';
 import { whiteTrees } from './treeSnow.ts';
 import { Turn, TURN_OF } from '../../shared/city/turned.ts';
-import { SQUARE, STEP, type Answer, type Ask, type Plants, type Wild } from './worker.ts';
+import { placesOf } from '../../shared/city/parking.ts';
+import { SQUARE, STEP, type Answer, type Ask, type Changed, type Plants, type Wild } from './worker.ts';
 
+const RESTS = 250; // ms the view stands still before the sides next to it get ready
 const MAX_ZOOM = 2.5 * DENSE;
 const CLOSE = 1.3 * DENSE; // as near as it goes to follow somebody
 const SLIP = (TOUCH ? 10 : 6) * DENSE; // pixels a click may slip before it's a drag; a finger is less steady
@@ -140,10 +142,14 @@ export class CityScene extends Phaser.Scene {
     }
   }
 
+  // Once the city has grown: what the sides that are gone still waited for. Not before, or a turn to one of them would wait in vain.
+  private forget(): void { for (const a of this.waiting.splice(0)) if (a.key.startsWith('floor') || a.key.startsWith(`${this.epoch}/`) || this.sideOf(a.key)) this.waiting.push(a); }
+
   // The bare ground of the whole land, for the live turn, which stands the trees and hills on it itself.
   private readonly floor: Floor[] = [];
   private floorLeft = -1;
-  private readonly floors: { canvas: HTMLCanvasElement; bare: ImageData; snow: HTMLCanvasElement[] }[] = [];
+  private floorAt = -1; // the epoch it shows
+  private readonly floors: { key: string; canvas: HTMLCanvasElement; bare: ImageData; snow: HTMLCanvasElement[] }[] = [];
   private floorSnow = 0; // how much lies on it as it was last drawn
   private treeSnow?: HTMLCanvasElement[]; // only the snow on the trees
   private readonly whiter: number[] = []; // of the floors: those still to be drawn with that much
@@ -165,8 +171,11 @@ export class CityScene extends Phaser.Scene {
     for (let cy = 0; cy * side < iso(width, height).y; cy++) for (let cx = Math.floor(iso(0, height).x / side); cx * side < iso(width, 0).x; cx++) {
       asks.push({ kind: 'square', key: `floor:${cx}:${cy}`, turn: 0, scale, cx, cy, far: false, snow: 'too' });
     }
-    this.floorLeft = asks.length;
-    asks.forEach(a => this.paint(a));
+    // Once it lies there, only the squares where the city grew are painted again.
+    const changed = placesOn(new Turn(0, width, height), this.changes.filter(c => c.epoch > this.floorAt).flatMap(c => c.changed.ground)), first = this.floorAt < 0;
+    this.floorAt = this.epoch;
+    if (first) this.floorLeft = asks.length;
+    for (const a of asks) if (first || inSquare(changed, a.cx * side, a.cy * side, SQUARE * scale)) this.paint(a);
   }
 
   // Squares that came while you look around go in one or two a frame, or a few at once would hold it up.
@@ -182,12 +191,15 @@ export class CityScene extends Phaser.Scene {
       this.painted.push([a.key, Math.round(a.ms)]);
       const [name, cx, cy] = a.key.split(':');
       if (name === 'floor') {
+        const snow = (a.snow ?? []).map(p => { const c = Object.assign(document.createElement('canvas'), { width: p.width, height: p.height }); c.getContext('2d', PLAIN)!.putImageData(p, 0, 0); return c; });
+        const had = this.floors.findIndex(f => f.key === a.key);
+        if (had >= 0) { free(this.floors[had]!.bare); Object.assign(this.floors[had]!, { bare: a.pixels!, snow }); this.whiter.push(had); return; } // drawn on its canvas in one of the next pictures
         const canvas = document.createElement('canvas'), size = SQUARE * 8;
         canvas.width = canvas.height = SQUARE;
         canvas.getContext('2d', PLAIN)!.putImageData(a.pixels!, 0, 0);
-        this.floors.push({ canvas, bare: a.pixels!, snow: (a.snow ?? []).map(p => { const c = Object.assign(document.createElement('canvas'), { width: p.width, height: p.height }); c.getContext('2d', PLAIN)!.putImageData(p, 0, 0); return c; }) });
+        this.floors.push({ key: a.key, canvas, bare: a.pixels!, snow });
         this.floor.push({ canvas, x: Number(cx) * STEP * 8, y: Number(cy) * STEP * 8, size });
-        if (--this.floorLeft === 0) this.live?.lay(this.floor);
+        if (--this.floorLeft === 0) void this.live?.lay(this.floor);
       } else this.sideOf(a.key)?.addSquare(a.key, a.pixels, a.snow);
     }
   }
@@ -309,7 +321,8 @@ export class CityScene extends Phaser.Scene {
         if (epoch !== this.epoch) return this.sideFor(turn); // the city grew meanwhile
         return this.sideAt(turn, this.epoch > 0 || turn !== this.turn).then(side => {
           if (epoch === this.epoch) return this.sides[turn] = side;
-          side.destroy();
+          this.leaving[turn]?.destroy();
+          this.leaving[turn] = side; // the next one takes over its hills and land
           return this.sideFor(turn);
         });
       }));
@@ -328,16 +341,19 @@ export class CityScene extends Phaser.Scene {
       .filter((id, i, all) => this.pictures.has(id) && all.indexOf(id) === i);
   }
 
-  // One side of the city. `calm`: a little of it each frame, so nothing stutters.
+  // One side of the city. `calm`: a little of it each frame, so nothing stutters; more of it once somebody waits for the turn to it.
   private async sideAt(turn: number, calm: boolean): Promise<Side> {
     const digs = [...this.digs], side = new Side(this, this.world, this.pictures, turn, square => this.paint({ kind: 'square', ...square }), this.growth, this.epoch, digs);
     side.show(false);
     side.setLight(this.light);
     const old = this.leaving[turn];
     if (old && this.hilled.has(old)) { old.handHills(side); this.hilled.add(side); } else if (!calm || !this.sides[turn]) this.options.painters[0]!.postMessage({ kind: 'hills', turn } satisfies Ask);
+    const was = old ?? this.sides[turn];
+    const since = this.changes.filter(c => was && c.epoch > was.epoch);
+    if (was && since.length === this.epoch - was.epoch) side.takeLand(was, since.map(c => c.changed));
     old?.destroy();
     this.leaving[turn] = undefined;
-    while (!side.draw(calm ? 5 : Infinity)) await new Promise(done => requestAnimationFrame(done));
+    while (!side.draw(!calm ? Infinity : this.awaited === turn ? 40 : 5) && side.epoch === this.epoch) await new Promise(done => requestAnimationFrame(done));
     for (const d of digs) if (!this.digs.includes(d)) side.pave(d.cells, true); // finished meanwhile
     return side;
   }
@@ -346,10 +362,12 @@ export class CityScene extends Phaser.Scene {
   private async prepare(): Promise<void> {
     this.pictures.spans.keep(this.scenery.roadBridges, this.turn);
     if (PHONE) { this.mark('prepared'); return; } // a phone makes a side when it turns to it, and keeps only that one
-    this.live ??= await this.options.live?.();
-    await this.live?.prepare(this.world, this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement);
-    this.layFloor();
-    for (const by of [1, 3, 2]) await this.sideFor((this.turn + by) % 4);
+    const models = async () => {
+      this.live ??= await this.options.live?.();
+      await this.live?.prepare(this.world, this.textures.get(NATURE_ATLAS).getSourceImage() as HTMLCanvasElement);
+      this.layFloor();
+    };
+    await Promise.all([models(), (async () => { for (const by of [1, 3, 2]) await this.sideFor((this.turn + by) % 4); })()]);
     await this.live?.warm(this.cards());
     void this.live?.float(this.agents.hulls());
     this.mark('prepared');
@@ -388,10 +406,32 @@ export class CityScene extends Phaser.Scene {
     this.card.tick();
     const using = side.update(this.cameras.main, time, this.windows, this.snow, this.fairy);
     if (this.coming) { this.coming.setLight(this.light); for (const id of this.coming.update(this.cameras.main, time, this.windows, this.snow, this.fairy)) using.add(id); }
+    for (const id of this.lookAhead(side, time)) using.add(id);
     this.above.onto(side);
     this.above.update(dt, this.cameras.main, this.light);
     if (!this.turning) this.labels.update(this.cameras.main, this.picked?.ids[0]);
     this.pictures.tidy(using, gone => { for (const s of [...this.sides, this.coming]) s?.structures.forget(gone); });
+  }
+
+  // What a turn would show from here is made while the view rests: the land, the pictures, the snow and the trees, a little each
+  // frame. So a turn finds all of it there, and nothing comes in piece by piece after it.
+  private readonly ahead = { at: '', since: 0, using: new Map<number, Set<string>>(), done: new Set<Side>() };
+  private lookAhead(side: Side, time: number): Set<string> {
+    const { ahead } = this, cam = this.cameras.main, all = new Set<string>();
+    if (PHONE || this.turning) return all;
+    const { width, height, zoom, midPoint: m } = cam, at = [side.epoch, side.by.turn, Math.round(m.x), Math.round(m.y), zoom.toFixed(3), width, height, this.snow.whole, this.light.glow > 0.02].join();
+    if (at !== ahead.at) { ahead.at = at; ahead.since = time; ahead.done.clear(); ahead.using.clear(); }
+    if (time - ahead.since > RESTS && side.settled()) {
+      const next = [1, 3].map(by => this.sides[(this.turn + by) % 4]).find(s => s && s.epoch === this.epoch && !ahead.done.has(s));
+      if (next) {
+        const p = next.by.point(side.by.back(tileAt(m.x + this.aside / zoom, m.y))), q = iso(p.x, p.y), x = q.x - this.aside / zoom - width / zoom / 2, y = q.y - height / zoom / 2;
+        next.setLight(this.light);
+        ahead.using.set(next.by.turn, next.update({ zoom, worldView: { x, y, right: x + width / zoom, bottom: y + height / zoom } }, time, this.windows, this.snow, this.fairy));
+        if (next.settled()) ahead.done.add(next);
+      }
+    }
+    for (const ids of ahead.using.values()) for (const id of ids) all.add(id);
+    return all;
   }
 
   settled(): boolean { return this.ready && !this.turning && this.sides[this.turn]!.settled() && !this.windows.busy && !this.snow.busy && this.lit; }
@@ -581,6 +621,7 @@ export class CityScene extends Phaser.Scene {
   private readonly done: { crew: Crew; side: Side }[] = [];
   private epoch = 0; // counts the pictures made of it
   private atlas!: ImageBitmap;
+  private readonly changes: { epoch: number; changed: Changed }[] = []; // what each growth did to the land
   private coming?: Side | undefined; // the next picture of this side, not shown yet
   private later?: CityView | undefined;
   private growing = false;
@@ -628,30 +669,43 @@ export class CityScene extends Phaser.Scene {
   private async grow(view: CityView): Promise<void> {
     const before = this.view;
     if (looksOf(before) === looksOf(view)) { this.view = this.world.view = view; this.name(this.sides[this.turn]!); this.refresh(); return; }
+    while (this.turning) await new Promise(r => setTimeout(r, 30)); // it needs the painters
     // The painters plan the new land off this thread, and paint it from now on.
     const epoch = this.epoch + 1, surveyed = new Promise<Answer & { kind: 'ready' }>(done => { this.surveyed = done; });
-    this.waiting.splice(0);
     this.brief({ kind: 'start', view, epoch });
-    const { wilds, scenery } = await surveyed, plants = this.plantsOf(wilds), old = this.scenery;
+    const { wilds, scenery, changed } = await surveyed, plants = this.plantsOf(wilds), old = this.scenery;
     this.brief({ kind: 'plants', plants: { ...plants.plants, image: this.atlas } });
     const world: World = { view, terrain: this.terrain, scenery, flats: new Flats(scenery, this.terrain), ...plants };
     for (let turn = 0; turn < 4; turn++) if (!PHONE || turn === this.turn) await this.picturesFor(world, turn, true);
+    // The longest sums for its traffic beforehand, with room for the page's own work in between.
+    const pause = () => new Promise<void>(done => requestAnimationFrame(() => setTimeout(done))); // a picture in between
+    await pause();
+    const lanes = new Lanes(view, scenery);
+    await pause();
+    if (this.cars) placesOf(view, scenery, lanes);
+    await pause();
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.view = view; this.scenery = scenery; this.world = world; this.epoch = epoch;
+    this.changes.push({ epoch, changed });
+    if (this.changes.length > 60) this.changes.shift(); // a side further behind than that is painted anew
     // Some of the streets that change get road works; those under way go on, if their street is still the same.
-    const lanes = new Lanes(view, scenery), look = (s: Scenery) => new Map(s.streets.map(q => [q.cy * view.cols + q.cx, q.piece.id + q.piece.turn + (q.upgrade?.kind ?? '')])), [had, has] = [look(old), look(scenery)];
-    const kept = this.digs.filter(d => d.cells.every(i => had.get(i) === has.get(i))), fresh = this.options.traffic ? pickWorks(view, old, scenery, lanes, kept.map(d => d.cells)) : [];
+    const look = (s: Scenery) => new Map(s.streets.map(q => [q.cy * view.cols + q.cx, q.piece.id + q.piece.turn + (q.upgrade?.kind ?? '')])), [had, has] = [look(old), look(scenery)];
+    const kept = this.digs.filter(d => d.cells.every(i => had.get(i) === has.get(i))), fresh = this.options.traffic && !before.unlaid ? pickWorks(view, old, scenery, lanes, kept.map(d => d.cells)) : [];
     this.digs = [...kept, ...fresh.map(cells => ({ cells, old }))];
-    this.growth.add(before, view, old, scenery, this.time.now + 500, this.digs.flatMap(d => d.cells));
+    // The railway of a new city, and the streets that go round it: nobody built them just now, so they are simply there.
+    if (before.unlaid) this.growth.resume(view);
+    else this.growth.add(before, view, old, scenery, this.time.now + 500, this.digs.flatMap(d => d.cells));
     this.invite();
     const gone = this.sides.splice(0), shown = gone[this.turn]!;
     this.making.clear();
     this.sides[this.turn] = shown; // until the new one is ready
     gone.forEach((s, turn) => { if (s && s !== shown) this.leaving[turn] = s; }); // kept for their hills until the next picture of that side
+    this.forget();
     let side = await this.sideAt(this.turn, true);
     this.coming = side;
     const start = performance.now();
     while (!side.settled() && performance.now() - start < 4000) await new Promise(r => setTimeout(r, 30));
+    await pause();
     while (this.turning) await new Promise(r => setTimeout(r, 30));
     this.coming = undefined;
     this.bars?.set(view.cols, scenery.barriers, scenery.track); // first: the others ask it where they can go
@@ -695,9 +749,11 @@ export class CityScene extends Phaser.Scene {
       this.sides[shown.by.turn] = undefined;
       side = this.sides[this.turn]!;
     }
+    this.forget();
     this.name(side);
     this.refresh();
     this.options.painters[0]!.postMessage({ kind: 'fleet', epoch } satisfies Ask);
+    await pause();
     void this.live?.renew(world);
   }
 
@@ -831,15 +887,18 @@ export class CityScene extends Phaser.Scene {
   // Everybody and everything that moves, for the live turn.
   private cards(): Seen[] { return [...this.agents.cards(), ...this.cars?.cards(this.light.glow) ?? [], ...this.rails?.cards(this.light.glow) ?? [], ...this.folk?.cards() ?? [], ...this.planes?.cards() ?? [], ...this.xmas?.cards() ?? [], ...this.arms?.cards(this.light.glow) ?? []]; }
 
+  private awaited: number | undefined; // the side a turn waits for
+  private again: 1 | -1 | undefined; // asked for during a turn: it comes right after
   async rotate(way: 1 | -1): Promise<void> {
+    if (this.turning) this.again = way;
     if (this.turning || !this.ready) return;
-    this.turning = true;
+    this.turning = this.pictures.hurry = true;
     this.labels.show(false);
     this.agents.show(false);
     this.snowFloor();
     try {
       const next = (this.turn + way + 4) % 4, cam = this.cameras.main, from = this.sides[this.turn]!;
-      const centre = from.by.back(tileAt(cam.midPoint.x + this.aside / cam.zoom, cam.midPoint.y)), side = await this.sideFor(next);
+      const centre = from.by.back(tileAt(cam.midPoint.x + this.aside / cam.zoom, cam.midPoint.y)), side = await this.sideFor(this.awaited = next);
       const live = this.live?.ready ? this.live : undefined;
       // Without the live turn (it loads last) this side stays until the next one's land is there.
       for (const start = performance.now(); !live && !side.covered() && performance.now() - start < 8000;) await new Promise(r => setTimeout(r, 30));
@@ -867,7 +926,10 @@ export class CityScene extends Phaser.Scene {
       this.events.once('postupdate', () => this.events.on('postupdate', check));
       await playing;
       if (PHONE) { await arrived; from.destroy(); this.pictures.spans.keep(this.scenery.roadBridges, this.turn); this.sides[from.by.turn] = undefined; this.making.delete(from.by.turn); }
-    } finally { this.turning = false; this.labels.show(true); this.agents.show(true); }
+    } finally { this.turning = this.pictures.hurry = false; this.awaited = undefined; this.labels.show(true); this.agents.show(true); }
+    const { again } = this;
+    this.again = undefined;
+    if (again) await this.rotate(again);
   }
 
   // New buildings not finished yet: the live turn leaves them out.

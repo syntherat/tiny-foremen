@@ -11,7 +11,7 @@ import type { Scenery } from '../../shared/city/scenery.ts';
 import { sideways } from '../../shared/city/seaBridges.ts';
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-type Box = { x0: number; y0: number; x1: number; y1: number };
+export type Box = { x0: number; y0: number; x1: number; y1: number };
 type Run = { points: { x: number; y: number }[]; lines: Map<number, Path2D>; box: Box; wet: boolean; double: boolean; line: number };
 
 const STONE: Record<Biome, string> = { meadow: '#b9b2a2', autumn: '#b8a890', boreal: '#a9b0b8', desert: '#d0ad78', tropics: '#c2bba4', blossom: '#c3bcba' };
@@ -65,6 +65,18 @@ export class Flats {
   private onBridge({ x, y }: { x: number; y: number }): boolean {
     for (const dx of [-0.5, 0, 0.5]) for (const dy of [-0.5, 0, 0.5]) if (this.carried.has(key({ x: x + dx, y: y + dy }))) return true;
     return false;
+  }
+
+  // Each thing on the ground, as text, and the land it lies on: what differs from an earlier city has to be painted again.
+  parts(): Map<string, Box> {
+    const { fields, stone, landings, ends, airport } = this.scenery, all = new Map<string, Box>(), box = (r: Rect): Box => ({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h });
+    for (const f of fields) all.set('field' + JSON.stringify(f), box(f.rect));
+    for (const p of stone) all.set(`stone${p.x},${p.y}`, box({ x: p.x, y: p.y, w: 1, h: 1 }));
+    for (const { path: p } of landings) { const xs = p.map(q => q.x), ys = p.map(q => q.y); all.set('path' + JSON.stringify(p), { x0: Math.min(...xs) - 1, y0: Math.min(...ys) - 1, x1: Math.max(...xs) + 1, y1: Math.max(...ys) + 1 }); }
+    for (const e of ends) all.set('end' + JSON.stringify(e), box({ x: e.at.x - 2, y: e.at.y - 2, w: 4, h: 4 }));
+    for (const r of this.runs) all.set('track' + JSON.stringify([r.points, r.double, r.line, r.wet]), r.box);
+    if (airport?.now?.ground) all.set('airport' + JSON.stringify([airport.rect, airport.now.ground, airport.now.raw]), box({ x: (airport.rect.x - 1) * CELL, y: (airport.rect.y - 1) * CELL, w: (airport.rect.w + 2) * CELL, h: (airport.rect.h + 2) * CELL }));
+    return all;
   }
 
   // Everything that crosses this part of the land. `sharp`: pixels a tile is wide, to leave out what can't be seen.

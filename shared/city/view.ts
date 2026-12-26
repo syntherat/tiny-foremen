@@ -59,6 +59,7 @@ export type CityView = Grids & {
   savings: number; //   coins (money.ts)
   airport?: ViewAirport; // its land, and how far it has got (airport.ts)
   utilities?: true; //  it builds power, water and recycling when it needs them (utilities.ts)
+  unlaid?: true; //     a new city whose railway is still being worked out (server/city/worker.ts): it comes with the next view
   guessed?: true; //    the savings are what it would start with: they aren't kept yet
 };
 export type Packed = Omit<CityView, keyof Grids> & Record<keyof Grids, string>;

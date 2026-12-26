@@ -156,7 +156,7 @@ A stage with a band, a wall of screens and moving lights, and a crowd standing b
 
 The same outside, in the open air: 8 x 6 cells of free land beside a street, the nearest to the middle of the city (`shared/city/fair.ts`). It is put up three hours before
 its event and gone an hour and a half after it. **Nothing is built or saved**: the page adds it to its own view of the city (`viewAt()`), so the land stays free for buildings, and if
-one is built there the ground moves. A city without such land has its markets and festivals on a square, by the rules only, as nothing of them is drawn there.
+one is built there the ground moves. As long as nothing round it changes, it stays where it is until the page is loaded again. A city without such land has its markets and festivals on a square, by the rules only, as nothing of them is drawn there.
 
 | Event | How it is laid out |
 |---|---|

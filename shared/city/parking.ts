@@ -236,7 +236,16 @@ const OVER = 0.3; //         tiles a car that comes out may stand over the edge 
 const REACH = 5, WIDE = 0.36; // how much of the lane a way can need, and how far to the side of it a car there reaches
 const tangent = ({ path, s }: Lane): Point => { const a = along(path, Math.max(0, s - 0.1)), b = along(path, Math.min(path.long, s + 0.1)), d = Math.hypot(b.x - a.x, b.y - a.y); return { x: (b.x - a.x) / d, y: (b.y - a.y) / d }; };
 
+// Worked out once for a city: the road works ask for them too, and the parked cars (roadWorks.ts, parkers.ts).
+const known = new WeakMap<Lanes, { view: object; scenery: object; places: Place[] }>();
 export function placesOf(view: Pick<CityView, 'cols' | 'bays' | 'sites'>, scenery: Pick<Scenery, 'streets' | 'stations'>, lanes: Lanes): Place[] {
+  const had = known.get(lanes);
+  if (had?.view === view && had.scenery === scenery) return had.places;
+  const places = workOut(view, scenery, lanes);
+  known.set(lanes, { view, scenery, places });
+  return places;
+}
+function workOut(view: Pick<CityView, 'cols' | 'bays' | 'sites'>, scenery: Pick<Scenery, 'streets' | 'stations'>, lanes: Lanes): Place[] {
   const { cols } = view, into = new Map<string, Path[]>(), places: Place[] = [];
   const calm = new Set<Path['kind']>(['street', 'bend', 'back']), plain = (p: Path | undefined) => p && calm.has(p.kind) && !lanes.junctions.has(p.cell) ? p : undefined; // no junction, flyover or map's edge
   const through = new Map<number, Path[]>(); // the calm lanes through each cell

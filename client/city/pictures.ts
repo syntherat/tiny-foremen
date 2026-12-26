@@ -42,6 +42,7 @@ export class Pictures {
   // These will be needed: a phone fetches them meanwhile.
   soon(ids: string[]): void { bring(ids.filter(id => id in this.art.manifest).map(id => this.art.url(id))); }
 
+  hurry = false; // somebody waits for them: more of it each frame
   // Fetch these and make their small copies. calm: a little of it each frame, so nothing stutters.
   async load(ids: string[], calm = false): Promise<void> {
     if (!PHONE) return this.get(ids, calm);
@@ -66,7 +67,7 @@ export class Pictures {
     }));
     const height = (id: string) => this.art.manifest[id]!.height;
     let start = performance.now();
-    const rest = async () => { if (calm && performance.now() - start > 5) { await new Promise(done => requestAnimationFrame(done)); start = performance.now(); } };
+    const rest = async () => { if (calm && performance.now() - start > (this.hurry ? 40 : 5)) { await new Promise(done => requestAnimationFrame(done)); start = performance.now(); } };
     for (const id of ids.filter(id => !this.spots.has(id) && this.has(id)).sort((a, b) => height(b) - height(a))) {
       if (!this.spots.has(id)) this.shrink(id); // another load may have made it meanwhile
       await rest();

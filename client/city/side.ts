@@ -47,7 +47,7 @@ import type { FairyLights } from './fairyLights.ts';
 import type { Growth, Work } from './growth.ts';
 import type { Eyes } from './agent.ts';
 import type { CrewJob } from '../crew.ts';
-import { SQUARE, STEP, type Plants } from './worker.ts';
+import { SQUARE, STEP, type Changed, type Plants } from './worker.ts';
 import { country, sideways, type Flyover } from '../../shared/city/flyover.ts';
 import { snowStrip, type Band, type Row } from './snowStrips.ts';
 import { WHITE } from './treeSnow.ts';
@@ -69,6 +69,17 @@ export type Dig = { cells: number[]; old: Scenery }; // a stretch of street with
 export type World = { view: CityView; terrain: Terrain; scenery: Scenery; flats: Flats; plants: Plants; names: string[] };
 type Ask = (square: { key: string; turn: number; scale: number; cx: number; cy: number; far: boolean; snow?: 'too' | 'only' }) => void;
 type Square = { image: Phaser.GameObjects.Image; snow?: Phaser.GameObjects.Image[]; used: number; far: boolean; scale: number }; // snow: white over it
+
+// Pictures of land that more than one side shows, by how many others: they go with the last.
+const shared = new Map<string, number>();
+const AROUND = 140; // pixels: as far as what stands or lies on a piece of land reaches out of it
+type Place = { left: number; right: number; top: number; bottom: number };
+// Where these pieces of land are in the picture of a side, and whether one of them reaches into a square of it.
+export const placesOn = (by: Turn, land: Changed['ground']): Place[] => land.map(b => {
+  const at = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].map(([x, y]) => { const p = by.point({ x: x!, y: y! }); return iso(p.x, p.y); }), xs = at.map(p => p.x), ys = at.map(p => p.y);
+  return { left: Math.min(...xs) - AROUND, right: Math.max(...xs) + AROUND, top: Math.min(...ys) - AROUND, bottom: Math.max(...ys) + AROUND };
+});
+export const inSquare = (places: Place[], x: number, y: number, size: number): boolean => places.some(b => b.left < x + size && b.right > x && b.top < y + size && b.bottom > y);
 
 const LIGHTS = ['red', 'green'] as const;
 export const tilesOf = (r: Rect): Rect => ({ x: r.x * CELL, y: r.y * CELL, w: r.w * CELL, h: r.h * CELL });
@@ -679,7 +690,7 @@ export class Side {
     this.grown.set(key, images);
   }
 
-  update(camera: Phaser.Cameras.Scene2D.Camera, now: number, windows: Windows, snow: Snow, fairy: FairyLights): Set<string> {
+  update(camera: { zoom: number; worldView: { x: number; y: number; right: number; bottom: number } }, now: number, windows: Windows, snow: Snow, fairy: FairyLights): Set<string> {
     const v = camera.worldView, zoom = camera.zoom, view = { left: v.x, top: v.y, right: v.right, bottom: v.bottom }, far = zoom < FAR;
     this.room.start(5);
     const { using, waiting } = this.structures.update(view, zoom, now, windows, this.light.glow, snow, fairy, this.room);
@@ -791,8 +802,25 @@ export class Side {
     }
   }
 
+  // This side as it was before the city grew: its land is taken over, but for the squares where something changed.
+  takeLand(from: Side, changed: Changed[]): void {
+    const ground = placesOn(this.by, changed.flatMap(c => c.ground)), wild = placesOn(this.by, changed.flatMap(c => c.wild));
+    for (const [key, s] of from.squares) {
+      const { x, y } = s.image, size = SQUARE * s.scale;
+      if (inSquare(ground, x, y, size) || (s.far && inSquare(wild, x, y, size))) continue;
+      const again = (i: Phaser.GameObjects.Image) => { const { key } = i.texture; shared.set(key, (shared.get(key) ?? 0) + 1); return this.scene.add.image(i.x, i.y, key).setOrigin(0).setScale(i.scaleX).setDepth(i.depth); };
+      const image = again(s.image), snow = s.snow?.map(i => again(i).setCrop(0, 0, i.width * STEP / SQUARE, i.height * STEP / SQUARE).setVisible(false).setData('light', 1));
+      this.squares.set(`${this.epoch}/` + key.slice(key.indexOf('/') + 1), { ...s, image, ...(snow ? { snow } : {}) });
+    }
+    this.adopt();
+  }
+
   private drop({ image, snow = [] }: Square): void {
-    for (const i of [image, ...snow]) { const { key } = i.texture; i.destroy(); this.scene.textures.remove(key); }
+    for (const i of [image, ...snow]) {
+      const { key } = i.texture, others = shared.get(key);
+      i.destroy();
+      if (!others) this.scene.textures.remove(key); else if (others > 1) shared.set(key, others - 1); else shared.delete(key);
+    }
   }
 
   private plants(view: { left: number; top: number; right: number; bottom: number }, zoom: number, far: boolean, snow: number): void {

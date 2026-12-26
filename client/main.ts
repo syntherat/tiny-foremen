@@ -6,7 +6,7 @@ import { fetchCity } from './city/view.ts';
 import { projectInUrl } from './projects.ts';
 import { takeKey } from './terminalKey.ts';
 
-const ASK_AGAIN_MS = 3000;
+const ASK_AGAIN_MS = 400;
 
 takeKey();
 
@@ -16,7 +16,7 @@ async function start(): Promise<void> {
   try {
     let city = await fetchCity();
     while (city === 'planning') {
-      sheet.say('Planning the city, a minute or two');
+      sheet.say('Planning the city');
       await new Promise((r) => setTimeout(r, ASK_AGAIN_MS));
       city = await fetchCity();
     }

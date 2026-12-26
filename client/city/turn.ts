@@ -599,9 +599,10 @@ export class LiveTurn {
     for (const s of r.screens) land.add(this.screen(s));
     if (decks) land.add(decks); // it goes when the land goes
     const arms = this.arms(r.bars, tint), smoke = this.smoke(r.puffs), ships = this.afloat(r.ships.filter(s => Math.hypot(s.at.x - r.centre.x, s.at.y - r.centre.y) / CELL < Math.hypot(r.width + Math.abs(r.aside) * 2, r.height * 2) / (PX * r.zoom) / 2 + 12));
-    this.city.add(land, arms, smoke, ships, ...r.cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
-    // Only what can come into view in this turn.
+    // Only what can come into view in this turn; what flies, from further off.
     const reach = Math.hypot(r.width + Math.abs(r.aside) * 2, r.height * 2) / (PX * r.zoom) / 2 + 6, cx = r.centre.x / CELL, cz = r.centre.y / CELL;
+    const cards = r.cards.filter(c => Math.hypot(c.at.x / CELL - cx, c.at.y / CELL - cz) < reach + 6 + c.up / UP_PX * 2);
+    this.city.add(land, arms, smoke, ships, ...cards.map(c => c.heads || c.glow ? this.headed(c, tint, glow) : this.card(c, tint)));
     // Each signal stands there in both its lights: the other one is left out.
     const dark = new Set(r.signals.map(s => signalPiece({ facing: s.facing, light: s.light === 'red' ? 'green' : 'red' }).id + placeOf(s)));
     this.shine(r.signals);
@@ -656,10 +657,12 @@ export class LiveTurn {
   }
 
   // The whole land's bare ground, kept: under the sharper squares of the side being left.
-  lay(floor: Floor[]): void {
+  async lay(floor: Floor[]): Promise<void> {
     const group = this.floor = this.land({ ground: floor, by: new Turn(0, this.land0.width, this.land0.height) }, -2000);
+    // To the graphics card now, not during a turn, and one after the other.
+    for (const o of group.children) { const { map } = (o as THREE.Mesh).material as THREE.MeshBasicMaterial; if (map) this.renderer.initTexture(map); await breathe(); }
+    while (this.turning) await breathe();
     this.city.add(group);
-    if (this.ready) this.renderer.render(this.scene, this.view); // to the graphics card now, not during a turn
   }
   private floor?: THREE.Group;
   // One of its pictures was painted anew: to the graphics card now, not during a turn.

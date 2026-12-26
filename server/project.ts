@@ -9,6 +9,7 @@ import { broadcast, broadcastPulled, forProject, openStream, pulledMessage, snap
 import type { ProjectInfo, TownMap } from '../shared/town.ts';
 import { Roster } from './roster.ts';
 import { scanProject } from './town/scan.ts';
+import { scanAside } from './town/scanner.ts';
 import { growTown } from './town/grow.ts';
 import { pastWork, withPast } from './town/past.ts';
 import { Pulled, type Work as PulledWork } from './town/pulled.ts';
@@ -57,7 +58,7 @@ export class Project {
     this.tellTown();
     this.pulled = new Pulled(folder, afresh);
     this.stopWatching = watchProject(folder, moved => {
-      this.rescan();
+      void this.rescan();
       if (moved) void this.look();
       else if (this.pulled.elsewhere) this.lookTimer ??= setTimeout(() => { this.lookTimer = undefined; void this.look(); }, LOOK_MS);
     });
@@ -158,10 +159,24 @@ export class Project {
     }, SAVE_WORK_MS);
   }
 
-  private rescan(): void {
+  // The files are listed in a thread of their own (town/scanner.ts): git and the disk take their time, on Windows most of all, and
+  // what is typed in a terminal, the chats and the events of every project come through this one.
+  private listing = false;
+  private listAgain = false; // something changed meanwhile
+  private async rescan(): Promise<void> {
+    if (this.listing) { this.listAgain = true; return; }
+    this.listing = true;
+    try {
+      do { this.listAgain = false; await this.regrow(); } while (this.listAgain && !this.closed);
+    } finally { this.listing = false; }
+  }
+  private async regrow(): Promise<void> {
     let grown = this.town;
     try {
-      const { files, truncated } = this.scan();
+      const { files, truncated } = await scanAside(this.folder);
+      if (this.closed) return;
+      this.files = files;
+      grown = this.town;
       grown = growTown(this.town, files, truncated);
     } catch (err) {
       console.warn(`could not rescan ${this.folder}:`, (err as Error).message);

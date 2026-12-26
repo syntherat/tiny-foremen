@@ -7,7 +7,7 @@
 // A whole loop is weighed at once: at every station several ways on are kept, so a line can take a
 // slightly longer way in to leave better.
 import type { RailLine } from '../../../shared/city/cityPlan.ts';
-import { dist, HEAD, headingOf, Heap, type RailState as State } from '../../../shared/city/planGrid.ts';
+import { dist, HEAD, headingOf, type RailState as State } from '../../../shared/city/planGrid.ts';
 import type { Point, Rect } from '../../../shared/town.ts';
 import { cells } from '../../../shared/city/siteFit.ts';
 import type { Land } from './land.ts';
@@ -38,6 +38,56 @@ export type Route = { line: RailLine; path: Point[]; curve: Point[]; kept: boole
 type End = { state: State; cost: number; legs: State[][] };
 type Goal = (p: Point, h: number, run: number) => number | undefined; // reached, and what that costs
 type Leg = { goal: Goal; target: Point; near?: Point; station?: number; over?: Point[] };
+
+const R = ENOUGH + 1, DX = HEAD.map(h => h[0]), DY = HEAD.map(h => h[1]);
+
+// The open states of a search, cheapest first: as Heap (planGrid.ts), in arrays that are kept.
+class Open {
+  private costs = new Float64Array(1 << 16);
+  private values = new Int32Array(1 << 16);
+  size = 0;
+  get least(): number { return this.costs[0]!; }
+  clear(): void { this.size = 0; }
+  push(cost: number, value: number): void {
+    if (this.size === this.costs.length) {
+      const { costs, values } = this;
+      (this.costs = new Float64Array(this.size * 2)).set(costs); (this.values = new Int32Array(this.size * 2)).set(values);
+    }
+    const { costs, values } = this;
+    let i = this.size++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (costs[p]! <= cost) break;
+      costs[i] = costs[p]!; values[i] = values[p]!;
+      i = p;
+    }
+    costs[i] = cost; values[i] = value;
+  }
+  pop(): number {
+    const { costs, values } = this, top = values[0]!, n = --this.size, cost = costs[n]!, value = values[n]!;
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1, r = l + 1;
+      if (l >= n) break;
+      const m = r < n && costs[r]! < costs[l]! ? r : l;
+      if (costs[m]! >= cost) break;
+      costs[i] = costs[m]!; values[i] = values[m]!;
+      i = m;
+    }
+    costs[i] = cost; values[i] = value;
+    return top;
+  }
+}
+
+// What a search works in: large, so it is kept for the next of the same size. paid: see costOf. away: how far a cell is from the first one.
+type Room = { cols: number; rows: number; best: Float64Array; back: Int32Array; wound: Int8Array; touched: number[]; paid: Float64Array; away: Float64Array; heap: Open };
+let kept: Room | undefined;
+function roomOf(cols: number, rows: number): Room {
+  if (kept?.cols === cols && kept.rows === rows) return kept;
+  const n = cols * rows, states = n * 8 * R * 2, origin = { x: 0, y: 0 };
+  return kept = { cols, rows, best: new Float64Array(states).fill(Infinity), back: new Int32Array(states).fill(-1), wound: new Int8Array(states), touched: [],
+    paid: new Float64Array(n * 8 * 4), away: Float64Array.from({ length: n }, (_, i) => dist({ x: i % cols, y: Math.floor(i / cols) }, origin)), heap: new Open() };
+}
 
 export function layTracks(land: Land, costs: Costs): Route[] {
   const { view, plan, cols, rows, at, inside, taken, round, station, near, later, water, hill, old, far, doors, ways } = land;
@@ -89,30 +139,42 @@ export function layTracks(land: Land, costs: Costs): Route[] {
   // For every cell, heading and straight run so far, winding round or not: the least cost to get
   // there, from where, and how far it has wound (in eighths of a circle, right is more). A way that
   // winds never hides a dearer one that doesn't.
-  const R = ENOUGH + 1, best = new Float64Array(cols * rows * 8 * R * 2).fill(Infinity), back = new Int32Array(best.length).fill(-1), wound = new Int8Array(best.length), touched: number[] = [];
+  const { best, back, wound, touched, paid, away, heap } = roomOf(cols, rows);
+  // What a step costs is worked out once for each line: it only changes when a line is laid. 0: not yet. Infinity: no way there.
+  let paidBy = -1;
+  const costOf = (cell: number, h: number, run: number, turn: number, line: number) => {
+    const c = stepCost({ x: cell % cols, y: Math.floor(cell / cols) }, h, run, turn, line) ?? Infinity;
+    paid[(cell * 8 + h) * 4 + (turn ? turn + 2 : run >= 2 ? 2 : 0)] = c;
+    return c;
+  };
 
   // The cheapest ways from any of `froms` to the goal: one for each state the goal is reached in.
+  // This is where nearly all the time of a new city goes, so nothing is made anew in its loop.
   function route(froms: End[], goal: Goal, target: Point, line: number, margin = MARGIN, look = LOOK, over: Point[] = []): End[] {
     const from = froms[0]!.state.p;
     const xs = [from, target, ...over].map(p => p.x), ys = [from, target, ...over].map(p => p.y);
     const x0 = Math.max(0, Math.min(...xs) - margin), x1 = Math.min(cols - 1, Math.max(...xs) + margin);
     const y0 = Math.max(0, Math.min(...ys) - margin), y1 = Math.min(rows - 1, Math.max(...ys) + margin);
-    const key = (p: Point, h: number, run: number, w: number) => ((at(p.x, p.y) * 8 + h) * R + run) * 2 + Number(Math.abs(w) > WIND);
+    const key = (cell: number, h: number, run: number, w: number) => ((cell * 8 + h) * R + run) * 2 + (w > WIND || w < -WIND ? 1 : 0);
     const stateOf = (both: number): State => { const k = both >> 1, cell = Math.floor(k / R / 8); return { p: { x: cell % cols, y: Math.floor(cell / cols) }, h: Math.floor(k / R) % 8, run: k % R }; };
+    const left = (x: number, y: number) => away[Math.abs(y - target.y) * cols + Math.abs(x - target.x)]!; // how far from the target
+    if (paidBy !== line) { paid.fill(0); paidBy = line; }
     for (const k of touched) { best[k] = Infinity; back[k] = -1; }
     touched.length = 0;
-    const heap = new Heap(), origin = new Map<number, End>(), ends: End[] = [];
+    heap.clear();
+    const origin = new Map<number, End>(), ends: End[] = [], p = { x: 0, y: 0 };
     for (const e of froms) {
       const { p, h, run } = e.state;
       if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) continue;
-      const k = key(p, h, Math.min(run, ENOUGH), 0);
-      if (e.cost < best[k]!) { best[k] = e.cost; wound[k] = 0; touched.push(k); origin.set(k, e); heap.push(e.cost + dist(p, target), k); }
+      const k = key(at(p.x, p.y), h, Math.min(run, ENOUGH), 0);
+      if (e.cost < best[k]!) { best[k] = e.cost; wound[k] = 0; touched.push(k); origin.set(k, e); heap.push(e.cost + left(p.x, p.y), k); }
     }
     for (let limit = Infinity, good = 0; heap.size;) {
-      const [guess, k] = heap.pop(), cost = best[k]!, { p, h, run } = stateOf(k), started = origin.has(k) && back[k] === -1;
-      if (guess > cost + dist(p, target) + 1e-6) continue;
+      const guess = heap.least, k = heap.pop(), cost = best[k]!, both = k >> 1, run = both % R, way = (both - run) / R, h = way & 7, cell = way >> 3;
+      p.x = cell % cols; p.y = (cell - p.x) / cols;
+      if (guess > cost + left(p.x, p.y) + 1e-6) continue;
       if (guess > limit) break;
-      const more = started ? undefined : goal(p, h, run);
+      const more = back[k] === -1 && origin.has(k) ? undefined : goal(p, h, run);
       if (more !== undefined) {
         const leg: State[] = [];
         let first = k;
@@ -125,14 +187,13 @@ export function layTracks(land: Land, costs: Costs): Route[] {
         if (good > most || ends.length > most * 3) break;
         if (!more) continue;
       }
-      for (const turn of run < STRAIGHT ? [0] : [0, 1, -1]) {
-        const w = wound[k]! + turn;
-        const nh = (h + turn + 8) % 8, q = { x: p.x + HEAD[nh]![0], y: p.y + HEAD[nh]![1] };
-        if (q.x < x0 || q.y < y0 || q.x > x1 || q.y > y1) continue;
-        const c = stepCost(p, h, run, turn, line);
-        if (c === undefined) continue;
-        const t = key(q, nh, turn ? 1 : Math.min(run + 1, ENOUGH), w);
-        if (cost + c < best[t]!) { if (best[t] === Infinity) touched.push(t); best[t] = cost + c; back[t] = k; wound[t] = w; heap.push(cost + c + dist(q, target), t); }
+      for (let n = 0; n < (run < STRAIGHT ? 1 : 3); n++) {
+        const turn = n === 2 ? -1 : n, nh = (h + turn) & 7, x = p.x + DX[nh]!, y = p.y + DY[nh]!; // straight on, right, left
+        if (x < x0 || y < y0 || x > x1 || y > y1) continue;
+        const c = paid[way * 4 + (turn ? turn + 2 : run >= 2 ? 2 : 0)] || costOf(cell, h, run, turn, line);
+        if (c === Infinity) continue;
+        const w = wound[k]! + turn, t = key(y * cols + x, nh, turn ? 1 : run < ENOUGH ? run + 1 : ENOUGH, w), all = cost + c;
+        if (all < best[t]!) { if (best[t] === Infinity) touched.push(t); best[t] = all; back[t] = k; wound[t] = w; heap.push(all + left(x, y), t); }
       }
     }
     return ends;
