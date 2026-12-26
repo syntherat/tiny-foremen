@@ -1,5 +1,5 @@
 // Paints the land and water under everything: grass, forest floor, beaches, lakes and the sea.
-// client/city/worker.ts paints a city's square by square.
+// client/three/groundWorker.ts paints a city's square by square.
 //
 // Painting happens in two steps, to be both smooth and quick:
 //

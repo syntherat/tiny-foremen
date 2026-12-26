@@ -39,11 +39,8 @@ export type Job = {
   hides?: Piece[]; // not drawn themselves, but they hide what is behind them; the picture is as big as with them
   seeThrough?: true; // they don't hide anything after all: only the size of the picture is theirs
   turn?: number; // the whole picture: quarter turns (N, E, S, W views)
-  roofs?: boolean | 'low' | 'steep'; // only where snow can lie (shared/city/roofs.ts); low: on the ground of it too, as in a garden; steep: a tree's crown
-  stadium?: string; // which of its seats and of its pitch can be seen (shared/city/stands.ts)
   panes?: boolean; // windows of the made models by their material: upright panes, light or dark, and clear glass (the new cities)
 };
-
 
 // What the page reports for each picture: its size, where the ground origin (0,0,0) is in it, the
 // ground it stands on ([x0, y0, x1, y1] in town tiles from that origin), and its windows (windows.ts).
@@ -51,6 +48,4 @@ export type Rendered = {
   id: string; png: string; width: number; height: number; originX: number; originY: number;
   base: [number, number, number, number];
   windows: number[][];
-  roof?: string;
-  seen?: string; // of a stadium: each seat, then each spot of the pitch (packSeen)
 };

@@ -40,7 +40,7 @@ const armOf = (long: number): THREE.BufferGeometry => {
 };
 
 // The trolley of a container crane, its ropes, and the box it carries: out over the ship, down, up with a box, back over the
-// quay, down, up empty. No ship: parked part of the way out. In the crane's own size, as client/modernStructures.ts has it.
+// quay, down, up empty. No ship: parked part of the way out. In the crane's own size.
 const CYCLE = 7, TOP = 0.48, QUAY = { along: 0.02, up: 0.02 }, SHIP = { along: 0.74, up: 0.08 }, PARKED = 0.3; // seconds a box; how high the hook hangs; where it lets down
 const BOXES = [0xd8584e, 0x5b7fd0, 0x58a65c, 0xf2b134, 0xe8e4da];
 const smooth = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); }, between = (a: number, b: number, k: number) => a + (b - a) * smooth(k);

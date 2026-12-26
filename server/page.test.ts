@@ -44,8 +44,5 @@ test('files go packed to the phone, and it may keep what has a version', async (
       assert.equal((await get(at, 'localhost:4000')).head['content-encoding'], undefined, 'not on this computer');
     }
     assert.equal((await get('/art/~abc123/../../private')).status, 404);
-    const both = await get('/art/~abc123/many?a.webp,a.json');
-    assert.deepEqual([both.head['art-sizes'], String(both.body)], ['5000,5000', code + code]);
-    for (const bad of ['a.webp,b.webp', '', '..%2F..%2F..%2Fx']) assert.equal((await get('/art/~abc123/many?' + bad)).status, 404, bad);
   } finally { server.close(); fs.rmSync(dir, { recursive: true }); }
 });

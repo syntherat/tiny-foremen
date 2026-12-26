@@ -95,21 +95,6 @@ export function seatsOf(design: string): Seat[] {
   return out;
 }
 
-// Spots all over the pitch, to know which of it can be seen from a side: a near stand hides some.
-export const GRASS = { across: 24, deep: 16 };
-export function grassOf(design: string): { x: number; up: number; z: number }[] {
-  const { pitch: { w, d, up } } = BOWLS[design]!;
-  return Array.from({ length: GRASS.across * GRASS.deep }, (_, i) => ({ x: ((i % GRASS.across + 0.5) / GRASS.across - 0.5) * w, up, z: ((Math.floor(i / GRASS.across) + 0.5) / GRASS.deep - 0.5) * d }));
-}
-export const grassAt = (design: string, x: number, z: number): number => {
-  const { w, d } = BOWLS[design]!.pitch, i = Math.floor((x / w + 0.5) * GRASS.across), k = Math.floor((z / d + 0.5) * GRASS.deep);
-  return i < 0 || k < 0 || i >= GRASS.across || k >= GRASS.deep ? -1 : k * GRASS.across + i;
-};
-
-// Which seats and which grass can be seen from a side, as the picture's manifest has it: four of them to a letter.
-export const packSeen = (seen: boolean[]): string => Array.from({ length: Math.ceil(seen.length / 4) }, (_, i) => [0, 1, 2, 3].reduce((n, k) => n | (seen[i * 4 + k] ? 1 << k : 0), 0).toString(16)).join('');
-export const seenAt = (packed: string, i: number): boolean => (parseInt(packed[i >> 2] ?? '0', 16) >> (i & 3) & 1) === 1;
-
 // The big screen of a stadium that has one: its face, from the middle of the plot. It looks along x, at the pitch.
 export const SCREENS: Record<string, { x: number; z: number; from: number; to: number; half: number }> = { ballpark0: { x: -3.44, z: 3.62, from: 0.85, to: 1.52, half: 0.68 }, football0: { x: -3.9, z: 0, from: 1.99, to: 2.66, half: 0.68 }, stands: { x: -3.105, z: 0, from: 0.62, to: 1.29, half: 0.68 } }; // from, to: how high; half: of how wide
 

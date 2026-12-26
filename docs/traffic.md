@@ -8,12 +8,11 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 
 | File | Does |
 |---|---|
-| `shared/vehicles.ts` | every vehicle: where it drives, its colours, how the picture sheet is laid out |
+| `shared/vehicles.ts` | every vehicle: where it drives, its colours |
 | `scripts/render/carModels.ts` | the models, all our own |
-| `client/city/vehicle.ts` | shows one vehicle: the picture for its heading, and its lamps |
 | `shared/city/lanes.ts` | the lanes of a city: every line a car can drive |
 | `shared/city/junctions.ts` | what each junction has, when its lights change, where signs, lights and lines stand |
-| `client/city/trafficLights.ts` | the lit lamps |
+| `client/three/moving.ts` | the lit lamps |
 | `scripts/render/ruleModels.ts` | the models: stop sign, light on a post, light on an arm, stop line |
 | `shared/city/traffic.ts` | the cars, and how each one drives |
 | `shared/city/parking.ts` | every space, its way in and out, and what stands on a car park |
@@ -23,9 +22,8 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | `shared/city/drivers.ts` | the agents' own cars |
 | `shared/city/buses.ts` | the buses' lines and stops ([buses.md](buses.md)) |
 | `shared/city/dropOff.ts` | cars, taxis and people before an airport's doors ([airport.md](airport.md)) |
-| `client/city/traffic.ts` | shows the cars near the camera |
-| `scripts/render-vehicles.ts` | draws the sheet, then the review pictures |
-| `scripts/render/vehicles.{html,ts}` | the review page |
+| `client/three/cars.ts` | shows the cars and their lamps |
+| `scripts/render-vehicles.ts` | measures every vehicle's model: how long and wide it is, where its lamps are (`vehicles.json`) |
 
 ## Vehicles
 
@@ -43,11 +41,10 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 
 - 25 vehicles, 53 with their colours (the tipper and the flatbed also with and without a load), in real proportions: smooth bodies, glass and pillars, lamps, grilles, door
   lines, mirrors, spoked wheels. A car is a curve along its length (roof, bonnet, sides), so a new one is a few numbers.
-- Each is drawn in 16 headings, 22.5 degrees apart, so it turns smoothly through a bend. All are on one sheet
-  (about 1.6 MB), twice as sharp as the buildings, so many cars are drawn at once and stay crisp close up.
+- Each is its 3D model, so it turns smoothly through a bend. All cars of a kind are drawn in one go (`client/three/stock.ts`).
 - Headlights and tail lights come on as it gets dark, with a beam on the road. Brake lights and indicators
   show by day too. The model's own lamps say where each light goes.
-- A model is baked into a few meshes with its colours in the corners: quick to draw in the live quarter turn, and
+- A model is baked into a few meshes with its colours in the corners: quick to draw, and
   its glass and paint never light up like a window at night.
 
 ## Parked vehicles
@@ -86,7 +83,6 @@ heading the same way, so a car never jumps.
   it is going, rather by bigger streets, sometimes a slightly longer one.
 - The same city gives the same traffic every time.
 - On a slope a car tilts with the road, and is drawn over every piece of road it touches.
-- Zoomed out, a small copy of the picture sheet is used, so cars do not shimmer.
 - While the view turns, cars wait where they are.
 
 ## Road works
@@ -160,7 +156,6 @@ Worked out from the streets, never saved. Junctions that touch count as one, and
 - Oncoming cars go before those turning left. After 9 seconds at a line a car gets the next turn; after 6 with no room
   ahead it picks another way.
 - Every sign and light faces the drivers it is for, with a stop line on their lane. From behind you see its back.
-- Known: in the 0.2 s of a live turn the traffic lights and indicators are out. Head and tail lamps stay on.
 
 ## Parking
 
@@ -212,16 +207,14 @@ Worked out from the streets, never saved.
 - Models: `scripts/render/parkingPaved.ts` and `parkingDirt.ts`. `node scripts/render-parking-look.ts [design ...]` draws
   each with its street and a few cars, from four sides, into `assets/rendered/parking-look/`.
 
-## Drawing them again
+## After a change
 
 | Change | Run |
 |---|---|
-| any vehicle | `node scripts/render-vehicles.ts` (`--review`: only the review pictures, in `assets/rendered/vehicles/`) |
-| a car park cars drive into, or a part of one | `node scripts/render-city-art.ts <design ...>`, then `node scripts/city-app-art.ts` |
+| any vehicle | `node scripts/render-vehicles.ts` |
 | parked in fields or the depot | `node scripts/render-models.ts --only bays`, then `node scripts/copy-rendered.ts` |
-| parked in a design | `node scripts/render-city-art.ts <design ...>`, then `node scripts/city-app-art.ts` |
 
-They need Chrome, and all but the first the kits ([art.md](art.md)). Check: `node --test shared/vehicles.test.ts shared/city/day.test.ts shared/city/drivers.test.ts shared/city/lanes.test.ts shared/city/parking.test.ts`.
+Both need Chrome, and the second the kits ([art.md](art.md)). Car parks and what stands in them are models the page takes as they are. Check: `node --test shared/vehicles.test.ts shared/city/day.test.ts shared/city/drivers.test.ts shared/city/lanes.test.ts shared/city/parking.test.ts`.
 
 ## Sizes
 

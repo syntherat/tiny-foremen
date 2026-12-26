@@ -13,7 +13,7 @@ import { UP_PX } from '../city/turn.ts';
 const FINE = 0.0185; //                 cells: how finely a roof is looked at from above
 const APART = 4, LEAST = 38; //         of those: from bulb to bulb, and the shortest edge that has any
 const LOW = 0.3, STEP = 0.2; //         cells: a roof is at least so high, and so much higher than what is beside it
-const DROP = 5 / UP_PX, TALL = 50 / UP_PX, CURTAIN = 44 / UP_PX, ICICLE = 12 / UP_PX, FREE = 4 / UP_PX; // as in the pictures: from bulb to bulb down a string, the wall of a tall building, how far curtains reach, and icicles; and the room left below
+const DROP = 5 / UP_PX, TALL = 50 / UP_PX, CURTAIN = 44 / UP_PX, ICICLE = 12 / UP_PX, FREE = 4 / UP_PX; // from bulb to bulb down a string, the wall of a tall building, how far curtains reach, and icicles; and the room left below
 const FEWER = 5, NEAR = 12, AFAR = 26; // from afar one in so many, bigger; the city's pixels
 const HALFWAY = 0.5; //                 zoomed out past this it is afar
 

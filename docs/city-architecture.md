@@ -90,7 +90,7 @@ Plan separate ground, structure, upper floors, rooftop, window, animation and co
 
 ## 13. Quarter-turn rotation
 
-Q/E rotate the camera in four pre-rendered directions. Approved 2026-12-21: the turn between them plays in live 3D from the same models, camera angle and lights (0.2 s, soft but quick start and end), then the pictures take over again. Proven in the Harbour City demo, and in the app since 2026-12-22. Keep coordinates, IDs, entrances and routes fixed. Test draw order, selection, camera anchoring, tall occluders, night lighting, memory use and artwork size in all directions. Adjust details by zoom. Preserve the approved 20% character reduction relative to existing workers.
+Q/E rotate the camera in four pre-rendered directions. Approved 2026-12-21: the turn between them plays in live 3D from the same models, camera angle and lights (0.2 s, soft but quick start and end), then the pictures take over again. Proven in the Harbour City demo, and in the app since 2026-12-22. (Since 2026-12-27 the city is drawn in 3D all the time, [city-3d.md](city-3d.md), and the pictures are gone.) Keep coordinates, IDs, entrances and routes fixed. Test draw order, selection, camera anchoring, tall occluders, night lighting, memory use and artwork size in all directions. Adjust details by zoom. Preserve the approved 20% character reduction relative to existing workers.
 
 ## 14. Historical simulation and replay
 
@@ -129,4 +129,4 @@ The original version 2 loader can regenerate mismatched layouts. Do not trigger 
 | 8.6E | Approved one-time switch (made 2026-12-22, [rebuild](rebuild.md)) |
 | 8.7 onward | [Population through regional simulation](city-plan.md#roadmap-and-simulation) |
 
-Performance targets for representative hardware are 60 FPS normally, 30 FPS during heavy activity, under three seconds for initial loading, 100,000+ simulated residents, 5,000+ buildings, 100 to 300 visible vehicles and 200 to 500 visible pedestrians. Minimise background CPU. Test cold loads, memory, long sessions, zoom, rotation, tab duplication, idle time, reloads, replay, deletion, expansion and rollback. These are targets. The showcase does not establish production capacity.
+Performance targets for representative hardware are 60 FPS normally, 30 FPS during heavy activity, under three seconds for initial loading, 100,000+ simulated residents, 5,000+ buildings, 100 to 300 visible vehicles and 200 to 500 visible pedestrians. Minimise background CPU. Test cold loads, memory, long sessions, zoom, rotation, tab duplication, idle time, reloads, replay, deletion, expansion and rollback. These are targets.

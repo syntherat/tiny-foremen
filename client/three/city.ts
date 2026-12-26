@@ -21,7 +21,7 @@ import type { World } from '../city/side.ts';
 import { snowOfPlants } from '../city/treeSnow.ts';
 import { night, treeSnow, white } from '../city/lightNow.ts';
 import { breathe } from '../city/merged.ts';
-import { LiveTurn, modelsOf, type Placed, type Slot } from '../city/turn.ts';
+import { modelsOf, Town3, type Placed, type Slot } from '../city/turn.ts';
 import { Cars } from './cars.ts';
 import { drawnOf, type Drawn } from './drawn.ts';
 import { Ground } from './ground.ts';
@@ -49,7 +49,7 @@ type Shown = { x: number; y: number; zoom: number; angle: number; w: number; h: 
 // fixed: the snow and the puddles stay as they are, for the checks.
 export type Starts = { world: World; lanes: Lanes; atlas: HTMLCanvasElement; sheets: Sheets; snow: number; wet: number; fixed?: boolean; sharp: number; traffic: number; people: number; now: () => Date; sky?: Sky; worldOf: (view: CityView, scenery: Scenery, plants: Wild[]) => World };
 
-export class City3 extends LiveTurn {
+export class City3 extends Town3 {
   centre = { x: 0, y: 0 }; // the tile in the middle
   zoom = 1;
   angle = 0; // radians; a quarter for each side
@@ -209,12 +209,6 @@ export class City3 extends LiveTurn {
   }
   private onBridge(m: THREE.Mesh): void { m.visible = white.value > 0; (m.material as THREE.Material).opacity = 0.75 * white.value; }
 
-  // The finer hills come from the painter (ground.ts), and the lamps are with what moves (moving.ts).
-  protected override hills(): THREE.Object3D { return new THREE.Group(); }
-  protected override lamps(): THREE.Object3D { return new THREE.Group(); }
-  // And the raised roads and the railway's bridges with what is drawn by hand (raised.ts).
-  protected override flyovers(): THREE.Mesh { return new THREE.Mesh(); }
-  protected override rails(): THREE.Mesh[] { return []; }
   protected drawn!: Drawn;
   private flats!: THREE.Object3D; private woods!: THREE.Object3D;
   // The bridges over rivers, the harbour, yards and fences (drawn.ts), and the puddles.
@@ -234,7 +228,7 @@ export class City3 extends LiveTurn {
     return woods;
   }
   // Trees with soft edges, and no dark ones from the sheet's empty parts.
-  protected override upright(...a: Parameters<LiveTurn['upright']>): THREE.Mesh {
+  protected override upright(...a: Parameters<Town3['upright']>): THREE.Mesh {
     const mesh = super.upright(...a), m = mesh.material as THREE.ShaderMaterial, map = m.uniforms.map!.value as THREE.Texture;
     map.premultiplyAlpha = true; map.anisotropy = 4; m.alphaToCoverage = true;
 m.vertexShader = m.vertexShader.replace('varying vec2 v; void main() {', 'uniform float white; attribute vec2 own; varying vec2 v; varying float luck; void main() { luck = own.y;').replace(/}$/, ' if (white > 0.0 && white >= own.x) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }');
@@ -391,7 +385,7 @@ void main() {
     if (zooms && !same && !this.stale && !this.stands.changed && now - this.anewAt < OLDEST && fills(w, h, by, slid, room)) return { ...slid, by };
     const more = same || zooms && this.zoomed.out ? MARGIN : 0; // while it turns or zooms, only what is seen, or soon will be
     this.gather();
-    this.camera(zoom, (w + more * 2) / ratio, (h + more * 2) / ratio, centre, angle, 0);
+    this.camera(zoom, (w + more * 2) / ratio, (h + more * 2) / ratio, centre, angle);
     if (this.sun?.castShadow) {
       const c = this.sun.shadow.camera, half = this.reach(more) / CELL + 4, m = new THREE.Vector3(centre.x / CELL, 0, centre.y / CELL).applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
       this.sun.target.position.copy(m); this.sun.position.copy(m).add(new THREE.Vector3(-3, 8, 5).multiplyScalar(12));

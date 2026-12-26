@@ -32,11 +32,10 @@ built into it.
 | `shared/route.ts` | finds the way for a new road or path over the land |
 | `server/town/settle.ts` | picks sites for buildings, yards and structures; lays roads and paths |
 | `client/palette.ts` | colours per biome |
-| `client/hills.ts` | hills as lit slopes; `client/city/showHills.ts` puts them on the screen in the city in pictures |
+| `client/hills.ts` | hills as lit slopes |
 | `client/nature.ts` | loads, recolours and places the nature kit's pieces |
-| `client/structures.ts` | statues, windmills, lighthouses... |
 | `client/groundPainter.ts` | the painted ground and water |
-| `client/builders.ts`, `client/crew.ts` | the builders: what they do, and how they are drawn |
+| `client/builders.ts` | what the builders do; `client/three/crews.ts` shows them |
 
 ## Ways
 
@@ -108,7 +107,7 @@ screen among equals. Its land is kept before anything else is placed. (Until
   project that outgrows it spreads to new islands.
   If hills shut in the very centre, the seed is moved by 1000: use `map.world.seed`.
 
-## Structures (`client/structures.ts`)
+## Structures
 
 A statue by the hall, then one structure for every third building or so, picked to suit
 the land, of a kind the town has fewest of. Each has its own path. Sizes
@@ -180,7 +179,7 @@ their front, bridge sites, the outside road, the harbour's site and the start.
 `--seeds 1,2,3` or `--project <folder>` draws others.
 
 
-### Modern bridges (`shared/modernBridges.ts`, `client/modernBridges.ts`)
+### Modern bridges (`shared/modernBridges.ts`, `client/three/drawn.ts`)
 
 Where a modern town's roads cross water in a straight line, a modern bridge carries them. `crossingsOf(map, terrain)` finds them;
 nothing is stored. The kind, length of the main span, towers and paint come from where the

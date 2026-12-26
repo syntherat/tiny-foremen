@@ -70,5 +70,3 @@ export class Lifts {
   // Somebody the page would put there as it opens: is it free?
   free(p: Point): boolean { const l = this.at(p); return !l || this.lets(l, 20); }
 }
-// How far up the leaves are drawn: slow at both ends.
-export const swung = (up: number): number => up * up * (3 - 2 * up);

@@ -15,8 +15,8 @@ Steps 13.3 and 13.4, built 2026-12-23: stations near most people, their cars, fi
 | Who may stand there | `shared/city/parkers.ts` |
 | What happens, where, and who helps | `shared/city/emergencies.ts` |
 | How they drive with their lights on, and how others pull over | `rush` in `shared/city/drivers.ts` |
-| The people, the fire, the hose, the steam | `client/city/emergency.ts` |
-| The lights on the roof | `client/city/vehicle.ts` |
+| The people, the fire, the hose, the steam | `client/three/trouble.ts` |
+| The lights on the roof | `client/three/cars.ts` |
 | The hydrant model | `scripts/render/hydrantModels.ts` |
 | Tests | `server/city/emergency.test.ts`, `shared/city/{patrols,ways,emergencies}.test.ts` |
 
@@ -58,7 +58,7 @@ Steps 13.3 and 13.4, built 2026-12-23: stations near most people, their cars, fi
 
 - **How often:** the first after 10 to 30 minutes with the page open, then every 20 to 40. Never two at once. If a kind finds no good place, it is another kind's turn.
 - **Where:** only before the city's own buildings and on its streets, never in or beside the land of a project's folder. Not at junctions, level crossings, bus stops, parking bays, dead ends, or where a truck is about to call.
-- **Near where you look:** most look for a place in view first, then just round it, then anywhere (`inView`, answered by `client/city/traffic.ts`). In a page on a copy a little over half happened in view or right beside it, the rest all over the city.
+- **Near where you look:** most look for a place in view first, then just round it, then anywhere (`inView`, answered by `client/three/cars.ts`). In a page on a copy a little over half happened in view or right beside it, the rest all over the city.
 - **In sight:** rather where no building stands before it, from the side the city is seen from (`hidden`, answered by `client/city/side.ts`).
 - **The drive:** the nearest vehicle that stands ready comes, faster than the traffic, its red and blue lights flashing. Others pull over. It passes them as agents' cars do, waits behind them where there is no room, and edges to the kerb, or a little further out, where it can't quite pass. It never drives through anybody.
 - **After it:** 9 to 11 seconds of help, then the lights go out and it drives home like any other car.

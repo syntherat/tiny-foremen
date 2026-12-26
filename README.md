@@ -168,8 +168,8 @@ of its name too. The code is [MIT](LICENSE). This art is by others and keeps its
 | Art | By | Licence |
 |---|---|---|
 | [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
-| [Car Kit](https://kenney.nl/assets/car-kit) (rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
-| [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial; rendered to isometric pictures) | [Kenney](https://kenney.nl) | CC0 |
+| [Car Kit](https://kenney.nl/assets/car-kit) | [Kenney](https://kenney.nl) | CC0 |
+| [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial) | [Kenney](https://kenney.nl) | CC0 |
 
 Inspired by [pixel-agents](https://github.com/pablodelucca/pixel-agents).
 

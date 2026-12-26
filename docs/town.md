@@ -22,7 +22,7 @@ The older layout below is still in the code and its tests, but no new town uses 
 | Paths | from the doorstep straight out to the street, then along it to the front cell's middle |
 | Yards | each on a free plot facing south (gates are at the bottom), one tile in. The testing ground nearest the hall; the farm yards on big plots (industrial or farm), on a farm if that's at most 50 tiles further; a world with no big plot facing south gives them a small one |
 | The outside road | after the yards: the plan's outside road is built from where it leaves the home island, joined to the streets, straight out over its bridge to the map's edge (`map.outside`, its middle line; also in `roads`) |
-| The depot | the free plot nearest the outside road's start (a small one unless a big one is 30 tiles nearer), one tile in (`map.depot`: `rect`, `front`, `gate`); a path from outside its gate to the street. The walking grid blocks it. Drawn by `client/depot.ts`: concrete yard, wire fence, a loading shed with roller doors, a parked van |
+| The depot | the free plot nearest the outside road's start (a small one unless a big one is 30 tiles nearer), one tile in (`map.depot`: `rect`, `front`, `gate`); a path from outside its gate to the street. The walking grid blocks it. Built by `client/three/drawn.ts`: concrete yard, wire fence, a loading shed with roller doors, a parked van |
 | Structures and landmarks | earned as buildings go up (one for every third building, a landmark for every 60, `structuresEarned()` and `landmarksEarned()` in settle.ts), each on the free plot nearest the building that earned it, one tile in, facing its street (`front`), with a path to it; only while at least 25 free plots are left for folders. A landmark goes up to 150 tiles further for a big plot. See "Modern structures" |
 | Growing | `growTown()` (grow.ts) does desks and emptied buildings as before, then `raiseModern()` for folders that need a building, and the structures they earn |
 | Ferries | only the city has them ([sea.md](sea.md)) |
@@ -118,7 +118,7 @@ measured from the 3D model) says how much room it takes, so nothing overlaps:
 
 Tests check every character, use, level and front: nothing touches, everything fits, no extra is left out.
 
-**Lit windows.** Each picture's windows are in `windows.json` (see [art.md](art.md), "Windows and footprints").
+**Lit windows.** How the page finds and lights them: [city-3d.md](city-3d.md#windows-at-night).
 At night about half of an idle building's are lit (`LIT_LATE`, the same ones every time), and all of a
 busy one's. The lights are drawn over the night shade, so a window with another building, an extra or a
 tree painted in front of it is left dark. None while it's being built.
@@ -140,9 +140,8 @@ What a modern town puts up besides buildings and yards, picked by its plot's dis
 
 Each is a look (`lookOfStructure()`): a main picture and a few extras (trees, a parked bus, smaller
 turbines or tanks), laid out on the plot as a building's are (`shared/plotLayout.ts`). The water
-tower, turbines and tanks are City Kit pictures; the rest are made in `scripts/render/made.ts`. The crew
-builds them: each picture rises from the ground in turn. They are drawn by
-`client/structures.ts`.
+tower, turbines and tanks are City Kit models; the rest are made in `scripts/render/made.ts`. The crew
+builds them.
 
 ## Modern streets (`shared/modernRoads.ts`)
 
@@ -253,7 +252,7 @@ project closes.
 | farmland | to-do lists | a crop row per item: seedlings, young corn, ripe golden corn, withered; a scarecrow (see [workers.md](workers.md)) |
 | pasture | builds | meadow, tall fence, wandering sheep, cows, chickens |
 
-In a modern town (`client/modernStructures.ts`, `YARD_LOOKS` in `shared/modernLooks.ts`) the testing ground is a
+In a modern town (`YARD_LOOKS` in `shared/modernLooks.ts`, fences in `client/three/drawn.ts`) the testing ground is a
 sports pitch with goals and floodlights, the farmland keeps its crop rows with a tractor parked in the back corner,
 and the pasture has a livestock shed and hay at its back (`PASTURE_BACK`, a third of it: animals and workers
 keep in front of it). A low metal fence goes round each, with a gap at the gate.

@@ -1,5 +1,5 @@
 // What the weather over a new city is doing now (docs/weather.md): it passes over from one sky into the next, wets the streets
-// and dims the light. shared/city/sky.ts says what it should be; the city in pictures (sky.ts) and in 3D (client/three/weather.ts) draw it.
+// and dims the light. shared/city/sky.ts says what it should be; client/three/weather.ts draws it.
 import type { Light } from '../../shared/daylight.ts';
 import { noise } from '../../shared/noise.ts';
 import type { Sky } from '../../shared/city/sky.ts';

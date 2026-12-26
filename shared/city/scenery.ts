@@ -448,15 +448,3 @@ export function carriedLook(s: Pick<ViewSite, 'id' | 'use' | 'name'>): ModernLoo
   if (s.use !== 'structure') return undefined;
   return lookOfStructure(STRUCTURES.find(k => plain(k) === plain(s.name)) ?? 'modernFountain');
 }
-
-// The town's own pieces this city needs: streets, yards, structures, docks.
-export const kindOf = (id: string) => id.slice(0, id.indexOf('-'));
-
-export function pieceIds(view: CityView, scenery: Scenery): string[] {
-  const ids = new Set([...ROAD_PIECES, ...STREET_PICTURES, ...BAY_PICTURES, ...RULE_PICTURES, ...CROSSING_POSTS, ...BUS_PICTURES, ...HYDRANT_PICTURES]);
-  const add = (look?: ModernLook) => { if (look) for (const p of [look.main, ...look.extras]) ids.add(p.id); };
-  for (const s of view.sites) add(carriedLook(s));
-  if (scenery.harbour) for (const look of Object.values(DOCK_LOOKS)) add(look);
-  if (view.sites.some(s => s.use === 'depot')) ids.add('made-car-van-white');
-  return [...ids];
-}

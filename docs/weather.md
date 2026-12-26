@@ -20,14 +20,12 @@ The sky of the cities. `shared/weather.ts` turns the last test runs and builds i
 
 | Part | How | Where |
 |---|---|---|
-| Clouds, mist, rain, snowflakes, lightning | over the city; one weather passes into the next in 5 seconds. Fewer of them, and no lightning flashes, if the computer asks for less motion. Cloud shadows and mist are one picture that repeats, so from further away one four times as big takes over (`ACROSS`), and the sea never shows a pattern | `client/city/sky.ts` |
-| Dimmer light, lamps on in a storm | every picture's own tint, as at night | `client/city/overhead.ts`, `night.ts` |
-| Wet streets, puddles, brighter pools under lamps | soak in 15 seconds, dry in 90 | `client/city/side.ts`, `night.ts` |
-| Snow on roofs, streets, the ground, hills, trees, gardens and bridges | below | `client/city/{snow,snowPainter,snowStrips,treeSnow,side}.ts` |
+| Clouds, mist, rain, snowflakes, lightning | over the city; one weather passes into the next in 5 seconds. Fewer of them, and no lightning flashes, if the computer asks for less motion. Cloud shadows and mist are one picture that repeats, so from further away one four times as big takes over (`ACROSS`), and the sea never shows a pattern | `client/three/weather.ts` |
+| Dimmer light, lamps on in a storm | as at night | `client/city/overhead.ts`, `night.ts` |
+| Wet streets, puddles, brighter pools under lamps | soak in 15 seconds, dry in 90 | `client/three/puddles.ts`, `lights.ts` |
+| Snow on roofs, streets, the ground, hills, trees, gardens and bridges | below | `client/city/{turn,snowPainter,treeSnow}.ts` |
 | Umbrellas, busy parks, careful drivers, wind and sun | "What it does", below | `shared/city/{day,strollers,renewables}.ts` |
 | Snowploughs | below | `shared/city/ploughs.ts` |
-
-The sky lies on the side of the city in view, and moves along when the view turns or the city grows (`onto()` in `client/city/sky.ts`).
 
 ## Snow that lies
 
@@ -37,22 +35,11 @@ starts with what the city's own weather of the last 3 hours has left.
 
 | Where | How it is found |
 |---|---|
-| Roofs | `node scripts/render-roofs.ts [name ...]` draws the 3D models with everything that faces up in white, and keeps those shapes in `client/public/art/city/roofs.json` (2.5 MB, fetched only once it snows; `shared/city/roofs.ts`). The building pictures stay as they are |
-| Street sides | the kerb and the strip beside it have colours of their own in every street picture, a gravel lane its rim (`shared/city/verges.ts`). There is less where wheels pass |
-| Lanes | a thin white cover, once a quarter of the snow lies; the ploughs take it off |
+| Roofs, gardens, yards, bridges, vehicles | the graphics card lays patches on whatever faces up, by the shape itself (`white` in `client/city/turn.ts`), so nothing has to be prepared |
+| Streets | a thin white cover, once a quarter of the snow lies; the ploughs take it off |
 | The ground | the workers paint it over each square of ground, in two layers, only when snow lies (`client/city/snowPainter.ts`). Water, shores and railway tracks stay clear. Grass and flowers disappear under it, fields nearly |
-| Hills | the same on the hills' own pictures, less where a slope is dark. It reaches a pixel past the hard edges of each strip of hill, or the bare hill shows as thin lines where strips meet |
-| Trees | their pictures again with snow on top of the crown and on the branches that stick out, a little and a lot (`client/city/treeSnow.ts`). One tree after the other changes. From far away the workers paint it |
-| Gardens, playgrounds, fountains, planters, yards | shapes from `render-roofs.ts` too: everything flat, and the top of a tree's crown |
-| Bridges and ramps | strips along both sides of the deck, and a thin cover on its lanes (`client/city/snowStrips.ts`). A street on a slope is like any other |
-
-The snow for roofs and streets is painted once for each kind of picture, onto a few large sheets (`client/city/sheets.ts`). While it comes or goes it is two layers that appear one after the other; once all of it lies, both are drawn as one picture, which saves a third of them.
-
-During a quarter turn the 3D models get it from the graphics card: patches on whatever faces up, a thin cover on streets (`white` in `client/city/turn.ts`).
-
-The other three sides get theirs in the background, so the land is white right after a quarter turn, and during it.
-
-Run `render-roofs.ts` after `render-city-art.ts` and `render-models.ts`, before `city-app-art.ts`. Not covered: buildings still going up, and vehicles.
+| Hills | the same, less where a slope is dark |
+| Trees | their pictures again with snow on top of the crown and on the branches that stick out, a little and a lot (`client/city/treeSnow.ts`). One tree after the other changes |
 
 ## What it does (`Air` in `shared/city/day.ts`)
 

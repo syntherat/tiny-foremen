@@ -1,11 +1,10 @@
 // The umbrellas of the townspeople (docs/townspeople.md): drawn here once, in a few colours, and held over whoever has one.
-import type * as Phaser from 'phaser';
 import { shade, lighten } from '../iso.ts';
 import type { Member } from '../../shared/city/strollers.ts';
 import type { Air } from '../../shared/city/day.ts';
 import { TOWNSPEOPLE } from '../../shared/city/folk.ts';
 
-const SHEET = 'umbrellas', SHARP = 6, W = 20, H = 30, HELD = 0.75; // how it is drawn, over somebody of 25; and how big it is on the map
+const SHARP = 6, W = 20, H = 30, HELD = 0.75; // how it is drawn, over somebody of 25; and how big it is on the map
 export const TALL = 25 * HELD; //                  pixels: a townsperson, about
 const RIM = 9, FLAT = 0.42, DOME = 7.5, UP = 22; // half its width; how round its edge looks from here; how high it is, and how far over the ground
 const COLOURS = [0x2f3a4d, 0xc8463c, 0x2f6f8f, 0xe0a52e, 0x4d7a4f, 0x6b4a7d, 0xd9d4c5];
@@ -38,13 +37,4 @@ export function drawUmbrellas(c: CanvasRenderingContext2D): void {
   });
 }
 
-export function umbrella(scene: Phaser.Scene): Phaser.GameObjects.Image {
-  if (!scene.textures.exists(SHEET)) {
-    const t = scene.textures.createCanvas(SHEET, UMBRELLA.width, UMBRELLA.height)!;
-    drawUmbrellas(t.context);
-    COLOURS.forEach((_, n) => t.add(n, 0, n * W * SHARP, 0, W * SHARP, H * SHARP));
-    t.refresh();
-  }
-  return scene.add.image(0, 0, SHEET, 0).setOrigin(0.5, 1).setScale(HELD / SHARP);
-}
 export const colourOf = ({ step }: Member): number => Math.floor(part(step * 13.73) * COLOURS.length);

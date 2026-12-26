@@ -1,5 +1,4 @@
-// Finds the windows in a rendered picture, so the town can light them at night
-// (client/modernBuildings.ts; see docs/art.md, "Windows and footprints").
+// Finds the windows in a rendered picture, to light them at night, and says which colours are panes (isPane), for the page too.
 //
 // The page (scripts/render/page.ts) draws the model a second time in its plain texture colours,
 // with no light or shadow. Every kit paints its glass from the same light-blue swatches, so a

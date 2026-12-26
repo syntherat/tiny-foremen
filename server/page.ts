@@ -60,7 +60,6 @@ export function serveFiles(dirs: string[]): Serve {
   return async (req, res) => {
     // Under a version, or with one in its name: it never changes there, so a browser need not ask again.
     const asked = req.url ?? '/', url = asked.replace(/^\/art\/~\w+\//, '/art/'), stays = url !== asked || /^\/assets\//.test(url);
-    if (url.startsWith('/art/many?')) { await many(dirs, url, res); return; }
     const file = dirs.map(d => fileFor(d, url)).find(f => f);
     if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) {
       res.writeHead(404).end();
@@ -80,18 +79,6 @@ export function serveFiles(dirs: string[]): Serve {
     if (req.method === 'HEAD') res.end();
     else fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
   };
-}
-
-const MOST = 500; // in one bundle
-
-// Several pictures in one answer, one behind the other; the header says how long each is (client/artBundles.ts).
-async function many(dirs: string[], url: string, res: http.ServerResponse): Promise<void> {
-  const files = url.slice(url.indexOf('?') + 1).split(',').map(name => dirs.map(d => fileFor(d, `/art/${name}`)).find(f => f));
-  if (files.length > MOST || files.some(f => !f)) { res.writeHead(404).end(); return; }
-  try {
-    const parts = await Promise.all(files.map(f => fs.promises.readFile(f!)));
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Art-Sizes': parts.map(p => p.length).join(','), 'Cache-Control': STAYS }).end(Buffer.concat(parts));
-  } catch { res.destroy(); }
 }
 
 export function fileFor(dir: string, url: string): string | undefined {

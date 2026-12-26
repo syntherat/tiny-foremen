@@ -59,7 +59,7 @@ export function putOf(site: Placed['site'], p: Piece, look: string): Put {
 }
 export const isAirPicture = (id: string): boolean => /^(airport|apron)-/.test(id);
 export const LARGE = MIDDLE; // seconds: what takes this long is a building site with machines and a crane
-// Its trees, in the plan's tiles: they grow as the city's own do (client/city/worker.ts).
+// Its trees, in the plan's tiles: they grow as the city's own do (client/three/ground.ts).
 export function treesAt(site: ViewAirport): (Point & { large: boolean })[] {
   const { ground, raw } = site.now ?? {}, at = placedAt(site);
   return !ground || raw !== undefined ? [] : treesOf(at.airport, ground).map(t => ({ ...at.tile(t), large: t.large }));

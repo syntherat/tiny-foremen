@@ -1,7 +1,8 @@
 # The city in 3D
 
-The city the app shows, drawn in 3D all the time (three.js): in the browser, the VS Code extension and on a phone. The city in pictures
-that was there before (Phaser) isn't opened any more; its code and pictures are still in the repository, and go next.
+The city the app shows, drawn in 3D all the time (three.js): in the browser, the VS Code extension and on a phone. Before
+2026-12-27 it was a city in pictures (Phaser). That one is gone, and with it 1,900 files of pictures: the npm package went from
+75 MB to 15 MB.
 
 It needs a browser that draws in 3D (WebGL 2), as all of today's do. One with graphics acceleration switched off says so on the
 blueprint, with a button to try again.
@@ -24,10 +25,10 @@ The buttons, keys, cards, chats and terminal are in [interface.md](interface.md)
 | 3 | clicking, names, following, the city growing live in the app | built |
 | 4 | weather, seasons, building sites, events, emergencies | built |
 | 5 | the app shows this city | built. Tried on Windows; not on a weak computer or a real phone |
-| 6 | the city in pictures goes: its code, its engine and its art | next |
+| 6 | the city in pictures goes: its code, its engine and its art | done |
 
 People stay drawn pictures that stand in the 3D city and always face you: the agents, everybody on foot, crews, crowds and
-players. Trains, planes, ships, machines, stages and stalls are the 3D models their pictures were made from.
+players. Trains, planes, ships, machines, stages and stalls are 3D models.
 
 ## How it works (`client/three/`)
 
@@ -35,12 +36,12 @@ players. Trains, planes, ships, machines, stages and stalls are the 3D models th
 |---|---|
 | `open.ts` | fetches what the city is made of, and opens it |
 | `city.ts` | all that stands and moves, what is drawn and when, and the city growing |
-| `scene.ts` | the city as you use it: moving, turning, clicking, following, names and cards, crews. The interface asks it the same things as the city in pictures (`client/city/shown.ts`) |
+| `scene.ts` | the city as you use it: moving, turning, clicking, following, names and cards, crews. What the interface asks of it: `client/city/shown.ts` |
 | `kept.ts` | the picture of all that stands still, kept from one moment to the next |
 | `solids.ts` | makes light shapes of the models, simpler ones for afar, with their windows; the one material they share |
 | `stands.ts` | what stands where: what is clicked, what is in the way and is seen through, what is only partly there |
 | `ground.ts`, `groundWorker.ts` | the land, painted from straight above in squares on two or three other threads, so a turn needs no new ones; hills, level crossings. They also plan the city, each a part of it, and tell each other |
-| `drawn.ts` | what the app's city draws by hand and has no model for: river bridges, the harbour, the depot's yard, fences |
+| `drawn.ts` | what has no model and is built in code: river bridges, the harbour, the depot's yard, fences |
 | `raised.ts` | roads over the railway, and the railway's bridges over the sea |
 | `moving.ts` | what moves on its spot: barriers, signals, traffic lights, opening bridges, container cranes; and it keeps trains, ships and planes going |
 | `stock.ts` | whatever drives, sails, flies or rolls: every kind is one shape, drawn once for all of its kind in view |
@@ -55,10 +56,10 @@ players. Trains, planes, ships, machines, stages and stalls are the 3D models th
 | `shows.ts` | matches, concerts and markets: the audience, players, band, stage, stalls, screens and lamps |
 | `trouble.ts` | small emergencies |
 
-What decides where everybody goes and what they do is the same code for both cities: `shared/city/`, and in `client/city/`
+What decides where everybody goes and what they do is in `shared/city/`, and in `client/city/`
 `ferries.ts`, `onField.ts`, `everybody.ts`, `moves.ts`, `overhead.ts`, `siteBuild.ts`, `siteCrew.ts`, `field.ts` and
-`lightNow.ts`, with `client/builders.ts`. The land, buildings, trees, light and snow come from `LiveTurn` in
-`client/city/turn.ts`, which already stood the whole city in 3D for the turn; `client/city/merged.ts` puts each model together. Trees stay flat pictures that face you. Where the
+`lightNow.ts`, with `client/builders.ts`. The land, buildings, trees, light and snow come from `Town3` in
+`client/city/turn.ts`, which `City3` in `city.ts` is built on; `client/city/merged.ts` puts each model together. Trees stay flat pictures that face you. Where the
 wild plants stand comes from `shared/city/plants.ts`.
 
 ### Why it is fast

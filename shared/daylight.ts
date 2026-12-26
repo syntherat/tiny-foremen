@@ -10,7 +10,7 @@
 
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night';
 export type LightMode = 'auto' | 'day' | 'night';
-export type Light = { phase: Phase; tint: number; glow: number; wet?: number }; // wet: the streets, 0 to 1 (client/city/sky.ts)
+export type Light = { phase: Phase; tint: number; glow: number; wet?: number }; // wet: the streets, 0 to 1 (client/city/overhead.ts)
 
 const NIGHT = 0x4a5590;
 const DAWN = 0xffc9a8;

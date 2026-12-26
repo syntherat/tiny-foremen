@@ -12,7 +12,7 @@ Steps 12.1 and 12.2, built 2026-12-23. Who makes, stores and sells what a city u
 | Who trades with whom, and each truck's errand | `shared/city/freight.ts` |
 | Where the way into each building is, measured on its 3D model | `shared/city/doorways.ts`, made by `scripts/render-doorways.ts` |
 | The worker who carries, and the crates by a boat | `client/city/porters.ts` |
-| The truck's card | `client/city/traffic.ts`, `client/city/scene.ts` |
+| The truck's card | `client/three/{cars,scene}.ts` |
 | The three food plants, drawn like the farm buildings | `scripts/render/cityBuildings.ts` |
 
 ## What a city needs

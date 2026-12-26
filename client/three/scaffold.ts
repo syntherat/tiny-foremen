@@ -1,5 +1,5 @@
 // What stands round a building that goes up in the 3D city: a rope round its plot, scaffolding that climbs with the walls, a
-// tower crane over anything tall, and a heap of what came down first. As in the pictures (client/city/scaffold.ts).
+// tower crane over anything tall, and a heap of what came down first.
 import * as THREE from 'three';
 import { RISE } from '../city/scaffold.ts';
 import { UP_PX } from '../city/turn.ts';

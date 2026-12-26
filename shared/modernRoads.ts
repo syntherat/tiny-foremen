@@ -104,7 +104,7 @@ export type Street = {
   upgrade?: RoadUpgrade;
   surface: Surface;
   join?: Dir; //              a join piece: the side its asphalt is on (gravel on the other)
-  wet: boolean; //            over water: the bridge's, drawn by client/modernBridges.ts (asphalt)
+  wet: boolean; //            over water: the bridge's, built by client/three/drawn.ts (asphalt)
   piece: { id: string; turn: number };
   props: Prop[];
 };

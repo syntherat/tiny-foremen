@@ -106,7 +106,7 @@ export class SeaChart {
     for (const r of map.cleared) fill(r);
     for (const b of map.bridges ?? []) fill(deckOf(b));
     for (const way of [...map.roads, ...map.paths]) for (const p of way.points) fill({ ...p, w: 1, h: 1 });
-    // The outside road's bridge goes on past the map's edge (client/modernBridges.ts): ships keep off that too.
+    // The outside road's bridge goes on past the map's edge (client/three/drawn.ts): ships keep off that too.
     const out = map.outside;
     if (out && out.length > 1) {
       const end = out.at(-1)!, dx = end.x - out.at(-2)!.x, dy = end.y - out.at(-2)!.y;

@@ -6,10 +6,9 @@ import { viewOf } from '../../server/city/view.ts';
 import { Terrain } from '../terrain.ts';
 import type { Rect } from '../town.ts';
 import { CELL } from './planGrid.ts';
-import { pieceIds, sceneryOf, trackCells } from './scenery.ts';
+import { sceneryOf, trackCells } from './scenery.ts';
 import { longOf } from './ships.ts';
 import { LOOKS, lookOf, stationPieces } from './stations.ts';
-import { Turn, TurnedTerrain } from './turned.ts';
 import { pack, unpack } from './view.ts';
 
 const isHouse = (id: string) => /-(hall|central)$/.test(id), isLot = (id: string) => /^(lot|parking)/.test(id);
@@ -96,24 +95,12 @@ for (const [name, town] of [['island city', bridged()], ['crowded city', crowded
     assert.ok(front.length);
     for (const k of front) assert.equal(surfaces.get(k), 'asphalt');
   });
-
-  test(`${name}: the land reads the same from every side`, () => {
-    for (const t of [1, 2, 3]) {
-      const by = new Turn(t, view.width, view.height), turned = new TurnedTerrain(terrain, by);
-      for (let i = 0; i < 4000; i++) {
-        const x = (i * 7919) % view.width, y = (i * 104729) % view.height, q = by.tile({ x, y });
-        assert.equal(turned.isWater(q.x, q.y), terrain.isWater(x, y));
-      }
-    }
-  });
 }
 
 test('station looks differ between worlds, and each has every part', () => {
   assert.equal(LOOKS.length, 8);
   assert.ok(new Set(Array.from({ length: 40 }, (_, i) => lookOf(i * 977 + 1).id)).size >= 6);
   const { plan, city } = rebuild(bridged()), all = new Set(LOOKS.flatMap(l => stationPieces(l.id)));
-  const town = bridged(), view = viewOf(plan, city, town), ids = pieceIds(view, sceneryOf(view, new Terrain(view.world, view.width, view.height)));
-  for (const id of ids) if (id.startsWith('station-')) assert.ok(all.has(id), id);
 });
 
 test('no ship lies at anchor across a street bridge', () => {

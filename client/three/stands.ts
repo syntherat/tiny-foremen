@@ -6,7 +6,7 @@ import { BEFORE, SOFT, SOFT_GLASS, type Solid } from './solids.ts';
 
 export type Ray = { from: THREE.Vector3; way: THREE.Vector3 }; // in cells, as the plan lies
 export type State = { alpha: number; low: number; high: number }; // how solid; and only between these heights, in cells
-const FADED = 0.22, STAYS = 800, TALL = 60 / 58.8, HIDES = 6; // as client/city/structures.ts: how solid what is in the way stays; ms; cells high; spots
+const FADED = 0.22, STAYS = 800, TALL = 60 / 58.8, HIDES = 6; // how solid what is in the way stays; ms; cells high; spots
 const FAINT = /^(street|hydrant|signal|air-tree|was)/; // nothing to click, and in nobody's way
 const up = new THREE.Vector3(0, 1, 0);
 export type Thing = { id: string; model: string; at: THREE.Matrix4; box: THREE.Box3; glass?: THREE.Box3 | undefined; solid: Solid }; // glass: round its clear glass

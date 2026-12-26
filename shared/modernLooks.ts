@@ -7,7 +7,7 @@
 //
 // Pictures are rendered from the 3D kits in 4 turns (scripts/render/sheet.ts, section
 // `buildings`) and copied to client/public/art/kenney/ (scripts/copy-rendered.ts); this
-// module says which, and where on the plot. No Phaser here: the scripts read it too.
+// module says which, and where on the plot. The scripts read it too.
 
 import { buildingKind, type BuildingKind } from './kinds.ts';
 import { planOf, type Character, type Dir } from './masterPlan.ts';

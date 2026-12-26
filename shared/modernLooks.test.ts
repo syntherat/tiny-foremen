@@ -8,7 +8,7 @@ import { allModernPictures, characterAt, chimneysOf, lookOfBuilding, modernLook,
 const USES: Use[] = ['hall', 'code', 'docs', 'data', 'media', 'scripts', 'tests'];
 const SMALL = { x: 10, y: 10, w: 4, h: 4 };
 
-test('every kind, character and level has a look, and every picture of it is in the page art', () => {
+test('every kind, character and level has a look, and the size of every piece of it is known', () => {
   const art = new URL('../client/public/art/', import.meta.url);
   const origins = new Map<string, Record<string, unknown>>();
   for (const id of allModernPictures()) {
@@ -17,7 +17,6 @@ test('every kind, character and level has a look, and every picture of it is in 
     for (let turn = 0; turn < 4; turn++) {
       const key = pictureKey(id, turn);
       assert.ok(origins.get(kit)![key.split('/').pop()!], `${key} has an origin: run node scripts/copy-rendered.ts`);
-      assert.ok(fs.existsSync(new URL(`${key}.png`, art)), `${key}.png`);
     }
   }
   for (const character of CHARACTERS) {

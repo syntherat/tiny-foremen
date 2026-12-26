@@ -4,7 +4,7 @@
 
 | Art | By | Licence | Used for |
 |---|---|---|---|
-| Nature Kit 2.1 | Kenney | CC0 | trees, pines, palms, cacti, rocks, flowers, statues, camp things |
+| Nature Kit 2.1 | Kenney | CC0 | trees, pines, palms, cacti, rocks, flowers |
 
 Only the pieces used are copied into `client/public/art/` (each pack's licence
 next to them) by `scripts/copy-art.ts`. The full packs aren't in the
@@ -50,7 +50,7 @@ It writes `assets/rendered/parts/<id>.png`, each picture's size and ground origi
 
 ### Building scale study
 
-[Harbour City](showcase.md) uses the original 81 designs in four directions. The source rows live in `shared/city/designs.ts`. The shared catalogue exposes IDs and footprints. The render gallery adds pieces and vehicle placement. The showcase writes to a separate directory.
+The source rows live in `shared/city/designs.ts`. The shared catalogue exposes IDs and footprints. The render gallery adds pieces and vehicle placement.
 
 [View the approved scale study and all 138 designs](buildings.md). The PNGs in `docs/images/buildings/` preserve the approved versions. Regenerating the local previews leaves this archive untouched. All four batches are approved for the [city plan](city-plan.md). The cities are built from them.
 
@@ -94,48 +94,27 @@ The "Level 4 main roads and junctions" sheet (`npm run render -- --only avenues`
 runs west to east. The merge widens from ordinary asphalt to four lanes, and the split
 from four lanes to two parallel kit roads, half a cell either side of the centre.
 Both transitions reverse with a half-turn. This section renders all four turns, including
-the kit roundabout, high slope and wide pillar. Run `node scripts/copy-rendered.ts` afterwards
-to copy the pictures and their origins for the town.
+the kit roundabout, high slope and wide pillar. Run `node scripts/copy-rendered.ts` afterwards.
 
-### Rendered pictures the town uses (`scripts/copy-rendered.ts`)
+### Footprints the page uses (`scripts/copy-rendered.ts`)
 
-`node scripts/copy-rendered.ts` copies the rendered pictures the page uses, each in its 4 turns, into
-`client/public/art/kenney/<folder>/` with the kit's licence and `origins.json` (each picture's size and
-ground origin). They're drawn at half size (`SHARP`). So far:
+`node scripts/copy-rendered.ts` copies how big each piece of the kits is on the ground, in each of its 4 turns, into
+`client/public/art/kenney/<kit>/origins.json`, with the kit's licence. The page lays out plots with it; the pictures themselves
+stay in `assets/`. The list is in `shared/modernLooks.ts` (`allModernPictures()`), and `node scripts/render-models.ts --only buildings`
+measures what is new in it.
 
-| Folder | Pictures | Used by |
-|---|---|---|
-| `kenney/cars` | `cars-van`, `cars-delivery`, `cars-delivery-flat` (Car Kit) | the depot's parked van (`client/depot.ts`) |
-| `kenney/cars` | `cars-tractor` | a farm's extras at level 2 |
-| `kenney/suburban`, `kenney/commercial`, `kenney/industrial`, `kenney/made` | every building and extra a modern town uses (`allModernPictures()` in `shared/modernLooks.ts`) | `client/modernBuildings.ts` |
-| `kenney/roads` | straight, bend, T junction, crossroads, rounded end; the junctions with stop lines (`-line`) and zebra crossings (`-path`); the stop sign, square and curved street lights, the traffic light (`STREET_PICTURES` in `shared/modernRoads.ts`) | `client/city/side.ts` |
-| `kenney/made` | gravel streets in the same five shapes and the gravel-asphalt join (`made-gravel-*`) | `client/city/side.ts` |
+| In `origins.json` | How it is found |
+|---|---|
+| `base`: the ground it stands on, `[x0, y0, x1, y1]` in tiles from its ground origin | the model's corners lower than 0.8 road units (so not a wind turbine's blades) |
+| the picture's size and ground origin | for the review sheets |
 
-How the street pieces stand (read from the pictures; on screen N is the diamond's upper-right edge, E lower-right,
+How the street pieces stand (on screen N is the diamond's upper-right edge, E lower-right,
 S lower-left, W upper-left): a street light's arm leans N at turn 0, W at 1, S at 2, E at 3 (`LIGHT_TURN`); a stop
 sign shows its red face at turns 1 and 2 (it's drawn at 1). The gravel pieces open to the same sides as the kit's
 (+x E, -x W, +z S, -z N), and the join has its asphalt E at turn 0. The parts sheet's section "Gravel streets"
 (`node scripts/render-models.ts --only gravel`) shows them alone and put together.
 
-They're rendered by the sheet's `buildings` section (`node scripts/render-models.ts --only buildings`), which
-takes the list from `shared/modernLooks.ts`, so adding a picture there is enough. With python3 and Pillow,
-the copies are shrunk to 256 colours (`scripts/render/shrink.py`): about 7 times smaller, looking the same
-(all of them come to about 2.6 MB).
-
 Turn 0 faces +y (down-left on screen), 1 +x, 2 -y, 3 -x.
-
-### Windows and footprints
-
-`npm run render` measures two more things for each picture, kept in `parts.json` and copied by `scripts/copy-rendered.ts`:
-
-| What | How | Copied to |
-|---|---|---|
-| `base`: the ground it stands on, `[x0, y0, x1, y1]` in tiles from its ground origin | the model's corners lower than 0.8 road units (so not a wind turbine's blades) | `origins.json` |
-| its windows, each as the corners of its outline in the picture's pixels | the model is drawn again in its plain texture colours with no light; the kits paint all their glass in the same light blues, so pixels of that colour that touch make a window (`scripts/render/windows.ts`). Skins use the kit's own colours for this, as some have walls as blue as the glass | `windows.json` (kits with windows only) |
-
-For the new cities' pictures (`panes` on a render job) the models made here are judged by material instead:
-upright panes, light or navy, and clear glass. An outline less than half filled, such as the rim of a solar
-panel, is dropped.
 
 ### Characters
 
@@ -144,15 +123,15 @@ crew: `person-hammer`, `person-shovel` or `person-plank` (`scripts/render/crewMo
 
 ## Adding art
 
-Download the pack, add the pieces to the lists in `scripts/copy-art.ts` and
-`client/art.ts`, run the script (its top comment lists the flags), and add
+Download the pack. For a plant, add it to the pools in `client/nature.ts` and run
+`scripts/copy-art.ts` (its top comment lists the flags). Add
 the credit to `README.md` and this doc.
 
 ## Compact comparison sheets
 
 Run `node scripts/render-people.ts` to draw the twelve characters' sheets ([characters.md](characters.md)).
 
-Run `node scripts/render-vehicles.ts` to draw the vehicles that will drive in the new cities ([traffic.md](traffic.md)).
+Run `node scripts/render-vehicles.ts` to measure the vehicles of the cities ([traffic.md](traffic.md)).
 
 Run `npm run render -- --only bays` to draw the kerb parking and loading bays ([bays.md](bays.md)).
 
@@ -163,13 +142,9 @@ for the bus stops ([buses.md](buses.md)), then `node scripts/copy-rendered.ts`.
 
 Run `node scripts/render-compact.ts` with Chrome and the development dependencies. Open `assets/rendered/compact/index.html` for the [two sheets](capacity.md#compact-buildings). The script reads `shared/city/compact.ts`, loads `compactModels.ts` in a separate render page and checks all nine model bounds against their plots. The masonry helper in `styles.ts` defaults to including a street entry. Pass false for the last argument when stacking a windowed upper section. Existing models keep their original entrances.
 
-## Live quarter turn (prototype)
-
-`scripts/render/build.ts` holds model placing and lighting, shared by the render page (`page.ts`) and the Harbour City live turn (`scripts/showcase/turn.ts`), so pictures and live frames come from the same models and lights. Its `files.url` lets the packaged preview serve embedded model files. `scripts/showcase/models.ts` lists the pieces behind each preview picture. After the move all 17 gallery sheets and every approved building image rendered byte-identical.
-
 ## Car parks in the cities
 
-The car parks cars drive into are drawn empty, as `ground-<design>` models with their signs, trees, roof and houses as pictures of their own, paved and as rough dirt lots (`dirt-` before the name): `scripts/render/parkingPaved.ts`, `parkingDirt.ts`, the two houses in `parkingModels.ts`, places in `shared/city/parkingParts.ts` ([traffic.md](traffic.md)). The sheets below keep their example cars. A new look for them waits for approval: `node scripts/render-parking-look.ts` draws it.
+The car parks cars drive into are empty `ground-<design>` models with their signs, trees, roof and houses as models of their own, paved and as rough dirt lots (`dirt-` before the name): `scripts/render/parkingPaved.ts`, `parkingDirt.ts`, the two houses in `parkingModels.ts`, places in `shared/city/parkingParts.ts` ([traffic.md](traffic.md)). The sheets below keep their example cars. A new look for them waits for approval: `node scripts/render-parking-look.ts` draws it.
 
 ## Parking comparison sheets
 
@@ -184,18 +159,15 @@ Run `node scripts/render-parking.ts` with Chrome, development dependencies and t
 
 Retail parking alone occupies 8 × 6, 10 × 8 and 12 × 10 cells. Three additional cells of depth show the storefront and entrance. A central pedestrian path crosses the parking aisles. All twelve designs and footprints are approved. See the [generated parking comparison](access-review.md).
 
-## Pictures of the cities
+## Models of the cities
 
-`node scripts/render-city-art.ts [name ...]` draws every building the new cities use, from four sides, as
-WebP in `assets/rendered/city/art/` (git-ignored), listed in `scripts/render/cityModels.ts`. The stations are
-our own models (`scripts/render/stationModels.ts`): eight looks, each with platforms, halls, footbridges and
-great sheds two to eight cells across. How the city uses them: [city-view.md](city-view.md).
+Everything the cities show is a 3D model: a kit's, or one of ours made in code (`scripts/render/*Models.ts`, listed by name in
+`scripts/render/cityModels.ts`). Ours need no files: the page makes them itself. `node scripts/city-app-art.ts` puts the kits'
+in `client/public/art/models/` (it first checks that every file is there, and copies nothing if not). Run it when a design uses
+a new one. How the city uses them: [city-3d.md](city-3d.md).
 
-Two panes that meet at a corner are two windows, by the way they face, and a pane's narrow side is part of
-it. A building's paving lies flat: anything below the ground would cover the kerb of the street in front.
-
-`node scripts/city-app-art.ts` then puts them in `client/public/art/city/` (it first checks that every file is there, and copies nothing if not), and the 3D models they are made
-from in `client/public/art/models/` (for the live quarter turn). Run it after drawing pictures again.
+The stations (`scripts/render/stationModels.ts`) have eight looks, each with platforms, halls, footbridges and great sheds two to
+eight cells across. A building's paving lies flat: anything below the ground would cover the kerb of the street in front.
 
 ## Pictures of the README
 

@@ -32,30 +32,30 @@ The big things on the squares, the trees, the year in golden numbers and the bal
 | Going up | 24 minutes for the city's tree and the year, 12 for the others | a hoarding, digging, the footing, then part by part from the foot with a crane and scaffolding; the lights go on when it stands |
 | Coming down | 12 and 7 minutes | the same backwards, the gifts first, then the pit is filled and the square is back |
 
-- They are the sites of [building works](building-works.md) with their machines, builders and lorries (`client/city/{bigSite,siteShot}.ts`). They go by the clock, so a reload carries on. The square is closed meanwhile, the streets are not.
+- They are the sites of [building works](building-works.md) with their machines, builders and lorries (`client/three/{sites,festive}.ts`). They go by the clock, so a reload carries on. The square is closed meanwhile, the streets are not.
 - What stands round such a thing comes once it is up and goes before it is taken down. The scaffolding of the year stands behind the numbers.
 
 ## Decorations
 
 | What | Where | Code |
 |---|---|---|
-| Strings of coloured lights | along the edges of the roofs: about nine in ten tall buildings, three in four low ones, every stadium. Never on works, stations, car parks or solar fields | `client/city/fairyLights.ts` |
+| Strings of coloured lights | along the edges of the roofs: about nine in ten tall buildings, three in four low ones, every stadium. Never on works, stations, car parks or solar fields | `client/three/fairy.ts`, colours in `client/city/fairyLights.ts` |
 | Hanging lights | curtains or strings of all lengths down the walls of over half of the tall buildings, short icicles on some low ones, always at stadiums; warm white, icy white or coloured | the same |
 | The city's tree | on the square nearest to the middle; smaller ones on the other squares. A city without a square has it on free land beside a street | `shared/city/ornaments.ts` |
 | Arches of light | over straight streets, high enough for every vehicle, their posts at the kerb | the same |
 | Lamp posts | a garland, a bow and a star on each | the same |
 | Little firs, candy canes, gifts, snowmen | at doors, in gardens, on squares, and on free land along the streets | the same |
 
-- Where a string can hang is found from the snow shapes of the roofs (`client/public/art/city/roofs.json`): the outside edge of a roof, and the wall under it.
-  On the football, baseball and gridiron grounds and the one with two grandstands those shapes hold the seats too, so there the strings follow the outer edge of the roof (`edgesOf()` in `shared/city/stands.ts`). No lights hang inside, over the seats or the pitch.
-- The bulbs of a building are one object, all drawn from one tiny picture. From further away there are fewer and bigger ones, still in all colours.
-- The other things are 3D models (`scripts/render/christmasModels.ts`), made into pictures in the page when they are first needed (`client/city/christmas.ts`), with their lights once more for the dark.
-- What a building has is its own, the same from every side.
+- Where a string can hang is found on the building's own model (`client/three/fairy.ts`): the outside edge of a roof, and the wall under it.
+  On the football, baseball and gridiron grounds and the one with two grandstands the strings follow the outer edge of the roof (`edgesOf()` in `shared/city/stands.ts`). No lights hang inside, over the seats or the pitch.
+- The bulbs of all buildings of a kind are drawn in one go. From further away there are fewer and bigger ones, still in all colours.
+- The other things are 3D models (`scripts/render/christmasModels.ts`), fetched only at Christmas and New Year (`client/three/festive.ts`).
+- What a building has is its own.
 - All of it turns with the city and is worked out again when the city grows.
 
 ## New Year's decorations
 
-They stand in the same places (`client/city/christmas.ts` with the models of `scripts/render/newYearModels.ts`).
+They stand in the same places (`client/three/festive.ts` with the models of `scripts/render/newYearModels.ts`).
 
 | At Christmas | At New Year |
 |---|---|
@@ -66,17 +66,17 @@ They stand in the same places (`client/city/christmas.ts` with the models of `sc
 | arches, lamp posts | the same in gold and midnight blue, with starbursts and hanging stars |
 | snowmen, gifts, canes, little firs | snowmen with party hats, party hats, stars on sticks, frosted little trees |
 
-## Santa (`client/city/santa.ts`)
+## Santa (`client/three/festive.ts`)
 
 A sleigh with gifts and nine reindeer, the first with a red nose. He has a way of his own over the land, from one end of the city to the other and another one each time, so he stays where he is when you move, zoom or turn the city. It takes him 20 to 60 seconds, by the size of the city. He waves now and then and leaves gold dust. His shadow is on the ground far below him; from far away he is drawn bigger, or nobody would see him.
-Everybody sees him at the same moment. Names step back while he passes. His pictures are made 12 seconds before and thrown away after.
+Everybody sees him at the same moment. Names step back while he passes.
 
 ## The two shows (`client/city/fireworks.ts`)
 
 At midnight, or the first time a city is opened that day, there are 30 seconds of fireworks, and sparks of gold fly together into "Merry Christmas".
 
 The rockets go up from the city's own ground: squares, parks, gardens and stadiums in view, or from other plots where there are none. They light the ground under them and move and zoom with the city
-(`pads()` in `client/city/scene.ts`). Only a small one now and then starts at the edge of the screen itself.
+(`pads()` in `client/three/scene.ts`). Only a small one now and then starts at the edge of the screen itself.
 
 The last ten seconds of the year are counted down in small numbers of sparks in the middle, with a ring that runs out. At midnight the whole sky lights up, fountains rise from the city's ground,
 and "HAPPY NEW YEAR" in silver and the year in gold come down as a rain of sparks. The lettering is our own, drawn as fine lines in the manner of the 1920s (`shared/city/deco.ts`), and the numbers on the square have the same shapes. The fireworks are wide golden willows, palms and crowns. Who opens a city later, up to 10 January, sees it then.

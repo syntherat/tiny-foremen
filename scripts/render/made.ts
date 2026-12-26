@@ -369,7 +369,7 @@ function botanicGarden(): THREE.Group {
 
 // A ship-to-shore container crane: a portal on four legs straddling the quay, its boom
 // reaching out over the water (+z, its front), the machinery house at the back. Its trolley,
-// ropes and the container they lift are drawn in the town, moving (client/modernStructures.ts).
+// ropes and the container they lift are drawn in the city, moving (client/three/moving.ts).
 function containerCrane(): THREE.Group {
   const g = new THREE.Group();
   const legH = 0.55, w = 0.36, d = 0.3;

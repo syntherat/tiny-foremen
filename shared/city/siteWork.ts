@@ -9,7 +9,6 @@ export type Machine = {
   arm?: number; //   which way an excavator's cab or a pump's arm points
   show?: 'down' | 'full' | 'empty' | 'tipping'; // an excavator's bucket, a tipper's bed
 };
-export const SWINGS = 64; // ways an arm can point, in its pictures
 export type Box = { x0: number; z0: number; x1: number; z1: number };
 
 const EDGE = 0.35, BACK = Math.PI, RIGHT = Math.PI / 2; // EDGE: how far from the fence a machine's middle stays

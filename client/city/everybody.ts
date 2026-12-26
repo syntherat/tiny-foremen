@@ -199,7 +199,6 @@ export abstract class Everybody<A extends Agent> {
   comes(c: Live, _: Barriers, seconds: number): boolean { return [...this.all.values()].some(a => a.comesOver(c, seconds)); }
   // Somebody on foot between the barriers of a bridge that opens?
   onLift(l: Lift): boolean { return [...this.all.values()].some(a => { if (!a.drawn || a.driving) return false; const on = this.walking.bridgeAt(a.pos); return on?.bridge.key === l.bridge.key && on.s > l.from && on.s < l.to; }); }
-  protected pierAt(p: Point): boolean { return this.scenery.landings.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 2.7); }
   // Half way from where it stands to the building: its doorstep.
   private step(a: Agent): Point { const { at, face } = a.place, d = face ? Math.hypot(face.x - at.x, face.y - at.y) || 1 : 1; return face ? { x: at.x + (face.x - at.x) / d * 0.5, y: at.y + (face.y - at.y) / d * 0.5 } : at; }
 

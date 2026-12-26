@@ -1,4 +1,4 @@
-// What drives, sails, flies or rolls in the 3D city, by name: its model, as its pictures were made from. Only off the page's
+// What drives, sails, flies or rolls in the 3D city, by name: its model. Only off the page's
 // own thread (siteWorker.ts).
 import * as THREE from 'three';
 import '../../scripts/render/airportModels.ts';

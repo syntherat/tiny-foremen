@@ -1,5 +1,5 @@
-// The traffic of the 3D city: the city's own (shared/city/traffic.ts), with the 3D models its pictures were made from, and
-// its lamps as they have them (client/city/vehicle.ts). The agents' own cars and the snowploughs too.
+// The traffic of the 3D city: the city's own (shared/city/traffic.ts), with their 3D models and lamps.
+// The agents' own cars and the snowploughs too.
 import * as THREE from 'three';
 import type { When } from '../../shared/city/day.ts';
 import { HIGH } from '../../shared/city/flyover.ts';

@@ -1,66 +1,25 @@
-// Draws the hills: one continuous lit surface over every hill tile.
+// The hills: one continuous lit surface over every hill tile.
 //
 // The surface is a fine grid of points (FINE per tile), each raised by the
 // terrain's height plus a little cragginess, and coloured once by its height,
 // its steepness and the light. Between points the colours blend.
-//
-// Draw order: the surface is cut into strips, one per diagonal (x + y) of a
-// hill, and each strip has its diagonal's depth. So whatever stands in front
-// covers the hill, and the hill covers whatever is behind.
-//
-// Thousands of slopes are too slow to draw every frame, so the strips are
-// painted once, pixel by pixel, into a few big textures ("sheets"), and shown
-// as plain images. Images that share a sheet go to the graphics card together,
-// so a whole world of hills costs about as much as a few sprites.
-//
-// The shadow that hills throw is one more image, lying on the ground.
-
-import { PHONE } from './device.ts';
-import { depthOf, iso, shade, tileAt } from './iso.ts';
+import { iso, shade } from './iso.ts';
 import { PALETTES, type Palette } from './palette.ts';
 import { noise } from '../shared/noise.ts';
 import { MAX_HEIGHT, type Terrain } from '../shared/terrain.ts';
 
 const FINE = 4; //               points per tile edge
-export const SHARP = PHONE ? 0.5 : 1; // texture pixels per world pixel: as sharp as the ground's nearest squares (client/city/side.ts); on a phone half that
-const SHEET = 2048; //           texture pixels, width and height
-const GAP = 8; //                empty pixels between strips on a sheet, so they don't bleed into each other
-export const SMALLER = 2; //     for looking from afar they are this many times smaller; strips start on whole pixels of that too
-const LONGEST = 8; //            tiles in a strip; longer diagonals are cut up, as short strips waste less of a sheet
 
 const LIGHT = { x: -0.67, y: -0.335, z: 0.66 }; // as on the roofs, a bit lower: hills are gentler than roofs
 const Z_PER_TILE = 16; //        pixels of height ~ one tile, for directions (as for the roofs)
 const BRIGHT = 0.45; //          how much facing the light brightens
 const DARK = 0.62; //            and facing away darkens
 
-export const SHADOW_SCALE = 4; //       world pixels per shadow pixel: coarse, which makes it soft
 const SHADOW_REACH = 5; //       tiles
 const SHADOW_FALL = 11; //       pixels the shadow's edge drops per tile
 const SHADOW_DARK = 0.24;
 
 type Vertex = { x: number; y: number; r: number; g: number; b: number; a: number }; // world pixels; 0 to 255
-type Tile = { x: number; y: number };
-type Strip = {
-  depth: number; cells: Vertex[][]; // each cell: its top, right, bottom and left points, back to front
-  left: number; top: number; w: number; h: number; // what it covers, in texture pixels
-  sheet: number; sheetX: number; sheetY: number;
-};
-
-
-// The hills painted, with no Phaser needed: a background worker can do it (client/city/worker.ts).
-export type HillPicture = { depth: number; left: number; top: number; w: number; h: number; sheet: number; sheetX: number; sheetY: number };
-export type Shadow = { pixels: ImageData; left: number; top: number };
-export type HillPictures<Sheet = ImageData> = { sheets: Sheet[]; strips: HillPicture[]; shadow: Shadow };
-
-// `keep`: what to keep of each sheet, right after it is painted. They are 16 MB each, so a painter that wants small ones
-// never has more than one of them.
-export function paintHills<Sheet>(terrain: Terrain, keep: (sheet: ImageData) => Sheet): HillPictures<Sheet> | undefined {
-  const surface = new Surface(terrain);
-  const strips = stripsOf(terrain).map((tiles) => cut(surface, terrain, tiles));
-  if (strips.length === 0) return undefined;
-  const sheets = paintSheets(strips, keep);
-  return { sheets, strips: strips.map(({ cells: _, ...s }) => s), shadow: paintShadow(surface, terrain) };
-}
 
 // The same surface as a shape, for the city in 3D (client/three): in tiles, and pixels up. Colours: red, green, blue, and how solid.
 export function shapeHills(terrain: Terrain): { at: Float32Array; colours: Uint8Array; order: Uint32Array } {
@@ -85,58 +44,6 @@ export function hillShade(terrain: Terrain): (x: number, y: number) => number {
 }
 
 // ---------- cutting the hills into strips ----------
-
-// Hill tiles that touch corner to corner along one diagonal, left to right.
-function stripsOf(terrain: Terrain): Tile[][] {
-  const strips: Tile[][] = [];
-  for (let d = 0; d <= terrain.width + terrain.height - 2; d++) {
-    let strip: Tile[] = [];
-    for (let x = Math.max(0, d - terrain.height + 1); x <= Math.min(d, terrain.width - 1); x++) {
-      const isHill = terrain.isHill(x, d - x);
-      if (isHill) strip.push({ x, y: d - x });
-      if (strip.length > 0 && (!isHill || strip.length === LONGEST)) {
-        strips.push(strip);
-        strip = [];
-      }
-    }
-    if (strip.length > 0) strips.push(strip);
-  }
-  return strips;
-}
-
-function cut(surface: Surface, terrain: Terrain, tiles: Tile[]): Strip {
-  const cells: Vertex[][] = [];
-  const addCells = (x: number, y: number, isWanted: (i: number, j: number) => boolean): void => {
-    for (let sum = 0; sum <= 2 * FINE - 2; sum++) {
-      for (let i = Math.max(0, sum - FINE + 1); i <= Math.min(sum, FINE - 1); i++) {
-        const j = sum - i, u = x * FINE + i, v = y * FINE + j;
-        if (isWanted(i, j)) cells.push([surface.at(u, v), surface.at(u + 1, v), surface.at(u + 1, v + 1), surface.at(u, v + 1)]);
-      }
-    }
-  };
-  for (const { x, y } of tiles) addCells(x, y, () => true);
-  // Also the far edge of the next diagonal's tiles. The next strip paints the
-  // same thing over it, so no gap can show between the two, at any zoom. (Not
-  // the see-through foot: painted twice, it would come out stronger.)
-  const own = cells.length;
-  for (const { x, y } of tiles) {
-    if (terrain.isHill(x + 1, y)) addCells(x + 1, y, (i) => i === 0);
-    if (terrain.isHill(x, y + 1)) addCells(x, y + 1, (_, j) => j === 0);
-  }
-  cells.splice(own, Infinity, ...cells.slice(own).filter((cell) => cell.every((p) => p.a === 255)));
-
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (const p of cells.flat()) {
-    left = Math.min(left, p.x); right = Math.max(right, p.x);
-    top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
-  }
-  left = Math.floor(left * SHARP / SMALLER) * SMALLER; top = Math.floor(top * SHARP / SMALLER) * SMALLER;
-  return {
-    depth: depthOf(tiles[0]!.x, tiles[0]!.y), cells, left, top,
-    w: Math.ceil(right * SHARP) - left + 1, h: Math.ceil(bottom * SHARP) - top + 1,
-    sheet: 0, sheetX: 0, sheetY: 0,
-  };
-}
 
 // ---------- the surface: where each point is, and its colour ----------
 
@@ -225,105 +132,6 @@ class Surface {
 }
 
 // ---------- painting ----------
-
-const upTo = (n: number) => Math.ceil(n / SMALLER) * SMALLER;
-
-// Packs the strips on as few sheets as it takes (tallest first, row by row),
-// paints them, and returns the sheets.
-function paintSheets<Sheet>(strips: Strip[], keep: (sheet: ImageData) => Sheet): Sheet[] {
-  let sheet = 0, x = GAP, y = GAP, rowHeight = 0;
-  const bottoms: number[] = []; // how much of each sheet is used
-  for (const s of [...strips].sort((a, b) => b.h - a.h)) {
-    if (x + s.w + GAP > SHEET) { x = GAP; y += rowHeight + GAP; rowHeight = 0; }
-    if (y + s.h + GAP > SHEET) { sheet++; x = GAP; y = GAP; rowHeight = 0; }
-    s.sheet = sheet; s.sheetX = x; s.sheetY = y;
-    x += upTo(s.w) + GAP;
-    rowHeight = Math.max(rowHeight, upTo(s.h));
-    bottoms[sheet] = y + rowHeight + GAP;
-  }
-  return bottoms.map((bottom, i) => {
-    // Sides that are powers of two: only then does WebGL 1 shrink it smoothly, zoomed far out.
-    const pixels = new ImageData(SHEET, 2 ** Math.ceil(Math.log2(bottom)));
-    for (const s of strips) if (s.sheet === i) paintStrip(pixels, s);
-    return keep(pixels);
-  });
-}
-
-function paintStrip(pixels: ImageData, s: Strip): void {
-  const move = (p: Vertex): Vertex => ({ ...p, x: p.x * SHARP - s.left + s.sheetX, y: p.y * SHARP - s.top + s.sheetY });
-  for (const cell of s.cells) {
-    const [top, right, bottom, left] = cell.map(move) as [Vertex, Vertex, Vertex, Vertex];
-    paintTriangle(pixels, top, right, left);
-    paintTriangle(pixels, right, bottom, left);
-  }
-}
-
-// Fills a triangle, blending its corners' colours. A canvas can't blend three
-// colours, and leaves hairline gaps between triangles; this does neither.
-function paintTriangle(pixels: ImageData, a: Vertex, b: Vertex, c: Vertex): void {
-  const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-  if (area <= 0) return; // faces away from the viewer: the slope in front hides it
-  const { data, width } = pixels;
-  const x0 = Math.floor(Math.min(a.x, b.x, c.x)), x1 = Math.ceil(Math.max(a.x, b.x, c.x));
-  const y0 = Math.floor(Math.min(a.y, b.y, c.y)), y1 = Math.ceil(Math.max(a.y, b.y, c.y));
-  const slack = -0.02; // a hair over the edge, so rounding can't leave a pixel between two triangles
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      // How near the pixel is to each corner: 1 on it, 0 on the far edge, below 0 outside.
-      const kb = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / area;
-      const kc = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / area;
-      const ka = 1 - kb - kc;
-      if (ka < slack || kb < slack || kc < slack) continue;
-      const i = (y * width + x) * 4;
-      data[i] = a.r * ka + b.r * kb + c.r * kc;
-      data[i + 1] = a.g * ka + b.g * kb + c.g * kc;
-      data[i + 2] = a.b * ka + b.b * kb + c.b * kc;
-      data[i + 3] = a.a * ka + b.a * kb + c.a * kc;
-    }
-  }
-}
-
-// The shade hills throw on the ground beside them, away from the light.
-function paintShadow(surface: Surface, terrain: Terrain): Shadow {
-  // Only tiles a shadow can reach are worth looking at.
-  const near = new Set<number>();
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-  for (let y = 0; y < terrain.height; y++) {
-    for (let x = 0; x < terrain.width; x++) {
-      if (!terrain.isHill(x, y)) continue;
-      for (let dy = 0; dy <= SHADOW_REACH; dy++) for (let dx = 0; dx <= SHADOW_REACH; dx++) near.add((y + dy) * terrain.width + x + dx);
-      left = Math.min(left, iso(x, y + SHADOW_REACH + 1).x); right = Math.max(right, iso(x + SHADOW_REACH + 1, y).x);
-      top = Math.min(top, iso(x, y).y); bottom = Math.max(bottom, iso(x + SHADOW_REACH + 1, y + SHADOW_REACH + 1).y);
-    }
-  }
-  const pixels = new ImageData(Math.ceil((right - left) / SHADOW_SCALE), Math.ceil((bottom - top) / SHADOW_SCALE));
-  for (let py = 0; py < pixels.height; py++) {
-    for (let px = 0; px < pixels.width; px++) {
-      const t = tileAt(left + (px + 0.5) * SHADOW_SCALE, top + (py + 0.5) * SHADOW_SCALE);
-      const x = Math.floor(t.x), y = Math.floor(t.y);
-      if (x < 0 || y < 0 || x >= terrain.width || y >= terrain.height || !near.has(y * terrain.width + x)) continue;
-      pixels.data[(py * pixels.width + px) * 4 + 3] = 255 * SHADOW_DARK * surface.shadowAt(t.x, t.y, terrain.heightAt(t.x, t.y));
-    }
-  }
-  return { pixels, left, top };
-}
-
-// Gives a big picture's memory back at once. Left to the browser, hundreds of MB of used ones pile up first.
-export function free(...pictures: ImageData[]): void { for (const { data } of pictures) (data.buffer as ArrayBuffer & { transfer?: (size: number) => ArrayBuffer }).transfer?.(0); }
-
-// A sheet SMALLER times smaller, each pixel the mean of those it stands for.
-export function shrunk({ data, width, height }: ImageData): ImageData {
-  const out = new ImageData(width / SMALLER, height / SMALLER), all = SMALLER * SMALLER;
-  for (let y = 0, to = 0; y < out.height; y++) for (let x = 0; x < out.width; x++, to += 4) {
-    let r = 0, g = 0, b = 0, a = 0;
-    for (let v = 0; v < SMALLER; v++) for (let u = 0, i = ((y * SMALLER + v) * width + x * SMALLER) * 4; u < SMALLER; u++, i += 4) {
-      const on = data[i + 3]!;
-      if (on) { r += data[i]! * on; g += data[i + 1]! * on; b += data[i + 2]! * on; a += on; }
-    }
-    if (a) { out.data[to] = r / a; out.data[to + 1] = g / a; out.data[to + 2] = b / a; out.data[to + 3] = a / all; }
-  }
-  return out;
-}
 
 // ---------- small sums ----------
 

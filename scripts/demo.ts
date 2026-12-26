@@ -86,7 +86,7 @@ async function leadWork(): Promise<void> {
 }
 
 // Write real files into a new folder, then keep working on them while the
-// building goes up (see client/construction.ts: about 18 s).
+// building goes up (about 18 s).
 const SITE = 'demo-site';
 const SITE_FILES = ['plan.ts', 'walls.ts', 'roof.ts'];
 async function build(): Promise<void> {

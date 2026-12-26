@@ -1,4 +1,4 @@
-// The puddles on wet streets, on the same streets and as big as in the pictures (client/city/side.ts).
+// The puddles on wet streets.
 import * as THREE from 'three';
 import { CELL } from '../../shared/city/planGrid.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';

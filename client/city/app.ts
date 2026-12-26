@@ -1,4 +1,4 @@
-// A project's city in the app: its picture (scene.ts), what the user holds on to (ui/desk.ts),
+// A project's city in the app: its picture (client/three/scene.ts), what the user holds on to (ui/desk.ts),
 // and what the server says is going on. 
 import type { Bell } from '../bell.ts';
 import { askLabel } from '../agentLooks.ts';

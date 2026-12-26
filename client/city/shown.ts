@@ -3,9 +3,9 @@ import type { Trouble } from '../../shared/city/emergencies.ts';
 import type { Sky } from '../../shared/city/sky.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import type { WorldEvent } from '../../shared/events.ts';
-import type { CityScene } from './scene.ts';
+import type { Scene3 } from '../three/scene.ts';
 
-export type Shown = Pick<CityScene, 'city' | 'isReady' | 'isTurning' | 'facing' | 'covered' | 'dense' | 'seesStreets' | 'showsCard' | 'today' | 'clock' | 'hour' | 'busy' | 'night' | 'airNow' | 'skyWords' | 'followedName' | 'onAgent'
+export type Shown = Pick<Scene3, 'city' | 'isReady' | 'isTurning' | 'facing' | 'covered' | 'dense' | 'seesStreets' | 'showsCard' | 'today' | 'clock' | 'hour' | 'busy' | 'night' | 'airNow' | 'skyWords' | 'followedName' | 'onAgent'
   | 'tell' | 'restore' | 'setView' | 'setPulled' | 'raised' | 'people' | 'callOf' | 'pads' | 'window' | 'setMode' | 'listen' | 'goTo' | 'pick' | 'seeStreets' | 'followNext' | 'fit' | 'zoomBy' | 'rotate'>;
 // How to open one. page: where its names and cards go. santa: ms that his flights are ahead of the clock, to try one.
 export type Opening = {

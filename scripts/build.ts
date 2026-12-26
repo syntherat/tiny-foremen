@@ -33,6 +33,5 @@ fs.writeFileSync(path.join(DIST, 'package.json'), JSON.stringify({ type: 'module
 fs.cpSync(at('hooks'), path.join(DIST, 'hooks'), { recursive: true });
 fs.mkdirSync(path.join(DIST, 'licenses'));
 fs.copyFileSync(at('node_modules/three/LICENSE'), path.join(DIST, 'licenses', 'three.txt'));
-fs.copyFileSync(at('node_modules/phaser/LICENSE.md'), path.join(DIST, 'licenses', 'phaser.md'));
 fs.copyFileSync(at('node_modules/@xterm/xterm/LICENSE'), path.join(DIST, 'licenses', 'xterm.txt'));
 console.log('built dist/');

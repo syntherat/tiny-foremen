@@ -1,4 +1,4 @@
-// The smoke over the chimneys of the 3D city, as in the pictures (client/city/smoke.ts): only over what is in view.
+// The smoke over the chimneys of the 3D city (client/city/smoke.ts): only over what is in view.
 import * as THREE from 'three';
 import { smoking, STACKS, type Stack } from '../../shared/city/chimneys.ts';
 import { CELL } from '../../shared/city/planGrid.ts';

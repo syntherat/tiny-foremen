@@ -86,12 +86,12 @@ When a street gets a new surface, up to four stretches of 3 to 5 road cells in a
 - A lane is closed or opened only while nobody is on the stretch.
 - No works at a crossing, a bus stop, a level crossing or a parking space, and none while traffic is off.
 - Like all traffic it is only the page's: nothing is saved, and after a reload the new street lies there.
-- Where: `shared/city/roadWorks.ts` (where, when, who may pass), `client/city/roadSite.ts` (what is seen), `client/city/side.ts` (the old and the new street, half and half).
+- Where: `shared/city/roadWorks.ts` (where, when, who may pass), `client/three/{works,sites}.ts` (what is seen).
 
 ## How it is drawn
 
-`client/city/siteBuild.ts` puts it together and `siteShot.ts` draws it: the building's own 3D model cut off where the walls end, with the frame, machines and scaffolding of `scripts/render/siteModels.ts`. It runs in a thread of its own (`siteWorker.ts`), started only when a city has a large project. `client/city/bigSite.ts` asks for a new picture every 6 seconds while the site is on screen, and draws the moving crane itself.
+`client/city/siteBuild.ts` puts it together: the building's own 3D model cut off where the walls end (`client/three/cut.ts`), with the frame, machines and scaffolding of `scripts/render/siteModels.ts`. The shapes are made in threads of their own (`client/three/siteWorker.ts`), only when a city has a large project. `client/three/sites.ts` shows them.
 
-What moves is drawn once, in the same thread, on one sheet for each side of the city: the parts of the machines in every direction they need. `client/city/siteCrew.ts` says which machines and gangs are at work at each stage, `siteLife.ts` moves them. Each picture of a site comes with a second one of what stands before them (the fence, a stadium's near stands), so they pass behind it, and says where there is work: the footing, the top floor, the hoist.
+`client/city/siteCrew.ts` says which machines and gangs are at work at each stage and where: the footing, the top floor, the hoist.
 
 Tests: `shared/city/bigWorks.test.ts`, `shared/city/siteWork.test.ts`, `shared/city/siteTrucks.test.ts`, `shared/city/roadWorks.test.ts`, `server/city/begun.test.ts`, `client/city/growth.test.ts`.

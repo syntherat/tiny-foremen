@@ -1,12 +1,8 @@
-// Draws the railway's bridges over the sea (shared/city/seaBridges.ts). Each is built once as bars
-// and faces in space: a side draws them on small pictures, a length of bridge at a time, and the
-// quarter turn (turn.ts) shows the very same ones in 3D. The track stays level with the land, so the
+// The railway's bridges over the sea (shared/city/seaBridges.ts). Each is built as bars and faces
+// in space, which turn.ts makes shapes of. The track stays level with the land, so the
 // bridge reaches down from it to the water. Lengths are in tiles, heights too.
-import * as Phaser from 'phaser';
 import { BODY, sideways, STEP, type SeaBridge } from '../../shared/city/seaBridges.ts';
-import type { Turn } from '../../shared/city/turned.ts';
 import type { Point } from '../../shared/town.ts';
-import { iso } from '../iso.ts';
 
 export type Spot = [number, number, number]; // x, y, up
 // layer: under the deck, the deck in order, above it. side: which side of the track, 0 for both.
@@ -269,68 +265,3 @@ export function shade(colour: number, by: number): number {
   return out;
 }
 
-const SHARP = 2, EACH = 8, MARGIN = 5; // EACH: tiles of bridge in one picture; MARGIN: pixels round it
-const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
-type Dot = { x: number; y: number };
-
-// up: pixels a tile's height comes to. A few pictures for each length of bridge: what's behind a
-// train on it, and what's in front.
-// Gives them back by length, from one shore to the other, so a crew can put it up piece by piece.
-export function drawSeaBridge(scene: Phaser.Scene, b: SeaBridge, by: Turn, up: number, flat: number, textures: string[]): Phaser.GameObjects.Image[][] {
-  const { bars, faces } = built(b), long = (b.line.length - 1) * STEP, pieces = Math.max(1, Math.round(long / EACH));
-  const turned = ([x, y, z]: Spot): Spot => { const p = by.point({ x, y }); return [p.x, p.y, z]; }, put = ([x, y, z]: Spot): Dot => { const q = iso(x, y); return { x: q.x, y: q.y - z * up }; };
-  const way = by.step(sideways(b.line, b.line.length >> 1)), near = way.x + way.y >= 0 ? 1 : -1; // which side of it faces us
-  type Stroke = { key: number; dots: Dot[]; draw: (c: CanvasRenderingContext2D) => void };
-  const groups = Array.from({ length: pieces }, () => ({ back: [[], [], []] as Stroke[][], front: [] as Stroke[], track: [] as Stroke[] }));
-  const add = (part: Common, stroke: Stroke) => {
-    const g = groups[Math.min(pieces - 1, Math.max(0, Math.floor(Math.floor(part.at + 1e-6) / long * pieces)))]!;
-    (part.track && b.mates ? g.track : part.layer === 2 && part.side !== -near ? g.front : g.back[part.layer]!).push(stroke);
-  };
-  const path = (c: CanvasRenderingContext2D, dots: Dot[]) => { c.beginPath(); dots.forEach((d, i) => i ? c.lineTo(d.x, d.y) : c.moveTo(d.x, d.y)); };
-  faces.forEach((f, order) => {
-    const p = f.dots.map(turned), [a, q, r] = p as [Spot, Spot, Spot], u = q.map((v, i) => v - a[i]!) as Spot, w = r.map((v, i) => v - a[i]!) as Spot;
-    let n: Spot = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-    const size = Math.hypot(...n) || 1; n = n.map(v => v / size) as Spot;
-    // Lit from the left, as every building is; a face looking away shows its other side.
-    if (n[0] + n[1] + n[2] < 0) n = n.map(v => -v) as Spot;
-    const flatly = Math.abs(n[2]) > 0.7, light = flatly ? 1 : 0.68 + 0.18 * n[1] ** 2 / (n[0] ** 2 + n[1] ** 2 || 1), dots = p.map(put), colour = css(shade(f.colour, light));
-    add(f, { key: f.layer === 1 ? (flatly ? 1e4 : 0) + order : p.reduce((s, d) => s + d[0] + d[1] + d[2] * 0.6, 0) / p.length, dots, draw: c => { path(c, dots); c.closePath(); c.fillStyle = colour; c.fill(); if (f.layer === 1 && f.dots.length === 4 || f.layer === 0) { c.strokeStyle = colour; c.lineWidth = 0.4; c.stroke(); } } });
-  });
-  for (const s of bars) {
-    const a = turned(s.a), z = turned(s.b), dots = [put(a), put(z)], wide = Math.max(0.7, s.wide * 26), off = wide * 0.22;
-    add(s, { key: (a[0] + z[0] + a[1] + z[1]) / 2 + (a[2] + z[2]) * 0.3, dots, draw: c => {
-      c.lineCap = 'round'; c.lineWidth = wide; c.strokeStyle = css(shade(s.colour, wide > 1.4 ? 0.68 : 0.95)); path(c, dots); c.stroke();
-      if (wide <= 1.4) return;
-      c.lineWidth = wide * 0.55; c.strokeStyle = css(s.colour); path(c, dots.map(d => ({ x: d.x - off, y: d.y - off * 0.6 }))); c.stroke();
-    } });
-  }
-  const out: Phaser.GameObjects.Image[][] = groups.map(() => []);
-  const image = (k: number, strokes: Stroke[], depth: number, sharp = SHARP) => {
-    if (!strokes.length) return;
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
-    for (const d of strokes.flatMap(s => s.dots)) { left = Math.min(left, d.x); right = Math.max(right, d.x); top = Math.min(top, d.y); bottom = Math.max(bottom, d.y); }
-    left = Math.floor(left) - MARGIN; top = Math.floor(top) - MARGIN;
-    const key = 'sea-bridge-' + Phaser.Utils.String.UUID(), texture = scene.textures.createCanvas(key, Math.ceil((Math.ceil(right) + MARGIN - left) * sharp), Math.ceil((Math.ceil(bottom) + MARGIN - top) * sharp))!, c = texture.context;
-    textures.push(key);
-    c.scale(sharp, sharp); c.translate(-left, -top); c.lineJoin = 'round';
-    for (const s of strokes) s.draw(c);
-    texture.refresh();
-    out[k]!.push(scene.add.image(left, top, key).setOrigin(0).setScale(1 / sharp).setDepth(depth));
-  };
-  const sorted = (list: Stroke[]) => list.sort((a, b) => a.key - b.key);
-  groups.forEach((g, k) => {
-    const a = Math.round((b.line.length - 1) * k / pieces), z = Math.round((b.line.length - 1) * (k + 1) / pieces), mid = by.point(b.line[(a + z) >> 1]!);
-    const low = -DEEP[b.kind], rim = (i: number, o: number): Dot => { const p = b.line[i]!, d = sideways(b.line, i), s = Math.min(b.open?.[0] ? 99 : i, b.open?.[1] ? 99 : b.line.length - 1 - i) * STEP; return put(turned([p.x + d.x * o, p.y + d.y * o, low * Math.min(1, s / 5)])); };
-    // Its shadow grows out from the shore: none lies across the track where the bridge begins.
-    const lap = b.tracks.length > 1 ? 0 : 3; // one shadow where it lies on another
-    const run = Array.from({ length: z - a + 1 }, (_, i) => a + i).filter(i => i >= (b.open?.[0] ? lap : 2) && i < b.line.length - (b.open?.[1] ? lap : 2)), cast = (i: number, o: number): Dot => { const d = rim(i, o), s = Math.min(1, Math.max(0, Math.min(b.open?.[0] ? 99 : i, b.open?.[1] ? 99 : b.line.length - 1 - i) * STEP - END) / 4); return { x: d.x + 6 * s, y: d.y + 4 * s }; };
-    const shadow = [...run.map(i => cast(i, -b.half)), ...run.reverse().map(i => cast(i, b.half))];
-    // Every shadow, then all that's under any length's deck, then the decks: a pier never shows through the next length's.
-    const over = (mid.x + mid.y) * 1e-5;
-    image(k, [{ key: 0, dots: shadow, draw: c => { path(c, shadow); c.closePath(); c.fillStyle = 'rgba(15,45,65,0.26)'; c.fill(); } }], flat + 0.6, 1);
-    g.back.forEach((list, layer) => image(k, sorted(list), flat + 0.62 + layer * 0.03 + over));
-    image(k, sorted(g.track), flat + 0.67 + over);
-    image(k, sorted(g.front), mid.x + mid.y + 1);
-  });
-  return out;
-}

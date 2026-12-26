@@ -1,8 +1,7 @@
 # The cities' interface
 
 A site office with a bit of toy town: names on stakes, job sheets, hazard stripes and blueprints, with
-round corners, buttons that press down and coloured storeys. The app shows it over every project that has
-a new city; so do the review pages of [city-view.md](city-view.md).
+round corners, buttons that press down and coloured storeys. The app shows it over every project.
 
 ![A building's job sheet](images/interface/city.jpg)
 
@@ -95,7 +94,7 @@ for both, an open card takes the place of the alerts until it is shut.
 The panels never move the city: its picture is always as wide as the window and goes on under them. A panel slides in from its side, and
 the buttons and cards glide to where there is room (`client/city/ui/sides.ts`, a quarter of a second; at once if the system asks for less
 motion). Only what is looked for (a building, an agent, the whole city) is put in the middle of the part still open, and the city turns
-round that point (`covered` and `aim()` in `client/city/scene.ts`).
+round that point (`covered` and `aim()` in `client/three/scene.ts`).
 Cards hang under the bar at the top, however many lines it takes (`--bar`, measured in `ui/desk.ts`). The savings card hangs where its
 button is, and under the bar where it would lie over the tools.
 

@@ -55,18 +55,14 @@ The way of each line comes with the city's view (`ways` in `server/city/railway/
   there are none.
 - Trains wait clear of level crossings where there is room for it, so a waiting train doesn't close a road.
 - Townspeople already between the arms hurry off, or stop before the track.
-- On dirt roads the posts are of timber. The posts are pictures (`scripts/render/crossingModels.ts`, drawn with
-  `npm run render -- --only barriers`, then `node scripts/copy-rendered.ts`); the page draws the arms and lamps
-  (`client/city/barriers.ts`), in the live turn too.
+- On dirt roads the posts are of timber. The posts are models (`scripts/render/crossingModels.ts`); `client/three/moving.ts`
+  moves the arms and lights the lamps.
 - With `?trains=0` they stay open.
 
-## How they are drawn (`client/city/trains.ts`, `trainArt.ts`)
+## How they are drawn (`client/three/trains.ts`)
 
-- A sheet for each age has every car seen from 32 headings, uncoloured; the page colours it for each line.
-  A second sheet has the lit windows, for the night.
-- Beside a platform a car goes behind or before each slice of the platform's picture (`shared/city/slices.ts`).
-- In the live turn trains and cars show the picture for how they are seen at that moment, fitted to their exact heading
-  with their walls upright (`head()` in `client/city/turn.ts`), with their lamps.
+- As 3D models (`scripts/render/trainModels.ts`), in their line's colour, their windows lit at night. Each car bends into the curve by itself.
+- `client/public/art/trains/trains.json` says which cars each age's train has and how long they are, written by `node scripts/render-trains.ts`, which also draws a review sheet.
 - `?trains=0` in the address leaves them out.
 
 ## How they look

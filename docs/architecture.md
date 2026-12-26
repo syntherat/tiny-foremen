@@ -145,17 +145,16 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `shared/stuck.ts` | is a worker stuck (failing again and again, or slow)? |
 | `shared/weather.ts` | recent test and build results to the weather, and its tint |
 | `client/main.ts` | the page: the blueprint, then the project's city |
-| `client/city/` | the city on screen (see `city-view.md`, `interface.md`) |
+| `client/city/` | the page round the city, and what the 3D city is made from (see `city-view.md`, `interface.md`) |
 | `client/three/` | the city you see, in 3D (see `city-3d.md`) |
 | `client/blueprint.ts` | the blueprint that covers the page while travelling |
 | `client/projects.ts` | the page's project (`?project=`, `api()`), asking the server about projects |
-| `client/modernBridges.ts` | a modern town's bridges: suspension, cable-stayed, arches, trusses, girders, viaducts |
-| `shared/modernLooks.ts`, `client/modernBuildings.ts` | which City Kit picture for each kind of place, and placing one on the map |
+| `shared/modernLooks.ts`, `shared/plotLayout.ts` | which City Kit piece for each kind of place, and placing one on the map |
 | `shared/modernRoads.ts` | a town's streets: a road piece per road cell |
 | `client/bell.ts` | the bell: chime, desktop notification, blinking tab title, its button |
 | `client/iso.ts`, `client/art.ts` | isometric maths; the 8 directions |
 | `client/agentLooks.ts` | the agents' colours, icons and bubble texts |
-| `client/{groundPainter,hills,nature,harbour,depot,structures,crew}.ts` | land, plants, harbour, depot, structures and the builders, drawn for the city |
+| `client/{groundPainter,hills,nature}.ts` | land, hills and plants |
 | `cli/main.ts` | the `tiny-foremen` command: offers the hooks, starts the server, opens the page |
 | `cli/newer.ts`, `server/version.ts`, `shared/version.ts` | which version this is, and whether there is a newer one ([releasing.md](releasing.md)) |
 | `cli/hooks.ts` | what's missing from a settings file, and merging our hooks in (found by URL) |
@@ -163,7 +162,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `scripts/pack-editor.ts` | the extension's files for the stores, one for each kind of computer ([releasing.md](releasing.md)) |
 | `scripts/build.ts`, `tsconfig.build.json` | builds the npm package's files into `dist/` |
 | `scripts/copy-art.ts` | copies the plants and rocks used out of Kenney's Nature Kit |
-| `scripts/copy-rendered.ts` | copies the rendered pictures the page uses into `client/public/art/kenney/` |
+| `scripts/copy-rendered.ts` | copies how big each piece of the kits is on the ground into `client/public/art/kenney/` |
 | `scripts/render-models.ts`, `scripts/render/` | renders the modern 3D kits into isometric pictures and the parts sheet (`npm run render`, see [art.md](art.md)) |
 | `scripts/render-plans.ts`, `scripts/render/planView.ts` | draws modern worlds and their master plans from above (`npm run plans`, see [world.md](world.md), "Modern worlds") |
 | `hooks/claude-settings.json` | the hooks to merge into `~/.claude/settings.json` |

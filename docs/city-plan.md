@@ -8,7 +8,7 @@ The plan of the cities as approved in December 2026. Steps 8 to 17 below are bui
 | [City architecture](city-architecture.md) | the seventeen decisions and three extensions |
 | [Approved details](city-details.md) | every table and list from the design discussion: vehicles by district, traffic by level, visibility, plot classes, upgrade paths, jobs, supply chains, utilities, the daily schedule, events, and [structure and spacing](city-details.md#6-city-structure-and-spacing-approved-2026-12-20) |
 | [All 138 approved designs](buildings.md), [their properties](catalogue-review.md) | pictures and exact plots. Keep them as a reference, also when drawing new versions |
-| [Harbour City](showcase.md), [Cedar Bay](test-city.md) | the two made-up cities the plan was approved with |
+| Harbour City (gone since 2026-12-27), [Cedar Bay](test-city.md) | the two made-up cities the plan was approved with |
 | [Access](access-review.md), [what a town keeps](migration-review.md), [crossings](crossing-review.md) | the reviews before the switch |
 
 Rules for streets that still hold:
@@ -58,7 +58,7 @@ The city is managed by itself. These are the agreed stages after the street upgr
 
 | Step | Scope as approved | Today |
 |---|---|---|
-| 8.5 | Scale, variety and visibility. All sheets approved. The demonstration was approved on 2026-12-20. | built: [showcase](showcase.md) |
+| 8.5 | Scale, variety and visibility. All sheets approved. The demonstration was approved on 2026-12-20. | built; the demonstration went with the city in pictures |
 | 8.6 | Larger plots, district character, expansion space, multiple centres, section rendering and the one layout migration. | built: [planning](city-planning.md), [store](city-store.md), [rebuild](rebuild.md) |
 | 8.7 | Population and employment from housing and jobs. Track demand for homes, commerce, industry, education, health, entertainment and transport. Use it to guide supporting construction when work is earned. | built: [population](population.md) |
 | 8.8 | Functional parking at kerbs, driveways, surface lots and garages. Provide entrances and loading bays. | built: [bays](bays.md), [parking](traffic.md) |

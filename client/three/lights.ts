@@ -1,5 +1,5 @@
 // Every light in the 3D city: lamps on their posts, the pools under them, the beams of the cars, signals. Each is a square,
-// drawn in one go with all the others and added to what is under it, as in the pictures (client/city/night.ts).
+// drawn in one go with all the others and added to what is under it.
 import * as THREE from 'three';
 import { TILE_W } from '../iso.ts';
 import { CELL } from '../../shared/city/planGrid.ts';

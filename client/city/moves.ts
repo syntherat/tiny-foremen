@@ -1,10 +1,10 @@
 // One of the twelve at their moves (docs/characters.md): which picture of their sheet (shared/city/people.ts) shows them now,
-// and what floats up beside them. Who draws it: foreman.ts, client/three/people.ts.
+// and what floats up beside them. client/three/people.ts draws it.
 import { ART_AT } from '../artAt.ts';
 import { frameAt, type Sheet, type Show } from '../../shared/city/people.ts';
 
 export const UNIT = 22; // pixels to a person's height, about
-export const ART = { from: ART_AT }; // where the page keeps its art (art.ts)
+export const ART = { from: ART_AT }; // where the page keeps its art
 // What floats up beside them as they feel something (their sheet says what), and in what colour.
 export const SIGNS: Record<string, [text: string, colour: string]> = { '♥': ['♥\uFE0E', '#e2453c'], '♪': ['♪', '#5a4fa8'], '✦': ['✦', '#e09a12'], '#': ['!!', '#c8433a'], '!': ['!', '#e07a12'], '?': ['?', '#3a6ea8'], '...': ['• • •', '#3c4250'], z: ['z', '#3a6ea8'] };
 const FEELS = new Set<Show>(['cheer', 'upset', 'stuck', 'rest', 'emote']);

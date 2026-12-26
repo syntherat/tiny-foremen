@@ -12,7 +12,7 @@ export async function packPage(outDir: string, art: string, copy: boolean): Prom
     configFile: false,
     root: fileURLToPath(new URL('../client', import.meta.url)),
     logLevel: 'error',
-    build: { outDir, emptyOutDir: false, copyPublicDir: copy, target: 'es2023', chunkSizeWarningLimit: 3000 }, // Phaser is big
+    build: { outDir, emptyOutDir: false, copyPublicDir: copy, target: 'es2023', chunkSizeWarningLimit: 3000 }, // three.js and the city's models are big
   });
 }
 

@@ -1,31 +1,26 @@
-// Draw the trains (docs/trains.md) straight into the page's art, then a review sheet of them.
+// Write down how long every car of the trains is (docs/trains.md), then draw a review sheet of them.
 //
-//   client/public/art/trains/trains.json             where each car's frames are
-//   client/public/art/trains/<age>{,-light}.png      its frames, and the light on its paint and windows
-//   assets/rendered/trains/trains.png                for review (git-ignored)
+//   client/public/art/trains/trains.json   the different cars of each train, and in which order they come
+//   assets/rendered/trains/trains.png      for review (git-ignored)
 //
-// Usage: node scripts/render-trains.ts [--review]   (--review: only the review sheet)      It needs a Chrome, as scripts/render-people.ts does.
-import { execFileSync } from 'node:child_process';
+// Usage: node scripts/render-trains.ts      It needs a Chrome, as scripts/render-people.ts does.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { TrainSheets } from '../shared/trains.ts';
 import { open } from './render/browser.ts';
+import { TILES_PER_UNIT } from './render/scene.ts';
+import { GAP, TRAINS } from './render/trainModels.ts';
 
-const ROOT = fileURLToPath(new URL('../', import.meta.url)), OUT = ROOT + 'assets/rendered/trains/', session = await open(ROOT);
+const ROOT = fileURLToPath(new URL('../', import.meta.url)), OUT = ROOT + 'assets/rendered/trains/', rounded = (n: number) => Math.round(n * TILES_PER_UNIT * 1000) / 1000;
+const sheets: TrainSheets = Object.fromEntries(TRAINS.map(t => {
+  const kinds = [...new Set(t.cars.map(c => c.kind))];
+  return [t.name.toLowerCase().replaceAll(' ', '-'), { gap: rounded(GAP), rows: kinds.map(k => ({ long: rounded(t.cars.find(c => c.kind === k)!.long) })), cars: t.cars.map(c => ({ row: kinds.indexOf(c.kind), ...(c.back ? { back: true } : {}) })) }];
+}));
+fs.writeFileSync(ROOT + 'client/public/art/trains/trains.json', JSON.stringify(sheets) + '\n');
+const session = await open(ROOT);
 try {
   const page = await session.browser.newPage({ viewport: { width: 2300, height: 1000 } });
   page.on('pageerror', e => { console.error('page:', e.message); process.exitCode = 1; });
-  if (!process.argv.includes('--review')) {
-    const ART = ROOT + 'client/public/art/trains/';
-    await page.goto(session.url('scripts/render/trainSheet.html'));
-    await page.waitForFunction(() => (window as unknown as { done?: boolean }).done === true, null, { timeout: 90_000 });
-    const { info, pictures } = await page.evaluate(() => (window as unknown as { sheets: { info: TrainSheets; pictures: { id: string; base: string; light: string }[] } }).sheets);
-    fs.mkdirSync(ART, { recursive: true });
-    fs.writeFileSync(ART + 'trains.json', JSON.stringify(info, (_, v: unknown) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v) + '\n');
-    for (const { id, base, light } of pictures) for (const [name, png] of [[id, base], [id + '-light', light]] as const) fs.writeFileSync(`${ART}${name}.png`, Buffer.from(png.split(',')[1]!, 'base64'));
-    try { execFileSync('python3', [ROOT + 'scripts/render/shrink.py', ...pictures.flatMap(({ id }) => [`${ART}${id}.png`, `${ART}${id}-light.png`])]); } catch { console.warn('no python3 with Pillow: the sheets stay at full size'); }
-    for (const f of fs.readdirSync(ART)) console.log(f, Math.round(fs.statSync(ART + f).size / 1024) + ' kB');
-  }
   await page.goto(session.url('scripts/render/trains.html'));
   await page.waitForFunction(() => (window as unknown as { done?: boolean }).done === true, null, { timeout: 60_000 });
   fs.mkdirSync(OUT, { recursive: true });

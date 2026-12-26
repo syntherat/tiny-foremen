@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ballAt, chanceNow, chanceOf, clockAt, doing, moodAt, playersAt, playing, scoreAt, taken, type Show } from './audience.ts';
 import { ahead, LAMPS } from './crowds.ts';
-import { APART, BOWLS, grassAt, grassOf, packSeen, rimOf, seatsOf, seenAt } from './stands.ts';
+import { APART, BOWLS, rimOf, seatsOf } from './stands.ts';
 
 const match = (minute: number, seed = 7): Show => ({ kind: 'match', minute, length: 120, crowd: 2600, here: 1, seed, name: 'Low Tide', home: 'Here', away: 'There' });
 
@@ -26,12 +26,6 @@ test('the stands: thousands of seats, no two in one place, and the pitch inside 
 test('the roof of the big round one goes up and down, more than the small one, and never into the top row', () => {
   const waves = ['oval', 'grounds0'].map(d => { const b = BOWLS[d]!; assert.ok(b.shape === 'oval'); const { high } = rimOf(b), all = Array.from({ length: 64 }, (_, i) => high(i * Math.PI / 32)); assert.ok(Math.min(...all) > Math.max(...seatsOf(d).map(s => s.up)) + 0.2); return Math.max(...all) - Math.min(...all); });
   assert.ok(waves[1]! > waves[0]! * 1.5);
-});
-
-test('what can be seen survives its packing', () => {
-  const seen = Array.from({ length: 1001 }, (_, i) => i % 3 === 0 || i % 7 === 0), packed = packSeen(seen);
-  assert.ok(seen.every((s, i) => seenAt(packed, i) === s) && !seenAt(packed, 5000));
-  grassOf('grounds0').forEach((g, i) => assert.equal(grassAt('grounds0', g.x, g.z), i));
 });
 
 test('every lamp points at the pitch', () => {

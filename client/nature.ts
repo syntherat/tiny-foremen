@@ -1,20 +1,15 @@
-// The wild land's art: trees, rocks, flowers, statues and camp things from
-// Kenney's Nature Kit (CC0), copied by scripts/copy-art.ts.
+// The wild land's art: trees, rocks, flowers and mushrooms from Kenney's Nature Kit (CC0), copied by scripts/copy-art.ts.
 //
-// Every image is a 512 x 512 canvas, nearly all of it empty, with a tile 130
-// pixels wide whose centre is at (256, 316). The kit is painted in teal and
-// orange, so once per town we make one picture (an atlas) holding every piece
-// the biome needs, cut out tight and repainted in the biome's own colours:
+// Every image is a 512 x 512 canvas, nearly all of it empty, with a tile 130 pixels wide whose centre is at (256, 316). The
+// kit is painted in teal and orange, so once per city we make one picture (an atlas) holding every piece the biome needs, cut
+// out tight and repainted in the biome's own colours:
 //
-//   loadNature()     the raw images
-//   prepareNature()  raw images -> one atlas texture, 'nature', a frame per look
-//   wildLook()       which frame a wild thing gets, for the biome
+//   natureSheet()    the raw images -> one canvas, and where each look is on it
+//   wildLook()       which look a wild thing gets, for the biome
 //
-// One shared texture keeps GPU memory small and lets Phaser draw a whole forest
-// in one go. Its sides are powers of two, because only such textures get mipmaps.
+// One shared picture keeps the graphics card's memory small and lets a whole forest be drawn in one go. Its sides are powers
+// of two, so that it gets smaller copies for looking from afar.
 import { ART_AT } from './artAt.ts';
-
-import * as Phaser from 'phaser';
 import { lighten } from './iso.ts';
 import { PALETTES } from './palette.ts';
 import { noise } from '../shared/noise.ts';
@@ -22,25 +17,8 @@ import type { Biome } from '../shared/terrain.ts';
 import type { WildKind } from '../shared/wilds.ts';
 
 const CENTRE = { x: 256, y: 316 }; // the tile's centre on the kit's canvas
-const ATLAS = 'nature';
 const ATLAS_WIDTH = 1024;
 const GAP = 6; // empty pixels between pieces, so shrunken copies don't bleed into each other
-
-// ---------- pieces placed by name (statues, camps, stones), all turned SE ----------
-
-const letters = (name: string, to: string) =>
-  Array.from({ length: to.charCodeAt(0) - 64 }, (_, i) => `${name}${String.fromCharCode(65 + i)}`);
-
-// These have a front or a long side, so a second turn is worth having: 'canoe_SW'.
-const TURNED = ['tent_detailedOpen', 'tent_smallClosed', 'tent_smallOpen', 'canoe', 'log', 'log_stack', 'log_stackLarge', 'sign', 'statue_head', 'statue_ring'];
-
-const NAMED = [
-  'statue_obelisk', 'statue_column', 'statue_columnDamaged', 'statue_block',
-  'campfire_logs', 'campfire_stones', 'stump_round', 'stump_old', 'pot_large', 'path_stone',
-  ...letters('rock_tall', 'C'), ...letters('rock_large', 'F'),
-  ...letters('stone_tall', 'J'), ...letters('stone_large', 'F'),
-  ...TURNED, ...TURNED.map((n) => `${n}_SW`),
-];
 
 // ---------- what grows where ----------
 
@@ -155,20 +133,8 @@ const turnedFile = (piece: string) => (/_(SE|SW)$/.test(piece) ? piece : `${piec
 
 // The files used, over every biome. scripts/copy-art.ts copies these: keep its list in step.
 export const NATURE: string[] = [...new Set([
-  ...NAMED,
   ...(Object.keys(GREENS) as Biome[]).flatMap((b) => WILD_KINDS.flatMap((k) => poolOf(k, b).map((l) => l.piece))),
 ].map(turnedFile))].sort();
-
-// The raw images, kept out of the GPU once the atlas is made (they'd take a
-// megabyte each there), but held here in case the scene starts again.
-const raw = new Map<string, CanvasImageSource>();
-const rawKey = (file: string) => `kenney/nature/${file}`;
-
-export function loadNature(scene: Phaser.Scene): void {
-  for (const file of NATURE) {
-    if (!raw.has(file)) scene.load.image(rawKey(file), `${ART_AT}kenney/nature/${file}.png`);
-  }
-}
 
 // ---------- repainting ----------
 
@@ -201,8 +167,7 @@ function lit(color: number, t: number, channel: 0 | 1 | 2): number {
   return (shaded * (1 - dark) + cool * dark) * (1 - bright) + warm * bright;
 }
 
-function cutOut(file: string, paint: Paint, style: { snow?: boolean; crown?: boolean } = {}): Cut {
-  const image = raw.get(file)!;
+function cutOut(file: string, image: CanvasImageSource, paint: Paint, style: { snow?: boolean; crown?: boolean } = {}): Cut {
   const full = document.createElement('canvas');
   full.width = full.height = 512;
   const ctx = full.getContext('2d', { willReadFrequently: true })!;
@@ -256,25 +221,17 @@ function cutOut(file: string, paint: Paint, style: { snow?: boolean; crown?: boo
 
 const wildFrame = (kind: WildKind, index: number) => `${kind}:${index}`;
 
-export function prepareNature(scene: Phaser.Scene, biome: Biome): void {
-  for (const file of NATURE) {
-    if (raw.has(file)) continue;
-    raw.set(file, scene.textures.get(rawKey(file)).getSourceImage() as HTMLImageElement);
-    scene.textures.remove(rawKey(file));
-  }
-
+export type Frame = { x: number; y: number; w: number; h: number; baseX: number; baseY: number }; // base: the middle of its tile, in the frame
+export async function natureSheet(biome: Biome): Promise<{ canvas: HTMLCanvasElement; frames: Map<string, Frame> }> {
+  const raw = new Map(await Promise.all(NATURE.map(async file => { const i = new Image(); i.src = `${ART_AT}kenney/nature/${file}.png`; await i.decode(); return [file, i] as const; })));
   const { grass } = PALETTES[biome];
   const rock = biome === 'desert' ? 0xb98a52 : PALETTES[biome].rock; // yellower than its hills: paled, their red turns pink
   const paint = { leaf: biome === 'boreal' ? 0xe6edf0 : lighten(grass, 0.08), wood: 0x9a6f4a, stone: lighten(rock, 0.28) };
-  const cuts: [string, Cut][] = NAMED.map((name) => {
-    // Worked stone is paler than the wild rocks, so a statue stands out.
-    const stone = name.startsWith('statue') ? lighten(rock, 0.5) : paint.stone;
-    return [name, cutOut(turnedFile(name), { ...paint, stone })];
-  });
+  const cuts: [string, Cut][] = [];
   for (const kind of WILD_KINDS) {
     poolOf(kind, biome).forEach((l, i) => {
       const leaf = l.piece.startsWith('rock_') ? paint.leaf : l.leaf; // grass, or snow, on a rock
-      cuts.push([wildFrame(kind, i), cutOut(turnedFile(l.piece), { ...paint, leaf }, l)]);
+      cuts.push([wildFrame(kind, i), cutOut(turnedFile(l.piece), raw.get(turnedFile(l.piece))!, { ...paint, leaf }, l)]);
     });
   }
 
@@ -293,19 +250,9 @@ export function prepareNature(scene: Phaser.Scene, biome: Biome): void {
     return place;
   });
 
-  if (scene.textures.exists(ATLAS)) scene.textures.remove(ATLAS);
-  const atlas = scene.textures.createCanvas(ATLAS, ATLAS_WIDTH, 2 ** Math.ceil(Math.log2(y + rowHeight + GAP)))!;
-  for (const { name, cut, x, y } of places) {
-    const { width, height } = cut.canvas;
-    atlas.context.drawImage(cut.canvas, x, y);
-    const frame = atlas.add(name, 0, x, y, width, height)!;
-    // The pivot is the tile's centre, as a share of the cut-out: Phaser makes it
-    // the image's origin, so x, y of a placed image are still the tile's centre.
-    frame.customPivot = true;
-    frame.pivotX = cut.baseX / width;
-    frame.pivotY = cut.baseY / height;
-  }
-  atlas.refresh(); // to the GPU
+  const canvas = Object.assign(document.createElement('canvas'), { width: ATLAS_WIDTH, height: 2 ** Math.ceil(Math.log2(y + rowHeight + GAP)) }), pen = canvas.getContext('2d', { willReadFrequently: true })!, frames = new Map<string, Frame>();
+  for (const { name, cut, x, y } of places) { pen.drawImage(cut.canvas, x, y); frames.set(name, { x, y, w: cut.canvas.width, h: cut.canvas.height, baseX: cut.baseX, baseY: cut.baseY }); }
+  return { canvas, frames };
 }
 
 // ---------- placing ----------
@@ -317,5 +264,3 @@ export function wildLook(wild: { x: number; y: number; kind: WildKind; variant: 
   const mirrored = MIRRORED.includes(wild.kind) && noise(wild.x, wild.y, 72) < 0.5;
   return { frame: wildFrame(wild.kind, index), scale: mirrored ? -size : size, tall: pool[index]!.tall };
 }
-
-export const NATURE_ATLAS = ATLAS;

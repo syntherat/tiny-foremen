@@ -14,8 +14,8 @@ Step 17: every city has land for an airport, and in time an airport on it, with 
 | `shared/city/tower.ts` | the control tower: who may go when; the trucks on the apron |
 | `shared/city/dropOff.ts` | cars, taxis and people before the doors |
 | `server/city/airport.ts` | its land, its street, its level, and `tiny-foremen city airport` |
-| `client/city/{airfield,airportLamps,planes,dropOff}.ts` | the ground, the lamps, what flies and rolls, the street front |
-| `client/city/{models,modelShot,modelWorker}.ts` | pictures of its buildings and planes, made in the page from the 3D models, in a worker |
+| `client/city/airfield.ts` | the ground |
+| `client/three/{planes,moving,people}.ts` | what flies and rolls, the lamps, the people before the doors |
 | `scripts/render/{planeModels,terminalModels,grandModels,villageModels,airportModels}.ts` | the models, all our own |
 
 ## Which airport a city has

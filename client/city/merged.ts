@@ -2,7 +2,7 @@
 // maker does. Also off the page's own thread (client/three/siteWorker.ts).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import '../../scripts/render/scale.ts'; // registers the made models, as the picture maker does
+import '../../scripts/render/scale.ts'; // registers the made models, as the scripts that draw them do
 import '../../scripts/render/districts.ts';
 import '../../scripts/render/cityBuildings.ts';
 import '../../scripts/render/stationModels.ts';

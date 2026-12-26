@@ -1,5 +1,5 @@
 // The city in 3D as you use it (docs/city-3d.md): moving, zooming and turning, names and cards over it, what you click, whom
-// you follow, and how it grows. It does what the city in pictures does (client/city/scene.ts), by the same names (shown.ts).
+// you follow, and how it grows. What the app asks of it: client/city/shown.ts.
 import * as THREE from 'three';
 import { airportNext, airportStaged, isMain, REST } from '../../shared/city/airportWorks.ts';
 import { workAt } from '../../shared/city/bigWorks.ts';
@@ -31,7 +31,7 @@ import { looksOf, type Work } from '../city/growth.ts';
 import { guestOf, guests } from '../city/guests.ts';
 import { Labels, type Label } from '../city/labels.ts';
 import { tilesOf, type World } from '../city/side.ts';
-import type { Opening, Shown } from '../city/shown.ts';
+import type { Opening } from '../city/shown.ts';
 import { Tags } from '../city/tags.ts';
 import { UP_PX, type Placed } from '../city/turn.ts';
 import { nameOf } from '../city/ui/alertBook.ts';
@@ -57,11 +57,10 @@ const PICKED = 0xffd36a, WARM = 0xffc23d, FLOOR = 11; // FLOOR: pixels a storey 
 const UP = Math.PI / 6, ROUND = Math.PI / 4;
 const QUARTER = Math.PI / 2;
 
-export class Scene3 extends City3 implements Shown {
+export class Scene3 extends City3 {
   readonly dense = 1;
   covered = { left: 0, right: 0 }; // the page's pixels under the panels beside the city
   private readonly opening: Opening; private readonly page: HTMLElement; private readonly pane: HTMLElement;
-  private opened = false;
 
   constructor(pane: HTMLElement, opening: Opening, baseOf: (key: string) => Base) { super(pane, baseOf); this.pane = pane; this.opening = opening; this.page = opening.page; }
 

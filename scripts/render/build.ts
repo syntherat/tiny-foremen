@@ -1,5 +1,4 @@
-// Placing models and lights: shared by the render page (page.ts) and the Harbour City
-// preview's live quarter turn (scripts/showcase/turn.ts), so both draw the same city.
+// Placing models and lights: shared by the render page (page.ts) and the page's 3D city.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';

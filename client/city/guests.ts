@@ -1,12 +1,7 @@
 // Teammates' crews (docs/pulled-work.md): the building sites that somebody's pulled work began have builders in red
 // helmets (townspeople.ts), and a board with that person's name at the front.
-import type * as Phaser from 'phaser';
 import type { Crews } from '../../shared/pulled.ts';
 import type { ViewSite } from '../../shared/city/view.ts';
-import type { Rect } from '../../shared/town.ts';
-import { iso } from '../iso.ts';
-import { shade } from './night.ts';
-import type { Side } from './side.ts';
 
 export const guests = new Map<string, string>(); // whose, by the site that goes up now
 
@@ -41,29 +36,4 @@ export function drawBoard(name: string): HTMLCanvasElement {
   pen.beginPath(); pen.roundRect(0, 0, wide, HIGH, 2.5); pen.strokeStyle = INK; pen.lineWidth = 0.9; pen.stroke();
   return canvas;
 }
-// Drawn once for each name.
-function boardOf({ textures }: Phaser.Scene, name: string): string {
-  const key = 'guests-board:' + name;
-  if (!textures.exists(key)) textures.addCanvas(key, drawBoard(name));
-  return key;
-}
 
-export class Boards {
-  private readonly scene: Phaser.Scene;
-  private readonly all = new Map<string, { image: Phaser.GameObjects.Image; side: Side; name: string }>();
-  constructor(scene: Phaser.Scene) { this.scene = scene; }
-
-  // This side's boards: `rect`, a site's land in tiles as this side has it.
-  update(side: Side, tint: number, rect: (id: string) => Rect | undefined): void {
-    for (const [id, name] of guests) {
-      const had = this.all.get(id), r = had?.side === side && had.name === name ? undefined : rect(id);
-      if (!r) continue;
-      had?.image.destroy();
-      // Outside its front corner, where it hides little of the site.
-      const at = iso(r.x + r.w + 0.3, r.y + r.h + 0.3), image = this.scene.add.image(at.x, at.y, boardOf(this.scene, name)).setOrigin(0.5, 1).setScale(1 / SHARP).setDepth(r.x + r.w + r.y + r.h + 0.3);
-      side.take([image]);
-      this.all.set(id, { image, side, name });
-    }
-    for (const [id, b] of this.all) if (!guests.has(id)) { b.image.destroy(); this.all.delete(id); } else shade(b.image, tint);
-  }
-}

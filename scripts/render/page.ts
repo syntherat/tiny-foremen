@@ -3,13 +3,11 @@
 // scripts/render-models.ts opens it in a headless browser and calls window.renderJob().
 
 import * as THREE from 'three';
-import { packRoof, roofOf } from '../../shared/city/roofs.ts';
 import { findWindows, isPane } from './windows.ts';
-import { grassOf, packSeen, seatsOf } from '../../shared/city/stands.ts';
-import { light, load, place, urlOf } from './build.ts';
+import { light, place } from './build.ts';
 import './crewModel.ts';
-import { HEADINGS, rowId, SHARP as SHARPER, vehicleModel, type Lamp, type VehicleKind, type VehicleRow, type VehicleSheet } from '../../shared/vehicles.ts';
-import { KITS, SHARP, TILES_PER_UNIT, TILE_W, type Job, type Piece, type Rendered } from './scene.ts';
+import { rowId, vehicleModel, type Lamp, type VehicleKind, type VehicleSheet } from '../../shared/vehicles.ts';
+import { SHARP, TILES_PER_UNIT, TILE_W, type Job, type Rendered } from './scene.ts';
 
 // Pixels per road unit: a tile's side is 1 / TILES_PER_UNIT road units, and its diamond
 // is TILE_W across, which is the side times the square root of 2.
@@ -77,12 +75,10 @@ async function renderJob(job: Job): Promise<Rendered> {
   const width = Math.ceil((camera.right - camera.left) * PX);
   const height = Math.ceil((camera.top - camera.bottom) * PX);
   renderer.setSize(width, height, false);
-  const roof = job.roofs ? roofIn(scene, camera, job.roofs) : undefined;
-  if (!job.roofs) renderer.render(scene, camera);
+  renderer.render(scene, camera);
 
-  const png = job.roofs ? '' : renderer.domElement.toDataURL('image/png');
+  const png = renderer.domElement.toDataURL('image/png');
 
-  const seen = job.stadium ? seenIn(group, job.stadium) : undefined;
   const origin = new THREE.Vector3(0, 0, 0).applyMatrix4(toCamera);
   return {
     id: job.id,
@@ -92,42 +88,8 @@ async function renderJob(job: Job): Promise<Rendered> {
     originX: Math.round((origin.x - camera.left) * PX),
     originY: Math.round((camera.top - origin.y) * PX),
     base: [tiles(ground.min.x), tiles(ground.min.z), tiles(ground.max.x), tiles(ground.max.z)],
-    windows: job.roofs ? [] : windowsIn(scene, camera, job.panes),
-    ...(seen ? { seen } : {}),
-    ...(roof ? { roof: packRoof(roof) } : {}),
+    windows: windowsIn(scene, camera, job.panes),
   };
-}
-
-// Is there nothing between us and somebody at each of these places? The seats themselves don't count.
-function seenIn(group: THREE.Group, design: string): string {
-  const solid: THREE.Object3D[] = [], ray = new THREE.Raycaster(), from = new THREE.Vector3();
-  const walk = (o: THREE.Object3D) => { if (o.name === 'seats') return; if ((o as THREE.Mesh).isMesh) solid.push(o); o.children.forEach(walk); };
-  walk(group);
-  const free = (p: { x: number; up: number; z: number }, high: number) => { ray.set(from.set(p.x, p.up + high, p.z).applyMatrix4(group.matrixWorld), VIEW); return !ray.intersectObjects(solid, false).length; };
-  return packSeen([...seatsOf(design).map(p => free(p, 0.07) && free(p, 0.14)), ...grassOf(design).map(p => free(p, 0.04) && free(p, 0.18))]);
-}
-
-// Everything that faces up well above the ground, white. The slope comes from the surface itself: not every model's normals can be trusted.
-const least = { value: 0.3 }, flat = { value: 0.5 };
-const skyward = new THREE.ShaderMaterial({
-  uniforms: { least, flat_: flat },
-  side: THREE.DoubleSide,
-  vertexShader: 'varying vec3 at; void main() { at = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform float least; uniform float flat_; varying vec3 at; void main() { float up = abs(normalize(cross(dFdx(at), dFdy(at))).y); gl_FragColor = vec4(vec3(up > flat_ && at.y > least ? 1.0 : 0.0), 1.0); }',
-});
-function roofIn(scene: THREE.Scene, camera: THREE.Camera, how: true | 'low' | 'steep') {
-  least.value = how === 'low' ? -1 : how === 'steep' ? new THREE.Box3().setFromObject(scene).max.y * 0.62 : 0.3; // a tree: the top of its crown
-  flat.value = how === 'steep' ? 0.12 : how === 'low' ? 0.35 : 0.5;
-  scene.overrideMaterial = skyward;
-  renderer.render(scene, camera);
-  return roofOf(...pixels());
-}
-function pixels(): [Uint8ClampedArray, number, number] {
-  const { width, height } = renderer.domElement, flat = document.createElement('canvas');
-  flat.width = width; flat.height = height;
-  const pen = flat.getContext('2d', { willReadFrequently: true })!;
-  pen.drawImage(renderer.domElement, 0, 0);
-  return [pen.getImageData(0, 0, width, height).data, width, height];
 }
 
 // The windows (windows.ts), from the same view drawn in plain texture colours. In the kit's
@@ -162,57 +124,18 @@ function windowsIn(scene: THREE.Scene, camera: THREE.Camera, panes = false): num
   return findWindows(pen.getImageData(0, 0, width, height), panes ? 0.5 : 0);
 }
 
-// Every vehicle in every colour and heading on one sheet (scripts/render-vehicles.ts), sharper than the
-// rest. Each has a frame just big enough for all its headings; the frames flow along the sheet in lines.
-const WIDE = 4096; // no graphics card's limit is under this
-async function renderVehicles(kinds: VehicleKind[]): Promise<{ png: string; rows: VehicleSheet }> {
-  const px = (PX * SHARPER) / SHARP, drawn: { id: string; frames: HTMLCanvasElement[]; row: VehicleRow }[] = [];
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000), p = new THREE.Vector3();
-  camera.position.copy(VIEW).multiplyScalar(100);
-  camera.lookAt(0, 0, 0);
-  camera.updateMatrixWorld(true);
+// How big every vehicle is in every paint, and where its lamps are (shared/vehicles.ts).
+async function vehicleSizes(kinds: VehicleKind[]): Promise<VehicleSheet> {
+  const rows: VehicleSheet = {};
   for (const kind of kinds) for (const paint of kind.paints) {
-    const scene = new THREE.Scene(), group = new THREE.Group();
-    light(scene);
+    const group = new THREE.Group();
     await place({ kit: 'made', model: vehicleModel(kind.id, paint) }, group as unknown as THREE.Scene);
     group.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(group), { head, tail } = group.children[0]!.userData.lamps as { head: Lamp; tail: Lamp };
-    const extent = new THREE.Box2(), turn = (k: number) => (k * 2 * Math.PI) / HEADINGS, spin = new THREE.Matrix4(), flat = new THREE.Vector2();
-    group.traverse((o) => {
-      const pos = (o as THREE.Mesh).geometry?.attributes.position;
-      if (pos) for (let k = 0; k < HEADINGS; k++) {
-        spin.makeRotationY(turn(k)).premultiply(camera.matrixWorldInverse);
-        for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(spin); extent.expandByPoint(flat.set(p.x, p.y)); }
-      }
-    });
-    const left = Math.ceil(-extent.min.x * px) + 1, top = Math.ceil(extent.max.y * px) + 1, width = left + Math.ceil(extent.max.x * px) + 1, height = top + Math.ceil(-extent.min.y * px) + 1;
-    Object.assign(camera, { left: -left / px, right: (width - left) / px, top: top / px, bottom: (top - height) / px });
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-    scene.add(group);
-    const frames = Array.from({ length: HEADINGS }, (_, k) => {
-      group.rotation.y = turn(k);
-      renderer.render(scene, camera);
-      const frame = document.createElement('canvas');
-      frame.width = width; frame.height = height;
-      frame.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-      return frame;
-    });
-    drawn.push({ id: rowId(kind.id, paint), frames, row: { at: [], width, height, midX: left, midY: top, long: tiles(size.max.z - size.min.z), wide: tiles(size.max.x - size.min.x), head: head.map(tiles) as Lamp, tail: tail.map(tiles) as Lamp } });
+    rows[rowId(kind.id, paint)] = { long: tiles(size.max.z - size.min.z), wide: tiles(size.max.x - size.min.x), head: head.map(tiles) as Lamp, tail: tail.map(tiles) as Lamp };
   }
-  const spots: { frame: HTMLCanvasElement; x: number; y: number }[] = [];
-  let x = 0, y = 0, line = 0;
-  for (const { frames, row } of [...drawn].sort((a, b) => b.row.height - a.row.height)) for (const frame of frames) {
-    if (x + row.width > WIDE) { x = 0; y += line; line = 0; }
-    row.at.push([x, y]);
-    spots.push({ frame, x, y });
-    x += row.width; line = Math.max(line, row.height);
-  }
-  const sheet = document.createElement('canvas'), pen = sheet.getContext('2d')!;
-  sheet.width = WIDE; sheet.height = y + line;
-  for (const s of spots) pen.drawImage(s.frame, s.x, s.y);
-  return { png: sheet.toDataURL('image/png'), rows: Object.fromEntries(drawn.map((d) => [d.id, d.row])) };
+  return rows;
 }
 const tiles = (n: number) => Math.round(n * TILES_PER_UNIT * 100) / 100;
 
-Object.assign(window, { renderJob, renderVehicles, renderReady: true });
+Object.assign(window, { renderJob, vehicleSizes, renderReady: true });

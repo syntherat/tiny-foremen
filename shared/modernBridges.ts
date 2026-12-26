@@ -1,5 +1,5 @@
 // Modern bridges (see docs/world.md, "Modern bridges"): where a modern town's roads cross water, and
-// what kind of bridge carries each crossing. Drawn by client/modernBridges.ts.
+// what kind of bridge carries each crossing. Built by client/three/drawn.ts.
 //
 //   a road's tiles over water, in a straight line   ->  a crossing
 //   the outside road (to the map's edge, step 3)     ->  a big one: a main span over the deep
@@ -51,7 +51,7 @@ export type Crossing = {
 
 export const PAINTS = [0xe8e6df, 0xc0472c, 0x3f7f8f, 0x8c98a6, 0x2f5d8a, 0xd8a531, 0x5f8a4e]; // white, red, teal, grey, blue, yellow, green
 export const BEYOND = 16; // tiles the outside road's bridge goes on past the map's edge (into the haze)
-export const PIXELS_UP = 19.6; // pixels: a tile stood on end (as in client/structures.ts)
+export const PIXELS_UP = 19.6; // pixels: a tile stood on end
 
 // How grand a link to another island is at the town's level: 0, a two-lane girder bridge
 // (levels 0 and 1); 1, four lanes on a deeper girder or a truss (level 2); 2, its landmark

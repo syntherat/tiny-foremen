@@ -1,5 +1,5 @@
-// The models behind every picture in the new cities, by name: shared by the picture maker
-// (scripts/render-city-art.ts) and the live quarter turn (client/city/turn.ts).
+// The models of everything that stands in the cities, by name: for the page (client/city/merged.ts) and the scripts
+// that draw them.
 import { catalogue } from '../../shared/city/catalogue.ts';
 import { SIGNALS } from '../../shared/city/signals.ts';
 import { STARTERS } from '../../shared/city/starters.ts';

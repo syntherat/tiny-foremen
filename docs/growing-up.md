@@ -32,7 +32,7 @@ so does how many people it holds. Agents' crews put the modern building up like 
 
 The look also follows age at the other end (`shared/city/towers.ts`, models in `scripts/render/towerModels.ts`).
 In a city that has come far, small buildings near a centre are drawn as towers and blocks: offices and flats,
-two heights, two designs each, 36 pictures from four sides. As with the old looks, nothing saved changes.
+two heights, two designs each. As with the old looks, nothing saved changes.
 
 ## Streets
 
@@ -110,20 +110,12 @@ Every crossing starts as a timber trestle and is rebuilt as the city grows (`sha
   sleepers as `client/city/flats.ts` paints them; change both together), its rims and side walls grow from nothing, and
   its colour turns slowly into the deck's. The shadow begins a little way out, so none lies across the track.
 - Cables hang straight between their ends, also where the bridge bends (`taut`).
-- They are worked out when drawn, not saved. `client/city/seaBridge.ts` makes each one once, as bars and
-  faces: the four sides and the live turn both draw those. Tests: `shared/city/seaBridges.test.ts`.
+- They are worked out when drawn, not saved. `client/city/seaBridge.ts` makes each one as bars and
+  faces. Tests: `shared/city/seaBridges.test.ts`.
 
 The old stations' models are in `scripts/render/oldStationModels.ts`, in each city's own colours. The
 tests are `shared/city/railAge.test.ts` and `server/city/railway/relay.test.ts`.
 
-## Look at it
-
-```
-node scripts/render-city-art.ts
-node scripts/render-city-view.ts --ages
-```
-
-Then open `assets/rendered/city/growing-city.html`: two test cities at 0, 50, 200, 600 and 1500
-made-up edits. Laying their railways takes a few minutes. `--again` redraws the cities of the last run.
+## Its models
 
 The buildings' models are in `scripts/render/starterModels.ts`, their tests in `shared/city/starters.test.ts`.

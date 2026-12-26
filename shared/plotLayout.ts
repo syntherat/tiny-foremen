@@ -6,7 +6,7 @@
 //   3. back to front, so they can be drawn over each other in the right order
 //
 // The ground each picture stands on (`base`) comes with the pictures (origins.json, measured from
-// the 3D models by scripts/render/page.ts). No Phaser here, so it can be tested.
+// the 3D models by scripts/render/page.ts).
 
 import { pictureKey, pictureTurn, placeOnPlot, type ModernLook, type Placed } from './modernLooks.ts';
 import type { Dir } from './masterPlan.ts';

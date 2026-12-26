@@ -13,12 +13,10 @@ export type VehicleKind = {
   later?: number; // not among the everyday cars: buses (step 11) have their lines, the rest come in this step of the plan
 };
 
-export const HEADINGS = 16;
-// Drawn this much bigger than on the sheet, to look right beside the people, but no wider than its half of the street.
-// Where it drives and parks goes by the sheet's own size.
+// Drawn this much bigger than its model, to look right beside the people, but no wider than its half of the street.
+// Where it drives and parks goes by the model's own size.
 const BIGGER = 1.15, WIDEST = 0.8; // WIDEST: tiles
 export const drawnAt = (wide: number): number => Math.max(1, Math.min(BIGGER, WIDEST / wide));
-export const SHARP = 4; // the sheet's pixels for each of the town's: twice as sharp as the buildings
 const v = (id: string, name: string, areas: Area[], paints: Paint[], later?: number): VehicleKind => ({ id, name, areas, paints, ...(later ? { later } : {}) });
 
 export const VEHICLES: VehicleKind[] = [
@@ -55,8 +53,7 @@ export const VEHICLES: VehicleKind[] = [
 export const rowId = (id: string, paint: Paint) => `${id}/${paint}`;
 export const vehicleModel = (id: string, paint: Paint) => `car-${id}-${paint}`; // its name among the made models
 
-// Where a row's frames are on the sheet, in its pixels, where the vehicle's middle is in each frame, and in tiles:
-// its size and its lamps (how far to the side, up, and ahead of the middle).
+// Of each vehicle in each paint, in tiles: its size and its lamps (how far to the side, up, and ahead of the middle).
 export type Lamp = [side: number, up: number, ahead: number];
-export type VehicleRow = { at: [x: number, y: number][]; width: number; height: number; midX: number; midY: number; long: number; wide: number; head: Lamp; tail: Lamp };
+export type VehicleRow = { long: number; wide: number; head: Lamp; tail: Lamp };
 export type VehicleSheet = Record<string, VehicleRow>;

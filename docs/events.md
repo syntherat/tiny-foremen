@@ -65,7 +65,7 @@ From 90 minutes before a match (120 before a concert) until the last have left:
 | **The baseball game** (Ballpark) | nine innings by the rules, see [Baseball](#baseball) | `shared/city/baseball.ts` |
 | **The American football game** (Gridiron) | two halves, play by play, see [American football](#american-football) | `shared/city/gridiron.ts` |
 | **The big screen** (Local grandstands, Ballpark, Football ground) | teams, score and minute; for baseball the inning, the bases and balls, strikes and outs; `GOAL!` when there is one; at a concert who plays, with bars that move | `client/city/screen.ts` |
-| **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass | `LAMPS` in `crowds.ts`, `client/city/stadium.ts` |
+| **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass | `LAMPS` in `crowds.ts`, `client/three/shows.ts` |
 
 ### Baseball
 
@@ -104,7 +104,7 @@ the audience sits by it, so they always fit. A full football pitch is the same s
 
 All have gates (`gate()` in `stadiumModels.ts`): a porch with a lit sign, open doors and ticket gates. The round ones have them at the four corners of
 the plot, where there is land; The Gridiron and the Football ground have one in the middle of each side; the Ballpark behind home plate, in both long walls and in the outfield; Local grandstands one in each stand and one at an open end, with ticket
-gates under the screen at the other. After a change to a stadium's model run `render-city-art.ts`, `render-roofs.ts` and `render-doorways.ts`, then `city-app-art.ts`.
+gates under the screen at the other. After a change to a stadium's model run `render-doorways.ts`.
 
 A new city with room for a 10 × 9 stadium gets the Grand bowl, the Ballpark or the Football ground, by its seed. The Ballpark is never built where its open side would look away from the first view
 (`placement.ts`). Cities that are there keep what they have.
@@ -134,12 +134,8 @@ The bigger the stadium, the bigger the ground, and a small island gets a smaller
 
 ### How it is drawn, and what it costs
 
-- The picture maker looks which seats and which spots of the pitch can be seen from each side and writes that in the manifest (`seen`).
-- The audience is painted into one picture, 14 times a second, 700 people a frame, on a page behind the one that shows. That picture is cut into
-  the same slices as the stadium's own, so what stands in front of it stays in front.
-- Off the screen, or zoomed out far, nothing is painted. The big screen changes 12 times a second.
-- While the view turns they stand in the 3D scene as one mesh (`crowd()` in `client/city/turn.ts`).
-- Measured with 2,339 seats in view (an M-series Mac): 0.4 ms more in a middling frame, under 2 ms in the slowest twentieth.
+- Everybody in the audience is a small picture that faces you; each sheet of pictures is one order to the graphics card (`client/three/{shows,cards}.ts`). They move 14 times a second near, twice from afar, a part of them at a time.
+- Off the screen nothing is worked out. The big screen changes 12 times a second (`client/city/screen.ts`).
 
 To look: `?event=match` or `?event=concert`, with `&after=-100` (minutes from its end) and `&hour=19`. `?slow=20` slows a turn down.
 Tests: `shared/city/{crowds,audience}.test.ts`, and the command in `server/city/switch.test.ts`.
@@ -171,7 +167,7 @@ one is built there the ground moves. As long as nothing round it changes, it sta
 - Only one thing at a time is held there.
 - Who comes walks there from home, as to a match. Its people wear everyday clothes (sheet `crowd`), a size nearer to the townspeople's than in a stadium.
 - The stage, stalls and tables are cut out once for every side by `node scripts/render-stages.ts` (`client/public/art/stages`), with what the near stand of each stadium hides. Their models: `scripts/render/eventModels.ts`.
-- Drawn as the audience in a stadium is (`client/city/audience.ts`; in 3D `client/three/shows.ts`): one picture, 14 times a second. It takes 0.1 ms in a middling frame, 2.3 ms in the slowest twentieth.
+- Drawn as the audience in a stadium is (`client/three/shows.ts`), 14 times a second near and twice from afar.
 
 To look: `?event=concert&after=-60&hour=19`, `?event=festival&after=-200`, `?event=market&after=-120`, `?event=food&after=-60`, `?event=winter&after=-60`.
 Tests: `shared/city/{concert,fair}.test.ts`.

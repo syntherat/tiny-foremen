@@ -1,7 +1,5 @@
-// What the older drawing code draws by hand, line by line, as shapes for the 3D city: the bridges over rivers and out of the
-// town (client/modernBridges.ts), the harbour (client/harbour.ts), the depot (client/depot.ts) and the fences round yards
-// (client/modernStructures.ts). In the same sizes and colours. What is under the deck or the quay goes down past the
-// water's surface, as there: so the water looks lower than the land.
+// What has no model but is built here, shape by shape: the bridges over rivers and out of the town, the harbour, the depot
+// and the fences round yards. What is under the deck or the quay goes down past the water's surface: so the water looks lower than the land.
 import { CELL } from '../../shared/city/planGrid.ts';
 import { harbourTile, pavedOf, type Harbour } from '../../shared/harbour.ts';
 import type { Dir } from '../../shared/masterPlan.ts';

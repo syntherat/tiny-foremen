@@ -1,5 +1,5 @@
 // A large project half built (docs/building-works.md), put together from the 3D models of the finished building: the walls that
-// stand, the bare frame above them, the fence and what is about on the site. siteShot.ts takes pictures of it, the city in 3D has it as it is.
+// stand, the bare frame above them, the fence and what is about on the site.
 import * as THREE from 'three';
 import '../../scripts/render/scale.ts';
 import '../../scripts/render/districts.ts';

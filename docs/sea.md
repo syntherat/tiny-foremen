@@ -25,9 +25,7 @@ bridges, once they are turned on (below): cars and people cross them, and one of
 
 ## In the cities
 
-Every ferry, ship and boat is drawn from its 3D model in the page, as the planes are: 128 headings, each picture made when
-it is first needed and dropped when it hasn't been for a while (at most 90 pictures and 60 MB, on a phone 40 and 16 MB). The
-live turn shows the models themselves, made ready beforehand. Nothing of this is saved, and no ship ever changes a city.
+Every ferry, ship and boat is its 3D model, cut off at the water. Nothing of this is saved, and no ship ever changes a city.
 
 | Part | File | What it does |
 |---|---|---|
@@ -35,11 +33,9 @@ live turn shows the models themselves, made ready beforehand. Nothing of this is
 | Landings and ways | `shared/city/landings.ts` | where each ferry calls, and its way over |
 | The timetable | `shared/city/ferryTimes.ts` | when a ferry leaves, by the hour and with or without a bridge beside it |
 | How the ferries sail | `client/city/ferries.ts` | by the timetable, or at once when an agent waits |
-| Ferries and ships drawn | `client/city/boats.ts` | who is aboard and where they stand on deck; every ship where the sea has it |
+| Ferries and ships drawn | `client/three/ships.ts` | every ship where the sea has it, its shadow, lit windows by night, foam behind it |
 | Where a ship can go | `shared/city/chart.ts` | room round every place at sea, the ways between, the gaps under bridges, curves a ship can steer |
 | Ships' trips | `shared/city/shipping.ts` | `fleetOf` works out each ship's trips (in the painter), `Sea` sends them out and says where each is |
-| One thing afloat | `client/city/afloat.ts` | the ship cut off at the water, its shadow, lit windows by night, foam behind it |
-| Its pictures | `client/city/{modelPics,modelShot}.ts` | shared with the planes |
 
 - **Ferries.** A foot ferry (18 m) by default. In a grown city (level 3 on) a crossing of 60 tiles or more gets the fast
   catamaran (36 m). All of a city's ferries wear one colour. The car ferry and the big ferry wait for landings that
@@ -72,8 +68,7 @@ live turn shows the models themselves, made ready beforehand. Nothing of this is
 | Rules, places, looks | `shared/city/roadBridges.ts` | what a city has earned, where a bridge fits, and how each one runs and looks |
 | Building and saving | `server/city/roadBridges.ts` | the next one a city builds; turning them on and off |
 | Streets, trees, ferries round them | `shared/city/{scenery,landings}.ts` | the junctions, paved streets, cleared trees, piers that move aside |
-| Pictures | `client/city/{roadSpans,modelShot,models}.ts` | each bridge in pieces, back and front, made from its model in the worker |
-| The live turn | `client/city/turn.ts` | the same model, lamps and snow |
+| On screen | `roadBridges()` in `client/city/turn.ts` | the model, its lamps and snow |
 
 - **Where.** A bridge joins two streets in use on two islands. It leaves each squarely, bends (56 degrees at most), and
   runs straight over the water. It never lies over a building, street, car park, station, railway, hill or the airport's
@@ -93,8 +88,8 @@ live turn shows the models themselves, made ready beforehand. Nothing of this is
 - **How it opens** (`shared/city/lifts.ts`). A ship never stops, waits or slows down for it. The lights turn red 24 seconds
   before the leaves move; nobody may start over who wouldn't be off in time; the barriers come down, the leaves take 9
   seconds, and are up 3 seconds before the bow is there. Once the stern is through they come down, unless
-  the next ship comes within 30 seconds. Only cars and people wait, behind the barriers. `client/city/liftArt.ts` draws that
-  stretch anew from the model for every moment of it, in the worker; shut, it is ordinary pictures again.
+  the next ship comes within 30 seconds. Only cars and people wait, behind the barriers. `client/three/moving.ts` moves
+  the leaves and barriers.
 - **Cars and people** use every finished bridge: one lane each way (`Lanes`, a path with `span`), a footway on each side
   (`Walking.bridgeAt`, `heightAt`). Ploughs clear it. Agents walk or drive over where that is the way.
 - **Building.** One at a time, ten minutes, from both shores at once.

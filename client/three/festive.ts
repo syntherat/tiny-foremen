@@ -1,6 +1,5 @@
 // Christmas and New Year in the 3D city (docs/christmas.md): what hangs on the lamps, over the streets and at the doors, the big
 // trees that are put up as building sites, the lights along the roofs (fairy.ts), and Santa, who crosses the sky by the clock.
-// The same things at the same places and times as in the pictures (client/city/christmas.ts, santa.ts).
 import * as THREE from 'three';
 import { workAt } from '../../shared/city/bigWorks.ts';
 import { LANDMARK, pieceAt } from '../../shared/city/festiveWorks.ts';

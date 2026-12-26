@@ -1,7 +1,7 @@
 # Agents: from events to what they do
 
 How Claude Code's hooks become agents at work in the city. Who they are and how they move:
-[characters.md](characters.md). The page's side: `client/city/{agents,agent}.ts`, `shared/city/walking.ts`.
+[characters.md](characters.md). The page's side: `client/city/{everybody,agent}.ts`, `client/three/people.ts`, `shared/city/walking.ts`.
 
 ## Events to actions
 
@@ -47,7 +47,7 @@ names is large. A web search or fetch is small.
   three for every outside trip, 50 in all), on the plan's kept site, with a road to it (`withHarbour()`).
 - Its design comes from the world's seed: size, piers, docks behind, breakwaters. It grows with its level: a jetty at 1,
   up to 2 finger piers at 2, 4 at 3, all of them at 4. What fitted is saved, so it never changes later.
-- Drawn by `client/harbour.ts`; the city's boats are in `client/city/boats.ts`.
+- Built by `client/three/drawn.ts`; the city's boats are in `client/three/ships.ts`.
 
 ## The bell (`client/bell.ts`)
 

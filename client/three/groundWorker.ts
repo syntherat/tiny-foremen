@@ -1,5 +1,5 @@
 // The ground of the 3D city, painted from straight above, a square at a time: as sharp from every side, so nothing is painted
-// again after a turn. The same land, fields, tracks and snow as the city's own painter (client/city/worker.ts).
+// again after a turn. The same land, fields, tracks and snow.
 import { cuttings } from '../../shared/city/cuttings.ts';
 import { Lanes } from '../../shared/city/lanes.ts';
 import { levelCrossings } from '../../shared/city/levelCrossings.ts';

@@ -27,10 +27,6 @@ export function tileAt(px: number, py: number): { x: number; y: number } {
   return { x: (a + b) / 2, y: (b - a) / 2 };
 }
 
-export function depthOf(tx: number, ty: number): number {
-  return tx + ty;
-}
-
 // Make a colour darker (<1) or lighter (>1), e.g. for the sides of a roof.
 export function shade(color: number, factor: number): number {
   const part = (shift: number) => Math.min(255, Math.round(((color >> shift) & 0xff) * factor)) << shift;
@@ -41,13 +37,5 @@ export function shade(color: number, factor: number): number {
 export function lighten(color: number, amount: number): number {
   const mix = (shift: number) => Math.round(((color >> shift) & 0xff) * (1 - amount) + 255 * amount) << shift;
   return mix(16) | mix(8) | mix(0);
-}
-
-type Graphics = { fillStyle(c: number): unknown; fillPoints(p: { x: number; y: number }[], close: boolean): unknown };
-
-// Flat diamond-shaped area covering tiles x0..x1, y0..y1 (x1/y1 exclusive).
-export function drawFlat(g: Graphics, x0: number, y0: number, x1: number, y1: number, color: number): void {
-  g.fillStyle(color);
-  g.fillPoints([iso(x0, y0), iso(x1, y0), iso(x1, y1), iso(x0, y1)], true);
 }
 

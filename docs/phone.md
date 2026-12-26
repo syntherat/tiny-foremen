@@ -82,7 +82,7 @@ The npm package's page is made the same way.
 
 ## Files
 
-`server/{phone,packedPage,send}.ts` (and tests, with a made-up `tailscale`), `scripts/pack-page.ts`, `shared/phone.ts`, `client/{device,artAt,artBundles}.ts`, `client/city/phone.css`,
+`server/{phone,packedPage,send}.ts` (and tests, with a made-up `tailscale`), `scripts/pack-page.ts`, `shared/phone.ts`, `client/{device,artAt}.ts`, `client/city/phone.css`,
 `client/city/ui/{phoneSheet,qr}.ts`. The code maker is our own; its test holds codes that the reader in macOS read back right, so try a reader
 again after a change to it.
 

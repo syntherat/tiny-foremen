@@ -9,7 +9,7 @@ clock. Nothing is saved and no city changes. Who rides them: [riders.md](riders.
 | `shared/city/traffic.ts` | drives them like any other car |
 | `shared/city/day.ts` | how many run at each hour (`busesAt`, `schoolRuns`) |
 | `scripts/render/busStopModels.ts` | the models: three signs, two roofs |
-| `client/city/traffic.ts` | shows them |
+| `client/three/cars.ts` | shows them |
 
 The buses themselves were drawn in step 9 (`docs/traffic.md`, Vehicles).
 

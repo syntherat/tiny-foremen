@@ -29,8 +29,6 @@ const MOVE: Record<Goal, Show> = { reading: 'read', testing: 'read', editing: 'w
 const BOARDING = 0.7; //  seconds from the pier's end to the deck
 
 export type Look = { key: string; name: string; colour: number; who: Name; small: boolean }; // who: plays it
-// How the side of the city now shown sees a place: on screen, and a direction turned with it.
-export type Eyes = { at: (p: Point, heading: Point) => { x: number; y: number; depth: number }; turn: (d: Point) => Point };
 const DOOR = 0.55, INCAR = 17; // tiles from the car's middle to beside it, and pixels up to its roof
 type Ride = { ferry: number; from: 0 | 1 };
 
