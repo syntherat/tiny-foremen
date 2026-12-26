@@ -115,7 +115,7 @@ Look closer and there is more: [buses](docs/buses.md) and [their riders](docs/ri
 | **[Claude Code beside the city](docs/terminal.md)** | press `A` for a real terminal, start agents and type to them while they work. Needs the `claude` command |
 | **[Your chats](docs/chats.md)** | press `H` to search everything said to Claude Code in this project, and carry on where you stopped |
 | **[Your plan's limits](docs/terminal.md#the-plans-limits)** | a water tower and a storage tank show what is left for 5 hours and for the week |
-| **[In VS Code](docs/editor.md)** | the city in a tab beside your code, with agents in the editor's own terminals |
+| **[In VS Code](docs/editor.md)** | the city in a tab beside your code, with agents in the editor's own terminals. Get it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=syntherat.tiny-foremen) or [Open VSX](https://open-vsx.org/extension/syntherat/tiny-foremen) (Cursor, VSCodium) |
 | **[On your phone](docs/phone.md)** | let your own phone in over Tailscale, and answer your agents from anywhere |
 | **[Teammates build too](docs/pulled-work.md)** | commits you pull raise buildings, with a crew in red helmets and a board with their name |
 | **[All your projects](docs/map.md)** | each a city of its own: press `C` and travel there |

@@ -3,6 +3,8 @@
 An extension for VS Code (and editors built on it) shows the city of the open folder in a tab beside the code. Agents started
 there run in the editor's own terminal. It is the same page and the same server as in a browser.
 
+Get it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=syntherat.tiny-foremen), or from [Open VSX](https://open-vsx.org/extension/syntherat/tiny-foremen) for Cursor, VSCodium and others.
+
 | In the editor | Does |
 |---|---|
 | "City" in the status bar, or "Tiny Foremen: Open the City" | opens the city. In a workspace of several folders it asks which |
