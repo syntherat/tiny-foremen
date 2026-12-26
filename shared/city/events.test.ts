@@ -30,7 +30,9 @@ test('no match or concert at a stadium without seats for a crowd, such as one th
   const bare = site('bare', 'Stadium', { residents: 0, jobs: 60, serves: 5000 }, 'structure-42'), games = (sites: ViewSite[]) => year(city(sites)).filter(e => e.kind === 'match' || e.kind === 'concert');
   assert.deepEqual(games([HOMES, bare]), []);
   assert.ok(games([bare, ...ALL]).length > 20 && games([bare, ...ALL]).every(e => e.site === 'bowl'), 'at the next one with seats');
-  assert.ok(games([HOMES, bare, site('hall', 'Arena')]).every(e => e.site === 'hall'), 'or in the arena');
+  const inside = games([HOMES, bare, site('hall', 'Arena')]);
+  for (const kind of ['match', 'concert']) assert.ok(inside.some(e => e.kind === kind), `a ${kind} in the arena`);
+  assert.ok(inside.every(e => e.site === 'hall'), 'and all of them there');
 });
 
 test('matches: a season of about thirty at home, never in June or July, never on a festival or at Christmas', () => {

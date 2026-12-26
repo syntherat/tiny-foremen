@@ -87,9 +87,9 @@ export class Stands {
     for (const t of this.things) {
       if (FAINT.test(t.id) || this.gone.has(t.id) || only && !only(t.id)) continue;
       const shapes = [ray.intersectBox(t.box, spot) && (t.solid.levels[1] ?? t.solid.levels[0]!), glass && t.glass && ray.intersectBox(t.glass, spot) && t.solid.clear].filter(g => !!g); if (!shapes.length) continue;
-      const { origin: o, direction: d } = own.copy(ray).applyMatrix4(back.copy(t.at).invert()), far = Math.min(...shapes.map(g => nearest(g.getAttribute('position').array, g.index?.array, o, d) ?? Infinity));
-      if (far === Infinity) continue;
-      const y = from.y + far * way.y, s = this.states.get(t.id); if (s && (y < s.low || y > s.high)) continue;
+      const { origin: o, direction: d } = own.copy(ray).applyMatrix4(back.copy(t.at).invert()), s = this.states.get(t.id);
+      const there = (far: number) => { const y = from.y + far * way.y; return !s || y >= s.low && y <= s.high; }; // a part not built yet is not met: what stands behind it is
+      const far = Math.min(...shapes.map(g => nearest(g.getAttribute('position').array, g.index?.array, o, d, there) ?? Infinity)); if (far === Infinity) continue;
       const had = out.find(h => h.id === t.id); if (!had) out.push({ id: t.id, far }); else if (far < had.far) had.far = far;
     }
     return out.sort((a, b) => a.far - b.far);
@@ -120,8 +120,8 @@ export class Stands {
   }
 }
 
-// How far along it the ray meets the nearest of these triangles.
-function nearest(at: ArrayLike<number>, order: ArrayLike<number> | undefined, o: THREE.Vector3, d: THREE.Vector3): number | undefined {
+// How far along it the ray meets the nearest of these triangles, of the places that are there.
+function nearest(at: ArrayLike<number>, order: ArrayLike<number> | undefined, o: THREE.Vector3, d: THREE.Vector3, there: (far: number) => boolean): number | undefined {
   let best = Infinity;
   for (let i = 0, n = order?.length ?? at.length / 3; i < n; i += 3) {
     const a = (order ? order[i]! : i) * 3, b = (order ? order[i + 1]! : i + 1) * 3, c = (order ? order[i + 2]! : i + 2) * 3, ax = at[a]!, ay = at[a + 1]!, az = at[a + 2]!;
@@ -129,7 +129,7 @@ function nearest(at: ArrayLike<number>, order: ArrayLike<number> | undefined, o:
     if (Math.abs(det) < 1e-12) continue;
     const sx = o.x - ax, sy = o.y - ay, sz = o.z - az, u = (sx * px + sy * py + sz * pz) / det; if (u < 0 || u > 1) continue;
     const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d.x * qx + d.y * qy + d.z * qz) / det; if (v < 0 || u + v > 1) continue;
-    const t = (vx * qx + vy * qy + vz * qz) / det; if (t > 1e-4 && t < best) best = t;
+    const t = (vx * qx + vy * qy + vz * qz) / det; if (t > 1e-4 && t < best && there(t)) best = t;
   }
   return best === Infinity ? undefined : best;
 }

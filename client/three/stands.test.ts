@@ -18,3 +18,11 @@ test('a building is picked by its clear glass too, but the glass hides nothing',
   assert.equal(stands.at(down(5, 8)), undefined, 'beside it');
   assert.deepEqual(stands.hits(down(5, 5)).map(h => h.id), ['shed'], 'what is under the glass is seen');
 });
+
+test('while a building goes up, a wall that stands is picked past the glass that is not there yet', () => {
+  const stands = new Stands(), aslant = { from: new THREE.Vector3(5, 10, 5.8 - 9.5 * Math.sqrt(3)), way: new THREE.Vector3(0, -0.5, Math.sqrt(3) / 2) };
+  stands.set([{ p: { model: 'hall', x: 5, z: 5, turn: 1, id: 'station' }, solid: hall }]);
+  stands.part('station', { alpha: 1, low: -9, high: 0.8 }); stands.update(0.016, 0, 0);
+  assert.equal(stands.at(aslant), 'station', 'its wall, through where the roof will be');
+  assert.equal(stands.at(down(5, 5)), undefined, 'no roof yet');
+});
