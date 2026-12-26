@@ -25,7 +25,7 @@ Bays cut into the pavement of a new city's paved streets, with planted ends (ste
 | 3 and up | meters and a tree too |
 
 Street lamps on the bay's side stand across the street instead. People walk behind the parked cars. Who parks there: [traffic.md](traffic.md), Parking.
-The cars and trucks stand still and fill only some of the spaces: they start moving with traffic (step 9).
+They fill only some of the spaces, and come and go with the traffic.
 
 ## Saving, and turning them on
 

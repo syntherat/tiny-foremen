@@ -1,6 +1,6 @@
 # Architecture
 
-For the future simulation, see [approved city architecture](city-architecture.md) and [isolated demonstration](showcase.md). This page describes the current runtime.
+How the app runs. Why it is built this way: [the decisions about the cities](city-architecture.md).
 
 ## Data flow
 
@@ -146,6 +146,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `shared/weather.ts` | recent test and build results to the weather, and its tint |
 | `client/main.ts` | the page: the blueprint, then the project's city |
 | `client/city/` | the city on screen (see `city-view.md`, `interface.md`) |
+| `client/three/` | the city in 3D, beside the one in the app (see `city-3d.md`) |
 | `client/blueprint.ts` | the blueprint that covers the page while travelling |
 | `client/projects.ts` | the page's project (`?project=`, `api()`), asking the server about projects |
 | `client/modernBridges.ts` | a modern town's bridges: suspension, cable-stayed, arches, trusses, girders, viaducts |

@@ -210,7 +210,7 @@ with the groundwork as any way. When the tier goes up, every link gets an upgrad
 (`bridgeLevel`) until its crew starts, then the new bridge goes up over the open deck from one end to the other
 (`build()` and `crewAt()` of the view), the crew working at its front.
 
-Not yet: lifting or swinging links for ships, and a harbour and ferry for an island no bridge can reach (`ferried`).
+Bridges that open for ships, and ferries to islands without a bridge, are in the cities: [sea.md](sea.md).
 
 | Kind | What | Picked for |
 |---|---|---|

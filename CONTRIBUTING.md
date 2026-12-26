@@ -71,6 +71,7 @@ To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to anot
 | `server/` | hooks in, towns and cities built and saved, events out to the page |
 | `shared/` | code both sides use: formats, the land, paths, rules |
 | `cli/` | the `tiny-foremen` command |
+| `editor/` | the extension for VS Code |
 | `docs/` | how each part works; start with [architecture.md](docs/architecture.md) |
 
 ## Style
@@ -79,7 +80,7 @@ To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to anot
 - Comments say why, not what.
 - Tests sit next to the code (`thing.test.ts`) and use Node's own test runner. Add one for any logic you change.
 - Node runs the TypeScript directly, so no syntax that needs compiling (enums, parameter properties).
-- Think twice before adding a dependency. The npm package installs none: Phaser is bundled into the page.
+- Think twice before adding a dependency. What the page uses is bundled into it; the npm package installs only what the terminal needs.
 - No em dashes in code or docs; use a comma, a colon or a plain hyphen.
 - If behaviour changes, update the matching file in `docs/`.
 

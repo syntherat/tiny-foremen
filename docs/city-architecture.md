@@ -1,6 +1,8 @@
 # City architecture and development decisions
 
-Approved 2026-12-20. All seventeen architecture decisions and all three extensions are part of the intended product. Approval covers the full [city plan](city-plan.md) with its [detailed tables](city-details.md), the [117 designs](buildings.md) and the work order below. See [demonstration status](showcase.md) for the actual implementation boundary. The [running application](architecture.md) still uses version 2 JSON towns. No migration has occurred.
+Approved 2026-12-20. All seventeen architecture decisions and all three extensions are part of the intended product. Approval covers the full [city plan](city-plan.md) with its [detailed tables](city-details.md), the [designs](buildings.md) (117 then, 138 now) and the work order below.
+
+**This page keeps the decisions as they were made.** Most of it is built: which steps are, is in the [city plan](city-plan.md#roadmap-and-simulation). Since 2026-12-22 the cities are kept in SQLite ([city store](city-store.md)); the towns they grow from are still JSON files. How the app runs today: [architecture](architecture.md).
 
 ## 1. One local application, three layers
 
@@ -80,13 +82,15 @@ Real local time supplies dates and seasonal context. Simulation time controls sc
 
 ## 12. Rendering and visibility
 
+**Changing (decided 2026-12-26):** the cities are to be drawn in 3D all the time instead of from pictures ([the city in 3D](city-3d.md)). This is what was decided first.
+
 Keep Phaser with offline isometric artwork. Draw detailed visible sections, prepare neighbours and unload distant detail while retaining simulation data. Include silhouettes extending beyond a section's ground bounds. World map shows islands and silhouettes, regional view adds districts and highways, city view adds construction and vehicles, street view adds people and entrances, and close-up shows window lights, machinery and characters.
 
 Plan separate ground, structure, upper floors, rooftop, window, animation and construction layers. Preserve entrances through smart fading. Agent and inspection occlusion matter, passing cars do not trigger it. Keep lit floors, rooftop equipment, helipads, blinking beacons, lifts and visible construction stages in scope. The demonstration uses a simpler clipped sprite approximation. V cycles city, street cutaway and planning views.
 
 ## 13. Quarter-turn rotation
 
-Q/E rotate the camera in four pre-rendered directions. Approved 2026-12-21: the turn between them plays in live 3D from the same models, camera angle and lights (0.2 s, soft but quick start and end), then the pictures take over again. Proven in the Harbour City demo; it comes to the real app with the rest of the new city rendering. Keep coordinates, IDs, entrances and routes fixed. Test draw order, selection, camera anchoring, tall occluders, night lighting, memory use and artwork size in all directions. Adjust details by zoom. Preserve the approved 20% character reduction relative to existing workers.
+Q/E rotate the camera in four pre-rendered directions. Approved 2026-12-21: the turn between them plays in live 3D from the same models, camera angle and lights (0.2 s, soft but quick start and end), then the pictures take over again. Proven in the Harbour City demo, and in the app since 2026-12-22. Keep coordinates, IDs, entrances and routes fixed. Test draw order, selection, camera anchoring, tall occluders, night lighting, memory use and artwork size in all directions. Adjust details by zoom. Preserve the approved 20% character reduction relative to existing workers.
 
 ## 14. Historical simulation and replay
 
@@ -120,9 +124,9 @@ The original version 2 loader can regenerate mismatched layouts. Do not trigger 
 | 8.5E | Separate demonstration, review it before any integration (approved 2026-12-20) |
 | 8.6A | Permanent world identity, SQLite, backup and migration framework (built 2026-12-20, [city store](city-store.md)) |
 | 8.6B | Expanded geography, permanent plots and eleven district types (built and approved 2026-12-20, [city planning](city-planning.md)) |
-| 8.6C | Selection, upgrades, campuses and construction |
-| 8.6D | Test migrations and visual comparison |
-| 8.6E | Approved one-time switch |
+| 8.6C | Selection, upgrades, campuses and construction (approved 2026-12-21, [Cedar Bay](test-city.md)) |
+| 8.6D | Test migrations and visual comparison (approved 2026-12-22, [review](migration-review.md)) |
+| 8.6E | Approved one-time switch (made 2026-12-22, [rebuild](rebuild.md)) |
 | 8.7 onward | [Population through regional simulation](city-plan.md#roadmap-and-simulation) |
 
 Performance targets for representative hardware are 60 FPS normally, 30 FPS during heavy activity, under three seconds for initial loading, 100,000+ simulated residents, 5,000+ buildings, 100 to 300 visible vehicles and 200 to 500 visible pedestrians. Minimise background CPU. Test cold loads, memory, long sessions, zoom, rotation, tab duplication, idle time, reloads, replay, deletion, expansion and rollback. These are targets. The showcase does not establish production capacity.

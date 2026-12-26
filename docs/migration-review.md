@@ -86,12 +86,14 @@ Three towns were added to the [comparison pages](access-review.md), each with a 
 
 **Bridges, measured.** Of 27 old plans with a bridge site, 24 keep a bridge to the same island, 2 keep one to another island and 1 (Elmbridge, 37 cells apart) gets none and uses a ferry. At 18 cells it was 9, 4 and 14. Knollhaven's 28-cell bridge was drawn with the app's own bridge code at each of its three grades: a girder bridge, a wider lit one, then a suspension bridge between viaducts.
 
-## Before any switch
+## Before the switch
+
+The switch was made on 2026-12-22 ([rebuild.md](rebuild.md)). This is how it stood before.
 
 Reviewed: [road and rail crossings](crossing-review.md) (rules approved and built in the test rebuilds, 2026-12-22), [parking and district levels](access-review.md), [capacity and road continuity](capacity.md), and existing infrastructure (above).
 
 Still open:
 
-- **Loading access** comes with functional parking (step 8.8).
+- **Loading access** came later, with the [kerb bays](bays.md).
 - **Capacity.** Quarry's home street network is full and Vale has no room for more offices or workshops.
-- Older save shapes are covered by [the rebuild](rebuild.md) since 2026-12-22. Activation remains separate.
+- Older save shapes are covered by [the rebuild](rebuild.md) since 2026-12-22.

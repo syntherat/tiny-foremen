@@ -124,9 +124,8 @@ node scripts/render-city-plans.ts --seeds 1,42
 
 Writes `assets/rendered/city-plans/<seed>.png`, `city-plans.html` and `city-plans.png` (needs Chrome). Colours: downtown slate, commercial amber, urban residential coral, residential sand, entertainment magenta, education blue, civic teal, waterfront aqua, industrial lilac, village ochre, farmland cream, green belts dark green with trees, forest and hills mid green, parks light green. Main roads black, streets grey, lanes brown, railway dotted dark red, reserved sites dashed and labelled, the main centre a red ring, other centres white, villages brown dots, the wind arrow top right.
 
-## Known limits of this version
-
+## Known limits
 
 - Rural worlds may have no university (seed 1); a small town has no room or need for a campus.
 - Labels of sites close together overlap on the sheet.
-- Section rendering, the eleven zones' buildings and upgrades come with 8.6C; the plan only says where things may go.
+- The plan only says where things may go. What is built there: [rebuild.md](rebuild.md), [population.md](population.md).

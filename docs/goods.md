@@ -2,7 +2,7 @@
 
 Steps 12.1 and 12.2, built 2026-12-23. Who makes, stores and sells what a city uses. [People and needs](population.md) · [Approved details](city-details.md#supply-chains)
 
-**Status: new farms and industry are off in every city until turned on for it (12.1). Goods travel in every city that has traffic, between the buildings it has (12.2). What it all earns: [money](money.md) (12.3).**
+**Status: a new project's city has its farms and industry from the start, unless none of the other cities has them ([rebuild.md](rebuild.md#the-running-server)); one from before gets them when they are turned on (12.1). Goods travel in every city that has traffic, between the buildings it has (12.2). What it all earns: [money](money.md) (12.3).**
 
 | Part | File |
 |---|---|
@@ -45,7 +45,7 @@ Worked out from its buildings, like its people. Starting values, to tune.
 
 A grown city whose earned buildings were waiting for land may build some on the new streets as soon as it is opened.
 
-A project started later gets none until the command is run again.
+A project started later has them from the start, as above.
 
 ## Goods on the road
 

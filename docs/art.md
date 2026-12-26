@@ -17,7 +17,7 @@ texture when the page opens.
 
 ## The modern kits
 
-The town is moving to a modern look. Its new art comes from Kenney's 3D kits, all CC0:
+Much of the cities is made of Kenney's 3D kits, all CC0:
 
 | Kit | Folder in `assets/` | Used for |
 |---|---|---|
@@ -52,7 +52,7 @@ It writes `assets/rendered/parts/<id>.png`, each picture's size and ground origi
 
 [Harbour City](showcase.md) uses the original 81 designs in four directions. The source rows live in `shared/city/designs.ts`. The shared catalogue exposes IDs and footprints. The render gallery adds pieces and vehicle placement. The showcase writes to a separate directory.
 
-[View the approved scale study and all 138 designs](buildings.md). The PNGs in `docs/images/buildings/` preserve the approved versions. Regenerating the local previews leaves this archive untouched. All four batches are approved for the [city plan](city-plan.md). Integration is pending.
+[View the approved scale study and all 138 designs](buildings.md). The PNGs in `docs/images/buildings/` preserve the approved versions. Regenerating the local previews leaves this archive untouched. All four batches are approved for the [city plan](city-plan.md). The cities are built from them.
 
 Run `node scripts/render-scale.ts` to draw `assets/rendered/scale.html` and `scale.png`.
 The two rows share the town projection and scale. Only the street detail is magnified.

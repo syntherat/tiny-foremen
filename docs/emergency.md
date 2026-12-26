@@ -2,7 +2,7 @@
 
 Steps 13.3 and 13.4, built 2026-12-23: stations near most people, their cars, fire hydrants, and small emergencies. [Power, water and recycling](utilities.md) · [Traffic](traffic.md) · [People and needs](population.md)
 
-**Status: stations and hydrants are off in a city until `tiny-foremen city services` turns them on** ([utilities.md](utilities.md), "Turning it on"), together with its works (`city.utilities`). The cars, and the emergencies they drive to, show wherever a station or hospital already stands.
+**Status: stations and hydrants come with a city's works (`city.utilities`): from the start in a new project's city, with `tiny-foremen city services` in one from before** ([utilities.md](utilities.md), "Turning it on"). The cars, and the emergencies they drive to, show wherever a station or hospital already stands.
 
 | Part | File |
 |---|---|

@@ -2,7 +2,7 @@
 
 Step 8.7, started 2026-12-22. [Approved details](city-details.md#residents-and-jobs) · [The rebuild](rebuild.md)
 
-**Status: approved and connected (2026-12-22). A city builds supporting buildings only after they are turned on for it.**
+**Status: approved and connected (2026-12-22). A new project's city builds them from the start, unless none of the other cities does ([rebuild.md](rebuild.md#the-running-server)); one from before, once they are turned on for it.**
 
 ## How it works
 
@@ -25,7 +25,7 @@ Step 8.7, started 2026-12-22. [Approved details](city-details.md#residents-and-j
 - **Folders come first.** At least 5 workplace plots, or 15% of the number of folders, stay free for new ones. While any folder still shares a building, none is taken.
 - **Farms and industry** have needs of their own once they are turned on ([goods.md](goods.md)).
 - Every placing rule for folder buildings applies: zones, spacing, open land, the railway, crossings.
-- Transport is measured only. Buses and trains come in step 11, parking in 8.8.
+- Transport is only measured here. What there is of it: [buses](buses.md), [trains](trains.md), [parking](traffic.md).
 
 Starting shares, to tune: 55% of residents work, 20% are pupils, 40% go out, 30% of commuters use the shops.
 

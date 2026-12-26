@@ -44,7 +44,7 @@ what hurts. Yellow pins on the air view mark what smokes most.
 
 ## Where new buildings go
 
-`server/city/choices.ts`, asked by `support.ts`. **Off until it is turned on for a city** (`city.byLand`, see "Turning it on").
+`server/city/choices.ts`, asked by `support.ts`. **On from the start in a new project's city, unless it is off in all the others; a city from before has it once it is turned on** (`city.byLand`, see "Turning it on").
 It says where the city's own new buildings go. What stands keeps its place, folders' buildings go where they always did, and levels are untouched.
 
 | New | Goes |

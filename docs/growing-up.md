@@ -3,7 +3,7 @@
 A new city starts as a village and becomes a modern city through real work on the project. Time does
 nothing: an idle project never changes. A project that is already big opens as a grown city, from its git
 history or its size (docs/town.md, "Work done before"). This page covers homes, streets, stations,
-tracks and the railway's sea bridges. So far only the test cities are drawn this way.
+tracks and the railway's sea bridges.
 
 ## Old and modern buildings
 

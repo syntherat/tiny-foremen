@@ -1,6 +1,6 @@
 # Road and rail crossings (8.6D review, 2026-12-22)
 
-Every place a road meets the railway in the eight generated towns. The rules were **approved on 2026-12-22 and are built in the test rebuilds only**. The findings below are from before the rules.
+Every place a road meets the railway in the eight generated towns. The rules were **approved on 2026-12-22, and every city is built by them since**. The findings below are from before the rules.
 
 Run `node scripts/render-crossings.ts` (Node 24, Chrome). It writes `built.html` and `towns.html`, both after the rules, to `assets/rendered/crossings/`.
 
@@ -36,7 +36,7 @@ Positions are door cells. Three went to another island because their home island
 
 **Road bridges on other worlds.** On 80 seeds with a long bridge allowed, 39 of 58 bridges are now two cells clear, 45 share nothing with the railway, and 3 (seeds 12, 16 and 73) still lie on it for their whole length: no better crossing was found there. Before, 10 did. None of the eight towns is one of them.
 
-**Not built yet.** Barriers, lights, bridges and train signals are recorded in the plan data and drawn on the review maps. They are not drawn in 3D and nothing moves until trains arrive (step 11). A road bridge needs a check against a real train's height then. Two of the three have one cell of ramp a side.
+**Built since.** Barriers, lights and train signals came with the trains ([trains.md](trains.md)). On the review maps here they are only drawn as marks. Two of the three road bridges have one cell of ramp a side.
 
 # Findings before the rules
 
@@ -112,7 +112,7 @@ An underpass needs the same ramps. 18 of the 27 busy crossings are within 12 cel
 
 ### Asked for on 2026-12-22
 
-To build with the trains (step 11). The plan holds only track and stations today.
+Built with the trains ([trains.md](trains.md)).
 
 - **Train signals.** Where tracks merge or cross, one train goes through while any other waits at a red light.
 - **Road barriers.** At a level crossing, lights flash and barriers come down on both sides before a train arrives. Cars wait until it has passed.

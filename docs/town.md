@@ -25,7 +25,7 @@ The older layout below is still in the code and its tests, but no new town uses 
 | The depot | the free plot nearest the outside road's start (a small one unless a big one is 30 tiles nearer), one tile in (`map.depot`: `rect`, `front`, `gate`); a path from outside its gate to the street. The walking grid blocks it. Drawn by `client/depot.ts`: concrete yard, wire fence, a loading shed with roller doors, a parked van |
 | Structures and landmarks | earned as buildings go up (one for every third building, a landmark for every 60, `structuresEarned()` and `landmarksEarned()` in settle.ts), each on the free plot nearest the building that earned it, one tile in, facing its street (`front`), with a path to it; only while at least 25 free plots are left for folders. A landmark goes up to 150 tiles further for a big plot. See "Modern structures" |
 | Growing | `growTown()` (grow.ts) does desks and emptied buildings as before, then `raiseModern()` for folders that need a building, and the structures they earn |
-| Not yet | ferries, new islands |
+| Ferries | only the city has them ([sea.md](sea.md)) |
 | Saved before the outside road | `withOutside()` adds the outside road and depot when the town is opened, on free land: nothing built moves |
 | Saved with something missing | `mendTown()` runs when a town is opened: a yard that never found a plot gets one, whatever isn't joined to the stop gets its street, and the structures it has earned go up (if there's land to spare). Nothing built moves |
 

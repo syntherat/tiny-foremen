@@ -2,7 +2,7 @@
 
 Step 13.1, built 2026-12-23. What each district of a new city uses, and what it gets from the works that are there. [People and needs](population.md) · [Goods](goods.md) · [Approved details](city-details.md)
 
-**Status: off in a city until `tiny-foremen city services` turns it on (see "Turning it on").**
+**Status: a new project's city has them from the start, unless none of the other cities has ([rebuild.md](rebuild.md#the-running-server)). A city from before gets them with `tiny-foremen city services` (see "Turning it on").**
 
 | Part | File |
 |---|---|
@@ -54,7 +54,7 @@ Worked out from the buildings, never saved. One unit is what one resident uses. 
 
 ## Turning it on
 
-`city.utilities` is saved with the city. Without it nothing here happens. `withServices()` gives a city its first ones at once. Buildings its work has earned and not used pay for them; the rest is given and written down (`utilities.given`), so the next edits earn as before. There is no command for it yet.
+`city.utilities` is saved with the city. Without it nothing here happens. `withServices()` gives a city its first ones at once. Buildings its work has earned and not used pay for them; the rest is given and written down (`utilities.given`), so the next edits earn as before.
 
 | Command (stop the server first; it asks, and backs up the city database) | What it does |
 |---|---|

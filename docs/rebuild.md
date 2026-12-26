@@ -2,7 +2,7 @@
 
 Step 8.6E, started 2026-12-22. [City store](city-store.md) · [City planning](city-planning.md) · [What a town keeps](migration-review.md)
 
-**Status: the rebuild, growth, switch and undo are built and rehearsed on copies, and the first real switch was made on 2026-12-22. On a computer that has not been switched, the server does nothing with any of this.**
+**Status: every project has a city since 2026-12-22, planned the first time the project is opened ([below](#the-running-server)).** The rebuild below gives a town saved before then its city.
 
 ## What it does
 

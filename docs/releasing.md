@@ -44,11 +44,17 @@ No passwords or tokens are kept on GitHub: each store trusts the file `publish.y
 
 | Store | To do |
 |---|---|
-| npm | the package's Settings, "Trusted Publisher", GitHub Actions: `syntherat`, `tiny-foremen`, `publish.yml`, no environment; allow `npm publish`. A new entry lapses if nothing is published within 2 days |
+| npm | the package's Settings, "Trusted Publisher", GitHub Actions: `syntherat`, `tiny-foremen`, `publish.yml`, no environment; allow `npm publish`. A new entry lapses if nothing is published within 2 days, so do it on the day of the release. Or, signed in: `npm trust github tiny-foremen --file publish.yml --repo syntherat/tiny-foremen --allow-publish` |
 | VS Code Marketplace | at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), make the publisher `syntherat`; then "Trusted Publishing", "Create": the same owner, repository and workflow, no environment |
-| Open VSX | an [Eclipse account](https://accounts.eclipse.org/user/register) with the GitHub name in it; log in at [open-vsx.org](https://open-vsx.org) with GitHub, then with Eclipse in the settings, and agree to the publisher agreement; make the namespace `syntherat` (`npx ovsx create-namespace syntherat -p <token>`) and ask to own it; then add the same at "Trusted publishers" |
+| Open VSX | an [Eclipse account](https://accounts.eclipse.org/user/register) with the GitHub name in it; log in at [open-vsx.org](https://open-vsx.org) with GitHub, then with Eclipse in the settings, and agree to the publisher agreement. The rest comes after the first release, see below |
 
 The Marketplace's pages don't say whether the very first version can come this way. If it is refused, upload the six files by hand once, from the release page.
+
+Open VSX only trusts a workflow for the owner of a namespace, and gives a namespace an owner only once something is published in it. So its job fails at the first release, and this is done by hand once:
+
+1. Upload the six files from the release page at [open-vsx.org/user-settings/extensions](https://open-vsx.org/user-settings/extensions). That makes the namespace `syntherat`, as it is the GitHub name.
+2. Ask to own it: an [issue](https://github.com/EclipseFdn/open-vsx.org/issues) with their namespace template ([their guide](https://github.com/EclipseFdn/open-vsx.org/wiki/Managing-Namespaces)).
+3. Once it is yours, add the workflow at [open-vsx.org/user-settings/trusted-publishers](https://open-vsx.org/user-settings/trusted-publishers).
 
 ## The files for the stores
 

@@ -2,7 +2,7 @@
 
 Built 2026-12-22. [City planning](city-planning.md) · [City view](city-view.md) · [Crossing review](crossing-review.md)
 
-**Status: used for the generated test cities. Saved cities keep the railway they were planned with until [the switch below](#the-switch-and-the-undo) is run.** A new project's city is laid this way by itself, before it is first shown.
+**Status: every new project's city gets its railway this way by itself ([below](#a-new-project)).** A city from before 2026-12-22 keeps the one it was planned with until [the switch below](#the-switch-and-the-undo) is run.
 
 The city plan lays its railway before any building stands, so tracks cross streets at any angle and run under plots. `relay(plan, city, town)` in `server/city/railway/relay.ts` lays it again once the buildings are known. It gives back a new plan and city and changes nothing it was given. No building, address or level changes. A station moves where that puts it beside its own straight track. The same city always gets the same railway.
 
