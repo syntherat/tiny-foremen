@@ -6,9 +6,11 @@ import type { Fleet } from '../../shared/city/shipping.ts';
 import type { CityView } from '../../shared/city/view.ts';
 import type { Box } from '../city/flats.ts';
 import { night } from '../city/lightNow.ts';
+import { drawGrain, grain, LAND_LOOK } from './grain.ts';
 import { dim } from '../city/turn.ts';
 import { PHONE } from '../device.ts';
 import { UP } from '../city/side.ts';
+import { piecesOf } from './pieces.ts';
 import { DEEP, SIZE, type Answer, type Ask, type Crossings, type Hills, type Plan } from './groundWorker.ts';
 
 const COARSE = 4, LEVELS = [12, 24, 48], KEPT = 72; // pixels a tile; sharp squares kept
@@ -18,9 +20,10 @@ type Square = { mesh: THREE.Mesh; sharp: number; used: number };
 
 const NONE = new THREE.DataTexture(new Uint8Array(4), 1, 1); NONE.needsUpdate = true;
 const LAND = new THREE.ShaderMaterial({
-  depthWrite: false, depthTest: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D map; uniform sampler2D snow; uniform vec2 lies; uniform vec3 tint; varying vec2 v;
-void main() { vec3 c = texture2D(map, v).rgb; vec4 s = texture2D(snow, v); vec3 white = vec3(0.871, 0.906, 0.953) + vec3(0.102, 0.078, 0.039) * s.b; c = mix(mix(c, white, s.r * lies.x), white, s.g * lies.y); gl_FragColor = vec4(c * tint, 1.0); }`,
+  depthWrite: false, depthTest: false, vertexShader: 'varying vec2 v; varying vec2 on; void main() { v = uv; on = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D map; uniform sampler2D snow; uniform vec3 tint; varying vec2 v; varying vec2 on;
+${LAND_LOOK}
+void main() { gl_FragColor = vec4(snowed(grassy(texture2D(map, v).rgb, on), on, texture2D(snow, v).r) * tint, 1.0); }`,
 });
 
 export class Ground {
@@ -33,10 +36,13 @@ export class Ground {
   private clock = 0;
   private land = false; // the hills are there
   private snow = false;
-  private readonly lies = { value: new THREE.Vector2() }; // how much of each layer of it
+  private readonly whole = { value: new THREE.Vector2() }; // the land's size, in cells
+  // The shadows on the hills; those on flat land are the city's own.
+  readonly shaded = new THREE.ShadowMaterial({ depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   private readonly painters: Worker[] = [];
   private readonly again = new Set<string>(); // to be painted once more: something else lies there now
   private laid?: THREE.Mesh; // the railway over the streets
+  private high?: THREE.Group; // the hills
   // One look for all of them: with its last user three.js forgets a drawing program, and making it again takes a slow card a quarter of a second.
   private readonly rails = dim(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })) as THREE.MeshBasicMaterial;
   changes = 0; //         goes up with whatever is to be seen of it
@@ -45,7 +51,7 @@ export class Ground {
 
   // It starts to paint at once, and to plan (plan), while the page fetches what else it needs. Snow comes with lie().
   constructor(renderer: THREE.WebGLRenderer, view: CityView) {
-    this.renderer = renderer; this.view = view;
+    this.renderer = renderer; this.view = view; drawGrain(renderer); this.whole.value.set(view.width / CELL, view.height / CELL);
     const many = PHONE ? 2 : Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1));
     for (let i = 0; i < many; i++) {
       const w = new Worker(new URL('./groundWorker.ts', import.meta.url), { type: 'module' });
@@ -80,7 +86,7 @@ export class Ground {
 
   // So much snow lies now, 0 to 1. The first time, all squares are painted again with where it can.
   lie(amount: number): void {
-    this.lies.value.set(Math.min(1, amount * 2), Math.max(0, amount * 2 - 1)); this.all.value = amount;
+    this.all.value = amount;
     if (!amount || this.snow) return;
     this.snow = true;
     for (const w of this.painters) w.postMessage({ kind: 'snow' } satisfies Ask);
@@ -137,9 +143,9 @@ export class Ground {
     g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
     const map = new THREE.Texture(picture);
     map.flipY = false; map.generateMipmaps = true; map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 8; map.needsUpdate = true;
-    const white = snow ? new THREE.DataTexture(snow, SIZE / 2, SIZE / 2, THREE.RGBAFormat) : NONE;
+    const white = snow ? new THREE.DataTexture(snow, SIZE / 2, SIZE / 2, THREE.RedFormat) : NONE;
     if (snow) { white.minFilter = white.magFilter = THREE.LinearFilter; white.needsUpdate = true; this.renderer.initTexture(white); }
-    const look = LAND.clone(); look.uniforms = { map: { value: map }, snow: { value: white }, lies: this.lies, tint: night.tint };
+    const look = LAND.clone(); look.uniforms = { map: { value: map }, snow: { value: white }, lies: this.all, grain, whole: this.whole, tint: night.tint };
     const mesh = new THREE.Mesh(g, look);
     mesh.renderOrder = -2000 + sharp;
     this.renderer.initTexture(map);
@@ -156,13 +162,26 @@ export class Ground {
     for (let i = 0; i < at.length; i += 3) { at[i]! /= CELL; at[i + 1]! /= UP; at[i + 2]! /= CELL; }
     g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('paint', new THREE.BufferAttribute(colours, 4, true)); g.setAttribute('snow', new THREE.BufferAttribute(snow, 1, true));
     g.setIndex(new THREE.BufferAttribute(order, 1));
-    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { tint: night.tint, lies: this.all }, transparent: true,
-      vertexShader: 'attribute vec4 paint; attribute float snow; varying vec4 c; varying float s; void main() { c = paint; s = snow; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 tint; uniform float lies; varying vec4 c; varying float s; void main() { gl_FragColor = vec4(mix(c.rgb, vec3(0.93, 0.96, 0.98), s * 0.94 * lies) * tint, c.a); }',
-    }));
-    mesh.renderOrder = -1500; // on the ground, before what stands there
-    this.group.add(mesh);
+    g.computeVertexNormals();
+    const look = new THREE.ShaderMaterial({
+      uniforms: { tint: night.tint, lies: this.all, grain, whole: this.whole }, transparent: true,
+      vertexShader: 'attribute vec4 paint; attribute float snow; varying vec4 c; varying float s; varying vec3 at; varying float steep; varying float sun; void main() { c = paint; s = snow; at = position; steep = 1.0 - normalize(normal).y; sun = dot(normalize(normal), vec3(-0.303, 0.808, 0.505)) / 0.808; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 tint; varying vec4 c; varying float s; varying vec3 at; varying float steep; varying float sun;
+${LAND_LOOK}
+void main() { // grass, and rock with layers and cracks where it is steep or bare
+  vec3 p = c.rgb; float bare = max(smoothstep(0.3, 0.12, max(p.r, max(p.g, p.b)) - min(p.r, min(p.g, p.b))), smoothstep(0.12, 0.34, steep) * 0.7), side = at.x - at.z;
+  vec4 face = texture2D(grain, vec2(side * 0.23, at.y * 0.62)), fine = texture2D(grain, vec2(side * 0.6 + at.y * 0.4, at.y * 1.3 + side * 0.1)); float crack = smoothstep(0.47, 0.5, face.a) * (1.0 - smoothstep(0.5, 0.56, face.a)), layer = sin(at.y * 24.0 + face.b * 9.0);
+  vec3 stone = mix(p, vec3(dot(p, vec3(0.35, 0.45, 0.2))) * vec3(1.05, 1.0, 0.92), 0.55) * (1.0 + (face.g - 0.5) * 0.8 + (fine.g - 0.5) * 0.7 + layer * 0.045 - crack * 0.12);
+  vec3 ground = mix(grassy(p, at.xz), stone, bare), all = snowed(ground, at.xz, max(0.001, s - steep * 0.9)), light = mix(vec3(0.62, 0.72, 0.88), vec3(1.0), smoothstep(0.55, 1.0, sun)); // the paint has its light in it, the snow hasn't
+  gl_FragColor = vec4(mix(all, all * light, smoothstep(0.0, 0.25, distance(all, ground))) * tint, c.a);
+}`,
+    }), high = new THREE.Group();
+    for (const { geometry } of piecesOf(g)) {
+      const mesh = new THREE.Mesh(geometry, look), dark = new THREE.Mesh(geometry, this.shaded);
+      mesh.renderOrder = -1500; dark.receiveShadow = true; dark.renderOrder = -1400; high.add(mesh, dark); // on the ground, before what stands there
+    }
+    if (this.high) { this.group.remove(this.high); for (const m of this.high.children as THREE.Mesh[]) m.geometry.dispose(); }
+    this.group.add(this.high = high);
   }
 
   // The railway over the streets, just above them.

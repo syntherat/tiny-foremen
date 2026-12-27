@@ -6,6 +6,7 @@ import { CELL } from '../../shared/city/planGrid.ts';
 import { sideways } from '../../shared/city/flyover.ts';
 import { carriedLook } from '../../shared/city/scenery.ts';
 import type { Triangles } from '../../scripts/render/roadBridgeModels.ts';
+import { lookOf } from '../../shared/city/houseLooks.ts';
 import { deckAt, roadBridgeLamps, roadBridgeTowers, TOWER, WIDE as DECK } from '../../shared/city/roadBridges.ts';
 import { DOCK_LOOKS } from '../../shared/modernLooks.ts';
 import { layOutPlot, type Base } from '../../shared/plotLayout.ts';
@@ -13,7 +14,7 @@ import type { Dir } from '../../shared/masterPlan.ts';
 import { light } from '../../scripts/render/build.ts';
 import { isPane } from '../../scripts/render/windows.ts';
 import { TILE_W } from '../iso.ts';
-import { night, treeSnow, white } from './lightNow.ts';
+import { night, white } from './lightNow.ts';
 import { breathe } from './merged.ts';
 import { PALETTES } from '../palette.ts';
 import { tilesOf, isCarried, standingOf, type World } from './side.ts';
@@ -50,7 +51,7 @@ export function dim(material: THREE.Material, glass?: boolean): THREE.Material {
 // Which models a city needs: the page fetches these.
 export function modelsOf(world: Pick<World, 'view' | 'scenery'>, baseOf: (key: string) => Base): Placed[] {
   const { view, scenery } = world, out: Placed[] = [], add = (model: string, x: number, y: number, turn: number, more: Partial<Placed> = {}) => out.push({ model, x: x / CELL, z: y / CELL, turn, ...more });
-  for (const s of standingOf(world)) add(s.design, s.rect.x + s.rect.w / 2, s.rect.y + s.rect.h / 2, s.turn, { id: s.id.split('#')[0]! });
+  for (const s of standingOf(world)) add(lookOf(s.design, s.id), s.rect.x + s.rect.w / 2, s.rect.y + s.rect.h / 2, s.turn, { id: s.id.split('#')[0]! });
   const over = new Set(scenery.flyovers.flatMap(f => f.cells));
   for (const s of scenery.streets) {
     if (over.has(s.cy * view.cols + s.cx)) continue;
@@ -117,12 +118,12 @@ export abstract class Town3 {
   }
 
   // Build it all once, a little at a time.
-  async prepare(world: World, atlas: HTMLCanvasElement): Promise<void> {
+  async prepare(world: World): Promise<void> {
     if (this.ready) return;
     this.scene.background = new THREE.Color(PALETTES[world.terrain.biome].sea);
     await this.stand(world);
     this.sea = new THREE.Color(PALETTES[world.terrain.biome].sea);
-    this.town.add(this.flat(world), this.trees(world, atlas));
+    this.town.add(this.flat(world), this.trees(world));
     this.renderer.setSize(64, 64, false);
     this.camera(1, 64, 64, { x: 0, y: 0 }, 0);
     await this.renderer.compileAsync(this.scene, this.view);
@@ -141,55 +142,29 @@ export abstract class Town3 {
   }
 
   // The city grew: its new models. The land and its trees stay as they were.
-  async renew(world: World): Promise<void> { if (this.ready) await this.stand(world); }
+  // also: what else changes with them, in the same picture.
+  async renew(world: World, also?: () => void): Promise<void> { if (this.ready) await this.stand(world, also); }
 
   protected abstract models(world: World): Promise<Slot[]>;
   protected abstract flat(world: World): THREE.Object3D; // what is drawn by hand
-  // Every model where it stands, in place of those there were.
-  protected async stand(world: World): Promise<void> {
-    const slots = await this.models(world), gone = this.slots;
+  protected abstract trees(world: World): THREE.Object3D;
+  // Every model where it stands, in place of those there were: all at once, so no picture has half of it.
+  protected async stand(world: World, also?: () => void): Promise<void> {
+    const slots = await this.models(world), were = this.spans ?? [], spans = await roadBridges(world, this.leaves, this.bridges), stay = new Set(spans), gone = this.slots;
     for (const { mesh } of gone) this.town.remove(mesh);
     this.slots = slots;
     for (const { mesh } of slots) this.town.add(mesh);
-    const were = this.spans ?? [], spans = await roadBridges(world, this.leaves, this.bridges), stay = new Set(spans);
     for (const m of were) if (!stay.has(m)) { this.town.remove(m); m.geometry.dispose(); }
     this.spans = spans;
     if (this.spans.length) this.town.add(...this.spans); // with none three.js reports an error
+    this.stood(were); also?.();
     for (const { mesh } of gone) { mesh.dispose(); await breathe(); } // hundreds, and each takes three.js a while
   }
 
+  protected stood(_were: readonly THREE.Mesh[]): void {} // were: the road bridges until now
   protected spans?: THREE.Mesh[];
   protected readonly leaves: Leaves = new Map();
   private readonly bridges: Bridges = new Map();
-  // Trees are pictures: cards that always face you, standing where they grow.
-  protected trees({ plants: { wilds, frames } }: World, atlas: HTMLCanvasElement): THREE.Object3D {
-    const n = wilds.length / 6, at = new Float32Array(n * 3), size = new Float32Array(n * 4), cut = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      const k = i * 6, f = wilds[k + 3]! * 6, sx = wilds[k + 4]!, sy = wilds[k + 5]!;
-      at.set([(wilds[k]! + 0.5) / CELL, wilds[k + 2]! / UP_PX, (wilds[k + 1]! + 0.5) / CELL], i * 3);
-      size.set([-frames[f + 4]! * sx, frames[f + 5]! * sy, frames[f + 2]! * sx, -frames[f + 3]! * sy].map(v => v / PX), i * 4);
-      cut.set([frames[f]! / atlas.width, frames[f + 1]! / atlas.height, frames[f + 2]! / atlas.width, frames[f + 3]! / atlas.height], i * 4);
-    }
-    return this.upright(at, size, cut, atlas, white);
-  }
-  protected upright(at: Float32Array, size: Float32Array, cut: Float32Array, atlas: CanvasImageSource, white: { value: number }): THREE.Mesh {
-    const n = at.length / 3, g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0], 3));
-    g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3));
-    g.setAttribute('size', new THREE.InstancedBufferAttribute(size, 4));
-    g.setAttribute('cut', new THREE.InstancedBufferAttribute(cut, 4));
-    g.instanceCount = n;
-    const map = new THREE.CanvasTexture(atlas as HTMLCanvasElement);
-    map.flipY = false;
-    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, tint: night.tint, snow: treeSnow, white }, side: THREE.DoubleSide,
-      vertexShader: 'attribute vec3 at; attribute vec4 size; attribute vec4 cut; varying vec2 v; void main() { v = cut.xy + position.xy * cut.zw; vec4 p = modelViewMatrix * vec4(at, 1.0); p.xy += size.xy + position.xy * size.zw; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform sampler2D map; uniform sampler2D snow; uniform float white; uniform vec3 tint; varying vec2 v; void main() { vec4 c = texture2D(map, v); if (c.a < 0.5) discard; if (white > 0.0) { vec4 s = texture2D(snow, v); c.rgb = mix(c.rgb, s.rgb, s.a * white); } gl_FragColor = vec4(c.rgb * tint, 1.0); }',
-    }));
-    mesh.frustumCulled = false;
-    return mesh;
-  }
-
   // A bridge that opens, as far as it is now.
   protected open(key: string, now?: { open: number; bars: number; red: boolean }): void { this.leaves.get(key)?.(now); }
   protected sea = new THREE.Color();

@@ -82,7 +82,7 @@ const builders: Record<typeof compact[number][1][number][0], (g: Group) => void>
   kiln(g) {
     shed(g, 0.78, 1.19, 0.51, brick);
     bays(g, 1, 0.51, teal, 0.56);
-    place(g, gable(0.81, 1.19, slate), 0, -0.085, 0.775);
+    place(g, gable(0.81, 1.19, slate, brick), 0, -0.085, 0.775);
     g.add(cylinder(0.102, 1.29, brick, 0.29, 0, -0.82), cylinder(0.12, 0.08, sand, 0.29, 1.28, -0.82),
       cylinder(0.074, 0.018, ink, 0.29, 1.36, -0.82));
     for (const z of [-0.34, 0.14]) g.add(box(0.22, 0.105, 0.29, glass, 0, 0.94, z));
@@ -104,7 +104,7 @@ const builders: Record<typeof compact[number][1][number][0], (g: Group) => void>
   loft(g) {
     shop(g, 0.76, 0.61, -0.12, red);
     place(g, masonry(0.72, 0.57, 1, sand, brick, false), 0, -0.12, 0.455);
-    place(g, gable(0.74, 0.59, teal), 0, -0.12, 0.91);
+    place(g, gable(0.74, 0.59, teal, sand), 0, -0.12, 0.91);
     g.add(box(0.115, 0.37, 0.14, brick, 0.24, 0.91, -0.24));
     planter(g, -0.31, 0.37, 0, 0.19);
   },

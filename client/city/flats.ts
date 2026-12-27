@@ -8,7 +8,9 @@ import { clearAirfield, paintAirfield } from './airfield.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import type { LevelCell } from '../../shared/city/levelCrossings.ts';
 import type { Scenery } from '../../shared/city/scenery.ts';
+import { APART } from '../../shared/city/rails.ts';
 import { sideways } from '../../shared/city/seaBridges.ts';
+import { GAUGE, gravel, SHINE, Sleepers, STEEL, STONE as STONES, WOOD } from './sleepers.ts';
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -17,9 +19,9 @@ type Run = { points: { x: number; y: number }[]; lines: Map<number, Path2D>; box
 const STONE: Record<Biome, string> = { meadow: '#b9b2a2', autumn: '#b8a890', boreal: '#a9b0b8', desert: '#d0ad78', tropics: '#c2bba4', blossom: '#c3bcba' };
 const MOWN: Record<Biome, string> = { meadow: '#92ad5e', autumn: '#b3a35e', boreal: '#88a27f', desert: '#c9b67c', tropics: '#86b75c', blossom: '#9dba74' }; // the airport's grass
 const CROPS = [['#8a6a45', '#7a5b3a'], ['#9fb552', '#86a043'], ['#d8b95a', '#c5a448'], ['#7fa65a', '#6b9349']] as const; // soil, young, ripe, green
-// The railway, in tiles (a cell is three): half the gap between two tracks, and widths.
+// The railway's widths, in tiles (a cell is three).
 // (A street is three wide: two tracks together stay well inside that, or the railway looks like a road.)
-const APART = 0.56, BED = 1, BED_DOUBLE = 2.06, GAUGE = 0.23, RAIL = 0.07, SLEEPER = 0.72;
+const BED = 1, BED_DOUBLE = 2.06, RAIL = 0.07;
 const SHARP = 64; // pixels a tile is wide, up close
 // What a street crosses the rails on. verge: tiles of the cell beside a straight street that aren't street.
 const DECKS = {
@@ -35,13 +37,14 @@ export class Flats {
   private readonly scenery: Scenery;
   private readonly biome: Biome;
   private readonly runs: Run[] = [];
+  private readonly sleepers = new Sleepers(this.runs);
   private readonly carried = new Set<string>(); // places a sea bridge carries its track over (seaBridge.ts)
 
   constructor(scenery: Scenery, terrain: Terrain) {
     this.scenery = scenery; this.biome = terrain.biome;
     // Not its first tile or so: the flat track runs on under its ends, and no gap shows.
     for (const b of scenery.seaBridges) for (const t of b.tracks) b.line.forEach((p, i) => { if ((i < 3 && !b.open?.[0]) || (i > b.line.length - 4 && !b.open?.[1])) return; const s = sideways(b.line, i); this.carried.add(key({ x: p.x + s.x * t.off, y: p.y + s.y * t.off })); });
-    for (const { points, double, line } of scenery.track) {
+    for (const { points, double, line } of scenery.rails) {
       for (let i = 0; i < points.length - 1; i += PIECE) this.add(points.slice(i, i + PIECE + 1), double, line, terrain);
     }
   }
@@ -150,22 +153,27 @@ export class Flats {
     }
     const dry = runs.filter(r => !r.wet);
     if (far) { all(dry, wide(0), '#8f8676'); return; }
-    all(dry, wide(0.2), 'rgba(90,80,62,0.4)'); all(dry, wide(0), '#a39a8a');
-    // Where tracks meet, the earlier line's sleepers run on whole and the later one's stop at its
-    // gravel, as at a real switch; then every rail on top.
-    for (const r of [...runs].sort((a, b) => b.line - a.line)) {
-      c.strokeStyle = '#a39a8a'; // the same on a bank in the water, on land and on the bridges (seaBridge.ts)
-      this.beside(c, r, 0, r.double ? BED_DOUBLE : BED);
-      c.setLineDash([0.17, 0.27]); c.strokeStyle = '#6f5b48';
-      for (const side of r.double ? [-1, 1] : [0]) this.beside(c, r, side * APART, SLEEPER);
-      c.setLineDash([]);
-    }
+    // One bed of gravel under all of them, higher in the middle; then every sleeper, and every rail on top.
+    c.lineCap = 'round';
+    all(dry, wide(0.42), 'rgba(84,92,52,0.28)'); all(dry, wide(0.24), '#92887a'); all(dry, wide(0.1), '#9c9283');
+    c.lineCap = 'butt';
+    all(runs, wide(-0.04), STONES);
+    c.strokeStyle = gravel(c);
+    for (const r of runs) this.beside(c, r, 0, wide(0.2)(r));
+    const parts = runs.map(r => this.sleepers.of(r));
+    c.fillStyle = 'rgba(58,48,38,0.42)';
+    for (const p of parts) c.fill(p.shade);
+    WOOD.forEach((colour, i) => { c.fillStyle = colour; for (const p of parts) c.fill(p.wood[i]!); });
+    c.fillStyle = 'rgba(255,236,205,0.2)';
+    for (const p of parts) c.fill(p.edge);
+    c.fillStyle = '#35322f';
+    for (const p of parts) c.fill(p.bolts);
     this.rails(c, runs);
   }
 
   // Only the beds of the tracks on land: snow is wiped off them (snowPainter.ts).
   beds(c: Pen, seen: Box) {
-    c.lineCap = 'butt'; c.lineJoin = 'round';
+    c.lineCap = 'square'; c.lineJoin = 'round';
     for (const r of this.runs) if (r.box.x0 < seen.x1 && r.box.x1 > seen.x0 && r.box.y0 < seen.y1 && r.box.y1 > seen.y0) this.beside(c, r, 0, (r.double ? BED_DOUBLE : BED) * 0.92);
   }
 
@@ -204,16 +212,17 @@ export class Flats {
   // Which way is down the screen, in the plan's tiles: the page sets it for the side it's seen from.
   down: (by: number) => [number, number] = by => [by / 2, by / 2];
 
+  // Every rail in layers, each layer of all of them at once, so tracks that meet are one piece of steel.
   private rails(c: Pen, runs: Run[]) {
-    for (const layer of ['dark', 'light']) for (const r of runs) {
-      // Two tracks, or one: a wide stroke with its middle cut away leaves a pair of lines.
-      const pair = (gap: number, line: number, colour: string) => {
-        c.strokeStyle = colour;
-        for (const side of r.double ? [-1, 1] : [0]) for (const s of [-1, 1]) this.beside(c, r, side * APART + s * gap, line);
-      };
-      if (layer === 'dark') pair(GAUGE, RAIL * 1.7, '#4c4f55');
-      else pair(GAUGE, RAIL * 0.8, '#c9ced4');
-    }
+    const all = (gap: number, wide: number, colour: string) => {
+      c.strokeStyle = colour;
+      for (const r of runs) for (const side of r.double ? [-1, 1] : [0]) for (const s of [-1, 1]) this.beside(c, r, side * APART + s * gap, wide);
+    };
+    c.save(); c.translate(0.05, 0.05); all(GAUGE, 0.1, 'rgba(40,32,26,0.35)'); c.restore();
+    for (const [wide, colour] of STEEL) all(GAUGE, wide, colour);
+    c.strokeStyle = 'rgba(66,58,50,0.75)'; c.lineWidth = 0.035;
+    for (const r of runs) c.stroke(this.sleepers.of(r).gaps);
+    all(GAUGE - 0.008, SHINE, 'rgba(255,255,255,0.85)');
   }
 
   // A line running beside the track's middle, `off` tiles from it.

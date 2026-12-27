@@ -148,6 +148,8 @@ export class Terrain {
     return out;
   }
 
+  sameHills(other: Terrain): boolean { return this.up.every((h, i) => h === other.up[i]); }
+
   // The same land with these tiles of water (y * width + x) filled in.
   drained(tiles: Set<number>): Terrain {
     const out = Object.create(Object.getPrototypeOf(this)) as Terrain, wet = this.wet.slice(), cols = this.width + 1;

@@ -6,7 +6,7 @@ export type Recipe = { id: string; file: string; args: string[]; cwd: string }; 
 export type Limit = { used: number; until: number };
 export type Limits = { hours?: Limit; week?: Limit; at: number }; // at: when Claude Code said so
 export type TerminalState = {
-  problem?: 'no-terminal' | 'no-claude'; // nothing can be started: the terminal part doesn't work here, or Claude Code isn't installed
+  problem?: 'no-terminal' | 'no-claude' | 'demo'; // nothing can be started: the terminal part doesn't work here, Claude Code isn't installed, or this is `tiny-foremen demo`
   phone?: true; //                          the page is on the user's phone
   open: boolean; //                         this page has the key
   terminals: TerminalInfo[]; //             of this project; none without the key

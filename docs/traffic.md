@@ -9,7 +9,7 @@ To try something else, add to the page's address: `?traffic=0.5` for half as man
 | File | Does |
 |---|---|
 | `shared/vehicles.ts` | every vehicle: where it drives, its colours |
-| `scripts/render/carModels.ts` | the models, all our own |
+| `scripts/render/carModels.ts` | the models, all our own. `scripts/render/vehicleSizes.test.ts`: each is as long and wide as its row on the sheet, with its lamps there. White and red parts that are no lamps must not be exactly `LENS` or `TAIL` |
 | `shared/city/lanes.ts` | the lanes of a city: every line a car can drive |
 | `shared/city/junctions.ts` | what each junction has, when its lights change, where signs, lights and lines stand |
 | `client/three/moving.ts` | the lit lamps |

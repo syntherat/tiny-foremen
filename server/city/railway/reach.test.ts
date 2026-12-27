@@ -4,7 +4,7 @@ import type { CityPlan } from '../../../shared/city/cityPlan.ts';
 import { dense } from '../../../shared/city/drawnTrack.ts';
 import { railAge } from '../../../shared/city/railAge.ts';
 import type { Point } from '../../../shared/town.ts';
-import { reachOf } from './reach.ts';
+import { joinedUp, reachOf } from './reach.ts';
 
 // A round line along a rectangle, Central in the middle of its top side and six stops on the way.
 const ring: Point[] = [[20, 2], [38, 2], [38, 20], [2, 20], [2, 2], [20, 2]].map(([x, y]) => ({ x: x! + 0.5, y: y! + 0.5 }));
@@ -49,4 +49,14 @@ test('each open line has a way for its trains: there and back while it is young,
   assert.ok(young.points.length < grown.points.length / 2);
   for (const w of [young, grown]) assert.ok(gaps(w.points).every(g => g > 0.3 && g < 0.6), 'half a cell between points');
   assert.ok(gaps([grown.points.at(-1)!, grown.points[0]!])[0]! < 0.6, 'and it joins up');
+});
+
+test('a branch ends exactly on the rails it joins and runs along them, and a gap where a loop comes round is closed', () => {
+  const line = (f: (t: number) => Point, n = 200) => ({ curve: Array.from({ length: n + 1 }, (_, i) => f(i / 10)) });
+  const main = line(t => ({ x: t, y: 5 })), branch = line(t => ({ x: t / 2, y: 5.1 + Math.max(0, 6 - t / 2) ** 2 / 9 }), 160), [same, out] = joinedUp([main, branch]);
+  assert.equal(same, main, 'what it joins stays as it is');
+  assert.ok(out!.curve.slice(-3).every(p => Math.abs(p.y - 5) < 0.01), 'on the very same rails');
+  out!.curve.forEach((p, i, all) => { if (i) assert.ok(Math.hypot(p.x - all[i - 1]!.x, p.y - all[i - 1]!.y) < 0.2, 'in one piece'); });
+  const loop = dense(ring), [shut] = joinedUp([{ curve: loop.slice(0, -10) }]), [a, b] = [shut!.curve[0]!, shut!.curve.at(-1)!];
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.02, JSON.stringify([a, b]));
 });

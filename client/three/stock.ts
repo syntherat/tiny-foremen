@@ -13,10 +13,9 @@ export class Stock {
   private readonly kinds = new Map<string, Kind>();
   private level = 0;
   private readonly of: string | undefined; private readonly asked = new Map<string, Promise<void>>();
-  private readonly windows: boolean;
 
-  // of: where models.ts finds them; without it their shapes are laid in (lay). windows: lit at night, all of them.
-  constructor(of?: string, windows = false) { this.of = of; this.windows = windows; }
+  // of: where models.ts finds them; without it their shapes are laid in (lay).
+  constructor(of?: string) { this.of = of; }
 
   begin(level: number): void {
     if (level !== this.level) { this.level = level; for (const k of this.kinds.values()) this.dress(k); }
@@ -35,7 +34,7 @@ export class Stock {
   async warm(ids: Iterable<string>): Promise<void> { await Promise.all([...ids].map(id => this.want(id))); }
   private want(id: string): Promise<void> {
     let got = this.asked.get(id);
-    if (!got) this.asked.set(id, got = !this.of || this.kinds.has(id) ? Promise.resolve() : movesOf(`${this.of}/${id}`, this.windows).then(s => this.lay(id, s), (err: unknown) => console.warn(`no model of ${id}:`, err)));
+    if (!got) this.asked.set(id, got = !this.of || this.kinds.has(id) ? Promise.resolve() : movesOf(`${this.of}/${id}`).then(s => this.lay(id, s), (err: unknown) => console.warn(`no model of ${id}:`, err)));
     return got;
   }
 

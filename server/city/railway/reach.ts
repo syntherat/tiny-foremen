@@ -11,15 +11,64 @@ export type Piece = { curve: Point[]; tracks: 1 | 2; line?: number }; // line: t
 export type Way = { points: Point[]; closed: boolean }; // a line's route on the finished track, HALF a cell between points; closed: all the way round
 export type Reach = { open: Piece[]; later: Piece[]; ends: { at: Point; to: Point }[]; ways: (Way | undefined)[] }; // ends: buffer stops; to: which way the track would go on; ways: each line's, for its trains
 
+type Leg = { piece: number; from: number; to: number; way: number }; // a stretch of a piece, by its points
+
 const SERVES = 0.55; // cells from a station's land to the middle of a track that serves it
 const TAIL = 6; //      points (a tenth of a cell each) the track runs on past its last platform
 const HALF = 0.5; //  cells between the points of a way
 const JOIN = 6; //      points: ends this near a piece's own end reach it, so no gap shows at a junction
 const ASIDE = 80; //    points
 const HOP = 30; //      points
+const BENT = 35, ALONG = 12; // points: how much of a piece's end is that bend, and how far it runs along the other
+const SEAM = 1.3; //    cells: a gap in the rails up to this long, straight ahead, is closed
+const GAP = 0.2, ON = 0.005; // cells: nearer than this, a piece ends on the next; and is exactly on it
+const CROWDED = 0.8, MEETS = 0.02, STUB = 14; // cells, cells and points: a line that stops this near another track, having left it no further back than this, stops where it left it
 const STAY = 0.03; //   cells: keep to the same piece while no other is nearer than this
 
 const beside = ({ x, y, w, h }: Rect, p: Point) => Math.max(x - p.x, p.x - x - w, y - p.y, p.y - y - h) < SERVES;
+
+// The laid track with its ends made good. Where a piece comes onto another, its last bit is one gentle bend that ends exactly on
+// the other's rails and runs along them for a little, so no rail stops short. And railways laid before the 5th rules (relay.ts)
+// have a gap of a cell where a loop comes round to its own start: closed here, so no train crosses it on nothing.
+export function joinedUp<T extends { curve: Point[] }>(pieces: T[]): T[] {
+  const far = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y), cells = new Map<number, { j: number; i: number }[]>(), key = (x: number, y: number) => y * 4096 + x;
+  pieces.forEach((p, j) => p.curve.forEach((q, i) => { const k = key(Math.floor(q.x), Math.floor(q.y)), at = cells.get(k); if (at) at.push({ j, i }); else cells.set(k, [{ j, i }]); }));
+  const way = (c: Point[], i: number, by: number) => { const a = c[Math.max(0, i - 3)]!, b = c[Math.min(c.length - 1, i + 3)]!, d = far(a, b) || 1; return { x: (b.x - a.x) / d * by, y: (b.y - a.y) / d * by }; };
+  return pieces.map((piece, k) => {
+    if (piece.curve.length < 5) return piece;
+    let curve = piece.curve;
+    for (const end of [0, 1]) {
+      const own = end ? curve : [...curve].reverse(), at = own.at(-1)!, go = way(own, own.length - 1, 1);
+      let onto: { j: number; i: number; d: number } | undefined, ahead: Point | undefined, gap = SEAM;
+      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) for (const { j, i } of cells.get(key(Math.floor(at.x) + x, Math.floor(at.y) + y)) ?? []) {
+        const c = pieces[j]!.curve, q = c[i]!, d = far(at, q);
+        if (j === k && (end ? c.length - 1 - i : i) < c.length / 2) continue; // itself: only its other end
+        const w = way(c, i, 1);
+        if (d < GAP && Math.abs(w.x * go.x + w.y * go.y) > 0.9 && d < (onto?.d ?? GAP)) onto = { j, i, d };
+        if (d >= GAP && d < gap && (end || j !== k) && (q.x - at.x) * go.x + (q.y - at.y) * go.y > d * 0.95) { gap = d; ahead = q; }
+      }
+      let next = own;
+      if (onto && own.length < 2 * BENT) {
+        // Too short to bend at both ends: it is drawn over a little, less and less towards its middle.
+        const c = pieces[onto.j]!.curve, w = way(c, onto.i, 1), q = c[onto.i]!, along = (at.x - q.x) * w.x + (at.y - q.y) * w.y, by = { x: q.x + w.x * along - at.x, y: q.y + w.y * along - at.y }, half = own.length >> 1;
+        next = own.map((p, n) => { const t = Math.max(0, 1 - (own.length - 1 - n) / half); return { x: p.x + by.x * t, y: p.y + by.y * t }; });
+      } else if (onto) {
+        const { j, i } = onto, c = pieces[j]!.curve, w = way(c, i, 1), by = w.x * go.x + w.y * go.y > 0 ? 1 : -1, there = by > 0 ? c.length - 1 - i : i;
+        const ends = Math.min(i, c.length - 1 - i) < 3;
+        if (ends && there < 3) continue; // two that end here: nothing to run along
+        if (ends && onto.d < 0.01) continue; // it goes on as the other
+        const to = i + by * Math.min(ALONG, there), from = own.length - 1 - Math.min(BENT, own.length >> 1), a = own[from]!, b = c[to]!, u = way(own, from, 1), v = way(c, to, by), long = far(a, b), n = Math.max(2, Math.round(long * 10));
+        const on = (t: number, x: 'x' | 'y') => { const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a[x] + (t3 - 2 * t2 + t) * u[x] * long + (3 * t2 - 2 * t3) * b[x] + (t3 - t2) * v[x] * long; };
+        next = [...own.slice(0, from + 1), ...Array.from({ length: n }, (_, m) => ({ x: on((m + 1) / n, 'x'), y: on((m + 1) / n, 'y') }))];
+      } else if (ahead) {
+        const n = Math.max(1, Math.round(gap * 10)), to = ahead;
+        next = [...own, ...Array.from({ length: n }, (_, m) => ({ x: at.x + (to.x - at.x) * (m + 1) / n, y: at.y + (to.y - at.y) * (m + 1) / n }))];
+      } else continue;
+      curve = end ? next : next.reverse();
+    }
+    return curve === piece.curve ? piece : { ...piece, curve };
+  });
+}
 
 export function reachOf(plan: CityPlan, age: RailAge): Reach {
   const pieces = plan.laid ?? [], now = pieces.map(p => ({ tracks: new Uint8Array(p.curve.length), line: new Int16Array(p.curve.length).fill(-1) }));
@@ -48,13 +97,40 @@ export function reachOf(plan: CityPlan, age: RailAge): Reach {
     mark(a, i, best[1], line, tracks); mark(b, j, best[2], line, tracks);
     return [best[1], best[2]];
   };
-  const ends: Point[][] = [], ways: Reach['ways'] = plan.lines.map(() => undefined);
+  // The nearest track that is there by now, but for the piece this is on.
+  const nearest = (p: Point, but: number) => {
+    let best = Infinity;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const { piece, i } of cells.get(Math.floor(p.x) + a + ',' + (Math.floor(p.y) + b)) ?? []) if (piece !== but && now[piece]!.tracks[i]) best = Math.min(best, Math.hypot(pieces[piece]!.curve[i]!.x - p.x, pieces[piece]!.curve[i]!.y - p.y));
+    return best;
+  };
+  // Where a young line stops for now, at both ends: a buffer stop, exactly on its last bit of rail. If it stops only just past a
+  // junction it goes back to that, so no stub is left lying beside the other track.
+  const stopsOf = (legs: Leg[], n: number): Reach['ends'] => [0, 1].flatMap(last => {
+    const leg = last ? legs.at(-1) : legs[0], by = leg ? last ? leg.way : -leg.way : 0;
+    if (!leg || !by) return [];
+    const { curve } = pieces[leg.piece]!, on = now[leg.piece]!, from = last ? leg.to : leg.from;
+    let i = from;
+    while (on.tracks[i + by] && Math.abs(i + by - from) <= JOIN) i += by; // its rails run on to the piece's own end
+    if (nearest(curve[i]!, leg.piece) < CROWDED) {
+      for (let k = 0; k <= STUB; k++) {
+        const at = i - k * by;
+        if (!curve[at] || (at - (last ? leg.from : leg.to)) * by <= 0 || on.line[at] !== n) break;
+        if (nearest(curve[at]!, leg.piece) > MEETS) continue;
+        for (let m = i; m !== at; m -= by) { on.tracks[m] = 0; on.line[m] = -1; }
+        if (last) leg.to = at; else leg.from = at;
+        return [];
+      }
+    }
+    if (last) leg.to = i; else leg.from = i;
+    const at = curve[i]!, back = curve[i - by] ?? at, long = Math.hypot(at.x - back.x, at.y - back.y) || 1, to = { x: (at.x - back.x) / long, y: (at.y - back.y) / long };
+    return nearest({ x: at.x + to.x, y: at.y + to.y }, leg.piece) < 0.4 ? [] : [{ at, to }]; // not where another line's track goes on
+  });
+  const walked: { n: number; closed: boolean; young: boolean; legs: Leg[] }[] = [], ways: Reach['ways'] = plan.lines.map(() => undefined);
   plan.lines.forEach((l, n) => {
     const tracks = age.line[n]!;
     if (!tracks) return;
     const route = l.kind === 'loop' && age.stops[n]! < Infinity ? stretch(plan, n, age.stops[n]!) : undefined;
     if (!route) { pieces.forEach((p, k) => { if (p.line === n) mark(k, 0, p.curve.length - 1, n, tracks); }); }
-    else ends.push([route[0]!, route[1]!], [route.at(-1)!, route.at(-2)!]);
     // Along its route: which piece it is on, and from where to where.
     const parts: { piece: number; first: number; last: number }[] = [];
     let part: (typeof parts)[number] | undefined;
@@ -80,8 +156,10 @@ export function reachOf(plan: CityPlan, age: RailAge): Reach {
       const [out, into] = parts[k + 1] ? joined(a.piece, a.last, b.piece, b.first, n, tracks) : [a.last, b.first];
       legs[k]!.to = out; legs[(k + 1) % parts.length]!.from = into;
     });
-    if (l.kind === 'loop') ways[n] = wayOf(legs, pieces, closed);
+    if (l.kind === 'loop') walked.push({ n, closed, young: !!route, legs });
   });
+  const loose = walked.flatMap(({ n, young, legs }) => young ? stopsOf(legs, n) : []);
+  for (const { n, closed, legs } of walked) ways[n] = wayOf(legs, pieces, closed, (piece, a, b) => mark(piece, a, b, n, age.line[n]!));
   // The pieces, cut where the open part of them starts and ends.
   const open: Piece[] = [], later: Piece[] = [];
   pieces.forEach(({ curve, tracks, line }, k) => {
@@ -95,24 +173,59 @@ export function reachOf(plan: CityPlan, age: RailAge): Reach {
       i = j;
     }
   });
-  // A buffer stop wherever nothing goes on: not where another line's track does.
-  const loose = ends.flatMap(([at, back]) => {
-    const long = Math.hypot(at!.x - back!.x, at!.y - back!.y) || 1, to = { x: (at!.x - back!.x) / long, y: (at!.y - back!.y) / long }, past = { x: at!.x + to.x, y: at!.y + to.y };
-    return open.some(p => p.curve.some(q => Math.hypot(q.x - past.x, q.y - past.y) < 0.4)) ? [] : [{ at: at!, to }];
+  return { open: closedUp(open, loose), later, ends: loose, ways };
+}
+
+// The last hair's breadth between two open rails: straight ahead it is laid, sideways the end is drawn over.
+function closedUp(open: Piece[], stops: Reach['ends']): Piece[] {
+  const cells = new Map<string, { k: number; i: number }[]>(), far = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+  open.forEach((p, k) => p.curve.forEach((q, i) => { const key = Math.floor(q.x) + ',' + Math.floor(q.y), at = cells.get(key); if (at) at.push({ k, i }); else cells.set(key, [{ k, i }]); }));
+  return open.map((piece, k) => {
+    let { curve } = piece;
+    for (const end of [0, 1]) {
+      const own = end ? curve : [...curve].reverse(), at = own.at(-1)!, back = own.at(-2) ?? at;
+      if (stops.some(s => far(s.at, at) < ON)) continue;
+      let best: Point | undefined, d = GAP;
+      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) for (const { k: j, i } of cells.get(Math.floor(at.x) + x + ',' + (Math.floor(at.y) + y)) ?? []) {
+        if (j === k) continue;
+        const c = open[j]!.curve, a = c[i]!, b = c[i + 1] ?? a, dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / (dx * dx + dy * dy || 1))), q = { x: a.x + dx * t, y: a.y + dy * t };
+        if (far(at, q) < d) { d = far(at, q); best = q; }
+      }
+      if (!best || d < ON) continue;
+      const by = { x: best.x - at.x, y: best.y - at.y }, ahead = (by.x * (at.x - back.x) + by.y * (at.y - back.y)) / (d * (far(at, back) || 1)) > 0.9, over = Math.min(BENT, own.length - 1);
+      const next = ahead ? [...own, best] : own.map((p, n) => { const t = Math.max(0, 1 - (own.length - 1 - n) / over); return { x: p.x + by.x * t * t, y: p.y + by.y * t * t }; });
+      curve = end ? next : next.reverse();
+    }
+    return curve === piece.curve ? piece : { ...piece, curve };
   });
-  return { open, later, ends: loose, ways };
 }
 
 // Along these stretches of the pieces, one after the other, as points half a cell apart.
-function wayOf(legs: { piece: number; from: number; to: number; way: number }[], pieces: { curve: Point[] }[], closed: boolean): Way | undefined {
+function wayOf(legs: Leg[], pieces: { curve: Point[] }[], closed: boolean, mark: (piece: number, a: number, b: number) => void): Way | undefined {
   const fine: Point[] = [], steady: typeof legs = [];
   // Off along a track close by and back again: a train stays on the first.
   for (let k = 0; k < legs.length; k++) {
     const a = steady.at(-1), b = legs[k]!, c = legs[k + 1];
     if (a && c && a.piece === c.piece && a.way === c.way && Math.abs(b.to - b.from) < ASIDE && (c.to - a.to) * a.way >= 0 && Math.abs(c.from - a.to) < ASIDE) { a.to = c.to; k++; } else steady.push({ ...b });
   }
-  for (const { piece, from, to, way } of steady) {
-    if ((to - from) * way < 0) continue; // passed over at the junction
+  const whole = steady.filter(l => (l.to - l.from) * l.way >= 0); // not what is passed over at a junction
+  // Never through the grass: where one stretch doesn't end on the next, both run on along their own track to where those meet.
+  whole.forEach((a, k) => {
+    const b = whole[k + 1] ?? (closed ? whole[0]! : undefined), A = pieces[a.piece]!.curve, B = b && pieces[b.piece]!.curve;
+    if (!b || !B || a === b || Math.hypot(A[a.to]!.x - B[b.from]!.x, A[a.to]!.y - B[b.from]!.y) < ON) return;
+    if (a.piece === b.piece && a.way === b.way && (b.from - a.to) * a.way > 0) { mark(a.piece, a.to, b.from); a.to = b.from; return; }
+    let best = Infinity, end = a.to, start = b.from;
+    for (let i = Math.max(0, a.to - ASIDE); i <= Math.min(A.length - 1, a.to + ASIDE); i++) {
+      if ((i - a.from) * a.way < 0) continue;
+      for (let j = Math.max(0, b.from - ASIDE); j <= Math.min(B.length - 1, b.from + ASIDE); j++) {
+        const off = Math.hypot(A[i]!.x - B[j]!.x, A[i]!.y - B[j]!.y) * 1000 + Math.abs(i - a.to) + Math.abs(j - b.from);
+        if (off < best && (b.to - j) * b.way >= 0) { best = off; end = i; start = j; }
+      }
+    }
+    mark(a.piece, a.to, end); mark(b.piece, start, b.from);
+    a.to = end; b.from = start;
+  });
+  for (const { piece, from, to, way } of whole) {
     for (let i = from; ; i += way || 1) { const p = pieces[piece]!.curve[i]!, q = fine.at(-1); if (!q || Math.hypot(p.x - q.x, p.y - q.y) > 0.02) fine.push(p); if (i === to || !way) break; }
   }
   if (fine.length < 20) return undefined;

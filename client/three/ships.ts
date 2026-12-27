@@ -14,7 +14,7 @@ type Trail = { last: Point; foam: { at: Point; age: number }[]; seen: number };
 const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
 
 export class Afloat3 {
-  readonly stock = new Stock('ship', true);
+  readonly stock = new Stock('ship');
   private readonly trails = new Map<string, Trail>();
   private round = 0;
   private readonly m = new THREE.Matrix4(); private readonly at = new THREE.Vector3(); private readonly turn = new THREE.Quaternion();

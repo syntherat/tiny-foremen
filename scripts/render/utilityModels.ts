@@ -138,7 +138,7 @@ const power: Builder = (g, v) => {
 const waterworks: Builder = (g, v) => {
   if (!v) { // a brick pump house and its water tower
     place(g, masonry(1.9, 1.15, 3, brick, chalk), -1.05, -1.25);
-    place(g, gable(1.98, 1.22, teal), -1.05, -1.25, 1.18);
+    place(g, gable(1.98, 1.22, teal, brick), -1.05, -1.25, 1.18);
     for (const a of [0.785, 2.356, 3.927, 5.498]) g.add(box(0.07, 1.62, 0.07, slate, 1.3 + Math.cos(a) * 0.4, 0, -1.3 + Math.sin(a) * 0.4));
     g.add(cylinder(0.08, 1.6, steel, 1.3, 0, -1.3), cylinder(0.64, 0.72, chalk, 1.3, 1.6, -1.3, 30), cylinder(0.66, 0.1, blue, 1.3, 1.92, -1.3, 30));
     place(g, new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.36, 30), paint(teal)), 1.3, -1.3, 2.5);
@@ -175,7 +175,7 @@ const recycling: Builder = (g, v) => {
     }
     g.add(box(0.07, 0.42, 0.95, sand, 1.72, 0, -1.2));
     place(g, masonry(1.25, 0.72, 1, brick, chalk), -0.95, 0.45);
-    place(g, gable(1.32, 0.78, green), -0.95, 0.45, 0.44);
+    place(g, gable(1.32, 0.78, green, brick), -0.95, 0.45, 0.44);
     for (const [i, c] of [blue, gold, green].entries()) skip(g, 0.35 + i * 0.52, 0.35, c);
     g.add(box(0.95, 0.03, 0.5, steel, 0.6, 0, 1.3), box(0.2, 0.4, 0.2, chalk, 1.35, 0, 1.3)); // the weighbridge
     for (const x of [-1.5, -1.1]) g.add(tree(x, 1.45));
@@ -216,7 +216,7 @@ const substation: Builder = (g, v) => {
     fence(g, 1.75, 1.75, 0.5);
   } else if (v === 1) { // in a brick switch house
     place(g, masonry(1.2, 0.85, 2, brick, sand), 0, -0.3);
-    place(g, gable(1.26, 0.9, slate), 0, -0.3, 0.81);
+    place(g, gable(1.26, 0.9, slate, brick), 0, -0.3, 0.81);
     g.add(box(0.34, 0.2, 0.03, gold, 0.42, 0.45, 0.14));
     transformer(g, -0.42, 0.55, 0.8);
     g.add(tree(0.6, 0.6));

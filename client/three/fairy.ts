@@ -15,9 +15,11 @@ const APART = 4, LEAST = 38; //         of those: from bulb to bulb, and the sho
 const LOW = 0.3, STEP = 0.2; //         cells: a roof is at least so high, and so much higher than what is beside it
 const DROP = 5 / UP_PX, TALL = 50 / UP_PX, CURTAIN = 44 / UP_PX, ICICLE = 12 / UP_PX, FREE = 4 / UP_PX; // from bulb to bulb down a string, the wall of a tall building, how far curtains reach, and icicles; and the room left below
 const FEWER = 5, NEAR = 12, AFAR = 26; // from afar one in so many, bigger; the city's pixels
+const HOOKS = 6, SAG = 0.045, GLASS = 0.24; // bulbs from hook to hook, how far the string sags there in cells, and how much of a bulb's light is the bulb
+const WIRES = 0.9; //                   zoomed in past this the wires are seen
 const HALFWAY = 0.5; //                 zoomed out past this it is afar
 
-type Edge = { x: number; y: number; z: number; out: [number, number]; room: number; n: number };
+type Edge = { x: number; y: number; z: number; out: [number, number]; room: number; n: number; i: number }; // i: which of its line
 
 // Where the roofs of a shape end, in lines, and how far down it is there.
 export function edgesFrom(g: THREE.BufferGeometry): Edge[] {
@@ -40,20 +42,22 @@ export function edgesFrom(g: THREE.BufferGeometry): Edge[] {
     if (edge[i] !== 1) continue;
     const line: number[] = [];
     for (let k: number | undefined = i; k !== undefined;) { edge[k] = 2; line.push(k); const from: number = k; k = steps.map(d => from + d).find(q => edge[q] === 1); }
-    if (line.length < LEAST) continue;
+    if (line.length < LEAST || small(line, W) && high[i]! - Math.min(...ways.map(d => high[i + d * 2]!)) < CLUTTER) continue; // no lights round a cooler
     for (let k = 0; k < line.length - APART / 2; k += APART) {
       const q = line[k]!, h = high[q]!, [d, low] = ways.map(d => [d, high[q + d * 2]!] as const).reduce((a, b) => b[1] < a[1] ? b : a), side: [number, number] = Math.abs(d) === 1 ? [d, 0] : [0, Math.sign(d)];
-      out.push({ x: x0 + q % W * FINE, y: h, z: z0 + Math.floor(q / W) * FINE, out: side, room: h - low, n: n++ });
+      out.push({ x: x0 + q % W * FINE, y: h, z: z0 + Math.floor(q / W) * FINE, out: side, room: h - low, n: n++, i: k / APART });
     }
   }
   return out;
 }
+const CLUTTER = 0.42, SMALL = 0.72; // cells: what is lower and smaller than this only stands on a roof
+const small = (line: number[], W: number): boolean => { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const q of line) { const x = q % W, z = Math.floor(q / W); a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); } return Math.max(b - a, d - c) * FINE < SMALL; };
 // The same for a stadium whose seats lie in the open: along the edge of its roof.
 function rimOf(model: string): Edge[] {
   const out: Edge[] = [], apart = APART * FINE; let n = 0;
   for (const rim of edgesOf(model)) for (let i = 1, left = 0; i < rim.length; i++) {
     const a = rim[i - 1]!, b = rim[i]!, long = Math.hypot(b.x - a.x, b.z - a.z), way = Math.sign((b.z - a.z) * (a.x + b.x) - (b.x - a.x) * (a.z + b.z)) || 1, side: [number, number] = [(b.z - a.z) / (long || 1) * way, -(b.x - a.x) / (long || 1) * way];
-    for (; left < long; left += apart) { const t = left / long, up = a.up + (b.up - a.up) * t; out.push({ x: a.x + (b.x - a.x) * t, y: up, z: a.z + (b.z - a.z) * t, out: side, room: up * 0.62, n: n++ }); }
+    for (; left < long; left += apart) { const t = left / long, up = a.up + (b.up - a.up) * t; out.push({ x: a.x + (b.x - a.x) * t, y: up, z: a.z + (b.z - a.z) * t, out: side, room: up * 0.62, n, i: n++ }); }
     left -= long;
   }
   return out;
@@ -61,28 +65,33 @@ function rimOf(model: string): Edge[] {
 
 // All the bulbs a building of this kind may have; which of them it has, it knows by its luck.
 function strung(edges: Edge[], grounds: boolean): THREE.InstancedBufferGeometry {
-  const at: number[] = [], bulb: number[] = [], tall = edges.some(e => e.y > TALL && e.room > TALL / 2), all: { p: [number, number, number]; b: [number, number, number, number]; few: boolean }[] = [], kind = grounds ? 2 : tall ? 1 : 0;
-  for (const { x, y, z, out: [ox, oz], room, n } of edges) {
-    all.push({ p: [x, y, z], b: [n, 0, room, kind], few: n % FEWER === 0 });
+  const at: number[] = [], bulb: number[] = [], base: number[] = [], wire = { at: [] as number[], bulb: [] as number[], base: [] as number[] }, tall = edges.some(e => e.y > TALL && e.room > TALL / 2), all: { p: [number, number, number]; b: [number, number, number, number]; y: number; few: boolean }[] = [], kind = grounds ? 2 : tall ? 1 : 0;
+  const line = (p: number[], q: number[], b: number[], y: number) => { wire.at.push(...p, ...q); wire.bulb.push(...b, ...b); wire.base.push(y, y); };
+  let was: Edge | undefined; const hung = (e: Edge): [number, number, number] => { const t = e.i % HOOKS / HOOKS * 2 - 1, sag = SAG * (1 - t * t); return [e.x + e.out[0] * 0.02, e.y - sag, e.z + e.out[1] * 0.02]; }; // it sags from hook to hook
+  for (const e of edges) {
+    const { x, y, z, out: [ox, oz], room, n } = e, p = hung(e);
+    all.push({ p, b: [n, 0, room, kind], y, few: n % FEWER === 0 });
+    if (was && e.i === was.i + 1 && Math.hypot(e.x - was.x, e.y - was.y, e.z - was.z) < FINE * APART * 2.5) line(hung(was), p, [n, 0, room, kind], y); was = e;
     const high = kind > 0 && y > TALL / 2; if (high && n % 2 && n % 3) continue;
     const most = Math.min(room - FREE, high ? Math.min(y * 0.5, CURTAIN) : Math.min(y * 0.4, ICICLE));
-    for (let k = 1; k * DROP <= most; k++) all.push({ p: [x + ox * 0.02, y - k * DROP, z + oz * 0.02], b: [n, k, room, kind], few: (n + k) % FEWER === 0 });
+    for (let k = 1; k * DROP <= most; k++) { const b: [number, number, number, number] = [n, k, room, kind], q = (d: number): [number, number, number] => [x + ox * 0.02, y - d * DROP, z + oz * 0.02]; line(q(k - 1), q(k), b, y); all.push({ p: q(k), b, y, few: (n + k) % FEWER === 0 }); }
   }
   all.sort((a, b) => Number(b.few) - Number(a.few)); // those seen from afar first
-  for (const { p, b } of all) { at.push(...p); bulb.push(...b); }
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('bulb', new THREE.Float32BufferAttribute(bulb, 4));
-  g.userData = { all: all.length, few: all.filter(b => b.few).length };
+  for (const { p, b, y } of all) { at.push(...p); bulb.push(...b); base.push(y); }
+  const shapeOf = (s: { at: number[]; bulb: number[]; base: number[] }) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(s.at, 3)); g.setAttribute('bulb', new THREE.Float32BufferAttribute(s.bulb, 4)); g.setAttribute('base', new THREE.Float32BufferAttribute(s.base, 1)); return g; };
+  const g = shapeOf({ at, bulb, base }); g.userData.wire = shapeOf(wire);
+  Object.assign(g.userData, { all: all.length, few: all.filter(b => b.few).length });
   return g;
 }
 
-const BULBS = new THREE.ShaderMaterial({
-  uniforms: { zoom: night.zoom, afar: { value: 0 }, now: { value: 0 }, up: { value: 1 }, heart: { value: new THREE.Vector3(0, 0, 1) }, colours: { value: COLOURS.christmas.map(() => new THREE.Vector3(1, 1, 1)) } },
+const HANGS = {
+  uniforms: { glow: night.glow, zoom: night.zoom, afar: { value: 0 }, now: { value: 0 }, up: { value: 1 }, heart: { value: new THREE.Vector3(0, 0, 1) }, colours: { value: COLOURS.christmas.map(() => new THREE.Vector3(1, 1, 1)) } },
   transparent: true, depthWrite: false,
-  vertexShader: `uniform float zoom, afar, now, up; uniform vec3 heart; uniform vec3 colours[7]; attribute mat4 instanceMatrix; attribute vec4 bulb; varying vec3 hue; varying float solid;
+  vertexShader: `attribute float base; uniform float zoom, afar, now, up; uniform vec3 heart; uniform vec3 colours[7]; attribute mat4 instanceMatrix; attribute vec4 bulb; varying vec3 hue; varying float solid;
 float lot(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 void main() {
   vec4 at = instanceMatrix * vec4(position, 1.0); vec2 home = floor(instanceMatrix[3].xz * 2.0 + 0.5); float n = bulb.x, k = bulb.y;
-  bool tall = bulb.w > 0.5; float mine = lot(home), luck = bulb.w > 1.5 ? mine * 0.3 : mine, share = tall ? 0.6 : 0.3, of = luck / share, wall = position.y + k * ${DROP.toFixed(4)};
+  bool tall = bulb.w > 0.5; float mine = lot(home), luck = bulb.w > 1.5 ? mine * 0.3 : mine, share = tall ? 0.6 : 0.3, of = luck / share, wall = base;
   bool here = luck < (tall ? 0.92 : 0.75), waves = fract(of * 10.0) < 0.6, high = tall && wall > ${(TALL / 2).toFixed(4)};
   float hue_ = mod(afar > 0.5 ? floor(n / ${FEWER}.0) : n, 5.0);
   if (k > 0.5) {
@@ -97,9 +106,19 @@ void main() {
   vec4 p = modelViewMatrix * at; p.z += 0.06;
   gl_Position = here && solid > 0.01 ? projectionMatrix * p : vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = (afar > 0.5 ? ${AFAR}.0 : ${NEAR}.0) * zoom;
 }`,
-  fragmentShader: `varying vec3 hue; varying float solid;
-void main() { float r = length(gl_PointCoord * 2.0 - 1.0); if (r > 1.0) discard; gl_FragColor = vec4(hue, solid * (r < 0.2 ? 1.0 : r < 0.32 ? mix(1.0, 0.42, (r - 0.2) / 0.12) : r < 0.6 ? mix(0.42, 0.12, (r - 0.32) / 0.28) : mix(0.12, 0.0, (r - 0.6) / 0.4))); }`,
+};
+// A bulb: a hard round of glass, lighter in its middle, and light round it that is only seen in the dark.
+const BULBS = new THREE.ShaderMaterial({
+  ...HANGS,
+  fragmentShader: `uniform float glow; varying vec3 hue; varying float solid;
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p), fine = fwidth(p.x); if (r > 1.0) discard;
+  float glass = 1.0 - smoothstep(${GLASS} - fine, ${GLASS} + fine, r), round_ = (1.0 - r) * (1.0 - r) * 0.5 * glow;
+  vec3 c = mix(hue * mix(0.86, 1.0, glow), vec3(1.0), mix(0.75 * (1.0 - smoothstep(0.0, 0.12, length(p - vec2(-0.07, -0.08)))), 0.8 * (1.0 - smoothstep(0.0, ${GLASS}, r)), glow));
+  gl_FragColor = vec4(mix(hue, c, glass), solid * max(glass, round_));
+}`,
 });
+const WIRE = new THREE.ShaderMaterial({ ...HANGS, fragmentShader: 'varying float solid; uniform float glow; void main() { gl_FragColor = vec4(mix(vec3(0.1, 0.2, 0.15), vec3(0.05, 0.07, 0.1), glow), 0.75 * step(0.01, solid)); }' });
 
 // slot: buildings of one kind, as they stand (city.ts).
 type Kind = { model: string; mesh: THREE.InstancedMesh; ids?: readonly (string | undefined)[] | undefined };
@@ -126,9 +145,12 @@ export class Fairy3 {
         this.strings.set(model, p = edges.length ? new THREE.Points(strung(edges, GROUNDS.test(model)), BULBS) : undefined);
         if (!p) continue;
         p.frustumCulled = false; p.renderOrder = 9; this.group.add(p);
+        const w = new THREE.LineSegments(p.geometry.userData.wire as THREE.BufferGeometry, WIRE); w.frustumCulled = false; w.renderOrder = 8; p.add(w);
       }
       const g = p.geometry as THREE.InstancedBufferGeometry; if (g.getAttribute('instanceMatrix') !== mesh.instanceMatrix) g.setAttribute('instanceMatrix', mesh.instanceMatrix);
-      g.instanceCount = mesh.count; g.setDrawRange(0, afar ? g.userData.few : g.userData.all); p.visible = true;
+      const w = p.children[0]!, wire = g.userData.wire as THREE.InstancedBufferGeometry; w.visible = zoom > WIRES; if (wire.getAttribute('instanceMatrix') !== mesh.instanceMatrix) wire.setAttribute('instanceMatrix', mesh.instanceMatrix);
+      p.onBeforeRender = w.onBeforeRender = () => { g.instanceCount = wire.instanceCount = mesh.count; }; // which of them are in view changes after this
+      g.setDrawRange(0, afar ? g.userData.few : g.userData.all); p.visible = true;
     }
   }
 }

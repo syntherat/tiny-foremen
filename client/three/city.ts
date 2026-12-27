@@ -18,8 +18,7 @@ import { iso, TILE_W } from '../iso.ts';
 import { PALETTES } from '../palette.ts';
 import type { Work } from '../city/growth.ts';
 import type { World } from '../city/side.ts';
-import { snowOfPlants } from '../city/treeSnow.ts';
-import { night, treeSnow, white } from '../city/lightNow.ts';
+import { night, white } from '../city/lightNow.ts';
 import { breathe } from '../city/merged.ts';
 import { modelsOf, Town3, type Placed, type Slot } from '../city/turn.ts';
 import { Cars } from './cars.ts';
@@ -28,33 +27,40 @@ import { Ground } from './ground.ts';
 import type { Plan } from './groundWorker.ts';
 import { Kept } from './kept.ts';
 import { fills, OLDEST, Pace, QUIET } from './pace.ts';
+import { inView } from './inView.ts';
 import { PX } from './lights.ts';
+import { fine, piecesOf } from './pieces.ts';
 import { Moving } from './moving.ts';
 import { People } from './people.ts';
 import { puddlesOf } from './puddles.ts';
 import { Stands } from './stands.ts';
 import { shadeFor } from './stock.ts';
 import { standsOf, wake } from './shapes.ts';
-import { CELLS, CLEAR, cleared, HALOS, plan, SOLID, STREET, wet, type Solid } from './solids.ts';
+import { sheetOf, type Sheet, type Sort } from './plantSheet.ts';
+import { woodsOf } from './woods.ts';
+import { CELLS, CLEAR, cleared, HALOS, plan, SOLID, STREET, topOf, wet, type Solid } from './solids.ts';
 import { Weather } from './weather.ts';
 
 const MARGIN = 256; // the screen's points kept round the view: so far it can slide before the city is drawn again
 const RESTS = 8; //   pictures after a turn or a zoom till that margin is drawn too
 const UNLIT = /^(lot|parking)|-taxis-|bus-shelter/; // parked cars, with nobody in them, and glass with no room behind it
+const FLAT = /^(street|road|lane|crossing|lot|kerb)/; // throws no shadow worth drawing
+const LAGS = 3; // so often it couldn't keep up: from then on without shadows
+const SHADE = { map: 4096, sun: 0.28, moon: 0.16 }; // points each way; how dark by day and by night
 const LEAST = 2.5; // pixels: what is smaller than this from its middle to its edge isn't drawn
 
 type Sheets = { cars: VehicleSheet; trains: TrainSheets };
 type Shown = { x: number; y: number; zoom: number; angle: number; w: number; h: number; changes: number; whole: boolean }; // whole: with its margin
 
 // fixed: the snow and the puddles stay as they are, for the checks.
-export type Starts = { world: World; lanes: Lanes; atlas: HTMLCanvasElement; sheets: Sheets; snow: number; wet: number; fixed?: boolean; sharp: number; traffic: number; people: number; now: () => Date; sky?: Sky; worldOf: (view: CityView, scenery: Scenery, plants: Wild[]) => World };
+export type Starts = { world: World; lanes: Lanes; sheets: Sheets; snow: number; wet: number; fixed?: boolean; sharp: number; traffic: number; people: number; now: () => Date; sky?: Sky; shadows?: boolean; worldOf: (view: CityView, scenery: Scenery, plants: Wild[]) => World };
 
 export class City3 extends Town3 {
   centre = { x: 0, y: 0 }; // the tile in the middle
   zoom = 1;
   angle = 0; // radians; a quarter for each side
-  private seen = { x: NaN, y: NaN, reach: 0, zoom: 0 };
-  protected world!: World; private atlas!: HTMLCanvasElement;
+  private readonly had = new WeakMap<THREE.InstancedMesh, { n: number; list: Int32Array }>(); private list = new Int32Array(256); private readonly sees = new THREE.Matrix4(); // which of each model are in the picture
+  protected world!: World;
   protected ground!: Ground; protected cars?: Cars; protected moving!: Moving; folk!: People;
   protected readonly stands = new Stands();
   protected readonly shapes = new Map<string, Solid>(); // of every model
@@ -85,8 +91,8 @@ export class City3 extends Town3 {
   }
 
   async begin(starts: Starts): Promise<void> {
-    const { world, atlas, sheets, snow, traffic, lanes } = this.starts = starts, { view, scenery } = world;
-    this.world = world; this.atlas = atlas; this.fallen = snow; cleared.value ??= new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat); cleared.value.needsUpdate = true;
+    const { world, sheets, snow, traffic, lanes } = this.starts = starts, { view, scenery } = world;
+    this.world = world; this.fallen = snow; cleared.value ??= new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat); cleared.value.needsUpdate = true;
     this.renderer.setPixelRatio(starts.sharp);
     this.whiten(snow); wet.value = starts.wet;
     light(this.live); this.live.add(this.moves);
@@ -105,7 +111,7 @@ export class City3 extends Town3 {
     this.starting(view);
     await breathe();
     this.drawn = drawnOf(world, this.baseOf, this.works());
-    await this.prepare(world, atlas);
+    await this.prepare(world);
     this.shines(true); // preparing sets the background to its own
     await this.moving.set(view, scenery, this.drawn, id => this.solid(id));
     this.mark('models');
@@ -116,6 +122,7 @@ export class City3 extends Town3 {
     this.resize();
     addEventListener('resize', () => this.resize());
     this.set();
+    if (this.starts.shadows !== false) this.shade(true);
     while (this.ground.busy) await new Promise(r => setTimeout(r, 20));
     this.mark('ground');
     await moves;
@@ -133,6 +140,7 @@ export class City3 extends Town3 {
   protected starting(_view: CityView): void {}
   protected grew(_was: World, _now: World, _lanes: Lanes): void {}
   protected digsOn(_cells: number[]): boolean { return false; } // these road works go on in the new city
+  protected begun(): void {} // the new city is in the next picture: what is still to be built isn't
   protected grown(): void {}
 
   // The city grew: what is new stands up while the old one is still shown. The land is painted again only where it changed.
@@ -155,18 +163,19 @@ export class City3 extends Town3 {
     this.drawn = drawn;
     const land = this.flat(world);
     await pause();
-    const woods = this.trees(world, this.atlas);
-    await this.renew(world);
-    this.town.add(land, woods);
-    for (const o of old) { this.town.remove(o); o.traverse(m => (m as THREE.Mesh).geometry?.dispose()); }
-    this.seen.x = NaN; this.stale = true;
+    const woods = this.trees(world);
+    await this.renew(world, () => {
+      this.town.add(land, woods);
+      for (const o of old) { this.town.remove(o); o.traverse(m => (m as THREE.Mesh).geometry?.dispose()); }
+      this.stale = true;
+      this.begun();
+    });
     await pause();
     await this.moving.set(view, scenery, this.drawn, id => this.solid(id));
     await pause();
     this.cars?.setCity(view, scenery, lanes, cells => this.digsOn(cells));
     this.folk.setCity(view, scenery); // last: their buses and trains are there again
     this.grown();
-    if (this.sun?.castShadow) this.shade(true);
     this.ground.fleet(); // its ships: a new bridge may stand where one lay at anchor
   }
 
@@ -193,6 +202,10 @@ export class City3 extends Town3 {
       list.forEach((p, i) => mesh.setMatrixAt(i, m.compose(at.set(p.x, p.y ?? 0, p.z), turn.setFromAxisAngle(up, p.turn * Math.PI / 2), size.setScalar(p.size ?? 1))));
       mesh.frustumCulled = false;
       for (const [shape, look] of [[clear, CLEAR], [halo, HALOS]] as const) if (shape) { const more = new THREE.InstancedMesh(shape, look, 0); more.instanceMatrix = mesh.instanceMatrix; more.frustumCulled = false; mesh.add(more); }
+      if (!FLAT.test(model)) { // what throws its shadow: only drawn for that, and simpler
+        const dark = new THREE.InstancedMesh(levels[this.level], SOLID, 0); dark.instanceMatrix = mesh.instanceMatrix; dark.frustumCulled = false; dark.name = 'dark'; dark.castShadow = true; mesh.add(dark);
+        dark.onBeforeShadow = () => { dark.count = mesh.count; }; dark.onAfterShadow = () => { dark.count = 0; };
+      }
       slots.push({ model, mesh, at: Float32Array.from(list.flatMap(p => [p.x, p.z])), matrices: Float32Array.from(mesh.instanceMatrix.array), ids: list.map(p => p.id) });
       await breathe();
     }
@@ -200,11 +213,9 @@ export class City3 extends Town3 {
     return slots;
   }
   private coming: { p: Placed; solid: Solid }[] = [];
-  protected override async stand(world: World): Promise<void> {
-    const old = (this.spans ?? []).filter(m => m.name === 'moves');
-    await super.stand(world);
+  protected override stood(were: readonly THREE.Mesh[]): void {
     this.stands.set(this.coming); this.coming = [];
-    for (const m of old) this.moves.remove(m);
+    for (const m of were) if (m.name === 'moves') this.moves.remove(m);
     for (const m of this.spans ?? []) { if (m.name === 'moves') this.moves.add(m); if (m.name === 'snow') this.onBridge(m); }
   }
   private onBridge(m: THREE.Mesh): void { m.visible = white.value > 0; (m.material as THREE.Material).opacity = 0.75 * white.value; }
@@ -213,33 +224,17 @@ export class City3 extends Town3 {
   private flats!: THREE.Object3D; private woods!: THREE.Object3D;
   // The bridges over rivers, the harbour, yards and fences (drawn.ts), and the puddles.
   protected override flat({ scenery }: World): THREE.Object3D {
-    const all = this.flats = new THREE.Group(), solid = new THREE.Mesh(this.drawn.solid.geometry(), SOLID), clear = new THREE.Mesh(this.drawn.clear.geometry(), CLEAR);
-    solid.frustumCulled = clear.frustumCulled = false; clear.renderOrder = 1;
+    const all = this.flats = new THREE.Group(), solid = new THREE.Group(), clear = new THREE.Mesh(this.drawn.clear.geometry(), CLEAR);
+    clear.frustumCulled = false; this.chunks = piecesOf(this.drawn.solid.geometry()); for (const { geometry } of this.chunks) solid.add(new THREE.Mesh(geometry, SOLID)); clear.renderOrder = 1;
     all.add(solid, clear);
     this.puddles = puddlesOf(scenery); this.puddles.visible = wet.value > 0; all.add(this.puddles);
     return all;
   }
-  private puddles?: THREE.Mesh;
-  protected override trees(world: World, atlas: HTMLCanvasElement): THREE.Object3D {
-    const woods = this.woods = super.trees(world, atlas), { wilds, small } = world.plants, n = wilds.length / 6, own = new Float32Array(n * 2);
-    // With how much snow each is covered, if it is small; and its luck: they turn white one after the other.
-    for (let i = 0; i < n; i++) { const x = Math.round(wilds[i * 6]! * 23), y = Math.round(wilds[i * 6 + 1]! * 23); own[i * 2] = small[wilds[i * 6 + 3]!] ? 0.15 + noise(x, y, 710) * 0.7 : 9; own[i * 2 + 1] = noise(x, y, 712); }
-    (woods as THREE.Mesh).geometry.setAttribute('own', new THREE.InstancedBufferAttribute(own, 2));
-    return woods;
-  }
-  // Trees with soft edges, and no dark ones from the sheet's empty parts.
-  protected override upright(...a: Parameters<Town3['upright']>): THREE.Mesh {
-    const mesh = super.upright(...a), m = mesh.material as THREE.ShaderMaterial, map = m.uniforms.map!.value as THREE.Texture;
-    map.premultiplyAlpha = true; map.anisotropy = 4; m.alphaToCoverage = true;
-m.vertexShader = m.vertexShader.replace('varying vec2 v; void main() {', 'uniform float white; attribute vec2 own; varying vec2 v; varying float luck; void main() { luck = own.y;').replace(/}$/, ' if (white > 0.0 && white >= own.x) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }');
-    m.fragmentShader = `uniform sampler2D map; uniform sampler2D snow; uniform float white; uniform vec3 tint; varying vec2 v; varying float luck;
-void main() {
-  vec4 c = texture2D(map, v); if (c.a < 0.08) discard; c.rgb /= c.a;
-  if (white > 0.0) { vec2 s = texture2D(snow, v).rg * smoothstep(vec2(0.0), vec2(0.05), vec2(white) - vec2(0.05 + luck * 0.4, 0.5 + luck * 0.45)); c.rgb = mix(c.rgb, vec3(0.933, 0.957, 0.976), max(s.r, s.g)); }
-  gl_FragColor = vec4(c.rgb * tint, c.a);
-}`;
-    return mesh;
-  }
+  private chunks: ReturnType<typeof piecesOf> = []; private puddles?: THREE.Mesh;
+  protected override trees(world: World): THREE.Object3D { return this.woods = woodsOf(world, this.sheet!); }
+  // The picture its plants come from, made once.
+  private sheet?: Sheet;
+  plant(sorts: Sort[]): Sheet { return this.sheet ??= sheetOf(this.renderer, sorts); }
   // The simpler models to the graphics card too, a few at a time, so the first zoom needn't wait for them.
   private async ahead(): Promise<void> {
     const spot = new THREE.WebGLRenderTarget(4, 4), scene = new THREE.Scene(), one = new THREE.InstancedMesh(new THREE.BufferGeometry(), SOLID, 1); light(scene); scene.add(one); one.frustumCulled = false;
@@ -282,18 +277,10 @@ void main() {
   // ---------- the weather and the snow ----------
 
   protected readonly weather = new Weather();
-  protected snow = 0; private treesKnow = 0; private swept = 0;
+  protected snow = 0; private swept = 0;
   // So much of it lies, on everything.
   private whiten(amount: number): void {
-    const { world: { plants }, atlas } = this; this.snow = amount; white.value = amount; this.stale = true;
-    // Where it lies on the trees: a little, and a lot.
-    if (amount && this.treesKnow !== plants.small.length) {
-      this.treesKnow = plants.small.length;
-      const [some, much] = snowOfPlants(atlas.getContext('2d')!.getImageData(0, 0, atlas.width, atlas.height), plants) as [ImageData, ImageData], both = new Uint8Array(atlas.width * atlas.height * 2);
-      for (let i = 0; i < both.length / 2; i++) { both[i * 2] = some.data[i * 4 + 3]!; both[i * 2 + 1] = much.data[i * 4 + 3]!; }
-      const t = new THREE.DataTexture(both, atlas.width, atlas.height, THREE.RGFormat); t.unpackAlignment = 1; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-      treeSnow.value.dispose(); treeSnow.value = t;
-    }
+    this.snow = amount; white.value = amount; this.stale = true;
     this.ground?.lie(amount);
     for (const m of this.spans ?? []) if (m.name === 'snow') this.onBridge(m);
   }
@@ -319,7 +306,7 @@ void main() {
 
   // ---------- looking round ----------
 
-  protected resize(): void { this.width = innerWidth; this.height = innerHeight; this.renderer.setSize(this.width, this.height); this.seen.x = NaN; }
+  protected resize(): void { this.width = innerWidth; this.height = innerHeight; this.renderer.setSize(this.width, this.height); }
 
   // A step on the screen, in tiles, as the city stands now; and back.
   protected step(dx: number, dy: number): { x: number; y: number } {
@@ -330,45 +317,53 @@ void main() {
     const cos = Math.cos(this.angle), sin = Math.sin(this.angle), p = iso(dx * cos + dy * sin, dy * cos - dx * sin);
     return { x: p.x * this.zoom, y: p.y * this.zoom };
   }
-  shade(on = !this.renderer.shadowMap.enabled): void {
-    const sun = this.sun!;
-    this.renderer.shadowMap.enabled = sun.castShadow = on;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+  // The shadows of the sun (docs/city-3d.md), and by night fainter those of the moon. On a card that can't keep up they go for good.
+  private shade(on: boolean): void {
+    const sun = this.sun!, { shadowMap } = this.renderer; this.shades = on; this.stale = true;
+    shadowMap.enabled = sun.castShadow = on; shadowMap.type = THREE.PCFShadowMap;
     if (!this.cover) {
-      this.cover = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.28, depthWrite: false }));
+      sun.shadow.mapSize.set(SHADE.map, SHADE.map); sun.shadow.radius = 1.5;
+      this.cover = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ depthWrite: false }));
       this.cover.receiveShadow = true; this.cover.renderOrder = -1000; this.scene.add(this.cover, sun.target);
     }
-    this.cover.visible = on;
-    for (const { mesh } of this.slots) mesh.castShadow = mesh.receiveShadow = on;
-    SOLID.needsUpdate = STREET.needsUpdate = CLEAR.needsUpdate = true; this.stale = true;
+    this.cover.visible = this.ground.shaded.visible = on;
+    for (const m of [SOLID, STREET, CLEAR]) m.needsUpdate = true;
   }
-  private cover?: THREE.Mesh;
+  private cover?: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial>; protected shades = false; private lags = 0; private lagged = false;
+  // The sun stands where it always does to the picture; its shadows reach a little further than what is drawn.
+  private shadows(more: number): void {
+    const sun = this.sun!, c = sun.shadow.camera, half = this.reach(more) / CELL * 0.78 + 3, m = new THREE.Vector3(this.centre.x / CELL, 0, this.centre.y / CELL).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle), far = half + 14;
+    sun.target.position.copy(m); sun.position.copy(m).add(new THREE.Vector3(-3, 8, 5).setLength(far));
+    c.left = c.bottom = -half; c.right = c.top = half; c.near = 0.5; c.far = far * 2; c.updateProjectionMatrix();
+    const point = half * 2 / SHADE.map; sun.shadow.normalBias = point * 1.2; sun.shadow.bias = -(point * 0.8 + 0.004) / (far * 2);
+    this.ground.shaded.opacity = this.cover!.material.opacity = SHADE.sun + (SHADE.moon - SHADE.sun) * night.glow.value;
+    this.town.traverse(o => { const mesh = o as THREE.Mesh; if (mesh.material === SOLID || mesh.material === STREET) mesh.receiveShadow = true; });
+  }
 
   // ---------- drawing ----------
 
   // Tiles from the middle of the view to its corners, seen from any side.
   protected reach(more = 0): number { return Math.hypot(this.width + more * 2, (this.height + more * 2) * 2) / this.zoom / (TILE_W * Math.SQRT1_2) / 2; }
 
-  // Of everything that stands, only what can come into view from any side: looked up again when the camera has gone some way.
+  // Of everything that stands, only what this picture shows (inView.ts). It goes to the graphics card again only if that is something else.
   private gather(): void {
-    if (this.stands.changed) { this.stands.changed = false; this.seen.x = NaN; }
-    const { x, y } = this.centre, reach = this.reach(MARGIN) + 12, s = this.seen;
-    if (!(Math.hypot(s.x - x, s.y - y) + reach < s.reach && this.zoom < s.zoom * 1.6)) {
-      this.seen = { x, y, reach: reach + 14 / Math.min(1, this.zoom), zoom: this.zoom };
-      const cx = x / CELL, cz = y / CELL, far = this.seen.reach / CELL;
-      for (const { mesh, at, matrices, ids } of this.slots) {
-        const to = mesh.instanceMatrix.array as Float32Array;
-        let n = 0;
-        for (let i = 0; i < at.length / 2; i++) if (Math.hypot(at[i * 2]! - cx, at[i * 2 + 1]! - cz) < far && this.stands.kept(ids![i])) { for (let k = 0; k < 16; k++) to[n * 16 + k] = matrices[i * 16 + k]!; n++; }
-        mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
-      }
+    const { stands, view, town } = this; stands.changed = false; view.updateMatrixWorld(); town.updateMatrix(); // the town turns, not the camera
+    const sees = this.sees.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse).multiply(town.matrix).elements;
+    for (const { model, mesh, matrices, ids } of this.slots) {
+      let had = this.had.get(mesh); if (!had) this.had.set(mesh, had = { n: -1, list: new Int32Array(ids!.length) });
+      const list = this.list.length < ids!.length ? this.list = new Int32Array(ids!.length * 2) : this.list, to = mesh.instanceMatrix.array as Float32Array, seen = inView(sees, matrices, this.shapes.get(model)!.reach, list);
+      let n = 0, same = true;
+      for (let i = 0; i < seen; i++) if (stands.kept(ids![list[i]!])) { if (had.list[n] !== list[i]) { had.list[n] = list[i]!; same = false; } n++; }
+      if (same && n === had.n) continue;
+      for (let i = 0; i < n; i++) { const from = had.list[i]! * 16; for (let k = 0; k < 16; k++) to[i * 16 + k] = matrices[from + k]!; }
+      had.n = mesh.count = n; mesh.instanceMatrix.clearUpdateRanges(); if (n) { mesh.instanceMatrix.addUpdateRange(0, n * 16); mesh.instanceMatrix.needsUpdate = true; }
     }
+    fine(this.chunks, PX * this.zoom * this.renderer.getPixelRatio());
     const halos = night.glow.value > 0 && this.zoom > 0.25; // smaller than a pixel from further off
     for (const { model, mesh } of this.slots) {
       const { levels, reach } = this.shapes.get(model)!;
-      mesh.visible = mesh.count > 0 && reach * PX * this.zoom > LEAST; mesh.geometry = levels[this.level]!;
-      for (const c of mesh.children as THREE.InstancedMesh[]) { c.count = mesh.count; c.visible = c.material !== HALOS || halos; }
+      mesh.visible = mesh.count > 0 && reach * PX * this.zoom > LEAST; mesh.geometry = topOf(levels[this.level]!);
+      for (const c of mesh.children as THREE.InstancedMesh[]) if (c.name === 'dark') c.geometry = levels[Math.min(levels.length - 1, this.level + 1)]!; else { c.count = mesh.count; c.visible = c.material !== HALOS || halos; }
     }
   }
 
@@ -384,16 +379,12 @@ void main() {
     if (same && !this.stale && !this.stands.changed && Math.abs(slid.x) <= room && Math.abs(slid.y) <= room && (zooms || was.changes === ground.changes && (was.whole || this.rest < RESTS))) { this.anewAt = now; return { ...slid, by }; }
     if (zooms && !same && !this.stale && !this.stands.changed && now - this.anewAt < OLDEST && fills(w, h, by, slid, room)) return { ...slid, by };
     const more = same || zooms && this.zoomed.out ? MARGIN : 0; // while it turns or zooms, only what is seen, or soon will be
-    this.gather();
     this.camera(zoom, (w + more * 2) / ratio, (h + more * 2) / ratio, centre, angle);
-    if (this.sun?.castShadow) {
-      const c = this.sun.shadow.camera, half = this.reach(more) / CELL + 4, m = new THREE.Vector3(centre.x / CELL, 0, centre.y / CELL).applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-      this.sun.target.position.copy(m); this.sun.position.copy(m).add(new THREE.Vector3(-3, 8, 5).multiplyScalar(12));
-      c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = 400; c.updateProjectionMatrix();
-    }
+    this.gather();
+    if (this.shades) this.shadows(more);
     this.kept.size(w + MARGIN * 2, h + MARGIN * 2);
     this.kept.draw(this.renderer, this.scene, this.view, MARGIN - more, MARGIN - more, w + more * 2, h + more * 2);
-    this.redrawn++; this.calls = this.renderer.info.render.calls; this.triangles = this.renderer.info.render.triangles;
+    this.redrawn++; this.calls = this.renderer.info.render.calls; this.triangles = this.renderer.info.render.triangles; this.kept.bloom(this.renderer, night.glow.value);
     this.was = { x: centre.x, y: centre.y, zoom, angle, w, h, changes: ground.changes, whole: more > 0 }; this.stale = false; this.anew = true; this.anewAt = now;
     return { x: 0, y: 0, by: 1 };
   }
@@ -403,6 +394,7 @@ void main() {
     const start = performance.now(), dt = Math.min(0.25, (now - this.last) / 1000);
     if (this.last) { this.gaps.push(now - this.last); this.pace.add(now - this.last, this.anew, start); } this.anew = false;
     this.last = now;
+    const lags = this.pace.slow(start); if (lags && !this.lagged && this.shades && ++this.lags === LAGS) this.shade(false); this.lagged = lags;
     this.before(dt, start);
     if (Math.floor(now / 1000) !== this.lookedAt) { this.lookedAt = Math.floor(now / 1000); this.looks(); }
     this.shines(); this.falls(dt, start);

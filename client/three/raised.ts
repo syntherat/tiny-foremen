@@ -5,6 +5,7 @@ import { CELL } from '../../shared/city/planGrid.ts';
 import { STEP, type SeaBridge } from '../../shared/city/seaBridges.ts';
 import { built, DEEP, END, type Spot } from '../city/seaBridge.ts';
 import { UP_PX } from '../city/turn.ts';
+import { BARE } from '../../scripts/render/surfaces.ts';
 import { at, wide, type Drawn } from './drawn.ts';
 
 const KERB = 0.36, THICK = 7, WALL = 5; // tiles; pixels: the deck's edge, and the low wall along it
@@ -80,14 +81,23 @@ export function flyover(f: Flyover, { solid, clear }: Drawn): void {
 }
 type Dot = ReturnType<typeof at>;
 
-export function railBridge(b: SeaBridge, { solid, clear }: Drawn): void {
-  const { bars, faces } = built(b), dot = ([x, y, z]: Spot): Dot => [x / CELL, z / CELL, y / CELL], n = b.line.length;
+export function railBridge(b: SeaBridge, { solid, clear, bulbs }: Drawn): void {
+  const { bars, faces, lamps } = built(b), dot = ([x, y, z]: Spot): Dot => [x / CELL, z / CELL, y / CELL], n = b.line.length;
   // Its shadow on the water grows out from the shore. Where two bridges begin as one, it lies there only once.
   const lap = b.tracks.length > 1 ? 0 : 3, from = b.open?.[0] ? lap : 2, to = n - (b.open?.[1] ? lap : 2);
   const cast = (i: number, off: number) => { const p = b.line[i]!, d = sideways(b.line, i), far = Math.min(b.open?.[0] ? 99 : i, b.open?.[1] ? 99 : n - 1 - i) * STEP, s = Math.min(1, Math.max(0, far - END) / 4); return dot([p.x + d.x * off + 0.25 * s, p.y + d.y * off + 0.06 * s, -DEEP[b.kind] * Math.min(1, far / 5)]); };
+  clear.made = BARE;
   for (let i = from; i + 1 < to; i++) clear.quad(cast(i, -b.half), cast(i, b.half), cast(i + 1, b.half), cast(i + 1, -b.half), 0x0f2d41, true, 1, 0.26 * 255);
-  for (const { dots, colour } of faces) { const [p, q, r, s] = dots.map(dot) as [Dot, Dot, Dot, Dot?]; if (s) solid.quad(p, q, r, s, colour, true); else solid.tri(p, q, r, colour).tri(r, q, p, colour); }
+  for (const { dots, colour, track, made } of faces) {
+    const [p, q, r, s] = dots.map(dot) as [Dot, Dot, Dot, Dot?];
+    solid.made = made ?? (track ? BARE : 0);
+    // What lies flat is only seen from above.
+    if (track && s) { if ((q[2] - p[2]) * (r[0] - p[0]) > (q[0] - p[0]) * (r[2] - p[2])) solid.quad(p, q, r, s, colour); else solid.quad(s, r, q, p, colour); }
+    else if (s) solid.quad(p, q, r, s, colour, true); else solid.tri(p, q, r, colour).tri(r, q, p, colour);
+  }
+  solid.made = clear.made = 0;
   // Cables are thin lines, as bright from every side.
   for (const { a, b: z, wide: thick, colour } of bars) { solid.shine = thick < 0.06 ? 0.45 : 0; solid.bar(dot(a), dot(z), thick / CELL, colour); }
   solid.shine = 0;
+  for (const { spot: [x, y, z], red } of lamps) bulbs.push({ x, y, z: z / CELL * UP_PX, size: red ? 34 : 40, colour: red ? 0xff5a4a : 0xffd27a, bright: red ? 0.9 : 0.75 });
 }

@@ -1,6 +1,7 @@
 // The models of everything that stands in the cities, by name: for the page (client/city/merged.ts) and the scripts
 // that draw them.
 import { catalogue } from '../../shared/city/catalogue.ts';
+import { HOUSE_LOOKS } from '../../shared/city/houseLooks.ts';
 import { SIGNALS } from '../../shared/city/signals.ts';
 import { STARTERS } from '../../shared/city/starters.ts';
 import { LOOKS, stationPieces } from '../../shared/city/stations.ts';
@@ -30,4 +31,5 @@ export const cityModels: Record<string, Piece[]> = Object.fromEntries([
   // Car parks that cars drive into: the empty ground, and what stands on it.
   ...Object.keys(PARTS).map(id => [id, [{ kit: 'made', model: 'ground-' + id }]]),
   ...PART_DESIGNS.map(id => [id, [{ kit: 'made', model: id }]]),
+  ...Object.entries(HOUSE_LOOKS).flatMap(([id, n]) => Array.from({ length: n - 1 }, (_, i) => [`${id}.${i + 1}`, [{ kit: 'made', model: `${id}.${i + 1}` }]])),
 ].map(([id, pieces]) => [id, ourCars(pieces as Piece[])]));

@@ -22,6 +22,7 @@ Worked out in the page from the clock. Nothing is saved and no city changes.
 
 | Rule | How |
 |---|---|
+| On the rails | Its way and the painted rails come from the same lines (`shared/city/rails.ts`): `relay.test.ts` checks every train, from the first line of a young city to the last |
 | Which way | Round their line on the right-hand track, one way on a single track. A line not finished yet has one train, there and back; it never turns round |
 | Stops | Every station of its line: 6 s, Central 10 s, 9 s at the end of an unfinished line. Its middle stops at the platform's middle |
 | People | Get on and off where a platform touches the track ([riders.md](riders.md)). The train waits for those who are getting on |
@@ -61,7 +62,7 @@ The way of each line comes with the city's view (`ways` in `server/city/railway/
 
 ## How they are drawn (`client/three/trains.ts`)
 
-- As 3D models (`scripts/render/trainModels.ts`), in their line's colour, their windows lit at night. Each car bends into the curve by itself.
+- As 3D models (`scripts/render/trainModels.ts`), in their line's colour, their windows lit at night (only the glass: `docs/city-3d.md`). Each car bends into the curve by itself.
 - `client/public/art/trains/trains.json` says which cars each age's train has and how long they are, written by `node scripts/render-trains.ts`, which also draws a review sheet.
 - `?trains=0` in the address leaves them out.
 

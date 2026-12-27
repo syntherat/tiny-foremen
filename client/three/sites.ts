@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { MOVING } from '../../scripts/render/siteModels.ts';
 import { quickAt, risen, secondsFor, stepAt, STEPS, workAt } from '../../shared/city/bigWorks.ts';
+import { lookOf } from '../../shared/city/houseLooks.ts';
 import { LANE } from '../../shared/city/lanes.ts';
 import { CELL } from '../../shared/city/planGrid.ts';
 import { part, TAPER, type Side as Lane, type Stretch } from '../../shared/city/roadWorks.ts';
@@ -71,7 +72,7 @@ export class Site3 implements Gang3 {
     const { p, down } = this.quick ? quickAt(all) : workAt(all, !!this.old), { old, rect: r } = this, seconds = all * this.takes, every = this.quick && zoom > NEAR ? OFTEN : EVERY, step = Math.floor(seconds / every);
     if (near && step !== this.step && !this.asked) {
       this.asked = true; const side = this.turn % 2, mid = this.middle;
-      const ask: Ask = { design: this.design, turn: this.turn, w: (side ? r.h : r.w) / CELL, d: (side ? r.w : r.h) / CELL, p, luck: this.luck, round: true, ...(old && down !== undefined ? { old: { design: old.design, turn: old.turn, x: (old.rect.x + old.rect.w / 2 - mid.x) / CELL, z: (old.rect.y + old.rect.h / 2 - mid.y) / CELL, down } } : {}) };
+      const ask: Ask = { design: lookOf(this.design, this.id), turn: this.turn, w: (side ? r.h : r.w) / CELL, d: (side ? r.w : r.h) / CELL, p, luck: this.luck, round: true, ...(old && down !== undefined ? { old: { design: lookOf(old.design, this.id), turn: old.turn, x: (old.rect.x + old.rect.w / 2 - mid.x) / CELL, z: (old.rect.y + old.rect.h / 2 - mid.y) / CELL, down } } : {}) };
       siteOf(ask).then(got => { if (!this.gone) this.show(got); }, (err: unknown) => { console.warn('could not draw a building site:', err); }).finally(() => { this.step = step; this.asked = false; });
     }
     this.now = near && this.shape && zoom >= FAR ? { p, down, seconds } : undefined;

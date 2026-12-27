@@ -24,6 +24,7 @@ import { Stock } from './stock.ts';
 // From this zoom on each can be seen; the rest from FROM on.
 const FROM = 0.3, SOONER: Record<string, number> = { 'xmas-tree-grand': 0, 'xmas-tree-town': 0.1, 'xmas-fir': 0.22, 'xmas-arch-span': 0.22, 'xmas-arch-post': 0.22 };
 const SHINES = 0.55; // the zoom from which every bulb has light round it; from further off each thing has one
+const crowd = new Map<string, number>(); // of each model: how bright each of its lights shines round it; fainter where they stand close, or they would burn out
 const UP = new THREE.Vector3(0, 1, 0), ONES = -1; // ONES: what shines is as bright at night (solids.ts)
 
 type Spot = { o: Ornament; model: string; at: THREE.Vector3; turn: THREE.Quaternion; from: number; id?: string | undefined; big?: Site3 | undefined };
@@ -45,7 +46,7 @@ export class Festive3 {
     this.sites = new Map(view.sites.map(s => [s.id, s.rect]));
     this.spots = ornamentsOf(view, scenery, land).map(o => ({
       o, model: this.modelOf(o), at: new THREE.Vector3(o.x / CELL, 0, o.y / CELL), turn: new THREE.Quaternion().setFromAxisAngle(UP, o.turn * Math.PI / 2), from: SOONER[o.model] ?? FROM, id: LANDMARK.test(o.model) ? 'festive:' + (o.site ?? `${o.x},${o.y}`) : undefined }));
-    for (const id of new Set(this.spots.map(s => s.model))) if (!this.shines.has(id)) { this.shines.set(id, { each: [] }); pieceOf(id).then(p => { this.stock.lay(id, p.solid); this.shines.set(id, p.shines); }, (err: unknown) => console.warn('could not draw', id, err)); }
+    for (const id of new Set(this.spots.map(s => s.model))) if (!this.shines.has(id)) { this.shines.set(id, { each: [] }); pieceOf(id).then(p => { this.stock.lay(id, p.solid); this.shines.set(id, p.shines); crowd.set(id, 0.6 * Math.min(1, 0.45 * (p.shines.all?.wide ?? 1) / p.shines.each.reduce((sum, e) => sum + e.wide, 0.001) * 3)); }, (err: unknown) => console.warn('could not draw', id, err)); }
   }
   private modelOf({ model }: Ornament): string { return this.feast === 'christmas' ? model : model.replace('xmas', 'newyear') + (model === 'xmas-tree-grand' ? '-' + this.year : ''); }
 
@@ -64,7 +65,7 @@ export class Festive3 {
   private shine({ model, at, turn }: Spot, bright: number, zoom: number, lights: Lights): void {
     const s = this.shines.get(model)!;
     const p = new THREE.Vector3(), put = ({ x, y, z, wide, colour }: Shine, k: number) => { p.set(x, y, z).applyQuaternion(turn).add(at); lights.add(GLOW, p.x, p.y, p.z, wide, colour, 0, bright * k); };
-    if (zoom >= SHINES) for (const one of s.each) put(one, 0.6);
+    if (zoom >= SHINES) for (const one of s.each) put(one, crowd.get(model) ?? 0.6);
     if (s.all) put(s.all, 0.3);
   }
 

@@ -12,7 +12,7 @@ test('midnight and 3am are full night', () => {
   for (const h of [0, 3, 23]) {
     const light = lightAt(at(h));
     assert.equal(light.phase, 'night');
-    assert.equal(light.tint, 0x4a5590);
+    assert.equal(light.tint, 0x4a5f9e);
     assert.equal(light.glow, 1);
   }
 });

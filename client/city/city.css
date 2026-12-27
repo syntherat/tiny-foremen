@@ -107,6 +107,7 @@
 .city-alerts .failed::before { background: repeating-linear-gradient(135deg, #bd2a2a 0 9px, #fff 9px 18px); }
 .city-alerts .lamp { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px; background: #4b8b3b; color: #fff; }
 .city-alerts .failed .lamp { background: #bd2a2a; }
+.city-alerts .demo::before, .city-alerts .demo .lamp { background: var(--station); }
 .city-alerts :is(.pulled, .whose)::before, .city-alerts :is(.pulled, .whose) .lamp { background: #d63c2f; }
 .city-alerts h3 { font-size: 18px; line-height: 22px; font-weight: 600; }
 .city-alerts p { overflow-wrap: anywhere; }

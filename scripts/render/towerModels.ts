@@ -5,18 +5,22 @@ import { TOWERS, type Tower } from '../../shared/city/towers.ts';
 import { place, ribbon } from './districts.ts';
 import { MADE, box, cylinder } from './made.ts';
 import { chalk, copper, glass, ink, lawn, plot, sand, slate, teal } from './scale.ts';
+import { wallLamp } from './details.ts';
 import { masonry, tree } from './styles.ts';
 
 const brick = 0xa45642, clay = 0xc98a5e, steel = 0x99adba, aqua = 0x7fb0c4, jade = 0x408673;
 const HEIGHT = { mid: [4, 5, 6, 7], high: [9, 11, 14, 16] }; // floors, by how much ground it has
 
 function entrance(g: Group, z: number, w: number, color: number) {
+  g.add(box(w + 0.3, 0.02, 0.3, 0xe7e3d6, 0, 0, z + 0.12, 0), box(w + 0.22, 0.09, 0.02, color, 0, 0.385, z + 0.17, 0), box(w * 0.7, 0.03, 0.024, 0xfff2b0, 0, 0.415, z + 0.172, 0)); // a step, and its name in lights
+  for (const s of [-1, 1]) { g.add(cylinder(0.018, 0.34, chalk, s * (w / 2 + 0.07), 0, z + 0.15, 8)); wallLamp(g, s * (w / 2 + 0.12), z + 0.02, 0.24); }
   g.add(box(w + 0.1, 0.34, 0.05, color, 0, 0, z), box(w, 0.28, 0.06, glass, 0, 0.01, z), box(0.02, 0.28, 0.07, ink, 0, 0.01, z), box(w + 0.22, 0.045, 0.2, color, 0, 0.34, z + 0.08));
 }
 
 // What stands on a roof: a plant room, vents, and on the high ones a mast.
 function rooftop(g: Group, w: number, d: number, y: number, z: number, mast: boolean) {
-  g.add(box(w * 0.5, 0.2, d * 0.45, slate, 0, y, z), box(w * 0.54, 0.035, d * 0.5, chalk, 0, y + 0.2, z), box(w * 0.18, 0.1, d * 0.2, steel, w * 0.34, y, z + d * 0.28));
+  const a = Math.min(0.62, w * 0.44), b = Math.min(0.5, d * 0.42);
+  g.add(box(a, 0.2, b, chalk, 0, y, z), box(a + 0.06, 0.03, b + 0.06, slate, 0, y + 0.2, z), box(a * 0.5, 0.07, 0.02, ink, 0, y + 0.09, z + b / 2)); // slats
   if (mast) g.add(cylinder(0.018, 0.75, steel, 0, y + 0.23, z, 8), cylinder(0.03, 0.04, 0xc74337, 0, y + 0.97, z, 8));
 }
 
@@ -43,6 +47,11 @@ export function tower(t: Tower): Group {
   rooftop(g, cap ? cw : sw, cap ? cd : sd, y, back, high && n === 0);
   if (n === 0) for (const s of [-1, 1]) { // fins up the front corners
     g.add(box(0.05, middle * storey, 0.07, family === 'office' ? copper : teal, s * (sw / 2 + 0.015), a, back + sd / 2));
+  }
+  if (family === 'office' && n === 1 || family === 'flats' && n === 1) { // stone at the foot, up the corners and under each step
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(0.1, middle * storey, 0.1, chalk, sx * (sw / 2 - 0.02), a, back + sz * (sd / 2 - 0.02), 0));
+    for (const s of [-1, 1]) g.add(box(W + 0.05, 0.05, 0.03, chalk, 0, storey - 0.03, z + s * D / 2, 0), box(0.03, 0.05, D, chalk, s * W / 2, storey - 0.03, z, 0));
+    for (let i = 0, k = Math.max(3, Math.round(sw / 0.2)); i <= k; i++) g.add(box(0.045, 0.07, 0.05, chalk, (i / k - 0.5) * (sw - 0.1), b - 0.1, back + sd / 2 + 0.03, 0)); // brackets
   }
   if (family === 'flats') { // balconies up the front, under each floor
     const bays = Math.max(1, Math.round(sw / 0.9));

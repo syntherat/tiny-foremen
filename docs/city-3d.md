@@ -14,6 +14,7 @@ The buttons, keys, cards, chats and terminal are in [interface.md](interface.md)
 |---|---|
 | `&snow=1` `&wet=1` | how much snow lies and how wet the streets are (0 to 1) |
 | `&sharp=2` | four times the pixels, for smooth edges |
+| `&shadows=0` | no shadows of the sun and the moon |
 | `&x=300&y=300&zoom=1&turn=1` | a place (in tiles), how near, and which side |
 
 ## What is there
@@ -38,8 +39,11 @@ players. Trains, planes, ships, machines, stages and stalls are 3D models.
 | `city.ts` | all that stands and moves, what is drawn and when, and the city growing |
 | `scene.ts` | the city as you use it: moving, turning, clicking, following, names and cards, crews. What the interface asks of it: `client/city/shown.ts` |
 | `kept.ts` | the picture of all that stands still, kept from one moment to the next |
+| `inView.ts`, `pieces.ts` | which of each model a picture shows; large shapes cut into squares |
 | `solids.ts` | makes light shapes of the models, simpler ones for afar, with their windows; the one material they share |
 | `stands.ts` | what stands where: what is clicked, what is in the way and is seen through, what is only partly there |
+| `grain.ts` | the fine look of grass, water and snow |
+| `plantSheet.ts`, `woods.ts` | the picture of all wild plants, and the cards that show them |
 | `ground.ts`, `groundWorker.ts` | the land, painted from straight above in squares on two or three other threads, so a turn needs no new ones; hills, level crossings. They also plan the city, each a part of it, and tell each other |
 | `drawn.ts` | what has no model and is built in code: river bridges, the harbour, the depot's yard, fences |
 | `raised.ts` | roads over the railway, and the railway's bridges over the sea |
@@ -68,6 +72,9 @@ wild plants stand comes from `shared/city/plants.ts`.
 |---|---|
 | What stands still is drawn once | land and buildings are kept as a picture with a margin of 256 pixels round the screen, and how far away each point is. While the view rests or slides, that picture is laid down and only cars, arms and lamps are drawn over it. It is drawn anew when you zoom, turn, or slide past the margin |
 | A slow graphics card doesn't draw every step of a zoom | if pictures come clearly later while all is drawn anew than while the view rests (`client/three/pace.ts`), the kept picture is stretched between two new ones, at most to 1.25 times or 0.7, and only while it fills the screen. Sharper land that arrives meanwhile, and the margin, wait till the zoom is over. It is sharp again about 0.2 s after the last step: the notches of a mouse wheel come closer together than that. A card that keeps up draws every step, as before; every 30 s it is tried again |
+| Only what the picture shows | of every model only those in view are drawn, or whose shadow is (`client/three/inView.ts`), worked out for each picture drawn anew. The list goes to the graphics card again only if it changed |
+| Not what faces down | the camera is always as high up, so it never sees the undersides. They come last in each shape and are left out, except for shadows (`topOf` in `client/three/solids.ts`) |
+| Large shapes in pieces | the hills, bridges, harbour and yards are cut into squares of 48 cells; only those in view are drawn, and of bridges and the harbour nothing smaller than one of the screen's points (`client/three/pieces.ts`) |
 | Less detail from afar | every model has six versions; parts smaller than about a pixel are merged. One is chosen for the zoom |
 | One material | all models share it, their colours are in the shapes, so many of one model are one order to the graphics card |
 | People in one go | each sheet of pictures is one order to the graphics card. A stadium's audience is worked out a part at a time, 14 times a second near and twice from afar |
@@ -76,10 +83,45 @@ wild plants stand comes from `shared/city/plants.ts`.
 | Only what changed | when the city grows, the thread that paints works out what changed; only those squares of land are painted again. The rest of the work is spread over many pictures. A road bridge that stands as it did is kept, and the level crossings keep their material: with its last user three.js forgets a drawing program, and making it again takes a slow card a quarter of a second |
 | Lanes come over as numbers | a big city's lanes have 115,000 points. The painter sends them in one array, not as small objects, which the page took 35 ms to unpack (`sent` and `back` in `shared/city/lanes.ts`) |
 
+### Walls and roofs
+
+Bricks, tiles, boards, felt and folded metal are drawn by the material itself, so they cost no geometry: a model only says which of them a
+part is (`scripts/render/surfaces.ts`). From afar the pattern fades out before it can flicker. Snow on a train, car, ship or plane belongs to
+it and travels with it.
+
+What moves has its own part of the material (`CRAFT` and `MIRROR` in `client/three/solids.ts`). Paint, glass and metal mirror the sky,
+clouds and a line of roofs. They are worked out from the way a surface faces, so nothing is drawn twice; paint keeps its colour and only
+gets lighter or darker, glass and metal take on the sky. Hulls get plates, decks planks and planes panels, by the same marks as
+walls and roofs (`HULL`, `PLANKS`, `SKIN`). At night the panes of trains, ships, planes and buses are lit (`ABOARD` in
+`client/three/shapes.ts`). Only parts in the colours `GLASS` and `SKY` count as panes there, so a blue hull stays dark.
+
+### Land, water and plants
+
+| What | How | Where |
+|---|---|---|
+| Grass | the painted land gets blades, small bumps and slow patches from one small picture that repeats, drawn on the graphics card when the page opens | `client/three/grain.ts` |
+| Water | ripples and glints from the same picture; they stand still, and fade towards the map's edge, where the sea is one colour | the same |
+| Hills | grass, and rock with layers and cracks where it is steep; shadows fall on them too | `client/three/ground.ts` |
+| Wild plants | cards that face you, each a little different in colour, with a shadow and a soft shade at the foot | `client/three/{plantSheet,woods}.ts` |
+| Planted trees | light models with leaves drawn by the material | `scripts/render/trees.ts` |
+
+On an Apple laptop, this look costs about 0.4 ms by day and in snow 0.7 ms for a picture drawn anew (10.4 to 10.8, and 10.5 to 11.3),
+nothing at night; at rest it is the same as before. Opening a city takes as long as before.
+
+### Sun and moon
+
+Buildings and trees throw soft shadows, by day from the sun and fainter at night from the moon. They are worked out only when the picture of
+what stands still is drawn anew, from shapes one step simpler than the ones you see. A graphics card that falls behind three
+times goes on without them (`client/three/{city,pace}.ts`).
+
 ### Windows at night
 
 Each pane is split into rooms. Six in ten are lit, in four warm colours, others in every house. Panes too narrow for a room
-(under 0.055 cells) stay dark, or they would show as ragged slivers. A soft glow lies round the lit ones.
+(under 0.055 cells) stay dark, or they would show as ragged slivers. A soft glow lies round the lit ones, only where there is glass.
+Behind each pane is a small room with a lamp, blinds, curtains or a screen, and the brightest parts of the picture bloom a little. A colour of
+`0xfff2b0` on a model is a lamp: it shines after dark.
+
+A model that is mirrored (the left wing of an airport) has its corners turned round when it is put together (`merged.ts`, `cut.ts`), or its light would come from inside.
 
 ## Measured
 
@@ -115,6 +157,32 @@ A stretched picture lies exactly over the same view drawn anew, only softer.
 
 On a Windows PC with a slow graphics card, zooming for 20 s in a city of 1081 buildings: 36 to 49 pictures took over 50 ms when all was drawn anew,
 18 to 28 with stretching, 6 to 9 since what arrives meanwhile waits.
+
+### The whole look in a big city
+
+An invented city of 1063 buildings and 2906 streets on an Apple M5, 1440 x 900, 2026-12-28. One picture drawn anew, in ms, with the graphics card's
+work (there are 16.7 for 60 a second). "Before" is the finished look before this step; the pictures of both are the same.
+
+| | Without the new look | Before | Now |
+|---|---|---|---|
+| Near (zoom 2.5), day and night | 3.5 | 5.0 to 5.7 | 4.3 to 4.5 |
+| Middle (1), day and night | 4.5 | 6.9 to 7.2 | 6.0 to 6.2 |
+| Wide (0.4), day | 7.0 | 11.1 | 9.9 |
+| Wide, night | 6.6 | 11.7 | 10.2 |
+| Wide, snow | | 12.7 | 11.4 |
+| The whole city (0.13) | 4.9 | 7.5 | 7.7, no real gain |
+| A step of a turn, wide, night | 6.1 | 10.2 | 7.3 |
+| A step of a zoom, night | 5.7 | 10.0 | 6.9 |
+| Triangles, wide | 2.9 million | 7.1 million | 4.0 million |
+| Triangles, near | 1.3 million | 2.3 million | 0.9 million |
+| Opening the city again | 2.7 to 2.9 s | 3.0 to 3.1 s | 3.1 s |
+
+- A turn or a zoom draws only the screen; the others draw the margin round it too, so they take longer.
+- What is left: the sun's shadows cost 1.5 to 1.9 ms, the buildings about half of a wide picture.
+- Tried and left out: steps of detail in between. They saved 1 ms more, but small houses lost the frames of their windows.
+- The railway is nearly all of the land's painting: 3 ms for a sharp square of land, 5 to 10 for a coarser one, 34 for the coarsest, off the
+  page's thread. The new railway takes as long as the old one (the coarsest 2 ms more).
+- Not measured: a slow graphics card. This was one fast laptop.
 
 ### With step 1 only
 

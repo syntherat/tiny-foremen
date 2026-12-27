@@ -17,6 +17,8 @@ const EVERY = 400; //                       ms between looks at who is there
 const MOST = 6, FEW = 4; //                 cards, and on a phone
 const [INSTALL, WHERE] = WINDOWS ? ['irm https://claude.ai/install.ps1 | iex', 'PowerShell'] : ['curl -fsSL https://claude.ai/install.sh | bash', 'the Terminal app'];
 
+export const OWN = 'npx tiny-foremen'; // what the demo sends people to
+
 export class Work {
   readonly toggle = button('terminal', 'Terminal', 'A', () => this.show(!this.open));
   readonly another = button('plus', 'New agent', '', () => void this.start()); // the same as `fresh`, for a phone's bar
@@ -80,7 +82,8 @@ export class Work {
   get limits(): Limits | undefined { return this.state?.limits; }
   get works(): boolean { return !!this.state; }
   get unlocked(): boolean { return !!this.state?.open; }
-  get mayPhone(): boolean { return this.unlocked && !this.state?.phone; } // it is let in from the computer
+  get demo(): boolean { return this.state?.problem === 'demo'; } // `tiny-foremen demo` (docs/installation.md#the-demo)
+  get mayPhone(): boolean { return this.unlocked && !this.state?.phone && !this.demo; } // it is let in from the computer
   // What a page without the key says. A phone gets it by scanning, not by a link opened on the computer.
   locked(): [string, ...HTMLElement[]] {
     return this.state?.phone ? ['Scan the code again: on your computer, open the plan drawer, then "On your phone".'] : ['Tiny Foremen opens a link with the key in your browser. You need it once in each browser.', button('key', 'Unlock', '', () => this.unlock())];
@@ -170,7 +173,8 @@ export class Work {
     const card = cards.find(c => c.id === this.chosen), old = this.old?.id === this.chosen ? this.old : undefined;
     this.heading(card, old?.title);
     if (card?.here && state.open) { void this.terminal(card.id); return; }
-    if (!state.open) this.message('Typing is locked', ...this.locked());
+    if (this.demo) this.message('This is the demo', 'Its crew only pretends, so there is nothing to type to. In a project of your own this is the real Claude Code. In its folder, run:', el('code', '', OWN));
+    else if (!state.open) this.message('Typing is locked', ...this.locked());
     else if (card || old) this.chat(this.chosen, card, old);
     else if (state.problem === 'no-terminal' && !EDITOR) this.message('No terminal on this computer', 'The part that runs it is missing or does not work here. Run "npm install" again, then restart Tiny Foremen.');
     else if (state.problem === 'no-claude') this.message('Claude Code is not installed yet', `The terminal needs the claude command. Run this once in ${WHERE}:`, el('code', '', INSTALL), button('check', 'I installed it', '', () => void this.renew()));

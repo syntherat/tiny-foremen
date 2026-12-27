@@ -95,7 +95,7 @@ Every crossing starts as a timber trestle and is rebuilt as the city grows (`sha
 | 50 | iron cage, the trains run through it | flat top, or curved top |
 | 200 | steel arches; still a cage under 35 tiles | a row of equal arches, or one great arch |
 | 600 | concrete; every third long one stays a steel arch | round arches, or slim columns |
-| 1500 | cables on the two longest, if 40 tiles or more | towers that meet at the top, or upright ones |
+| 1500 | cables on the two longest, if 40 tiles or more | towers that meet at the top, or upright ones (always upright over two lines, clear of the outer trains) |
 
 ![One crossing at each age, and a great steel arch](images/growing/sea-bridges.jpg)
 
@@ -107,11 +107,16 @@ Every crossing starts as a timber trestle and is rebuilt as the city grows (`sha
 - Crews rebuild a bridge from one shore to the other; the old one stands where they haven't been yet.
   A line's first bridge appears with its track.
 - An end never stands out over the land. For its first tiles the bridge is the track's own bed (`GRAVEL`, rails and
-  sleepers as `client/city/flats.ts` paints them; change both together), its rims and side walls grow from nothing, and
+  sleepers as `client/city/flats.ts` paints them, with sizes and colours from `client/city/sleepers.ts`), its rims and side walls grow from nothing, and
   its colour turns slowly into the deck's. The shadow begins a little way out, so none lies across the track.
+- The track on a bridge is the land's, as shapes, with a pair of guard rails inside. Trains sweep it, so no snow lies on it
+  (`GRAVEL` and `BARE` in `scripts/render/surfaces.ts`). Where tracks part or cross, only one of them has sleepers.
+- A pier stands only where the water is deep enough for it, or it would come up through the track.
+- Lamps stand along both edges, and towers have a red light on top. They are lit at night.
 - Cables hang straight between their ends, also where the bridge bends (`taut`).
 - They are worked out when drawn, not saved. `client/city/seaBridge.ts` makes each one as bars and
-  faces. Tests: `shared/city/seaBridges.test.ts`.
+  faces, and `client/three/raised.ts` makes shapes of them. Tests: `shared/city/seaBridges.test.ts` (where and which kind),
+  `client/city/seaBridge.test.ts` (nothing in a train's way).
 
 The old stations' models are in `scripts/render/oldStationModels.ts`, in each city's own colours. The
 tests are `shared/city/railAge.test.ts` and `server/city/railway/relay.test.ts`.

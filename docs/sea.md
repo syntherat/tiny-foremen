@@ -7,7 +7,7 @@ bridges, once they are turned on (below): cars and people cross them, and one of
 
 | File | What it makes |
 |---|---|
-| `scripts/render/shipModels.ts` | our own ferries, ships and boats, in metres: `ship(kind, color)`, sizes in `SHIP_SIZES` |
+| `scripts/render/shipModels.ts` | our own ferries, ships and boats, in metres: `ship(kind, color)`, sizes in `SHIP_SIZES`; names, round windows, anchors, radars and flags are small parts any of them can use (`named`, `portholes`, `anchor`, `radar`, `flag`) |
 | `scripts/render/roadBridgeModels.ts` | road bridges in tiles, along +x: `roadBridge({ kind, long, wet, body, rise, paint, open })`. `triangles(of, line)` gives the page the same model bent along its line |
 | `scripts/render/seaTraffic.ts` | the cars on the bridges and the car ferry |
 | `scripts/render/seaSheet.{html,ts}` | the page that lays out a sheet; `?bridges` for the bridges, `?tools` only hands out the models |

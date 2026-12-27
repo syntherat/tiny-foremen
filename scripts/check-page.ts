@@ -1,5 +1,5 @@
 // Opens a made-up city in two real pages, one of them turned a quarter, lets it grow, and fails if a page throws,
-// stands still, shows an empty picture, or loses the rain or a building. The unit tests can't see any of that: it needs a browser that draws in 3D.
+// stands still, shows an empty picture, shows a building finished before its crew has built it, or loses the rain or a building. The unit tests can't see any of that: it needs a browser that draws in 3D.
 //
 // Usage:  npm run check:page      (about a minute; needs a Chrome, as scripts/render/browser.ts finds it)
 //
@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser } from 'playwright-core';
 import type { CityView } from '../shared/city/view.ts';
+import type { Work } from '../client/city/growth.ts';
 import { withLevels } from '../shared/work.ts';
 import { setPeople } from '../server/city/people.ts';
 import { switchWorlds } from '../server/city/switch.ts';
@@ -49,9 +50,10 @@ async function edits(): Promise<void> {
 // The 3D city's insides (client/three/scene.ts), which only a check may look at.
 type Inside = {
   isReady: boolean; growing3: boolean; last: number; city: CityView; canvas: HTMLCanvasElement; draw(): void; rotate(by: number): Promise<void>;
-  up: { crews: Map<string, unknown>; growth: { works: Map<string, unknown> } }; stands: { has(id: string): boolean }; weather: { drops: { visible: boolean } };
+  up: { crews: Map<string, unknown>; growth: { works: Map<string, Work>; progress(w: Work, time: number): number } }; stands: { has(id: string): boolean; kept(id: string): boolean };
+  slots: { ids: (string | undefined)[] }[]; weather: { drops: { visible: boolean } };
 };
-declare global { interface Window { city: Inside } }
+declare global { interface Window { city: Inside; early: { pictures: number; begun: Set<string>; seen: Set<string> } } }
 
 // One page, turned so many quarters. What it gives back watches the city grow in it.
 async function watch(browser: Browser, name: string, turns: number): Promise<() => Promise<void>> {
@@ -89,10 +91,27 @@ async function watch(browser: Browser, name: string, turns: number): Promise<() 
   await until('the city opens', () => !!window.city?.isReady && !!document.getElementById('blueprint')?.hidden);
   if (turns) await page.evaluate(n => window.city.rotate(n), turns);
   await whole('all well before it grows');
+  // After every picture: is a building in it as finished that its crew has only just begun?
+  await page.evaluate(() => {
+    const { city } = window, early = window.early = { pictures: 0, begun: new Set<string>(), seen: new Set<string>() }, draw = city.draw.bind(city);
+    city.draw = (...a: []) => {
+      draw(...a); early.pictures++;
+      const there = new Set(city.slots.flatMap(s => s.ids)), { works } = city.up.growth;
+      for (const w of works.values()) {
+        if (w.cells || w.air || !there.has(w.id) || (w.was || w.station?.was) && !there.has('was:' + w.id)) continue; // before the new city stands, this is the old one
+        early.begun.add(w.id);
+        if (city.up.growth.progress(w, performance.now()) < 0.9 && city.stands.kept(w.id)) early.seen.add(w.id);
+      }
+    };
+  });
   const count = () => page.evaluate(() => window.city.city.sites.length), before = await count();
   return async () => {
     await until('builders come', () => window.city.up.crews.size > 0);
     await until('they finish', () => !window.city.growing3 && !window.city.up.growth.works.size);
+    const { pictures, begun, seen } = await page.evaluate(() => ({ pictures: window.early.pictures, begun: [...window.early.begun], seen: [...window.early.seen] }));
+    assert.ok(begun.length, `building sites were seen (${name})`);
+    assert.deepEqual(seen, [], `no building is there before it is built (${name})`);
+    console.log(`ok  no building shows before it is built: ${begun.length} sites, ${pictures} pictures (${name})`);
     const after = await count();
     assert.ok(after > before, `the city has more buildings (${before}, then ${after})`);
     await whole(`all well after it grew from ${before} to ${after}`);

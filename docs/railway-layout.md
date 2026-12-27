@@ -10,22 +10,25 @@ The city plan lays its railway before any building stands, so tracks cross stree
 
 | Step | File |
 |---|---|
+| The planned lines lie across each other. Two lines that cross do so twice: between those places they trade the stretch, with its stations, until as few as possible cross. Never on a bridge, nor in Central | `untangle.ts` |
 | What the land holds, cell by cell | `land.ts` |
 | Every line finds a new way past the same stations, in the same order. It looks for straight track with room for the station beside it | `tracks.ts` |
 | Each station moves beside its line, where it isn't served well already | `stations.ts` |
 | Bad crossings close; what that cuts off is joined again | `streets.ts` |
 | Each stretch slides clear of the plots beside it, like a sprung rail | `slide.ts` |
 | No track turns on the spot: a bend sharper than 16 degrees within 0.6 of a cell is drawn afresh, gently, as clear of the plots as it can. Also for a saved city as it is read (its save stays as it is) | `shared/city/smoothTrack.ts`, `gentle.ts` |
+| Rails end only on other rails or at a buffer stop: each branch bends gently onto the track it joins and runs along it, short gaps close, and a young line never stops just past a junction. Also for a saved city as it is read | `reach.ts` |
 | What is still wrong, measured on what the page draws | `faults.ts` |
 | Bad spots are made dearer and it is laid again; the best round counts; plots are trimmed | `relay.ts` |
 
-It tries three sets of costs for eight rounds each and takes the best: one to two and a half minutes a city, once. A slanted crossing or track under a building counts most against a round, and so does a line much longer than it was.
+It tries three sets of costs, six rounds each, and then lays the worst lines again one by one; the best counts: about a minute a city, once. A slanted crossing or track under a building counts most against a round, and so does a line much longer than it was.
 
 ## Rules
 
 | What | Rule |
 |---|---|
 | Track | Headings 45 degrees apart, at least 4 straight cells between two bends, every bend the same curve |
+| Lines and lines | They run side by side and part at switches. Rails straight over other rails, or a line that crosses another, cost much; the test cities have none to six places left, one of 270 folders has 14 |
 | Never on | Buildings, stations, big sites kept for later, the harbour, ferry footpaths |
 | Stations | Straight track along the whole platform if there is a spot within 18 cells, the nearest one that serves the most of its lines. Same name, lines and order along each line. A platform may get shorter (3 cells at least) if nothing longer fits. Central never moves |
 | Crossing a street | Square (within 12 degrees), no bend on it, no door at it, 3 cells from a station and 5 from Central |
@@ -41,7 +44,7 @@ It tries three sets of costs for eight rounds each and takes the best: one to tw
 
 ## What is saved
 
-A plan laid this way has `rules: 2`, its finished tracks in `laid` and its flyovers in `flyovers`; `lines` are the routes over those tracks. Both are part of the saved plan ([city store](city-store.md)). A plan without `laid` behaves as before.
+A plan laid this way has `rules: 5` (4 and lower: its lines still ran across each other), its finished tracks in `laid` and its flyovers in `flyovers`; `lines` are the routes over those tracks. Both are part of the saved plan ([city store](city-store.md)). A plan without `laid` behaves as before.
 
 Growth keeps to it (`server/city/grow.ts`): nothing new stands on the track, no new door opens onto a crossing or a flyover, and a new street follows the ones in use before it opens another crossing. `checkRailway()` in `server/city/rebuild/check.ts` holds this after every change.
 
@@ -64,13 +67,14 @@ Stations moved: 26, 32 and 16, by 6 to 8 cells on average and 18 at most. 30 new
 
 | Command | What it does |
 |---|---|
-| `tiny-foremen city railway` | Backs up the town saves and `city.db`, compares both with the originals, lays every railway in a draft database (each in its own thread, `layer.ts`), reads all of it back and checks it, then puts the draft in place in one move |
+| `tiny-foremen city railway` | Backs up the town saves and `city.db`, compares both with the originals, lays every railway in a draft database (each in its own thread, `layer.ts`), reads all of it back and checks it, then puts the draft in place in one move. A city whose railway was laid by older rules gets a new one too |
 | `tiny-foremen city railway undo` | Puts the database from before back, and keeps the one it replaces as `city.db.railway-undone-<time>` |
 
 - **If anything fails, nothing has changed.** That includes the server running at the start or again by the end, the database changing meanwhile, and a city that would get more slanted crossings or more track under buildings than it had.
+- **Folders' buildings never move in a saved city.** Homes and shops the new track touches go, and the city builds as many again elsewhere; a layout that touches no folder's building always comes first.
 - **The copy for the undo** is `city.db.before-railway-<time>`, beside the database, so it's never pruned with the older backups.
 - **Work done in between is not lost by an undo.** The town saves have it, and a city catches up when its town is next opened. Homes and shops turned on or off since stay that way.
-- **Projects started later** need no command (see below). Run again, the command leaves cities that have their new railway alone. Each run is undone in turn.
+- **Projects started later** need no command (see below). Run again, the command leaves cities whose railway is by today's rules alone. Each run is undone in turn.
 - A project's first plan (`server/city/worker.ts`) runs this too, so no city ever starts with a track through a building.
 - A city whose town save can't be read is named and left alone.
 

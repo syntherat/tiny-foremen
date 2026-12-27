@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import type { SerializeAddon as Serializer } from '@xterm/addon-serialize';
 import type { Terminal as Screen } from '@xterm/headless';
-import type { Recipe, TerminalInfo, ToPage } from '../../shared/terminal.ts';
+import type { Recipe, TerminalInfo, TerminalState, ToPage } from '../../shared/terminal.ts';
 import { claudeEnv, findClaude, programOf, statusLine } from './claude.ts';
 
 const COLS = 80, ROWS = 30; // until a page says how big it is
@@ -35,7 +35,7 @@ export class Terminals {
   // `port`: where this server listens, for the plan's limits (limits.ts).
   constructor(changed: (folder: string) => void = () => {}, ended: (folder: string, id: string) => void = () => {}, port?: number) { this.changed = changed; this.ended = ended; this.port = port; }
 
-  get problem(): 'no-terminal' | 'no-claude' | undefined { return !this.module() ? 'no-terminal' : !findClaude() ? 'no-claude' : undefined; }
+  get problem(): TerminalState['problem'] { return process.env.TINY_FOREMEN_DEMO ? 'demo' : !this.module() ? 'no-terminal' : !findClaude() ? 'no-claude' : undefined; }
 
   // It is a part made for each kind of computer, and optional: it can be missing, or there and not work.
   private module(): PtyModule | null {
@@ -58,6 +58,7 @@ export class Terminals {
   // What to run for a new session in this folder, or an old one carried on (`copy`: in a copy, the old one stays as it is). Its hooks
   // carry the same id, so its agent in the city is known by it. An editor runs it in a terminal of its own (docs/editor.md).
   recipe(folder: string, old?: Old): Recipe {
+    if (this.problem === 'demo') throw new Error('this is the demo');
     const found = findClaude();
     if (!found) throw new Error('Claude Code is not installed');
     const { file, args } = programOf(found), id = old && !old.copy ? old.id : crypto.randomUUID();

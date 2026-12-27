@@ -154,14 +154,14 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 | `client/bell.ts` | the bell: chime, desktop notification, blinking tab title, its button |
 | `client/iso.ts`, `client/art.ts` | isometric maths; the 8 directions |
 | `client/agentLooks.ts` | the agents' colours, icons and bubble texts |
-| `client/{groundPainter,hills,nature}.ts` | land, hills and plants |
+| `client/{groundPainter,hills,nature,greenery}.ts` | land, hills, plants and their shapes |
 | `cli/main.ts` | the `tiny-foremen` command: offers the hooks, starts the server, opens the page |
+| `cli/demo.ts`, `cli/demoCrew.ts`, `demo/`, `scripts/pack-demo.ts` | `tiny-foremen demo`: a server of its own on a packed, invented city; what its pretend crew does; the city; making those files ([installation.md](installation.md#the-demo)) |
 | `cli/newer.ts`, `server/version.ts`, `shared/version.ts` | which version this is, and whether there is a newer one ([releasing.md](releasing.md)) |
 | `cli/hooks.ts` | what's missing from a settings file, and merging our hooks in (found by URL) |
-| `scripts/demo.ts` | fakes a Claude session (same JSON as real hooks) |
+| `scripts/demo.ts` | `npm run demo`: fakes one Claude session in a running server (same JSON as real hooks) |
 | `scripts/pack-editor.ts` | the extension's files for the stores, one for each kind of computer ([releasing.md](releasing.md)) |
 | `scripts/build.ts`, `tsconfig.build.json` | builds the npm package's files into `dist/` |
-| `scripts/copy-art.ts` | copies the plants and rocks used out of Kenney's Nature Kit |
 | `scripts/copy-rendered.ts` | copies how big each piece of the kits is on the ground into `client/public/art/kenney/` |
 | `scripts/render-models.ts`, `scripts/render/` | renders the modern 3D kits into isometric pictures and the parts sheet (`npm run render`, see [art.md](art.md)) |
 | `scripts/render-plans.ts`, `scripts/render/planView.ts` | draws modern worlds and their master plans from above (`npm run plans`, see [world.md](world.md), "Modern worlds") |
@@ -183,7 +183,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
   `NO_OPEN=1` skips the browser. `npm install -g tiny-foremen` puts the command on the PATH.
 - `npm test` (node's test runner), `npm run check` (TypeScript), `npm run demo`.
 - `npm run check:page` (`scripts/check-page.ts`): opens a made-up city in two headless Chrome pages, one of them turned a
-  quarter, sends made-up edits so it grows, and fails if a page throws, misses a file, stands still, shows an empty picture, or loses the rain or a building.
+  quarter, sends made-up edits so it grows, and fails if a page throws, misses a file, stands still, shows an empty picture, shows a building finished before it is built, or loses the rain or a building.
   It uses a throwaway folder and its own port. CI runs it as a job of its own (`page`).
 - Hook changes apply to new Claude Code sessions.
 - Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).

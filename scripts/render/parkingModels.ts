@@ -135,7 +135,7 @@ const models: Record<typeof parkingStudy[number][2][number][0], (g: Group) => vo
     asphalt(g,0.56,0.88,0.67,0.56);
     stalls(g,3,-0.195,-0.53);
     g.add(box(1.21,0.74,0.5,0xa45642,-0.31,0,0.58));
-    place(g,gable(1.22,0.51,slate),-0.31,0.58,0.74);
+    place(g,gable(1.22, 0.51, slate, 0xa45642),-0.31,0.58,0.74);
     const doors = new Group();
     bays(doors,2,0,teal,0.43);
     place(g,doors,-0.31,0.83);
@@ -171,7 +171,7 @@ Object.assign(MADE, {
   'parking-side-house': part(-0.34, -0.09, g => place(g, masonry(1.12, 0.64, 3, 0xa45642), -0.34, -0.09)),
   'parking-rear-house': part(-0.31, 0.58, g => {
     g.add(box(1.21, 0.74, 0.5, 0xa45642, -0.31, 0, 0.58));
-    place(g, gable(1.22, 0.51, slate), -0.31, 0.58, 0.74);
+    place(g, gable(1.22, 0.51, slate, 0xa45642), -0.31, 0.58, 0.74);
     const doors = new Group();
     bays(doors, 2, 0, teal, 0.43);
     place(g, doors, -0.31, 0.83);

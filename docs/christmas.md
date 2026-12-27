@@ -48,8 +48,11 @@ The big things on the squares, the trees, the year in golden numbers and the bal
 
 - Where a string can hang is found on the building's own model (`client/three/fairy.ts`): the outside edge of a roof, and the wall under it.
   On the football, baseball and gridiron grounds and the one with two grandstands the strings follow the outer edge of the roof (`edgesOf()` in `shared/city/stands.ts`). No lights hang inside, over the seats or the pitch.
+- Each string is a thin wire that sags a little from hook to hook, with small clear bulbs on it; their glow is only seen in the dark. The wire shows from near.
+- Coolers, huts and other small things on a roof have no lights.
 - The bulbs of all buildings of a kind are drawn in one go. From further away there are fewer and bigger ones, still in all colours.
 - The other things are 3D models (`scripts/render/christmasModels.ts`), fetched only at Christmas and New Year (`client/three/festive.ts`).
+- The trees have a golden garland, balls, lights and snow on the tips of their boughs; round the big ones runs a rope on low posts. The closer the lights of a thing stand, the fainter each one's glow, so nothing burns out white.
 - What a building has is its own.
 - All of it turns with the city and is worked out again when the city grows.
 
@@ -59,8 +62,8 @@ They stand in the same places (`client/three/festive.ts` with the models of `scr
 
 | At Christmas | At New Year |
 |---|---|
-| the city's tree | the year in big golden numbers with lights, and starbursts over it. It always looks at you |
-| trees on other squares | a ball of light on a column |
+| the city's tree | the year in big golden numbers with lights, and starbursts over it, HAPPY NEW YEAR on its foot. The numbers shine at night. It always looks at you |
+| trees on other squares | a ball of small mirrors and lights on a column |
 | coloured lights on roofs and walls | gold, champagne and silver ones |
 | firs with lights | balloons |
 | arches, lamp posts | the same in gold and midnight blue, with starbursts and hanging stars |

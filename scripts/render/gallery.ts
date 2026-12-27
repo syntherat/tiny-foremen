@@ -10,9 +10,7 @@ type Page = [string, string, { kind: string; zoom: number; options: Entry[] }[]]
 export const gallery: Page[] = [
   ...sheets.map(([id, title, rows]): Page => [id, title, rows.map(([kind, zoom, ...variants]) => ({
     kind, zoom, options: variants.map(([name, plot, model, home]) => {
-      const pieces: Piece[] = [{ kit: 'made', model }];
-      if (home) pieces.push({ kit: 'suburban', model: 'building-type-' + home[0], size: home[1], skin: home[2] });
-      return { name, plot, pieces };
+      return { name, plot, pieces: [{ kit: 'made', model: home ? `${model}-${home}` : model }] };
     }),
   }))]),
   ...allDistricts.map(([id, title, rows]): Page => [id, title, rows.map(([key, kind, zoom, ...variants]) => ({

@@ -1,10 +1,12 @@
 // The old-style buildings a young city starts with (shared/city/starters.ts): painted boards, tin and
 // shingle roofs, brick chimneys, porches, fences and vegetable beds. Units are road cells; streets
 // are on +z.
+import { planted } from './trees.ts';
 import * as THREE from 'three';
 import { STARTERS, type Family } from '../../shared/city/starters.ts';
 import { noise } from '../../shared/noise.ts';
 import { box, cylinder, group, MADE, prism } from './made.ts';
+import { of, TILES } from './surfaces.ts';
 
 const PAINT = [0xe9dcc0, 0xc9d3c4, 0xd9b48a, 0xb9c6cf, 0xe6cfa6, 0xc98f74], BARN = [0x9d5a44, 0x8a6b4e, 0x7d7a6c, 0xa8794f];
 const ROOF = [0x7a4a3c, 0x5d5a56, 0x6b5a48, 0x86523f], TIN = [0x8f9896, 0x9a7f6a, 0x7f8d92];
@@ -17,7 +19,7 @@ function add(g: THREE.Group, o: THREE.Object3D, x: number, z: number, turn = 0, 
 // A pitched roof, its ridge along x, overhanging a little.
 function roof(w: number, d: number, up: number, color: number, y: number): THREE.Group {
   const e = 0.045, t = 0.025, h = d / 2 + e;
-  const g = group(prism([[-h, 0], [0, up], [h, 0], [h, t], [0, up + t], [-h, t]], w + 0.1, color, y));
+  const cover = prism([[-h, 0], [0, up], [h, 0], [h, t], [0, up + t], [-h, t]], w + 0.1, color, y), g = group(TIN.includes(color) ? cover : of(TILES, cover));
   g.add(box(w + 0.11, 0.022, 0.035, color, 0, y + up + 0.012, 0));
   return g;
 }
@@ -93,7 +95,7 @@ function civic(w: number, d: number, wall: number, cover: number, floors: number
 
 // ---------- what stands about ----------
 
-const tree = (big = 1) => group(cylinder(0.022 * big, 0.2 * big, dark, 0, 0, 0, 7), ...[[0, 0.3, 0.13], [0.06, 0.24, 0.09], [-0.05, 0.26, 0.095]].map(([x, y, r]) => new THREE.Mesh(new THREE.IcosahedronGeometry(r! * big, 1).translate(x! * big, y! * big, 0), new THREE.MeshStandardMaterial({ color: leaf, roughness: 0.95, flatShading: true }))));
+const tree = (big = 1) => planted(0.44 * big, 0, 0, 0, Math.round(big * 10));
 function beds(w: number, d: number): THREE.Group {
   const g = group(), n = Math.max(2, Math.round(d / 0.17));
   for (let i = 0; i < n; i++) {

@@ -1,9 +1,9 @@
-type Option = [name: string, plot: string, model: string, house?: [string, number, string?]];
+type Option = [name: string, plot: string, model: string, house?: string];
 type Row = [kind: string, zoom: number, ...options: Option[]];
 export const sheets: [string, string, Row[]][] = [
   ['neighbourhood', 'Homes and shops', [
-    ['House', 2, ['Cottage', '1 × 1', 'cottagePlot', ['a', 0.72]], ['Narrow townhouse', '1 × 1', 'cottagePlot', ['k', 0.87, 'variation-b']], ['Solar cottage', '2 × 1', 'longPlot', ['b', 0.82, 'variation-a']]],
-    ['Villa', 1.8, ['Dormer villa', '2 × 2', 'villaPlot', ['t', 1.19]], ['Split-level villa', '3 × 2', 'broadPlot', ['n', 1.44, 'variation-c']], ['Hipped roof villa', '2 × 2', 'villaPlot', ['f', 1.28, 'variation-a']]],
+    ['House', 2, ['Cottage', '1 × 1', 'cottagePlot', 'a'], ['Narrow townhouse', '1 × 1', 'cottagePlot', 'k'], ['Solar cottage', '2 × 1', 'longPlot', 'b']],
+    ['Villa', 1.8, ['Dormer villa', '2 × 2', 'villaPlot', 't'], ['Split-level villa', '3 × 2', 'broadPlot', 'n'], ['Hipped roof villa', '2 × 2', 'villaPlot', 'f']],
     ['Shop', 2, ['Brick bakery', '2 × 1', 'bakery'], ['Solar market', '2 × 2', 'market'], ['Roadside diner', '2 × 2', 'diner']],
   ]],
   ['downtown', 'Apartments and offices', [

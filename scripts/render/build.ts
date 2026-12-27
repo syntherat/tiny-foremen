@@ -11,6 +11,8 @@ import './hydrantModels.ts';
 import './carModels.ts';
 import './stadiumModels.ts';
 import './eventModels.ts';
+import './trees.ts';
+import { finished } from './finish.ts';
 import { KITS, type Piece } from './scene.ts';
 
 // Where a file is fetched from. The packaged preview maps these paths to embedded data.
@@ -59,10 +61,11 @@ function clip(o: THREE.Object3D, cut: NonNullable<Piece['cut']>): void {
 }
 
 export async function place(piece: Piece, scene: THREE.Scene): Promise<void> {
-  if (piece.kit === 'made') {
-    const make = MADE[piece.model];
+  const own = piece.kit === 'made' ? piece.model : piece.kit + '-' + piece.model; // some of the kits' have one of ours in their place
+  if (piece.kit === 'made' || MADE[own]) {
+    const make = MADE[own];
     if (!make) throw new Error(`nothing made called ${piece.model}`);
-    const made = make();
+    const made = finished(piece.model, make());
     made.scale.setScalar(piece.size ?? 1);
     made.position.set(piece.x ?? 0, piece.y ?? 0, piece.z ?? 0);
     made.rotation.y = ((piece.turn ?? 0) * Math.PI) / 2;

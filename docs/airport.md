@@ -16,7 +16,7 @@ Step 17: every city has land for an airport, and in time an airport on it, with 
 | `server/city/airport.ts` | its land, its street, its level, and `tiny-foremen city airport` |
 | `client/city/airfield.ts` | the ground |
 | `client/three/{planes,moving,people}.ts` | what flies and rolls, the lamps, the people before the doors |
-| `scripts/render/{planeModels,terminalModels,grandModels,villageModels,airportModels}.ts` | the models, all our own |
+| `scripts/render/{planeModels,terminalModels,grandModels,villageModels,airportModels}.ts` | the models, all our own. Planes have lit windows at night |
 
 ## Which airport a city has
 
@@ -94,6 +94,11 @@ and comes back with the answer. Only the service and the tool's name are kept, n
 
 `shared/city/tower.test.ts` checks for every kind that each stand has its way in and out, that nothing touches anything in 700 seconds, and that nothing slides, jumps or flips.
 `dropOff.test.ts` does the same for the cars.
+
+## How it looks
+
+Terminals carry their name over the main doors and have lamps, benches and posts along the kerb; hangars and cargo halls have walls of folded metal
+with their names on them; the towers' rooms are furnished and lit (`scripts/render/{airportModels,terminalModels,grandModels}.ts`).
 
 ## At night
 

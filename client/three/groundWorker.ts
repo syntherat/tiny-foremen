@@ -11,7 +11,7 @@ import type { CityView } from '../../shared/city/view.ts';
 import { Terrain } from '../../shared/terrain.ts';
 import { fleetOf, type Fleet } from '../../shared/city/shipping.ts';
 import { Flats, type Box } from '../city/flats.ts';
-import { deepAt, HILL, paintSnow } from '../city/snowPainter.ts';
+import { deepAt, paintSnow } from '../city/snowPainter.ts';
 import { gridOf, paintLand, shoreAt } from '../groundPainter.ts';
 import { hillShade, shapeHills } from '../hills.ts';
 import { PALETTES } from '../palette.ts';
@@ -32,6 +32,7 @@ export type Answer = { kind: 'square'; key: string; picture: ImageBitmap; snow?:
 let raw: Terrain, before: Map<string, Box> | undefined, hills: Hills | undefined;
 let terrain: Terrain, grid: Float32Array | undefined, flats: Flats, view: CityView, snow = false, scenery: Scenery, shade: (x: number, y: number) => number;
 let part: Part, mates: MessagePort[] = [], city = 0; // the one it paints
+let coming: { city: number; terrain: Terrain; grid?: Float32Array | undefined; scenery?: Scenery } | undefined; // other land, as when a new city's railway is ready: shown once all of it is known
 const later: (Ask & { kind: 'square' })[] = []; // squares of a city it doesn't know yet
 const post = (answer: Answer, move: Transferable[]) => (self as unknown as Worker).postMessage(answer, move);
 const canvas = new OffscreenCanvas(SIZE, SIZE), pen = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -44,13 +45,20 @@ self.onmessage = ({ data: ask }: MessageEvent<Ask>) => {
   if (!grid || ask.city > city) later.push(ask); else paint(ask);
 };
 
-// The city may grow: the land stays as it was, with more on it. Until it knows the new one's plan, it paints the old one.
+// The city may grow: the land stays as it was, with more on it, but for the hills where new track passes. Until it knows the new one's plan, it paints the old one.
 function start(ask: Ask & { kind: 'start' }): void {
   const first = !terrain;
   ({ view, part } = ask);
   if (first) {
     raw = new Terrain(view.world, view.width, view.height); terrain = cuttings(raw, view); shade = hillShade(terrain);
     mates = ask.mates; for (const m of mates) m.onmessage = ({ data }: MessageEvent<Known>) => learn(data);
+  }
+  else {
+    const land = cuttings(raw, view);
+    if (!land.sameHills(coming?.terrain ?? terrain)) {
+      coming = { city: ask.city, terrain: land };
+      if (part.grid) { const now = gridOf(land, FINE); for (const m of mates) m.postMessage({ city: ask.city, grid: now } satisfies Known); learn({ city: ask.city, grid: now }); }
+    }
   }
   if (part.plan) {
     const now = sceneryOf(view, raw);
@@ -64,12 +72,22 @@ function start(ask: Ask & { kind: 'start' }): void {
   if (part.land && first) hills = hillsOf();
 }
 function learn(what: Known): void {
+  let moved = false;
+  if (coming && what.city >= coming.city) {
+    if (what.grid) coming.grid = what.grid;
+    if (what.scenery) { coming.scenery = what.scenery; coming.city = what.city; }
+    if (!coming.grid || !coming.scenery) return;
+    ({ terrain, grid } = coming as Required<typeof coming>); shade = hillShade(terrain); what = { city: coming.city, scenery: coming.scenery };
+    coming = undefined; moved = true;
+    if (part.land) hills = hillsOf();
+  }
   if (what.scenery && what.city > city) {
     ({ scenery, city } = what); flats = new Flats(scenery, terrain); flats.down = () => [0, 0];
     if (part.grid) post({ kind: 'plan', plan: { plants: plantsOf(terrain, scenery) } }, []);
     if (part.land) {
       const now = flats.parts(), was = before, crossings = crossingsOf(), high = hills; before = now; hills = undefined;
       const changed = was ? [...[...now].filter(([k]) => !was.has(k)), ...[...was].filter(([k]) => !now.has(k))].map(([, box]) => box) : [];
+      if (moved) changed.push({ x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity });
       post({ kind: 'land', city, hills: high, crossings, changed }, [...high ? [high.at.buffer, high.colours.buffer, high.order.buffer, high.snow.buffer] : [], ...crossings ? [crossings.picture] : []]);
     }
   }
@@ -95,19 +113,15 @@ function paint(ask: Ask & { kind: 'square' }): void {
   post({ kind: 'square', key: ask.key, picture, snow: white }, [picture, ...white ? [white.buffer] : []]);
 }
 
-// The snow that can lie there, at half the size: how much of the first layer, how much of the second, and how white it is.
+// The snow that can lie there, at half the size: how deep it gets.
 function snowOn(x: number, y: number, by: number): Uint8Array {
-  const half = SIZE / 2, step = by * 2, seen = { x0: x, y0: y, x1: x + SIZE * by, y1: y + SIZE * by }, out = new Uint8Array(half * half * 4), off = (a: number, b: number) => a < 0 || b < 0 || a > terrain.width || b > terrain.height;
-  paintSnow(half, view.world.seed, (px, py) => ({ x: x + px * step, y: y + py * step }), (a, b) => off(a, b) ? 9 : shoreAt(terrain, grid!, FINE, a, b)).forEach((white, n) => {
-    brush.setTransform(1, 0, 0, 1, 0, 0); brush.globalCompositeOperation = 'source-over';
-    brush.putImageData(white, 0, 0);
-    brush.globalCompositeOperation = 'destination-out'; brush.strokeStyle = 'rgba(0,0,0,0.85)';
-    brush.setTransform(1 / step, 0, 0, 1 / step, -x / step, -y / step);
-    flats.beds(brush, seen); flats.airfield(brush, seen, 0, true);
-    const { data } = brush.getImageData(0, 0, half, half);
-    for (let i = 0; i < data.length; i += 4) { out[i + n] = data[i + 3]!; if (white.data[i + 3]) out[i + 2] = (white.data[i]! - 222) / 26 * 255; }
-  });
-  return out;
+  const half = SIZE / 2, step = by * 2, seen = { x0: x, y0: y, x1: x + SIZE * by, y1: y + SIZE * by }, off = (a: number, b: number) => a < 0 || b < 0 || a > terrain.width || b > terrain.height;
+  brush.setTransform(1, 0, 0, 1, 0, 0); brush.globalCompositeOperation = 'source-over';
+  brush.putImageData(paintSnow(half, view.world.seed, (px, py) => ({ x: x + px * step, y: y + py * step }), (a, b) => off(a, b) ? 9 : shoreAt(terrain, grid!, FINE, a, b)), 0, 0);
+  brush.globalCompositeOperation = 'destination-out'; brush.strokeStyle = '#000';
+  brush.setTransform(1 / step, 0, 0, 1 / step, -x / step, -y / step);
+  flats.beds(brush, seen); flats.airfield(brush, seen, 0, true);
+  const { data } = brush.getImageData(0, 0, half, half); return Uint8Array.from({ length: half * half }, (_, i) => data[i * 4 + 3]!);
 }
 
 // The shade beside the hills, coarse, which makes it soft.
@@ -127,12 +141,12 @@ function shadeOf(x: number, y: number, size: number) {
   pen.drawImage(small, -k, -k, n * k, n * k);
 }
 
-// The hills as a shape, with how much snow lies at each point once all has fallen.
+// The hills as a shape, with how deep the snow gets at each point.
 function hillsOf(): Hills {
   const hills = shapeHills(terrain), n = hills.at.length / 3, white = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const c = i * 4, light = (hills.colours[c]! + hills.colours[c + 1]! + hills.colours[c + 2]!) / 765;
-    white[i] = 255 * Math.min(1, Math.max(0, (deepAt(hills.at[i * 3]!, hills.at[i * 3 + 2]!, view.world.seed) + (light - 0.4) * 0.35 - HILL) / 0.06));
+    white[i] = 255 * Math.min(1, Math.max(0, 0.12 + deepAt(hills.at[i * 3]!, hills.at[i * 3 + 2]!, view.world.seed) * 0.88 + (light - 0.4) * 0.35));
   }
   return { ...hills, snow: white };
 }

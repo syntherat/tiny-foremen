@@ -19,6 +19,11 @@ import { isAirPicture } from '../../shared/city/airportWorks.ts';
 const ofAirport = (id: string): Piece[] => { const [model, tilt] = id.split('~'); return [{ kit: 'made', model: model!, turn: Number(tilt ?? 0) / 90 }]; };
 const piecesOf = (id: string): Piece[] => isAirPicture(id) ? ofAirport(id) : cityModels[id] ?? [{ kit: id.slice(0, id.indexOf('-')) as Kit, model: id.slice(id.indexOf('-') + 1) }];
 
+// What is mirrored has its corners the wrong way round: seen from behind, and dark.
+function reversed(g: THREE.BufferGeometry): void {
+  for (const { array, itemSize: n } of Object.values(g.attributes)) for (let i = 0; i + n * 3 <= array.length; i += n * 3) for (let k = i + n; k < i + n * 2; k++) { const was = array[k]!; array[k] = array[k + n]!; array[k + n] = was; }
+}
+
 // Between two pieces of a long job: the page gets its turn when this one has had a few milliseconds.
 let since = 0;
 export async function breathe(): Promise<void> {
@@ -62,7 +67,7 @@ export function merged(id: string, dress: (m: THREE.Material) => THREE.Material 
           if (a) for (let i = 0; i < count; i++) for (let c = 0; c < size; c++) out[i * size + c] = a.getComponent(i, c);
           clean.setAttribute(name, new THREE.BufferAttribute(out, size));
         }
-        clean.applyMatrix4(mesh.matrixWorld);
+        clean.applyMatrix4(mesh.matrixWorld); if (mesh.matrixWorld.determinant() < 0) reversed(clean);
         let part = parts.get(key);
         if (!part) { let mat = shared.get(key); if (!mat) shared.set(key, mat = dress(m) as THREE.MeshStandardMaterial); parts.set(key, part = { material: mat, list: [] }); }
         part.list.push(clean);

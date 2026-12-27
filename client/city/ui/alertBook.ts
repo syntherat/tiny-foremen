@@ -4,8 +4,8 @@ import type { WorldEvent } from '../../../shared/events.ts';
 import type { PulledNews } from '../../../shared/pulled.ts';
 import { older } from '../../../shared/version.ts';
 
-export type Alert = { id: string; kind: 'asks' | 'whose' | 'failed' | 'pulled' | 'new' | 'done'; agent: string; title: string; detail: string; at: number };
-const ORDER = { asks: 0, whose: 1, failed: 2, pulled: 3, new: 4, done: 5 };
+export type Alert = { id: string; kind: 'asks' | 'whose' | 'failed' | 'pulled' | 'new' | 'demo' | 'done'; agent: string; title: string; detail: string; at: number };
+const ORDER = { asks: 0, whose: 1, failed: 2, pulled: 3, new: 4, demo: 5, done: 6 };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const short = (s: string) => { const line = s.replace(/\s+/g, ' ').trim(); return line.length > 60 ? line.slice(0, 59) + '…' : line; };
 
@@ -26,6 +26,9 @@ export function pulledAlerts(news: PulledNews, sites: { going: number; all: numb
 export function newAlerts(version: string, seen: string): Alert[] {
   return older(seen, version) ? [{ id: 'new/' + version, kind: 'new', agent: '', title: `Updated to ${version}`, detail: 'Tiny Foremen has something new', at: 0 }] : [];
 }
+
+// `tiny-foremen demo` says what it is, and how to get a city of one's own (docs/installation.md#the-demo).
+export const demoAlert = (command: string): Alert => ({ id: 'demo', kind: 'demo', agent: '', title: 'This is the demo', detail: `An invented shop with a pretend crew. For a city of your own, run ${command} in your project's folder`, at: 0 });
 
 export class AlertBook {
   private alerts: Alert[] = [];

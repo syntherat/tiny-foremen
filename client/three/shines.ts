@@ -8,7 +8,7 @@ export function shinesOf(model: THREE.Object3D): { each: Shine[]; all?: Shine | 
   const each: Shine[] = [], box = new THREE.Box3(), ball = new THREE.Sphere(), c = new THREE.Color(0, 0, 0); model.updateMatrixWorld(true);
   model.traverse(o => {
     const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
-    const m = [mesh.material].flat()[0] as THREE.MeshStandardMaterial; if (!m.emissive?.getHex() || !m.emissiveIntensity) return;
+    const m = [mesh.material].flat()[0] as THREE.MeshStandardMaterial; if (!m.emissive?.getHex() || !m.emissiveIntensity || m.userData.quiet || mesh.userData.quiet) return; // quiet: no light round it, the bulbs on it have that
     const own = new THREE.Box3().setFromObject(mesh); own.getBoundingSphere(ball); box.union(own); c.add(m.color);
     each.push({ ...ball.center, wide: Math.min(0.5, 0.05 + ball.radius * 5), colour: m.color.getHex() });
   });

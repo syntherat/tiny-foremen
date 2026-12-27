@@ -23,7 +23,7 @@ The sky of the cities. `shared/weather.ts` turns the last test runs and builds i
 | Clouds, mist, rain, snowflakes, lightning | over the city; one weather passes into the next in 5 seconds. Fewer of them, and no lightning flashes, if the computer asks for less motion. Cloud shadows and mist are one picture that repeats, so from further away one four times as big takes over (`ACROSS`), and the sea never shows a pattern | `client/three/weather.ts` |
 | Dimmer light, lamps on in a storm | as at night | `client/city/overhead.ts`, `night.ts` |
 | Wet streets, puddles, brighter pools under lamps | soak in 15 seconds, dry in 90 | `client/three/puddles.ts`, `lights.ts` |
-| Snow on roofs, streets, the ground, hills, trees, gardens and bridges | below | `client/city/{turn,snowPainter,treeSnow}.ts` |
+| Snow on roofs, streets, the ground, hills, trees, gardens and bridges | below | `client/three/{solids,grain,woods}.ts`, `client/city/snowPainter.ts` |
 | Umbrellas, busy parks, careful drivers, wind and sun | "What it does", below | `shared/city/{day,strollers,renewables}.ts` |
 | Snowploughs | below | `shared/city/ploughs.ts` |
 
@@ -35,11 +35,12 @@ starts with what the city's own weather of the last 3 hours has left.
 
 | Where | How it is found |
 |---|---|
-| Roofs, gardens, yards, bridges, vehicles | the graphics card lays patches on whatever faces up, by the shape itself (`white` in `client/city/turn.ts`), so nothing has to be prepared |
+| Roofs, gardens, yards, bridges, vehicles | the material lays patches on whatever faces up, by the shape itself (`snowy` in `client/three/solids.ts`). It is lit like the roof, so it has a sunny and a shady side, and the roof is wet at its edge |
 | Streets | a thin white cover, once a quarter of the snow lies; the ploughs take it off |
-| The ground | the workers paint it over each square of ground, in two layers, only when snow lies (`client/city/snowPainter.ts`). Water, shores and railway tracks stay clear. Grass and flowers disappear under it, fields nearly |
-| Hills | the same, less where a slope is dark |
-| Trees | their pictures again with snow on top of the crown and on the branches that stick out, a little and a lot (`client/city/treeSnow.ts`). One tree after the other changes |
+| The ground | the workers paint how deep snow gets at each point (`client/city/snowPainter.ts`), only when some lies; the land's material covers the deepest places first (`snowed` in `client/three/grain.ts`). Water, shores and railway tracks stay clear, fields nearly |
+| Hills | the same; steep places keep some bare rock, and slopes away from the sun are blue |
+| Wild trees | a second picture of every plant says where a little and where a lot of snow holds (`client/three/plantSheet.ts`). One tree after the other changes; flowers and grass disappear |
+| Planted trees | as roofs |
 
 ## What it does (`Air` in `shared/city/day.ts`)
 

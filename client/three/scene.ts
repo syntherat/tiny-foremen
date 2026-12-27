@@ -466,8 +466,9 @@ export class Scene3 extends City3 {
   }
   private fresh: number[][] = []; private kept3: number[] = [];
   protected override digsOn(cells: number[]): boolean { return this.kept3.includes(cells[0]!); }
+  protected override begun(): void { this.up.stand(this.world, this.drawn, this.spans ?? []); }
   protected override grown(): void {
-    this.up.stand(this.world, this.drawn, this.spans ?? []);
+    this.up.dig(); // the traffic has new ones
     for (const cells of this.fresh.splice(0)) this.cars?.traffic.dig(cells);
     this.plumes.setCity(this.city); this.closed(); this.drawnAt = -Infinity; this.name(); this.refresh();
   }

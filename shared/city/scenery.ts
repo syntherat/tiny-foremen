@@ -22,6 +22,7 @@ import { seaBridgesOf, type SeaBridge } from './seaBridges.ts';
 import { closeUp, forecourtOf, type Ground, type HouseSpot } from './forecourt.ts';
 import { landingsOf, type Landing, type Sailing } from './landings.ts';
 import { laidTrack, loop, type Run } from './laidTrack.ts';
+import { coursesOf, railsOf } from './rails.ts';
 import { dense } from './drawnTrack.ts';
 import { junctionsOf, postJunctions, RULE_PICTURES, type Junction } from './junctions.ts';
 import { crossingsOf as barriersOf, CROSSING_POSTS, postCrossings, type Crossing as LevelCrossing } from './barriers.ts';
@@ -55,6 +56,7 @@ export type Scenery = {
   barriers: LevelCrossing[]; // and where their barriers stand
   buses: BusPlan; //      the bus lines and their stops
   track: Run[]; //        the railway, in tiles
+  rails: Run[]; //        the same as it is painted, with its switches (rails.ts)
   ends: { at: Point; to: Point }[]; // its buffer stops, in tiles
   stations: StationPiece[];
   houses: Map<CityView['stations'][number], HouseSpot>; // where each station's house went
@@ -414,7 +416,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     fields.push({ rect, crop: Math.floor(noise(x, y, v.world.seed + 304) * 4), alongX: noise(x, y, v.world.seed + 305) < 0.5 });
     clear(rect);
   }
-  return { ...(v.airport?.now?.ground ? { airport: v.airport } : {}), streets, ways, junctions, barriers, buses, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, fronts, houses, seaBridges, roadBridges, signals, landings, sailings, moored, fields, stone, bare };
+  return { ...(v.airport?.now?.ground ? { airport: v.airport } : {}), streets, ways, junctions, barriers, buses, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, rails: railsOf(laid, coursesOf(v)), ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, fronts, houses, seaBridges, roadBridges, signals, landings, sailings, moored, fields, stone, bare };
 }
 
 // The plan's cells a place in tiles covers.

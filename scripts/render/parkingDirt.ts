@@ -2,6 +2,7 @@
 // with ruts where the cars really drive, puddles, and whatever people left lying about.
 //
 // Street cells from a car park's middle, the street at +z. No plot under it: the land's own grass shows round it.
+import { planted } from './trees.ts';
 import * as THREE from 'three';
 import { DIRT } from '../../shared/city/parking.ts';
 import { box, cylinder, group, MADE } from './made.ts';
@@ -143,7 +144,7 @@ function shed() {
   g.add(roof);
   return g;
 }
-const tree = () => group(cylinder(0.016, 0.24, 0x7a5a40, 0, 0, 0, 7), ball(0.105, leaf, -0.03, 0.3, 0.015), ball(0.09, leaf, 0.05, 0.3, -0.03), ball(0.085, light, 0.01, 0.385, 0.012), cylinder(0.03, 0.05, old, 0.09, 0, 0.06, 9), cylinder(0.026, 0.002, pale, 0.09, 0.05, 0.06, 9));
+const tree = () => group(planted(0.5, 0, 0, 0, 3), cylinder(0.03, 0.05, old, 0.09, 0, 0.06, 9), cylinder(0.026, 0.002, pale, 0.09, 0.05, 0.06, 9));
 const models: Record<string, () => THREE.Group> = {
   sign, hut, sofa, tub, wreck, shed, tree, 'fence': () => fence(1), 'fence-b': () => fence(4),
   tyres: () => group(tyre(0, 0, 0), tyre(0.008, 0.028, 0.004), tyre(-0.006, 0.056, 0), tyre(0.09, 0, 0.03), lean(tyre(-0.05, 0.03, 0.06), 0.5, 0.4)),

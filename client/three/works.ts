@@ -8,6 +8,7 @@ import type { Stretch } from '../../shared/city/roadWorks.ts';
 
 import { HYDRANT_PICTURES } from '../../shared/city/hydrants.ts';
 import { Turn, TURN_OF } from '../../shared/city/turned.ts';
+import { lookOf } from '../../shared/city/houseLooks.ts';
 import { crossingKey } from '../../shared/modernBridges.ts';
 import type { Point } from '../../shared/town.ts';
 import type { CrewJob } from '../builders.ts';
@@ -56,7 +57,7 @@ export class Works {
   // What was there before, where a crew hasn't got to yet.
   before(world: World): Placed[] {
     const out: Placed[] = [], { cols } = world.view;
-    for (const w of this.growth.works.values()) for (const s of stood(w, cols)) out.push({ model: s.design, x: (s.rect.x + s.rect.w / 2) / CELL, z: (s.rect.y + s.rect.h / 2) / CELL, turn: s.turn, id: 'was:' + w.id });
+    for (const w of this.growth.works.values()) for (const s of stood(w, cols)) out.push({ model: lookOf(s.design, w.id), x: (s.rect.x + s.rect.w / 2) / CELL, z: (s.rect.y + s.rect.h / 2) / CELL, turn: s.turn, id: 'was:' + w.id });
     const laying = this.growth.works.get('streets'), lots = [...laying?.old ? [{ cells: laying.cells!, old: laying.old }] : [], ...this.digs];
     for (const { cells, old } of lots) {
       const part = new Set(cells), only = { ...old, streets: old.streets.filter(s => part.has(s.cy * cols + s.cx)), stations: [], signals: [], landings: [], harbour: undefined } as unknown as World['scenery'];
@@ -78,10 +79,15 @@ export class Works {
     for (const [id, s] of this.sites) if (!this.growth.works.has(id) || !this.stands.has(id)) { s.scaffold.drop(); this.sites.delete(id); }
     for (const s of this.sites.values()) s.scaffold.drop(); this.sites.clear(); // the plot may be another
     for (const [id, l] of this.large) if (!this.growth.works.has(id) || !this.stands.has(id)) { l.drop(); this.large.delete(id); }
-    for (const r of this.roads.values()) r.drop(); this.roads.clear();
-    for (const cell of this.digs.flatMap(d => d.cells)) this.pave(cell, false);
+    this.dig();
     this.there = new Set(this.growth.works.values());
     const now = performance.now(); for (const w of this.there) this.show(w, this.growth.progress(w, now), now);
+  }
+
+  // The road works, from the start: the old street lies there till their crew comes.
+  dig(): void {
+    for (const r of this.roads.values()) r.drop(); this.roads.clear();
+    for (const cell of this.digs.flatMap(d => d.cells)) this.pave(cell, false);
   }
 
   // How far along a bridge, a quay or a fence a place (in cells) comes, 0 to 1.

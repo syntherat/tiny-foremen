@@ -28,6 +28,9 @@ import { ringsOf } from './tracks.ts';
 import { relay, RELAID_RULES } from './relay.ts';
 import { slide } from './slide.ts';
 import { apart, FURTHEST } from './stations.ts';
+import { railsOver } from './untangle.ts';
+import { APART, coursesOf } from '../../../shared/city/rails.ts';
+import type { Point } from '../../../shared/town.ts';
 
 // Two rounds of each, not all of them: enough to hold every rule.
 function made(town: ReturnType<typeof small>) {
@@ -90,6 +93,47 @@ for (const [name, c] of [['a small town', pine], ['a crowded city', quarry]] as 
       }
     }
     assert.ok(lost <= c.stranded, `${lost} stops out of turn, ${c.stranded} reported`);
+  });
+
+  test(`${name}: its lines keep to one network, with few rails over other rails`, () => {
+    const { plan, plan2 } = c, was = railsOver(plan.lines.map(l => ({ curve: dense(l.curve) }))).length, now = railsOver(plan2.laid!).length;
+    assert.ok(now * 2 <= was, `${now} places, ${was} before`);
+    for (const i of new Set(plan.lines.flatMap(l => l.stops))) assert.ok(plan2.lines.some(l => l.stops.includes(i)), `${plan.sites[i]!.name} keeps a line`);
+  });
+
+  test(`${name}: every train is on the rails, all the way and from the first line on`, () => {
+    const { town, plan2, city2 } = c, terrain = terrainOf(planWorld(plan2)), key = (x: number, y: number) => y * 4096 + x;
+    for (const level of [0, 1, 2, 4]) {
+      const view = viewOf(plan2, city2, { ...town, levels: { town: level, districts: {}, harbour: 0 } }), bits = new Map<number, [Point, Point][]>();
+      for (const { points, double } of sceneryOf(view, terrain).rails) for (const side of double ? [-APART, APART] : [0]) {
+        const rail = points.map((p, i) => { const a = points[Math.max(0, i - 1)]!, b = points[Math.min(points.length - 1, i + 1)]!, d = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: p.x - (b.y - a.y) / d * side, y: p.y + (b.x - a.x) / d * side }; });
+        rail.forEach((p, i) => { if (!i) return; const k = key(p.x >> 2, p.y >> 2), at = bits.get(k); if (at) at.push([rail[i - 1]!, p]); else bits.set(k, [[rail[i - 1]!, p]]); });
+      }
+      for (const { points } of coursesOf(view)) for (const p of points) {
+        let off = 9;
+        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) for (const [a, b] of bits.get(key((p.x >> 2) + x, (p.y >> 2) + y)) ?? []) {
+          const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+          off = Math.min(off, Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y));
+        }
+        assert.ok(off < 0.15, `${off.toFixed(2)} tiles off its rails at ${p.x.toFixed(0)},${p.y.toFixed(0)}, level ${level}`);
+      }
+    }
+  });
+
+  test(`${name}: no rail ends in nothing: each goes on as another or stops at a buffer`, () => {
+    const { town, plan2, city2 } = c;
+    for (const level of [0, 1, 2, 4]) {
+      const v = viewOf(plan2, city2, { ...town, levels: { town: level, districts: {}, harbour: 0 } });
+      v.lines.forEach(({ curve }, n) => {
+        for (const p of [curve[0]!, curve.at(-1)!]) {
+          const near = (q: Point) => Math.hypot(p.x - q.x, p.y - q.y), from = (a: Point, b: Point) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return near({ x: a.x + dx * t, y: a.y + dy * t }); };
+          const loops = curve.length > 40 && near(curve[0]!) + near(curve.at(-1)!) < 0.03;
+          let off = Math.min(Infinity, ...(v.ends ?? []).map(e => near(e.at)));
+          v.lines.forEach((l, m) => l.curve.forEach((q, i) => { if (i && (m !== n || Math.abs(i - (p === curve[0] ? 0 : curve.length - 1)) > 20)) off = Math.min(off, from(l.curve[i - 1]!, q)); }));
+          assert.ok(loops || off < 0.035, `a rail ends ${(off * 3).toFixed(2)} tiles from any other at ${p.x.toFixed(1)},${p.y.toFixed(1)}, level ${level}`);
+        }
+      });
+    }
   });
 
   test(`${name}: land for later is clear of track, streets and flyovers`, () => {

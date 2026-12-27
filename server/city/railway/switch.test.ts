@@ -11,10 +11,11 @@ import { CityKeeper } from '../keeper.ts';
 import { peopleOn, setPeople, turnOn } from '../people.ts';
 import { loadCity, updateCity } from '../persistence/cities.ts';
 import { openStore, storeFile } from '../persistence/store.ts';
-import { allWorlds, eventsOf, loadPlan } from '../persistence/worlds.ts';
+import { allWorlds, eventsOf, loadPlan, savePlan } from '../persistence/worlds.ts';
 import { checkCity } from '../rebuild/check.ts';
 import { rebuild } from '../rebuild/rebuild.ts';
 import { settleWorld, switchWorlds } from '../switch.ts';
+import { RELAID_RULES } from './relay.ts';
 import { switchRailway, undoRailway } from './switch.ts';
 
 const FILES = ['README.md', 'src/a.ts', 'src/b.ts', 'docs/x.md'], names = ['One', 'Two'];
@@ -91,6 +92,15 @@ test('a project started later: run again, only that one is laid, and each run is
   await assert.rejects(switchRailway(dir, quick), /already/);
   assert.deepEqual((await undoRailway(dir)).worlds, ['Late']);
   assert.deepEqual(await undoRailway(dir, { now: Date.now() + 2000 }).then(u => [u.worlds.sort(), u.later]), [names, ['Late']]);
+});
+
+test('a city with a railway by older rules is laid afresh too, and only that one', async () => {
+  const dir = copy(moved), was = read(dir), db = openStore(storeFile(dir)), old = { ...was[0]!.plan, rules: RELAID_RULES - 1 };
+  savePlan(db, was[0]!.id, old, { rebuild: true }); db.close();
+  const done = await switchRailway(dir, { ...quick, now: Date.now() + 1000 }), now = read(dir), homes = (w: typeof was[number]) => w.city.sites.filter(s => s.use !== 'support');
+  assert.deepEqual([done.worlds.map(w => w.name), done.already], [['One'], ['Two']]);
+  assert.equal(now[0]!.plan.rules, RELAID_RULES);
+  assert.deepEqual([homes(now[0]!), now[0]!.city.addresses, now[1]!.plan], [homes(was[0]!), was[0]!.city.addresses, was[1]!.plan]);
 });
 
 test('whatever goes wrong, the database stays as it was and nothing is left beside it', async () => {

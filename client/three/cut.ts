@@ -13,8 +13,9 @@ export function cut(g: THREE.BufferGeometry, planes: readonly THREE.Plane[], at?
     if (at) { v.set(c[P]!, c[P + 1]!, c[P + 2]!).applyMatrix4(at); c[P] = v.x; c[P + 1] = v.y; c[P + 2] = v.z; if (N !== undefined) { const l = v.set(c[N]!, c[N + 1]!, c[N + 2]!).length(); v.applyMatrix3(turn!).setLength(l); c[N] = v.x; c[N + 1] = v.y; c[N + 2] = v.z; } }
     return c;
   };
+  const way = at && at.determinant() < 0 ? [0, 2, 1] : [0, 1, 2]; // what is mirrored has its corners the wrong way round
   for (let i = 0; i < many; i += 3) {
-    let ring = [0, 1, 2].map(k => corner(index ? index[i + k]! : i + k));
+    let ring = way.map(k => corner(index ? index[i + k]! : i + k));
     for (const { normal: n, constant } of planes) {
       const far = ring.map(c => c[P]! * n.x + c[P + 1]! * n.y + c[P + 2]! * n.z + constant); if (far.every(d => d >= 0)) continue;
       const kept: number[][] = [];

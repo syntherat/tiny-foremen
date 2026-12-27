@@ -39,7 +39,8 @@ into one commit. If it's your first one, CI waits until the maintainer, synthera
 
 ## Setting up
 
-You need [Node.js](https://nodejs.org) 24 or newer and git. Claude Code isn't needed: the demo fakes a session.
+You need [Node.js](https://nodejs.org) 24 or newer and git. Claude Code isn't needed: after `npm install`, `npm start -- demo` opens an
+invented city with a crew at work ([the demo](docs/installation.md#the-demo)). To work on a city of your own project:
 
 ```bash
 npm install
@@ -52,7 +53,7 @@ Then, in a second terminal, send in some workers:
 npm run demo
 ```
 
-The demo writes a `demo-site/` folder to the project shown, and deletes it at the end.
+It writes a `demo-site/` folder to the project shown, and deletes it at the end.
 
 | Change in | To see it |
 |---|---|

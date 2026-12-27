@@ -1,5 +1,5 @@
 // Opens the city in 3D: what it is made of is fetched, its land planned, and then it is drawn (scene.ts).
-import { cuttings } from '../../shared/city/cuttings.ts';
+import { cuttings, landKey } from '../../shared/city/cuttings.ts';
 import { airportStaged } from '../../shared/city/airportWorks.ts';
 import type { Wild } from '../../shared/city/plants.ts';
 import { Lanes } from '../../shared/city/lanes.ts';
@@ -14,7 +14,7 @@ import type { VehicleSheet } from '../../shared/vehicles.ts';
 import { files } from '../../scripts/render/build.ts';
 import { ART_AT } from '../artAt.ts';
 import { DENSE } from '../device.ts';
-import { natureSheet, wildLook } from '../nature.ts';
+import { looksOf, wildLook } from '../nature.ts';
 import type { Opening, Shown } from '../city/shown.ts';
 import { breathe } from '../city/merged.ts';
 import type { Plants, World } from '../city/side.ts';
@@ -41,14 +41,15 @@ async function start(city: Scene3, opening: Opening, based: (of: ConstructorPara
   const q = new URLSearchParams(location.search), number = (name: string) => q.has(name) ? Number(q.get(name)) : undefined, date = opening.now();
   const { world: { seed } } = opening.view, land = airportStaged(opening.view, Date.now()), planned = city.paint(land);
   const json = async <T>(path: string) => await (await fetch(ART_AT + path)).json() as T;
-  const terrain = cuttings(terrainOf(land), land);
-  const [{ canvas, frames }, kits, cars, trains] = await Promise.all([natureSheet(terrain.biome), Promise.all(KITS.map(async kit => [kit, await json<Grounds>(`kenney/${kit}/origins.json`)] as const)), json<VehicleSheet>('kenney/vehicles/vehicles.json').then(sheet => { if (opening.traffic) soon(carsOf(sheet).map(id => 'made/' + id)); return sheet; }), json<TrainSheets>('trains/trains.json')]);
-  const grounds = new Map(kits);
+  let terrain = cuttings(terrainOf(land), land), lies = landKey(land);
+  const [kits, cars, trains] = await Promise.all([Promise.all(KITS.map(async kit => [kit, await json<Grounds>(`kenney/${kit}/origins.json`)] as const)), json<VehicleSheet>('kenney/vehicles/vehicles.json').then(sheet => { if (opening.traffic) soon(carsOf(sheet).map(id => 'made/' + id)); return sheet; }), json<TrainSheets>('trains/trains.json')]);
+  const { frames } = city.plant(looksOf(terrain.biome)), grounds = new Map(kits);
   based(key => { const [, kit, piece] = key.split('/'); return grounds.get(kit!)?.[piece!]?.base ?? TILE; });
   const snow = number('snow') ?? (opening.sky ? 0 : lyingNow(terrain.biome, seed, date));
   const names = new Map<string, number>(), cuts: number[] = [], small: number[] = [];
-  // The city as this plan has it, on the same land.
+  // The city as this plan has it, its land cut for the railway it has now.
   const worldOf = (view: CityView, scenery: Scenery, all: Wild[]): World => {
+    if (landKey(view) !== lies) { terrain = cuttings(terrainOf(view), view); lies = landKey(view); }
     const list = new Float32Array(all.length * 6);
     all.forEach((w, i) => {
       const look = wildLook(w, terrain.biome), f = frames.get(look.frame)!;
@@ -64,9 +65,8 @@ async function start(city: Scene3, opening: Opening, based: (of: ConstructorPara
   placesAre(places, land, scenery, lanes);
   opening.onPlanned();
   files.url = path => path.replace(/^\/assets\//, ART_AT + 'models/');
-  await city.begin({ world, lanes, atlas: canvas, sheets: { cars, trains }, snow, fixed: q.has('snow') || q.has('wet'), wet: number('wet') ?? 0, sharp: number('sharp') ?? DENSE, traffic: opening.traffic, people: opening.people, now: opening.now, worldOf });
+  await city.begin({ world, lanes, sheets: { cars, trains }, snow, fixed: q.has('snow') || q.has('wet'), wet: number('wet') ?? 0, sharp: number('sharp') ?? DENSE, traffic: opening.traffic, people: opening.people, now: opening.now, shadows: q.get('shadows') !== '0', worldOf });
   if (['x', 'y', 'zoom', 'turn'].some(k => q.has(k))) city.view3(number('x') ?? land.width / 2, number('y') ?? land.height / 2, number('zoom') ?? city.zoom, number('turn') ?? 0);
-  if (q.has('shadows')) city.shade(true);
   Object.assign(window, { three: city, setView: (view: CityView) => city.setView(view), view: land }); // for the checks
   opening.onReady();
 }

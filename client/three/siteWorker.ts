@@ -17,7 +17,7 @@ import { solidOf, type Part } from './solids.ts';
 files.url = path => path.replace(/^\/assets\//, ART_AT + 'models/');
 
 type Numbers = { array: Float32Array | Int8Array | Uint8Array | Uint16Array; size: number; normalized: boolean };
-export type Bare = { attributes: Record<string, Numbers>; index?: Uint16Array | Uint32Array | undefined };
+export type Bare = { attributes: Record<string, Numbers>; index?: Uint16Array | Uint32Array | undefined; seen?: number | undefined }; // seen: topOf() in solids.ts
 export type Piece = { levels: Bare[]; clear?: Bare | undefined; halo?: Bare | undefined; reach: number; shines: { each: Shine[]; all?: Shine | undefined } }; // one thing, as Solid in solids.ts
 export type Site = { solid: Bare; clear?: Bare | undefined; jobs: Jobs; high: number };
 
@@ -34,7 +34,7 @@ function partsOf(root: THREE.Object3D): Part[] {
   });
   return parts;
 }
-const bare = (g: THREE.BufferGeometry): Bare => ({ attributes: Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, { array: a.array as Numbers['array'], size: a.itemSize, normalized: a.normalized }])), index: g.index?.array as Bare['index'] });
+const bare = (g: THREE.BufferGeometry): Bare => ({ attributes: Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, { array: a.array as Numbers['array'], size: a.itemSize, normalized: a.normalized }])), index: g.index?.array as Bare['index'], seen: g.userData.seen as number | undefined });
 
 async function make(ask: Ask): Promise<Site> {
   const whole = await model(ask.design), before = ask.old && await model(ask.old.design).catch((err: unknown) => { console.warn('no model of what stood there:', err); return undefined; });

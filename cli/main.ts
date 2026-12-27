@@ -3,6 +3,7 @@
 //
 //   tiny-foremen [path]   start the server for a project (default: this folder), offer to
 //                        add any missing Claude Code hooks, and open the page
+//   tiny-foremen demo     a finished city with a pretend crew, to look at first: no project or Claude Code needed (demo.ts)
 //   tiny-foremen hooks    only add the missing hooks (asks first, keeps a backup)
 //   tiny-foremen fresh [path]   forget a project's saved town: the next start lays it out afresh
 //   tiny-foremen backup  copy every saved town (and the city database, if there is one) into
@@ -72,7 +73,10 @@ const BACKUP = `${SETTINGS}.bak-tinyforemen`;
 const TEMPLATE = fileURLToPath(new URL('../hooks/claude-settings.json', import.meta.url));
 
 const [first, ...rest] = process.argv.slice(2).filter((a) => a !== '--yes'); // --yes: no question asked
-if (first === 'hooks') {
+if (first === 'demo' && rest.length === 0) {
+  const { demo } = await import('./demo.ts');
+  await demo();
+} else if (first === 'hooks') {
   await offerHooks({ always: true });
 } else if (first === 'fresh' && rest.length <= 1) {
   await fresh(folderName(path.resolve(rest[0] ?? process.cwd())));
@@ -104,7 +108,7 @@ if (first === 'hooks') {
 } else if (first === 'restore' && rest.length === 1) {
   await restore(path.resolve(rest[0]!));
 } else if (first === '-h' || first === '--help' || rest.length > 0) {
-  console.log('usage: tiny-foremen [path]   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city services [undo]   or   tiny-foremen city airport [undo]   or   tiny-foremen city bridges [undo]   or   tiny-foremen city land [undo]   or   tiny-foremen city stadium [undo]   or   tiny-foremen city rebuild [undo] [path]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
+  console.log('usage: tiny-foremen [path]   or   tiny-foremen demo   or   tiny-foremen hooks   or   tiny-foremen fresh [path]   or   tiny-foremen backup   or   tiny-foremen city people [undo]   or   tiny-foremen city bays [undo]   or   tiny-foremen city goods [undo]   or   tiny-foremen city services [undo]   or   tiny-foremen city airport [undo]   or   tiny-foremen city bridges [undo]   or   tiny-foremen city land [undo]   or   tiny-foremen city stadium [undo]   or   tiny-foremen city rebuild [undo] [path]   or   tiny-foremen city money [undo]   or   tiny-foremen city railway [undo]   or   tiny-foremen restore <backup folder>');
 } else {
   await start(folderName(path.resolve(first ?? process.cwd())));
 }

@@ -1,19 +1,13 @@
 # Art
 
-## Packs
+## Plants and stones
 
-| Art | By | Licence | Used for |
-|---|---|---|---|
-| Nature Kit 2.1 | Kenney | CC0 | trees, pines, palms, cacti, rocks, flowers |
+All our own, drawn in code; no picture files. Effects, scaffolding and the maps are drawn in code too.
 
-Only the pieces used are copied into `client/public/art/` (each pack's licence
-next to them) by `scripts/copy-art.ts`. The full packs aren't in the
-repo; if you download them, `assets/` is a good place: git and the town both ignore it.
-
-Drawn in code (no art): effects, scaffolding, the maps.
-
-The nature kit is neon as it comes: `client/nature.ts` repaints it per biome into one
-texture when the page opens.
+| Which | How | Where |
+|---|---|---|
+| Wild ones: trees, pines, palms, cacti, bushes, grass, flowers, mushrooms, rocks, reeds | real shapes with every leaf, lit and shaded, drawn once into one picture when the page opens; in the city they are flat cards that face you | `client/greenery.ts` (shapes), `client/nature.ts` (which ones and which colours a climate has), `client/three/plantSheet.ts` (the picture), `client/three/woods.ts` (the cards) |
+| Planted ones: streets, parks, gardens, car parks, squares, tubs | light models; the material draws the leaves | `scripts/render/trees.ts`. They also stand in for the trees and planter of the Suburban kit |
 
 ## The modern kits
 
@@ -123,9 +117,8 @@ crew: `person-hammer`, `person-shovel` or `person-plank` (`scripts/render/crewMo
 
 ## Adding art
 
-Download the pack. For a plant, add it to the pools in `client/nature.ts` and run
-`scripts/copy-art.ts` (its top comment lists the flags). Add
-the credit to `README.md` and this doc.
+A wild plant: a shape in `client/greenery.ts`, then a line in the pools of `client/nature.ts`. A planted one: `scripts/render/trees.ts`.
+Art by others: its licence next to its files in `client/public/art/`, and the credit in `README.md` and there.
 
 ## Compact comparison sheets
 
@@ -167,7 +160,8 @@ in `client/public/art/models/` (it first checks that every file is there, and co
 a new one. How the city uses them: [city-3d.md](city-3d.md).
 
 The stations (`scripts/render/stationModels.ts`) have eight looks, each with platforms, halls, footbridges and great sheds two to
-eight cells across. A building's paving lies flat: anything below the ground would cover the kerb of the street in front.
+eight cells across. Their roofs have seams, skylights, vents and lamps under them, the houses their name, clock, lamps, planters and sun panels;
+the wooden and brick stations of young cities (`oldStationModels.ts`) have real bricks and tiles. A building's paving lies flat: anything below the ground would cover the kerb of the street in front.
 
 ## Pictures of the README
 

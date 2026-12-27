@@ -18,7 +18,7 @@ import { cityLabel, projectLabel, type ProjectInfo } from '../../shared/town.ts'
 import { wishes } from './fireworks.ts';
 import type { Opening, Shown } from './shown.ts';
 import { Desk } from './ui/desk.ts';
-import { Work } from './ui/work.ts';
+import { OWN, Work } from './ui/work.ts';
 import { Chats } from './ui/chats.ts';
 import { Sides } from './ui/sides.ts';
 import { button } from './ui/parts.ts';
@@ -88,7 +88,7 @@ export async function openCity(city: City, bell: Bell, sheet: Blueprint, show: (
   const chats = new Chats(page, sides, work);
   scene.onAgent = agent => work.pick(agent);
   desk = new Desk(scene, page, {
-    limits: () => work.limits, phone: () => work.mayPhone, name: cityName(city.view), project: city.view.name, rename: name => callCity(city.folder, name), tools: [ring, chats.toggle, work.toggle, work.another], meet: agent => work.pick(agent), covered: on => sides.tuck(on),
+    limits: () => work.limits, phone: () => work.mayPhone, demo: () => work.demo ? OWN : undefined, name: cityName(city.view), project: city.view.name, rename: name => callCity(city.folder, name), tools: [ring, chats.toggle, work.toggle, work.another], meet: agent => work.pick(agent), covered: on => sides.tuck(on),
     plans: async () => {
       const { islands, fog } = await fetchChart();
       return {

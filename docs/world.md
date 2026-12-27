@@ -33,7 +33,7 @@ built into it.
 | `server/town/settle.ts` | picks sites for buildings, yards and structures; lays roads and paths |
 | `client/palette.ts` | colours per biome |
 | `client/hills.ts` | hills as lit slopes |
-| `client/nature.ts` | loads, recolours and places the nature kit's pieces |
+| `client/nature.ts` | which plants and stones a climate has, and in which colours; their shapes are in `client/greenery.ts` |
 | `client/groundPainter.ts` | the painted ground and water |
 | `client/builders.ts` | what the builders do; `client/three/crews.ts` shows them |
 

@@ -396,6 +396,7 @@ const server = http.createServer(async (req, res) => {
 
 const terminals = new Terminals(broadcastTerminals, ended, PORT), limits = new PlanLimits(), door = new Door(terminals, limits, phone, server);
 let leaving = false;
+if (process.env.TINY_FOREMEN_DEMO) process.on('disconnect', () => process.exit()); // the command it belongs to is gone (cli/demo.ts)
 process.on('exit', () => void terminals.closeAll());
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { if (!leaving) { leaving = true; void terminals.closeAll().then(() => process.exit()); } });
 

@@ -30,7 +30,7 @@ import type { City } from '../rebuild/rebuild.ts';
 import { viewOf } from '../view.ts';
 import { faultsOf } from './faults.ts';
 import type { Job } from './layer.ts';
-import type { Relaid } from './relay.ts';
+import { RELAID_RULES, type Relaid } from './relay.ts';
 
 type World = { id: string; project: string; name: string; plan: CityPlan; city: City };
 export type RailwayMoved = {
@@ -41,6 +41,9 @@ export type RailwayMoved = {
 type Options = { rounds?: number; now?: number; told?: (line: string) => void; running?: () => Promise<boolean> };
 
 const BEFORE = '.before-railway-', SAME = ['sites', 'addresses', 'work', 'districts', 'bridges', 'harbour', 'ferries', 'styles', 'parking'] as const;
+const isDone = ({ plan }: World) => !!plan.laid && plan.rules >= RELAID_RULES; // laid round its city by today's rules
+// Everything stays as it was; only a home or shop on the new track's land is built again somewhere else (offTrack.ts).
+const kept = (city: City, part: typeof SAME[number]) => part === 'sites' ? city.sites.filter(s => s.use !== 'support') : city[part];
 const stamp = (now: number) => new Date(now).toISOString().replace(/[:.]/g, '-');
 const worldsIn = (db: Store): World[] => allWorlds(db).map(({ id, project, name }) => ({ id, project, name, plan: loadPlan<CityPlan>(db, id)!, city: loadCity(db, id)! }));
 const hash = (file: string) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -61,13 +64,13 @@ export async function switchRailway(dir: string, { rounds, now = Date.now(), tol
   const file = storeFile(dir), draft = file + '.railway-draft', before = file + BEFORE + stamp(now);
   if (!fs.existsSync(file)) throw Error('there are no cities yet: start a project first');
   await alone(file, running);
-  const first = reading(file, worldsIn), was = hash(file), todo = first.filter(w => !w.plan.laid);
+  const first = reading(file, worldsIn), was = hash(file), todo = first.filter(w => !isDone(w));
   if (!todo.length) throw Error('every city has its new railway already');
 
   const { folder: saves, manifest } = backupSaves(dir, { now, label: 'before-railway' });
   for (const { name } of manifest.files) assert.ok(fs.readFileSync(path.join(dir, name)).equals(fs.readFileSync(path.join(saves, name))), `${name} differs from its backup`);
   const { towns, unread } = townsIn(saves, manifest.files.map(f => f.name).filter(n => n.startsWith('towns')));
-  const out: RailwayMoved = { saves, before, worlds: [], already: first.filter(w => w.plan.laid).map(w => w.name), refused: [] };
+  const out: RailwayMoved = { saves, before, worlds: [], already: first.filter(isDone).map(w => w.name), refused: [] };
   const jobs = todo.flatMap(world => {
     const town = towns.get(world.project);
     if (town) return [{ world, town }];
@@ -98,7 +101,7 @@ export async function switchRailway(dir: string, { rounds, now = Date.now(), tol
     jobs.forEach(({ world: w, town }, i) => {
       const { plan, city } = back.get(w.id)!, r = laid[i]!;
       assert.deepEqual({ plan, city }, { plan: r.plan, city: r.city }, w.name + ' reads back as it was laid');
-      for (const part of SAME) assert.deepEqual(city[part], w.city[part], `${w.name}: the same ${part}`);
+      for (const part of SAME) assert.deepEqual(kept(city, part), kept(w.city, part), `${w.name}: the same ${part}`);
       checkCity(plan, city, { folders: new Set(w.city.addresses.map(a => a.folder)), edits: w.city.work.folders });
       const faults = (p: CityPlan, c: City) => faultsOf(viewOf(p, c, town, true), p.plots, terrainOf(planWorld(p))), a = faults(w.plan, w.city), b = faults(plan, city);
       assert.ok(b.under.length <= a.under.length && b.slanted.length <= a.slanted.length, w.name + ': no more track under buildings or slanted crossings than before');

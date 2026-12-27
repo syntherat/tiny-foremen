@@ -49,7 +49,7 @@ function send<T>(job: Job): Promise<T> {
 // There will be a lot to do soon: they load what they are made of meanwhile.
 export function wake(): void { for (let i = 0; i < MOST; i++) helpers[i] ??= start(i); }
 
-export const shapeOf = ({ attributes, index }: Bare): THREE.BufferGeometry => { const g = new THREE.BufferGeometry(); for (const [name, { array, size, normalized }] of Object.entries(attributes)) g.setAttribute(name, new THREE.BufferAttribute(array, size, normalized)); if (index) g.setIndex(new THREE.BufferAttribute(index, 1)); return g; };
+export const shapeOf = ({ attributes, index, seen }: Bare): THREE.BufferGeometry => { const g = new THREE.BufferGeometry(); g.userData.seen = seen; for (const [name, { array, size, normalized }] of Object.entries(attributes)) g.setAttribute(name, new THREE.BufferAttribute(array, size, normalized)); if (index) g.setIndex(new THREE.BufferAttribute(index, 1)); return g; };
 const solid = ({ levels, clear, halo, reach }: Piece): Solid => ({ levels: levels.map(shapeOf), clear: clear && shapeOf(clear), halo: halo && shapeOf(halo), reach });
 
 export const siteOf = (ask: Ask): Promise<Site> => send<Site>(ask);
@@ -57,7 +57,8 @@ export const siteOf = (ask: Ask): Promise<Site> => send<Site>(ask);
 export const pieceOf = (piece: string): Promise<{ solid: Solid; shines: { each: Shine[]; all?: Shine | undefined } }> => send<Piece>({ piece }).then(p => ({ solid: solid(p), shines: p.shines }));
 // What stands in the city, by the name of its picture. windows: does anybody turn the light on?
 export const standsOf = (stands: string, windows: boolean): Promise<Solid> => send<Piece>({ stands, windows }).then(solid);
-// What moves (models.ts). windows: all lit at night.
-export function movesOf(moves: string, windows: boolean): Promise<Solid> { const got = early.get(moves); early.delete(moves); return got ?? send<Piece>({ moves, windows }).then(solid); }
+// What moves (models.ts). In some people sit with the light on.
+const ABOARD = /^(ship|train|plane)\/|^made\/car-bus/;
+export function movesOf(moves: string): Promise<Solid> { const got = early.get(moves); early.delete(moves); return got ?? send<Piece>({ moves, windows: ABOARD.test(moves) }).then(solid); }
 const early = new Map<string, Promise<Solid>>(); // asked for before there is a city to have them
-export function soon(all: string[]): void { for (const m of all) { const made = movesOf(m, false); made.catch(() => {}); early.set(m, made); } }
+export function soon(all: string[]): void { for (const m of all) { const made = movesOf(m); made.catch(() => {}); early.set(m, made); } }

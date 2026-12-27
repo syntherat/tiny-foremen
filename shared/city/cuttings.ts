@@ -12,6 +12,9 @@ const HALF = [0.5, 1.03], STREET = CELL / 2; // from the middle of one track, tw
 const FOOT = 1.45; //  flat ground beside it: a tile it only touches is flat too
 const SLOPE = 11; //   pixels up a tile from there: any steeper would hide a track behind it
 
+// Another one: the land may lie differently, as when a new city's railway is ready.
+export const landKey = (v: CityView): string => [...[...v.lines, ...v.later?.lines ?? []].reduce((n, l) => [n[0]! + l.curve.length, n[1]! + (l.curve[0]?.x ?? 0)], [0, 0]), [...v.crossings, ...v.later?.crossings ?? []].filter(c => c.verdict === 'bridge').length].join();
+
 export function cuttings(raw: Terrain, v: CityView): Terrain {
   const terrain = filled(raw, v);
   const cols = terrain.width + 1, most = new Float32Array(cols * (terrain.height + 1)).fill(Infinity), reach = MAX_HEIGHT / SLOPE;

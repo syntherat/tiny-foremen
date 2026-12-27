@@ -22,18 +22,19 @@ async function doorways() {
     // The front looks to +z. How deep the first thing in the way is, and whether that is a wall.
     const tries = Array.from({ length: Math.round(w * 3 / STEP) }, (_, i) => {
       const x = -w / 2 + (i + 0.5) * STEP / 3, hits = HEIGHTS.map(y => { ray.set(new THREE.Vector3(x, y, d / 2 + 0.05), new THREE.Vector3(0, 0, -1)); return ray.intersectObjects(scene.children, true)[0]?.distance ?? Infinity; });
-      return { gap: Math.max(...hits) - Math.min(...hits), deep: Math.max(0, Math.min(...hits) - 0.05) * 3 };
+      return [hits, hits.slice(1)].map(h => ({ gap: Math.max(...h) - Math.min(...h), deep: Math.max(0, Math.min(...h) - 0.05) * 3 }));
     });
-    // A wall is straight up. Where there is none, a porch with a step will do.
-    for (const slack of [0.08, 0.3]) {
-    const deep = tries.map(t => t.gap < slack ? t.deep : undefined);
+    // A wall is straight up. Where there is none, a porch with a step will do, and then a wall behind a hedge.
+    for (const [slack, over] of [[0.08, 0], [0.3, 0], [0.3, 1]] as const) {
+    const deep = tries.map(t => t[over]!.gap < slack ? t[over]!.deep : undefined);
     const wall = (i: number) => { const a = deep[i]; return a !== undefined && [i - 1, i + 1].every(k => deep[k] !== undefined && Math.abs(deep[k]! - a) < slack * 2.5) ? a : undefined; };
     out[id] = Array.from({ length: w }, (_, c) => {
+      if (out[id]?.[c]) return out[id]![c]!;
       let best: [number, number] | 0 = 0, least = Infinity;
       for (let k = 0; k < 3 / STEP; k++) { const a = wall(c * 3 / STEP + k), along = (k + 0.5) * STEP; if (a !== undefined && a + Math.abs(along - 1.5) * 0.5 < least) { least = a + Math.abs(along - 1.5) * 0.5; best = [Number(((c + 0.5) * 3 + along - 1.5 - w * 1.5).toFixed(2)), Number((d * 1.5 - a).toFixed(2))]; } }
       return best;
     });
-    if (out[id]!.some(Boolean)) break;
+    if (over || out[id]!.some(Boolean) && !/Plot-/.test(id)) break; // a home is looked at in every way
     }
     scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   }

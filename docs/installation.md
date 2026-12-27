@@ -32,9 +32,32 @@ npm install -g tiny-foremen
 In PowerShell, Windows may say that "running scripts is disabled on this system": that is so for every command of npm's. Add `.cmd` to it
 (`npx.cmd tiny-foremen`, `tiny-foremen.cmd`), or use the Command Prompt.
 
+### The demo
+
+```bash
+npx tiny-foremen demo
+```
+
+It opens Corner Shop, an invented web shop whose city is finished, with a pretend crew at work: they read, edit, plan, call helpers and services,
+run tests (some fail, and are mended) and rest. Soon after you open the page one of them starts a new folder, for which an office tower goes up in ten
+minutes, and asks for your OK. Nobody has to answer: it goes on after 20 seconds.
+
+| | |
+|---|---|
+| What it needs | Node.js 24 or newer. No project, git or Claude Code |
+| Where it runs | http://127.0.0.1:4040, or a free port if that one is taken. `PORT` and `NO_OPEN` work here too |
+| What it leaves alone | your projects, cities, chats, hooks and settings: it has a temporary folder and a home of its own, deleted when you stop it (Ctrl+C) |
+| Its day | always the same clear morning in May. Take `&date=...` out of the address for today's light and weather |
+| "New agent" and the terminal | only say that this is the demo. No Claude Code is ever started |
+
+A folder of yours called `demo` still opens with `tiny-foremen ./demo`.
+
+The city is in `demo/`: a saved city like any other, so later versions bring it up to date when they open it. `scripts/pack-demo.ts` makes those files from a
+saved city of an invented project (never a real one: its folder names go to everybody), and `cli/demoCrew.ts` is what the crew does.
+
 ### From the source
 
-To work on the code, or try the demo:
+To work on the code:
 
 ```bash
 git clone https://github.com/syntherat/tiny-foremen.git
@@ -49,6 +72,7 @@ npm start
 |---|---|
 | `tiny-foremen` | start for the folder you're in |
 | `tiny-foremen /path/to/project` | start for another project |
+| `tiny-foremen demo` | look at a finished city with a pretend crew first ([the demo](#the-demo)) |
 | `tiny-foremen hooks` | only check and add the Claude Code hooks |
 | `tiny-foremen fresh [path]` | forget a project's saved town and lay it out again (stop the server first) |
 | `tiny-foremen backup` | copy every saved town into `~/.claude/tiny-foremen/backups/`, checked, without changing them (safe while running) |

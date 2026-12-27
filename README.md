@@ -37,7 +37,14 @@ your own computer, in a browser tab.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 24 or newer. In your project's folder, run:
+**Just want to look?** This opens a finished city with a pretend crew at work. No project or Claude Code needed,
+and it is gone when you stop it (needs [Node.js](https://nodejs.org) 24 or newer):
+
+```bash
+npx tiny-foremen demo
+```
+
+**Your own city.** In your project's folder, run:
 
 ```bash
 npx tiny-foremen
@@ -53,8 +60,7 @@ To have the `tiny-foremen` command in any project, install it once:
 npm install -g tiny-foremen
 ```
 
-No Claude Code at hand? [Run it from the source](CONTRIBUTING.md#setting-up) and send in a pretend
-team with `npm run demo`. Every command, settings, updating, uninstalling and troubleshooting:
+Every command, settings, updating, uninstalling and troubleshooting:
 [docs/installation.md](docs/installation.md).
 
 ## What the crew does
@@ -168,7 +174,6 @@ of its name too. The code is [MIT](LICENSE). This art is by others and keeps its
 
 | Art | By | Licence |
 |---|---|---|
-| [Nature Kit](https://kenney.nl/assets/nature-kit) | [Kenney](https://kenney.nl) | CC0 |
 | [Car Kit](https://kenney.nl/assets/car-kit) | [Kenney](https://kenney.nl) | CC0 |
 | [City Kit](https://kenney.nl/assets/city-kit-roads) (Roads, Suburban, Commercial, Industrial) | [Kenney](https://kenney.nl) | CC0 |
 

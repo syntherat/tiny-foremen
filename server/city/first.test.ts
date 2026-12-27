@@ -18,7 +18,7 @@ test('a big project: every folder finds land, also those that come later, and th
   const town = today(fixture('Rowan', work, 40));
   // 250 folders the old town never had.
   const files = [...town.buildings.flatMap(b => b.desks.map(d => d.file)), ...Array.from({ length: 250 }, (_, i) => `src/more/n${i}/x.ts`)];
-  const { plan: draft, city: first } = firstCity(town, files, true), laid = relay(draft, first, town, 1), plan = laid.plan, city = offTrack(plan, laid.city, town, files);
+  const { plan: draft, city: first } = firstCity(town, files, true), laid = relay(draft, first, town, 2), plan = laid.plan, city = offTrack(plan, laid.city, town, files);
   assert.equal(city.addresses.length, 272);
   assert.deepEqual(city.addresses.filter(a => a.how === 'parent').map(a => a.folder), []);
   assert.ok(city.sites.filter(s => s.use === 'support').length > 500, 'and there are homes');

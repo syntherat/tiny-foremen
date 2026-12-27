@@ -10,7 +10,8 @@
 //
 // `color` is the airline's: the tail, a sweep up the body, the engines and the wings' tips.
 import * as THREE from 'three';
-import { both, CHROME, DARK, GLASS, materialOf, patch, SEAM, shape, SKY, TYRE, type Section } from './carModels.ts';
+import { both, CHROME, DARK, GLASS, materialOf, patch, SEAM, shape, SKY, TYRE, shade, words, type Section } from './carModels.ts';
+import { SKIN } from './surfaces.ts';
 import { METRES } from '../../shared/city/ships.ts';
 import { group, MADE } from './made.ts';
 
@@ -31,10 +32,13 @@ function body(h: Hull, color: number, belly: number, line: number): THREE.Group 
   const g = new THREE.Group(), s = skin(h);
   h.ends.slice(1).forEach((z, i) => {
     const from = h.ends[i]!, zs = Math.ceil((z - from) * (i === h.ends.length - 2 ? 6 : 1.6));
-    g.add(patch(s, [from, z], [line, 1], color, 0, zs, 18), patch(s, [from, z], [0, line], belly, 0, zs, 10));
+    const top = patch(s, [from, z], [line, 1], color, 0, zs, 18); if (h.nose > 8) top.traverse(o => { if ((o as THREE.Mesh).isMesh) Object.assign((o as THREE.Mesh).material as THREE.MeshStandardMaterial, { metalness: SKIN / 255, roughness: 0.34 }); }); // panels
+    g.add(top, patch(s, [from, z], [0, line], belly, 0, zs, 10));
   });
   return g;
 }
+// The windows in a row: a pale frame round each.
+const frames = (h: Hull, from: number, step: number, n: number, y0: number, y1: number, long: number, not: number[] = []) => group(...Array.from({ length: n }, (_, i) => not.includes(i) ? group() : pane(h, from - i * step, y0 - 0.07, y1 + 0.07, long + 0.14, 0xc3c9d0, 0.024)));
 // A pane or a door at this height, `long` along the body.
 const pane = (h: Hull, z: number, y0: number, y1: number, long: number, color: number, off = 0.03) => band(h, z - long / 2, z + long / 2, () => up(h, z, y0), () => up(h, z, y1), color, off, 3, 6);
 function door(h: Hull, z: number, y: number, high: number, long: number): THREE.Group {
@@ -139,6 +143,13 @@ function tyre(x: number, r: number, z: number, w: number): THREE.Group {
 const leg = (x: number, z: number, y: number, r: number, gap: number, hatch = true) => group(tyre(x - gap, r, z, r * 0.55), tyre(x + gap, r, z, r * 0.55), bar([x - gap, r, z], [x + gap, r, z], r * 0.16, STRUT), bar([x, r, z], [x, y, z], r * 0.22, METAL), bar([x, r + (y - r) * 0.35, z], [x, y, z + (y - r) * 0.7], r * 0.12, STRUT),
   ...(hatch ? [both(s => { const d = new THREE.Mesh(new THREE.BoxGeometry(0.05, (y - r) * 0.6, r * 1.9), materialOf(BELLY)); d.position.set(x + s * gap * 1.7, y - (y - r) * 0.3, z); return d; })] : []));
 
+// Letters on the body's side, blades that talk to the ground, the slits that let its static go, a line where walking on the wing is allowed.
+const named = (text: string, high: number, x: number, y: number, z: number, color: number) => { const w = words(text, high, x, y, z, color); for (const c of w.children) c.scale.z = 4; return w; };
+const blade = (y: number, z: number, k = 1) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.16 * k, 0.5 * k, 4), materialOf(WHITE)); m.scale.x = 0.25; m.position.set(0, y + 0.2 * k, z); return m; };
+const onWing = (ribs: Rib[], s0: number, s1: number, tip: number) => both(side => { const r = side > 0 ? ribs : mirrored(ribs), g = group(piece(r, [s0, s1], [0.2, 0.216], 0x3b424b, 0.024), piece(r, [s0, s1], [0.66, 0.676], 0x3b424b, 0.024), piece(r, [s1 - 0.004, s1], [0.2, 0.676], 0x3b424b, 0.026)); for (let i = 0; i < 4; i++) { const q = ribAt(r, tip - i * 0.07), z = q.at[2] - q.long; g.add(bar([q.at[0], q.at[1], z + 0.05], [q.at[0], q.at[1], z - 0.3], 0.02, DARK)); } return g; });
+// The black ring round a nacelle where it opens, and a pale swirl on its spinner.
+const cowl = (x: number, y: number, z: number, r: number, long: number, color: number) => group(...[0.1, -0.16].map(k => { const m = new THREE.Mesh(new THREE.TorusGeometry(r * 1.0, r * 0.014, 4, 28), materialOf(shade(color, 0.45))); m.position.set(x, y, z + long * k); return m; }), (() => { const m = new THREE.Mesh(new THREE.TorusGeometry(r * 0.1, r * 0.022, 4, 12, 4.4), materialOf(WHITE)); m.position.set(x, y, z + long * 0.345); return m; })());
+
 // Lamps: red to the left, green to the right, white at the tail, a red beacon. Seen by day as small glass.
 const lamp = (x: number, y: number, z: number, r: number, color: number) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), materialOf(color)); m.position.set(x, y, z); return m; };
 
@@ -207,6 +218,7 @@ function light(color: number, still: boolean): THREE.Group {
   g.add(propeller(0, 1.2, 3.12, 0.95, 2, still, color), both(x => lamp(x * 0.2, 0.95, 3.02, 0.07, 0xf4f7fa)));
   g.add(both(x => group(tyre(x * 1.25, 0.24, -0.1, 0.17), bar([x * 0.35, 0.8, -0.1], [x * 1.2, 0.26, -0.1], 0.045, WHITE))), tyre(0, 0.2, 2.15, 0.14), bar([0, 0.2, 2.15], [0, 0.85, 2.05], 0.045, STRUT));
   g.add(lamp(-5.5, 2.42, 0.4, 0.06, 0xd8262c), lamp(5.5, 2.42, 0.4, 0.06, 0x24a148));
+  g.add(named('GTF', 0.42, 0.42, 1.36, -2.6, shade(color, 0.8)), blade(2.0, -1.7, 0.6), onWing(W, 0.04, 0.2, 0.9), patch(s, [-4.9, 3.0], [0.33, 0.38], shade(color, 1.4), 0.01, 30, 2));
   return g;
 }
 
@@ -232,6 +244,7 @@ function courier(color: number, still: boolean, gear: Gear): THREE.Group {
   g.add(wings([{ at: [0, 4.5, -5.6], long: 1.45, thick: 0.08 }, { at: [2.7, 4.52, -6.15], long: 0.75, thick: 0.05 }], WHITE, { ailerons: [0.08, 0.95], slats: true }));
   if (gear === 'down') g.add(leg(0, 5.2, 1.2, 0.25, 0.14, false), both(x => leg(x * 2.55, 0.75, 1.5, 0.32, 0.17)));
   g.add(lamp(-8.2, 2.4, 0, 0.07, 0xd8262c), lamp(8.2, 2.4, 0, 0.07, 0x24a148), lamp(0, 2.76, -0.6, 0.08, 0xd8262c));
+  g.add(frames(h, 2.5, 0.72, 7, 2.0, 2.4, 0.34), blade(2.72, 1.4, 0.8), onWing(W, 0.05, 0.2, 0.7), named('POST', 0.5, 0.82, 1.4, 3, color), patch(s, [-6.8, 6.6], [0.3, 0.335], color, 0.028, 30, 2));
   return g;
 }
 
@@ -260,6 +273,7 @@ function commuter(color: number, still: boolean, gear: Gear): THREE.Group {
   g.add(wings([{ at: [0, 7.35, -9.4], long: 2.2, thick: 0.14 }, { at: [3.6, 7.38, -10], long: 1.3, thick: 0.07 }], WHITE, { ailerons: [0.06, 0.95], slats: true }));
   if (gear === 'down') g.add(leg(0, 8.1, 1.3, 0.3, 0.2), both(x => leg(x * 1.7, -0.3, 1.2, 0.44, 0.24, false)));
   g.add(lamp(-12.3, 3.84, 0.4, 0.09, 0xd8262c), lamp(12.3, 3.84, 0.4, 0.09, 0x24a148), lamp(0, 4.14, -0.8, 0.1, 0xd8262c));
+  g.add(frames(h, 6, 0.79, 16, 2.5, 2.96, 0.32), blade(3.7, 4.6), blade(3.7, -3.4), onWing(W, 0.05, 0.14, 0.72), named('ISLES', 0.82, 1.42, 1.6, 4.1, color), patch(s, [-11.6, 10], [0.27, 0.3], color, 0.028, 40, 2));
   return g;
 }
 
@@ -281,6 +295,7 @@ function jet(color: number, gear: Gear): THREE.Group {
   g.add(wings([{ at: [0, 7.45, -11.4], long: 2.7, thick: 0.16 }, { at: [4.2, 7.5, -13.4], long: 1.25, thick: 0.07 }], WHITE, { ailerons: [0.06, 0.95], slats: true }));
   if (gear === 'down') g.add(leg(0, 9.4, 1.5, 0.3, 0.2), both(x => leg(x * 1.9, -2.2, 1.6, 0.46, 0.27)));
   g.add(lamp(-10.2, 2.1, -3.6, 0.1, 0xd8262c), lamp(10.2, 2.1, -3.6, 0.1, 0x24a148), lamp(0, 3.92, 0.5, 0.1, 0xd8262c));
+  g.add(frames(h, 7, 0.79, 19, 2.66, 3.08, 0.28), blade(3.84, 5.4), blade(3.84, -2.6), onWing(W, 0.09, 0.3, 0.55), named('SKYWAY', 0.86, 1.37, 1.74, 5.3, color), patch(s, [-13, 12], [0.28, 0.31], color, 0.028, 40, 2), both(x => cowl(x * 2.3, 3.1, -7.1, 0.99, 3.9, color)));
   return g;
 }
 
@@ -312,6 +327,8 @@ function airliner(color: number, gear: Gear, cargo = false): THREE.Group {
   g.add(wings([{ at: [0.5, 4.95, -13.1], long: 3.6, thick: 0.2 }, { at: [6, 5.4, -16.3], long: 1.5, thick: 0.08 }], WING, { ailerons: [0.08, 0.95], slats: true }));
   if (gear === 'down') g.add(leg(0, 11.4, 1.95, 0.4, 0.27), both(x => leg(x * 3.3, -1.6, 2.2, 0.58, 0.42)));
   g.add(lamp(-15.7, 3.5, -4.4, 0.13, 0xd8262c), lamp(15.7, 3.5, -4.4, 0.13, 0x24a148), lamp(0, 5.8, 1, 0.13, 0xd8262c));
+  g.add(cargo ? group() : frames(h, 9.6, 0.62, 33, 4.0, 4.48, 0.27, [14, 16]), blade(5.7, 6.8, 1.3), blade(5.7, -3.2, 1.3), onWing(W, 0.17, 0.36, 0.62), named(cargo ? 'CARGO' : 'HORIZON', cargo ? 1.5 : 1.02, 1.99, cargo ? 3.35 : 2.84, cargo ? 0.6 : 7.8, color), patch(s, [-17.2, 15.3], [0.29, 0.318], color, 0.03, 40, 2), both(x => cowl(x * 5.6, 1.62, 3.9, 1.12, 4.7, color)));
+  g.add(pane(h, -11.8, 3.3, 3.42, 1.1, color, 0.034), both(x => lamp(x * 1.7, 2.35, 5.2, 0.2, 0xf4f7fa)));
   return g;
 }
 

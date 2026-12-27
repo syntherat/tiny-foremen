@@ -14,7 +14,7 @@ const models: Model[] = [
   ...sheets.flatMap(([collection, , rows]) => rows.flatMap(([kind, , ...variants]) =>
     variants.map(([name, plot, model, home]) => {
       const [width, depth] = plot.split(' × ').map(Number);
-      return { id: home ? model + '-' + home[0] : model, name, kind, collection, width: width!, depth: depth! };
+      return { id: home ? model + '-' + home : model, name, kind, collection, width: width!, depth: depth! };
     }))),
   ...allDistricts.flatMap(([collection, , rows]) => rows.flatMap(([key, kind, , ...variants]) =>
     variants.map(([name, width, depth, i]) => ({ id: key + i, name, kind, collection, width, depth })))),

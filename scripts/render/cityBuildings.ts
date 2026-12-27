@@ -1,5 +1,6 @@
 // Approved step 8.6C geometry for the city gallery. One unit is a road cell.
 import { utilityBuilders } from './utilityModels.ts';
+import './houseModels.ts';
 import './compactModels.ts';
 import './parkingModels.ts';
 import './parkingPaved.ts';
@@ -66,7 +67,7 @@ const library: Builder = (g, v) => {
   if (!v) {
     place(g, masonry(2.35, 1.54, 3, brick), 0, -0.43);
     portico(g, 1.45, 0.62, 1.05);
-    place(g, gable(2.45, 1.64, slate), 0, -0.43, 1.2);
+    place(g, gable(2.45, 1.64, slate, brick), 0, -0.43, 1.2);
   } else if (v === 1) {
     for (let i = 0; i < 3; i++) {
       const r = 1.16 - i * 0.23;
@@ -116,7 +117,7 @@ const workshop: Builder = (g, v) => {
     g.add(box(2.72, 0.08, 1.16, slate, 0, 0.78, -0.3));
     canopy(g, 0, 0.37, 2.68, red, 0.68);
     vents(g, 0.86, -1, -0.57);
-  } else if (!v) place(g, gable(w, d, slate), 0, -0.3, 0.78);
+  } else if (!v) place(g, gable(w, d, slate, brick), 0, -0.3, 0.78);
   else for (let i = -1; i <= 1; i++) {
     g.add(box(0.8, 0.31, d, glass, i * 0.85, 0.78, 0.2 - d / 2));
     const pane = box(0.92, 0.07, d + 0.1, slate, i * 0.85, 1.1, 0.2 - d / 2);
@@ -143,7 +144,7 @@ const admin: Builder = (g, v) => {
 const hall: Builder = (g, v) => {
   if (!v) {
     place(g, masonry(2.44, 1.37, 3, brick), 0, -0.31);
-    place(g, gable(2.47, 1.48, teal), 0, -0.31, 1.2);
+    place(g, gable(2.47, 1.48, teal, brick), 0, -0.31, 1.2);
     g.add(box(0.68, 2.19, 0.68, sand, 0, 0, 0.45), box(0.78, 0.1, 0.78, chalk, 0, 2.19, 0.45));
     clock(g, 0, 0.45, 1.85);
     cap(g, 0, 0.45, 2.29, 0.53, 0.59, teal, 8);
@@ -173,7 +174,7 @@ function fence(g: THREE.Group, x: number, z: number, length: number) {
 const barn: Builder = (g, v) => {
   const w = [1.21, 1.52, 2.25][v]!, d = [1.24, 1.86, 1.48][v]!, z = v ? 0.61 : 0.4;
   g.add(box(w, 0.77, d, [red, brick, sand][v]!, 0, 0, z - d / 2));
-  place(g, gable(w, d, v === 1 ? jade : slate), 0, z - d / 2, 0.77);
+  place(g, gable(w, d, v === 1 ? jade : slate, [red, brick, sand][v]), 0, z - d / 2, 0.77);
   for (const s of [-1, 1]) {
     g.add(box(0.06, 0.78, 0.06, chalk, s * w / 2, 0, z),
       box(0.06, 0.78, 0.06, chalk, s * w / 2, 0, z - d),
@@ -218,7 +219,7 @@ const silo: Builder = (g, v) => {
     g.add(box(0.68, 2.55, 0.7, brick, 0, 0, -0.85), box(0.73, 0.35, 0.76, sand, 0, 2.34, -0.85),
       box(0.21, 0.13, 0.83, slate, 0, 2.12, -0.42), box(2.25, 0.14, 0.21, gold, 0, 2.12, -0.12));
     for (const x of [-0.89, 0, 0.89]) g.add(cylinder(0.05, 0.45, slate, x, 1.69, -0.12));
-    place(g, gable(0.78, 0.78, slate), 0, -0.85, 2.69);
+    place(g, gable(0.78, 0.78, slate, sand), 0, -0.85, 2.69);
   }
   g.add(box(v === 2 ? 2.6 : 1.77, 0.02, 0.38, sand, 0, 0, v === 2 ? 0.56 : 0.72));
 };
@@ -226,12 +227,12 @@ const silo: Builder = (g, v) => {
 const farmhouse: Builder = (g, v) => {
   const w = v ? 1.8 : 1.14, h = v === 1 ? 0.83 : 0.46;
   place(g, masonry(w, 0.95, v === 1 ? 2 : 1, [chalk, brick, sand][v]!), 0, -0.28);
-  place(g, gable(w, 0.96, [teal, slate, copper][v]!), 0, -0.28, h);
+  place(g, gable(w, 0.96, [teal, slate, copper][v]!, [chalk, brick, sand][v]), 0, -0.28, h);
   g.add(box(0.16, 0.52, 0.18, brick, -w * 0.28, h, -0.5), box(0.42, 0.015, 1, sand, 0, 0, 0.49));
   canopy(g, 0, 0.38, w * 0.83, v ? chalk : copper, 0.35);
   if (v === 2) for (const s of [-1, 1]) {
     place(g, masonry(0.65, 1.31, 1, sand), s * 0.95, 0.32);
-    place(g, gable(0.69, 1.34, copper), s * 0.95, 0.32, 0.46);
+    place(g, gable(0.69, 1.34, copper, sand), s * 0.95, 0.32, 0.46);
   }
   if (v === 1) for (const x of [-1.19, 1.19]) for (const z of [-1, -0.4, 0.2, 0.8]) {
     g.add(tree(x, z), cylinder(0.05, 0.08, red, x + 0.08, 0.32, z + 0.08));
@@ -285,7 +286,7 @@ const church: Builder = (g, v) => {
     }
     for (let i = -3; i <= 3; i++) g.add(box(0.12, 1.45 - Math.abs(i) * 0.31, 0.05,
       [glass, gold, copper][Math.abs(i) % 3]!, -0.27 + i * 0.13, 0, 0.38));
-  } else place(g, gable(w, 1.24, v ? copper : slate), -x / 2, -0.25, 0.73);
+  } else place(g, gable(w, 1.24, v ? copper : slate, color), -x / 2, -0.25, 0.73);
   for (let j = 0; j < 4; j++) g.add(box(w + 0.03, 0.41, 0.13, glass, -x / 2, 0.19, j * 0.27 - 0.67));
   g.add(box(0.4, 1.32, 0.4, color, x, 0, 0.46), box(0.22, 0.37, 0.04, brick, x, 0, 0.67),
     box(0.43, 0.27, 0.2, ink, x, 0.97, 0.46), box(0.2, 0.27, 0.43, ink, x, 0.97, 0.46));
@@ -321,7 +322,7 @@ const foodPlant: Builder = (g, v) => {
   const crates = (x: number, z: number, color: number) => { for (let i = 0; i < 3; i++) g.add(box(0.19, 0.16, 0.19, color, x + (i === 2 ? 0.1 : i * 0.21), i === 2 ? 0.16 : 0, z)); };
   if (!v) {
     place(g, masonry(0.98, 0.94, 4, brick, chalk), -0.27, -0.24);
-    place(g, gable(1, 0.98, slate), -0.27, -0.24, 1.6);
+    place(g, gable(1, 0.98, slate, brick), -0.27, -0.24, 1.6);
     g.add(box(0.26, 0.3, 0.3, sand, -0.27, 1.5, 0.27), box(0.03, 0.5, 0.03, ink, -0.27, 0.95, 0.38)); // the sack hoist
     g.add(cylinder(0.29, 1.32, steel, 0.6, 0, -0.42));
     for (let j = 0; j < 4; j++) g.add(cylinder(0.305, 0.035, slate, 0.6, 0.2 + j * 0.3, -0.42));

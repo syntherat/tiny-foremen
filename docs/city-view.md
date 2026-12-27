@@ -38,14 +38,20 @@ where something is different are painted again.
 
 The lines come from the saved plan. Where two meet, the later one runs on until it is exactly on the
 earlier one's track, and the last stretch is a junction on shared sleepers: nothing is drawn twice and
-nothing ends loose. At a switch the earlier line's sleepers run on and the later one's stop at its gravel. Lines nearly touching and running the same way are drawn in, so junctions stay short.
+nothing ends loose. Lines nearly touching and running the same way are drawn in, so junctions stay short.
 Two tracks side by side are about two thirds of a street wide; from far away they are drawn finer.
+
+The rails are painted from the very lines the trains ride (`shared/city/rails.ts`), so a train is always on them. Each rail
+lies on plates on timber sleepers in gravel (`client/city/sleepers.ts`); at a switch long sleepers lie under both tracks,
+and the rails have the gap the wheels pass through.
 
 ### Hills beside the track (`shared/city/cuttings.ts`)
 
 A hill is cut back where the railway or a flyover passes: flat under and beside it, then rising no steeper
 than 11 pixels a tile, so it never lies on the track or hides it, from any side. Only the drawing changes;
-the city is planned on the land as it is.
+the city is planned on the land as it is. A new city's railway comes a little after its page opens: its hills are cut then
+(`landKey()`, `client/three/{open,groundWorker}.ts`). There are no tunnels: the highest hills are about three trains high,
+and narrow there.
 
 ### Level crossings (`shared/city/levelCrossings.ts`)
 

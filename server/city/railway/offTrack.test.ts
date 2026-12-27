@@ -10,7 +10,7 @@ import { viewOf } from '../view.ts';
 import { checkCity } from '../rebuild/check.ts';
 import { rebuild } from '../rebuild/rebuild.ts';
 import { support } from '../support.ts';
-import { offTrack, onTrack } from './offTrack.ts';
+import { offTrack, onTrack, rehomed } from './offTrack.ts';
 import { relay } from './relay.ts';
 
 // As a new project gets its city (worker.ts), with a short search, which leaves more to put right.
@@ -33,5 +33,13 @@ for (const [name, town] of [['a middling project', middling()], ['a crowded one'
     assert.equal(new Set(city.sites.map(s => s.id)).size, city.sites.length);
     checkCity(plan, city, { folders: new Set(town.buildings.map(b => b.folder)), edits: town.work?.folders ?? {} });
     assert.deepEqual(onTrack(plan, support(plan, city, city.work.total + 1500).city).map(s => s.name), []);
+    // A saved city keeps every folder's building where it is, and only homes and shops on the track are built again.
+    const moved = rehomed(plan, before), home = (s: { id: string }) => s.id.startsWith('support-');
+    assert.deepEqual(onTrack(plan, moved).filter(home).map(s => s.id), []);
+    assert.deepEqual(moved.sites.filter(s => !home(s)), before.sites.filter(s => !home(s)));
+    const numbers = moved.sites.filter(s => /^support-\d+$/.test(s.id)).map(s => Number(s.id.slice(8)));
+    assert.deepEqual(numbers.sort((a, b) => a - b), numbers.map((_, i) => i + 1), 'no gap in their numbers');
+    assert.ok(numbers.length >= before.sites.filter(s => /^support-\d+$/.test(s.id)).length - 2, 'as many as there is room for');
+    checkCity(plan, moved, { folders: new Set(town.buildings.map(b => b.folder)), edits: town.work?.folders ?? {} });
   });
 }

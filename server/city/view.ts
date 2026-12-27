@@ -14,7 +14,7 @@ import { railAge } from '../../shared/city/railAge.ts';
 import { GARDEN } from '../../shared/city/scenery.ts';
 import { stillOld } from '../../shared/city/starters.ts';
 import { towerOf } from '../../shared/city/towers.ts';
-import { reachOf, type Piece } from './railway/reach.ts';
+import { joinedUp, reachOf, type Piece } from './railway/reach.ts';
 import { stationKey, stationNames } from './stationNames.ts';
 import { placesOf } from './support.ts';
 import { smallGardens } from './choices.ts';
@@ -29,9 +29,18 @@ const SMALL = new Set(catalogue.filter(d => d.width * d.depth <= 6 && d.minLevel
 
 const REACH = 0.55; // cells from a station's land to the middle of a track that serves it (0.5 where it runs right beside)
 
+// Worked out once for a railway: every change of the city asks for it.
+const finished = new WeakMap<object, NonNullable<CityPlan['laid']>>();
+function finishedOf(laid: NonNullable<CityPlan['laid']>): NonNullable<CityPlan['laid']> {
+  const had = finished.get(laid), now = had ?? joinedUp(laid);
+  if (!had) finished.set(laid, now);
+  return now;
+}
+
 // The railway as far as the city has built it (shared/city/railAge.ts), and what is still to come.
 // Only one laid round its city grows: an older plan's is there from the start.
-function railwayOf(plan: CityPlan, city: City, level: number, whole: boolean): Pick<CityView, 'lines' | 'stations' | 'later' | 'routes' | 'ends'> & { bridges: CityView['crossings'] } {
+function railwayOf(saved: CityPlan, city: City, level: number, whole: boolean): Pick<CityView, 'lines' | 'stations' | 'later' | 'routes' | 'ends'> & { bridges: CityView['crossings'] } {
+  const plan = saved.laid ? { ...saved, laid: finishedOf(saved.laid) } : saved;
   const bridges = plan.flyovers?.map(f => ({ cells: f.way.slice(f.climb[0], -f.climb[1]), verdict: 'bridge', ...f })) ?? [];
   const names = stationNames(plan, city), stations = plan.sites.flatMap((s, i) => s.kind === 'station' ? [{ i, name: names.get(i)!, rect: s.rect, routes: plan.lines.flatMap((l, n) => l.stops.includes(i) ? [n] : []), ...(s.house ? { house: s.house } : {}) }] : []);
   const routes = (open: (line: number) => boolean) => plan.lines.map(({ name, colour, stops }, n) => ({ name, colour, stops: open(n) ? new Set(stops).size : 0 }));

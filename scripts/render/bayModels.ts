@@ -1,6 +1,7 @@
 // Kerb parking and loading bays (docs/bays.md): whole straight street cells running along x, with the
 // bay on the far side (-z), and what stands beside it. In the City Kit's own street shape: the road to
 // 0.3 from the middle, a flat gutter to 0.4, the pavement to 0.5. The bay takes the last 0.26.
+import { planted } from './trees.ts';
 import type { Group } from 'three';
 import { box, cylinder, group, MADE } from './made.ts';
 
@@ -60,5 +61,5 @@ Object.assign(MADE, {
   'bay-before': () => leadCell(0, LINE), 'bay-between': () => leadCell(LINE, LINE), 'bay-after': () => leadCell(LINE, 0),
   'bay-sign-park': () => sign(true), 'bay-sign-load': () => sign(false),
   'bay-meter': () => group(cylinder(0.008, 0.15, steel, 0, PAVED, 0, 8), box(0.036, 0.055, 0.03, dark, 0, PAVED + 0.14, 0, 0.01)),
-  'bay-tree': () => group(cylinder(0.014, 0.2, trunk, 0, PAVED, 0, 8), cylinder(0.085, 0.13, leaf, 0, 0.2, 0, 7), cylinder(0.06, 0.08, leaf, 0, 0.33, 0, 7)),
+  'bay-tree': () => planted(0.44, 0, 0, PAVED, 2, 'slim'),
 });

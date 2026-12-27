@@ -90,6 +90,10 @@ When a street gets a new surface, up to four stretches of 3 to 5 road cells in a
 
 ## How it is drawn
 
+When the city grows, its new shapes, its land and its building sites come into the picture in one step (`Town3.stand` in `client/city/turn.ts`,
+`begun` in `client/three/scene.ts`). Nothing may wait in between: a picture drawn there would show the new buildings finished before their crews
+have begun. `npm run check:page` looks for that after every picture.
+
 `client/city/siteBuild.ts` puts it together: the building's own 3D model cut off where the walls end (`client/three/cut.ts`), with the frame, machines and scaffolding of `scripts/render/siteModels.ts`. The shapes are made in threads of their own (`client/three/siteWorker.ts`), only when a city has a large project. `client/three/sites.ts` shows them.
 
 `client/city/siteCrew.ts` says which machines and gangs are at work at each stage and where: the footing, the top floor, the hoist.

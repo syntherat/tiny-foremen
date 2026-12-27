@@ -8,9 +8,11 @@
 //   bloom     petals round a glass heart                       ribbon    bands of roof that rise and dive through each other
 //
 //   bar       every one has: the long glass hall along the planes, its roof planted or bright
+import { planted } from './trees.ts';
 import * as THREE from 'three';
 import { materialOf, sedan } from './carModels.ts';
 import { box, cylinder, group } from './made.ts';
+import { letters } from './details.ts';
 import { clear, rod, solid } from './stationModels.ts';
 
 export type Tone = { frame: number; accent: number; soffit: number; tint: number; wall: number };
@@ -34,7 +36,7 @@ export const trace = (f: (t: number) => V3, n = 24): V3[] => Array.from({ length
 export function shell(f: Skin, nu: number, nv: number, t: Tone, edge = 0.018, thick = 0.035): THREE.Group {
   return group(skin(f, nu, nv, solid(t.frame)), skin((u, v) => { const [x, y, z] = f(u, v); return [x, y - thick, z]; }, nu, nv, solid(t.soffit)), ...[(k: number) => f(k, 0), (k: number) => f(k, 1), (k: number) => f(0, k), (k: number) => f(1, k)].map(g => tube(trace(g, 30), edge, t.accent, 5)));
 }
-export const tree = (x: number, y: number, z: number, s: number, i: number) => { const g = group(cylinder(0.012 * s, 0.12 * s, 0x7b5a3c, 0, 0, 0, 6)); for (const [a, b, c, r] of [[0, 0.17, 0, 0.085], [0.05, 0.13, 0.03, 0.06], [-0.045, 0.14, -0.03, 0.06]] as const) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 1), solid(GREENS[(i + Math.round(a * 40) + 8) % 4]!)); m.position.set(a * s, b * s, c * s); g.add(m); } g.position.set(x, y, z); return g; };
+export const tree = (x: number, y: number, z: number, s: number, i: number) => planted(0.27 * s, x, z, y, i);
 
 // A glass wall along a line on the ground, up to `top(k)`, with bars and warm light behind.
 function wall(line: (k: number) => [number, number], top: (k: number) => number, bars: number, t: Tone, from = 0.02): THREE.Group {
@@ -60,16 +62,26 @@ function bar(t: Tone, w = 9.6): THREE.Group {
   for (let i = 0; i < 16; i++) { const x = (i - 7.5) * (w - 1.2) / 16; if (i % 3 === 1) g.add(box(0.34, 0.03, 0.3, light(t), x, h + 0.057, mid, 0.004), box(0.3, 0.034, 0.26, PANE, x, h + 0.058, mid, 0.002)); else g.add(tree(x, h + 0.05, mid + (i % 2 ? 0.12 : -0.12), 0.7, i)); }
   return g;
 }
-const paving = (t: Tone) => group(box(9.7, 0.014, 2.3, STONE, 0, 0, 0.45, 0.02), box(9.7, 0.004, 0.04, t.accent, 0, 0.014, 1.52, 0.001));
+const LAMP = 0xfff2b0;
+// Along the kerb: tall lamps, benches between them, posts against cars, and lines in the paving. from, to: along x.
+function kerb(from: number, to: number, t: Tone): THREE.Group {
+  const g = group(), n = Math.round((to - from) / 1.2), step = (to - from) / n;
+  for (let i = 0; i < n; i++) { const x = from + (i + 0.5) * step;
+    g.add(cylinder(0.011, 0.5, light(t), x, 0.014, 1.44, 8), box(0.04, 0.014, 0.26, light(t), x, 0.51, 1.4, 0), box(0.03, 0.008, 0.2, LAMP, x, 0.503, 1.38, 0), box(0.006, 0.003, 0.9, 0xbdb7a9, x, 0.014, 1.05, 0));
+    for (const k of [-0.42, -0.21, 0.21, 0.42]) g.add(cylinder(0.012, 0.06, INK, x + k * step, 0.014, 1.5, 6)); }
+  return g;
+}
+const paving = (t: Tone) => { const g = group(box(9.7, 0.014, 2.3, STONE, 0, 0, 0.45, 0.02), box(9.7, 0.004, 0.04, t.accent, 0, 0.014, 1.52, 0.001), kerb(-4.8, 4.8, t)); return g; };
 // Doors under a thin canopy, at x, facing the street at z.
-export function entrance(x: number, z: number, n: number, t: Tone, tilt = 0): THREE.Group { const g = group(box(n * 0.26 + 0.16, 0.018, 0.24, t.accent, 0, 0.255, 0.08, 0.004)); for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * 0.26; g.add(box(0.2, 0.22, 0.03, INK, k, 0.016, 0, 0.002), box(0.085, 0.195, 0.038, 0xbfe0e8, k - 0.045, 0.018, 0, 0.001), box(0.085, 0.195, 0.038, 0xbfe0e8, k + 0.045, 0.018, 0, 0.001)); } g.position.set(x, 0, z); g.rotation.y = tilt; return g; }
+export function entrance(x: number, z: number, n: number, t: Tone, tilt = 0): THREE.Group { const g = group(box(n * 0.26 + 0.16, 0.018, 0.24, t.accent, 0, 0.255, 0.08, 0.004), box(n * 0.26, 0.008, 0.06, LAMP, 0, 0.248, 0.1, 0), box(n * 0.26 + 0.1, 0.003, 0.26, 0xc4beb0, 0, 0.015, 0.13, 0), ...[-1, 1].map(s => cylinder(0.009, 0.24, light(t), s * (n * 0.13 + 0.05), 0.014, 0.17, 8))); if (n > 3) { g.add(box(1.14, 0.2, 0.02, INK, 0, 0.27, 0.15, 0)); letters(g, 'AIRPORT', 0, 0.3, 0.154, 0.14, 0xffffff); } // the airport's name, over its main doors
+  for (let i = 0; i < n; i++) { const k = (i - (n - 1) / 2) * 0.26; g.add(box(0.2, 0.22, 0.03, INK, k, 0.016, 0, 0.002), box(0.085, 0.195, 0.038, 0xbfe0e8, k - 0.045, 0.018, 0, 0.001), box(0.085, 0.195, 0.038, 0xbfe0e8, k + 0.045, 0.018, 0, 0.001)); } g.position.set(x, 0, z); g.rotation.y = tilt; return g; }
 
 // ---------- the wings ----------
 
 // A wing goes from the main terminal's side (x0) to its tip at 4.7, lower than it, as wide as it to the end, which is a broad round hall. The one to the left is no copy:
 // towards that end it rises once more, to something of its own (a tall sail, a spire, a small flower, a great bubble).
 export function wing(shape: TerminalShape, reach: number, right: boolean, t: Tone): THREE.Group {
-  const x0 = -4.85 - reach, x1 = 4.55, L = x1 - x0, X = (u: number) => x0 + u * L, g = group(), g0 = box(L + 0.3, 0.014, 2.3, STONE, (x0 + x1) / 2 + 0.05, 0, 0.45, 0.02); g.add(g0, box(L + 0.3, 0.004, 0.04, t.accent, (x0 + x1) / 2 + 0.05, 0.014, 1.52, 0.001));
+  const x0 = -4.85 - reach, x1 = 4.55, L = x1 - x0, X = (u: number) => x0 + u * L, g = group(), g0 = box(L + 0.3, 0.014, 2.3, STONE, (x0 + x1) / 2 + 0.05, 0, 0.45, 0.02); g.add(g0, box(L + 0.3, 0.004, 0.04, t.accent, (x0 + x1) / 2 + 0.05, 0.014, 1.52, 0.001), kerb(x0, x1 + 0.1, t));
   g.add(hall(x0 - 0.45, x1, t)); WINGS[shape](g, X, L, t, right ? 0 : 1);
   for (let i = 0; i < 5; i++) g.add(box(0.7, 0.05, 0.16, light(t), X(0.12 + i * 0.16), 0.014, 1.38, 0.01), box(0.64, 0.05, 0.11, GREENS[i % 4]!, X(0.12 + i * 0.16), 0.045, 1.38, 0.02));
   g.position.x = reach / 2; const all = group(g); if (!right) all.scale.x = -1; return group(all); // in the middle of its land

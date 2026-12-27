@@ -6,6 +6,8 @@ There are 138 approved designs across 40 kinds. Three food plants (step 12, [goo
 
 The catalogue uses the existing model IDs. Each district variant carries its own recipe number, so moving it between columns preserves its identity and artwork. Gallery tests check unique names and IDs, three variants per row, model references and matching dimensions. The [catalogue properties](catalogue-review.md) are approved for the test city.
 
+Since 2026-12-27 the houses are our own models in many looks (`shared/city/houseLooks.ts`, `scripts/render/houseModels.ts`), and all others have finished roofs, signs, entrances and walls (`scripts/render/{finish,details,surfaces}.ts`). The sheets show them as they were approved, before that.
+
 One road cell covers 3 × 3 town tiles. Use the scale study for comparisons between rows. Each style row has its own zoom. Open any picture at full size by selecting its title.
 
 ## [From house to skyline](images/buildings/scale.png)

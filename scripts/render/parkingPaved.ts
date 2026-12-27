@@ -3,6 +3,7 @@
 // (shared/city/parkingParts.ts says where). On a dirt road they look like parkingDirt.ts.
 //
 // Street cells from a car park's middle, the street at +z.
+import { leaves, planted as treeOf } from './trees.ts';
 import * as THREE from 'three';
 import { box, cylinder, group, MADE } from './made.ts';
 import { plot } from './scale.ts';
@@ -192,17 +193,14 @@ function shrubs(w: number, d: number, seed: number, y = KERB, size = 0.038) {
   const luck = () => (r = r * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < n; i++) {
     const x = (i + 0.5) / n * w - w / 2 + (luck() - 0.5) * 0.012, z = (luck() - 0.5) * Math.max(0, d - size * 2), s = size * (0.8 + luck() * 0.35);
-    g.add(ball(s, luck() < 0.5 ? leaf : light, x, y + s * 0.55, z, 0.85));
+    g.add(leaves(s, luck() < 0.5 ? leaf : light, x, y + s * 0.55, z, 0.85));
     if (luck() < 0.6) for (let k = 0; k < 3; k++) { const a = luck() * 6.28; g.add(ball(0.0085, blossom[(seed + i) % blossom.length]!, x + Math.cos(a) * s * 0.6, y + s * 1.25, z + Math.sin(a) * s * 0.6)); }
   }
   return g;
 }
 // A round tree, a slim one for narrow beds.
 function crown(slim = false) {
-  const g = group(cylinder(0.075, 0.004, soil, 0, KERB + 0.003, 0, 14), cylinder(0.014, 0.24, trunk, 0, KERB, 0, 8));
-  if (slim) g.add(ball(0.075, leaf, 0, 0.27, 0, 1.25), ball(0.062, light, 0.004, 0.36, 0.004, 1.3));
-  else g.add(ball(0.105, leaf, -0.03, 0.3, 0.015), ball(0.095, leaf, 0.045, 0.31, -0.03), ball(0.09, light, 0.01, 0.385, 0.012), ball(0.06, light, 0.055, 0.35, 0.05));
-  return g;
+  return group(cylinder(0.075, 0.004, soil, 0, KERB + 0.003, 0, 14), treeOf(slim ? 0.46 : 0.5, 0, 0, KERB, slim ? 2 : 0, slim ? 'slim' : 'round'));
 }
 function lamp() { // two arms, one over each side
   const g = group(cylinder(0.02, 0.03, dark, 0, KERB, 0, 10), cylinder(0.0085, 0.6, dark, 0, KERB, 0, 8), box(0.2, 0.012, 0.014, dark, 0, 0.62, 0, 0.004));

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { vehicleModel, VEHICLES, type Paint } from '../../shared/vehicles.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, group, MADE } from './made.ts';
+import { letters } from './details.ts';
 import type { Piece } from './scene.ts';
 import { mixer, tipper } from './siteModels.ts';
 
@@ -99,6 +100,17 @@ function arch(x: number, z: number, r: number, side: 1 | -1, color: number): THR
   return g;
 }
 
+// A colour, darker or lighter: the lines in a body are in its own colour, so they stay whole lines from afar.
+export const shade = (color: number, k: number): number => new THREE.Color(color).multiplyScalar(k).getHex();
+// Words on both sides, to be read from outside. x: how far out; y: their lower edge; z: their middle.
+export const words = (text: string, high: number, x: number, y: number, z: number, color: number): THREE.Group => both(s => {
+  const g = new THREE.Group(); letters(g, text, 0, 0, 0, high, color);
+  g.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = materialOf(color); });
+  g.scale.z = 0.12; g.rotation.y = s * Math.PI / 2; g.position.set(s * x, y, z); return g;
+});
+// Slanted stripes across the back, as on what works in the street. A few flat pieces.
+const chevrons = (wide: number, y: number, high: number, z: number, a = 0xf2c21f, b = 0xc4242b) => group(...Array.from({ length: 8 }, (_, i) => slab(wide / 8, high, 0.002, i % 2 ? a : b, -wide / 2 + (i + 0.5) * wide / 8, y, z, 0.0002)));
+
 type Car = {
   long: number; wide: number; base: number; //            length, half the width, the sill's height
   deck: (z: number) => number; //                         the bonnet, the waist, the boot
@@ -115,7 +127,7 @@ type Car = {
 };
 
 function car(c: Car, color: number): THREE.Group {
-  const g = new THREE.Group(), half = c.long / 2;
+  const g = new THREE.Group(), half = c.long / 2, LINE = shade(color, 0.42);
   const body: Section = z => {
     const w = c.wide * c.plan(z), y0 = c.base + (1 - c.plan(z)) * 0.02, top = c.deck(z), s = Math.min(c.belt(z), top - 0.004), h = s - y0;
     return [[w * 0.93, y0], [w * 0.985, y0 + h * 0.3], [w, y0 + h * 0.66], [w * 0.975, s], [w * 0.88, s + (top - s) * 0.72], [w * 0.52, top], [0, top + 0.0022]];
@@ -135,16 +147,22 @@ function car(c: Car, color: number): THREE.Group {
   sky(z2 + 0.007, z2 + 0.007 + (z3 - z2) * 0.2, 0.78, 0.99); sky(z1 - 0.006 - (z1 - z0) * 0.16, z1 - 0.006, 0.79, 0.99);
   for (const x of [-0.022, 0.026]) { const w = slab(0.04, 0.0012, 0.0016, SEAM, x, c.deck(z3) + 0.0045, z3 - 0.007, 0.0003); w.rotation.z = 0.04; g.add(w); }
   if (c.sunroof) g.add(patch(cabin, [z2 - (z2 - z1) * (c.tall ? 0.7 : 0.5), z2 - 0.012], [0.84, 1], GLASS, 0.0009, 12, 6));
-  g.add(patch(body, [z3 - 0.004, half - 0.014], [0.715, 0.725], SEAM, 0.0005, 24, 2), patch(body, [half - 0.0155, half - 0.014], [0.715, 1], SEAM, 0.0005, 2, 14));
-  g.add(patch(body, [-half + 0.012, z0 + 0.004], [0.725, 0.735], SEAM, 0.0005, 12, 2));
+  g.add(patch(body, [z3 - 0.004, half - 0.014], [0.71, 0.733], LINE, 0.0008, 24, 2), patch(body, [half - 0.0172, half - 0.014], [0.715, 1], LINE, 0.0008, 2, 14));
+  g.add(patch(body, [-half + 0.012, z0 + 0.004], [0.718, 0.742], LINE, 0.0008, 12, 2));
   const edges = [c.glassFrom ?? z0 + (z1 - z0) * 0.42, ...c.pillars, z3 - (z3 - z2) * 0.2];
   for (let i = 1; i < edges.length; i++) g.add(patch(cabin, [edges[i - 1]! + 0.0022, edges[i]! - 0.0022], [0.07, 0.44], GLASS, PANE));
+  g.add(patch(cabin, [edges[0]!, edges.at(-1)!], [0.46, 0.485], c.tall ? TRIM : CHROME, 0.0012, 12, 1)); // and over them
+  for (const z of c.pillars) g.add(patch(cabin, [z - 0.0024, z + 0.0024], [0.05, 0.46], DARK, 0.001, 1, 6));
   for (let i = 1; i < edges.length; i++) sky(edges[i - 1]! + 0.004, edges[i]! - 0.004, 0.36, 0.42);
   g.add(patch(cabin, [edges[0]!, edges.at(-1)!], [0.01, 0.045], c.tall ? TRIM : CHROME, 0.0009, 12, 1)); // the strip under them
   // Door lines, handles, the sill.
-  for (const z of c.doors) g.add(patch(body, [z - 0.0007, z + 0.0007], [0.1, 0.5], DARK, 0.0005, 2, 14));
+  for (const z of c.doors) g.add(patch(body, [z - 0.0013, z + 0.0013], [0.1, 0.5], LINE, 0.0008, 2, 14));
   for (const z of c.doors.slice(1)) g.add(patch(body, [z + 0.008, z + 0.023], [0.405, 0.43], c.tall ? DARK : CHROME, 0.0016, 4, 2));
   g.add(patch(body, [-half + 0.001, half - 0.001], [0, c.tall ? 0.13 : 0.07], TRIM, 0.0009, 24, 4));
+  // The crease along its shoulder catches the light, a dark hem lies under the doors, and the bonnet has two folds.
+  g.add(patch(body, [-half + 0.034, half - 0.04], [0.452, 0.482], shade(color, 1.45), 0.0009, 24, 2), patch(body, [c.wheels[0] + c.radius * 1.3, c.wheels[1] - c.radius * 1.3], [0.17, 0.2], shade(color, 0.6), 0.0009, 12, 2));
+  g.add(patch(body, [z3 + 0.004, half - 0.022], [0.83, 0.85], shade(color, 1.35), 0.0009, 10, 2));
+  if (c.tall) g.add(slab(c.wide * 1.1, 0.012, 0.006, 0xb4b9bf, 0, c.base - 0.002, half + 0.0004, 0.002), slab(c.wide * 1.1, 0.012, 0.006, 0xb4b9bf, 0, c.base - 0.002, -half - 0.0004, 0.002)); // its guards
   // The nose: a grille between the lamps, an intake, fog lamps, a plate. The tail likewise.
   const nose = c.deck(half), w = c.wide * c.plan(half), low = c.base;
   g.add(slab(w * 0.98, (nose - low) * 0.34, 0.004, DARK, 0, low + (nose - low) * 0.46, half));
@@ -163,7 +181,7 @@ function car(c: Car, color: number): THREE.Group {
   g.add(slab(w * 1.9, 0.0012, 0.0024, SEAM, 0, low + (c.deck(-half) - low) * 0.3, -half - 0.0002, 0.0003));
   g.add(both(s => slab(w * 0.5, (nose - low) * 0.2, 0.003, TAIL, s * w * 0.7, low + (c.deck(-half) - low) * 0.62, -half - 0.0002, 0.002)));
   // Mirrors, wheels.
-  g.add(both(s => group(slab(0.014, 0.011, 0.009, color, s * (c.wide + 0.006), waist(z2) + 0.002, z3 - (z3 - z2) * 0.42, 0.003), slab(0.011, 0.008, 0.0015, GLASS, s * (c.wide + 0.006), waist(z2) + 0.0035, z3 - (z3 - z2) * 0.42 - 0.005, 0.001))));
+  g.add(both(s => group(slab(0.015, 0.013, 0.011, c.tall ? TRIM : color, s * (c.wide + 0.006), waist(z2) + 0.002, z3 - (z3 - z2) * 0.42, 0.003), slab(0.011, 0.008, 0.0015, GLASS, s * (c.wide + 0.006), waist(z2) + 0.0035, z3 - (z3 - z2) * 0.42 - 0.005, 0.001))));
   for (const z of c.wheels) g.add(both(s => group(arch(c.wide * c.plan(z), z, c.radius, s, c.tall ? TRIM : color), wheel(c.wide * c.plan(z) + 0.0045, z, c.radius, s))));
   if (c.rails) g.add(both(s => slab(0.0035, 0.004, (z2 - z1) * 0.9, CHROME, s * c.inset * 0.86, c.roof((z1 + z2) / 2) + 0.004, (z1 + z2) / 2, 0.001)));
   g.add(slab(0.003, 0.006, 0.01, DARK, 0, c.roof(z1) + 0.0022, z1 + 0.008, 0.001)); // the aerial
@@ -237,12 +255,28 @@ const PICKUP: Car = {
 };
 
 export const sedan = (color: number) => car(SEDAN, color);
-export const suv = (color: number) => car(SUV, color);
+export const suv = (color: number) => {
+  const g = car(SUV, color);
+  for (const z of [-0.12, -0.02]) g.add(slab(0.128, 0.004, 0.008, DARK, 0, 0.1935, z, 0.001)); // bars across the roof
+  return g;
+};
+function hatchback(color: number): THREE.Group { // a black roof with a lip over the back window
+  const g = car(HATCHBACK, color);
+  return g.add(slab(0.118, 0.003, 0.118, 0x26292e, 0, 0.1468, -0.064, 0.012), slab(0.112, 0.005, 0.026, 0x26292e, 0, 0.1405, -0.156, 0.002), slab(0.05, 0.003, 0.004, 0xc4262b, 0, 0.141, -0.1695, 0.001));
+}
+function largeSuv(color: number): THREE.Group { // a rack on the roof, a step along the side, its spare wheel behind
+  const g = car(LARGE_SUV, color), y = 0.2075;
+  g.add(both(s => group(slab(0.004, 0.012, 0.2, DARK, s * 0.07, y, -0.06, 0.001), slab(0.014, 0.005, 0.15, 0xb4b9bf, s * 0.101, 0.034, 0.0, 0.002))));
+  for (let i = 0; i < 6; i++) g.add(slab(0.14, 0.003, 0.006, DARK, 0, y + 0.004, -0.15 + i * 0.036, 0.001));
+  g.add(slab(0.09, 0.022, 0.07, 0x7d6a4e, 0.012, y + 0.007, -0.118, 0.006), slab(0.05, 0.016, 0.05, 0x3d5a6c, -0.02, y + 0.007, -0.03, 0.005));
+  return g;
+}
 
 function sportsCar(color: number): THREE.Group {
   const g = car(SPORTS, color);
   g.add(slab(0.17, 0.004, 0.026, color, 0, 0.1, -0.194, 0.002), both(s => slab(0.004, 0.02, 0.014, DARK, s * 0.055, 0.081, -0.19, 0.001)));
   g.add(both(s => slab(0.012, 0.0014, 0.07, SEAM, s * 0.018, 0.0775, 0.12, 0.0005))); // vents in the bonnet
+  g.add(both(s => group(slab(0.016, 0.0016, 0.1, 0xf0f1ef, s * 0.012, 0.1138, -0.045, 0.0006), slab(0.004, 0.012, 0.05, SEAM, s * 0.0925, 0.044, -0.05, 0.001), slab(0.012, 0.009, 0.008, 0x9aa0a8, s * 0.03, 0.02, -0.2105, 0.004))), slab(0.15, 0.004, 0.02, SEAM, 0, 0.017, 0.204, 0.001)); // stripes, intakes, pipes, a splitter
   return g;
 }
 
@@ -263,8 +297,11 @@ function pickup(color: number, work = false): THREE.Group {
   return g;
 }
 
-function van(color: number): THREE.Group {
-  const g = car(VAN, color);
+function van(color: number): THREE.Group { // a trade's: its stripe, its word, a rack with a ladder
+  const g = car(VAN, color), pale = color === COLOURS.white, mark = pale ? 0x2f6fb0 : 0xf0f1ef;
+  g.add(both(s => slab(0.0016, 0.012, 0.15, mark, s * 0.0905, 0.131, -0.115, 0.0004)), both(s => slab(0.0016, 0.034, 0.05, mark, s * 0.0905, 0.153, -0.115, 0.0004)));
+  g.add(both(s => slab(0.004, 0.008, 0.2, DARK, s * 0.07, 0.213, -0.09, 0.001)), ...[-0.17, -0.09, -0.01].map(z => slab(0.146, 0.004, 0.006, DARK, 0, 0.221, z, 0.001)));
+  g.add(...[0.012, 0.05].map(x => slab(0.005, 0.006, 0.22, 0xc9ced4, x, 0.225, -0.09, 0.001)), ...Array.from({ length: 8 }, (_, i) => slab(0.038, 0.004, 0.005, 0xc9ced4, 0.031, 0.226, -0.19 + i * 0.028, 0.0008)));
   for (const x of [-0.003]) g.add(slab(0.0012, 0.16, 0.002, SEAM, x, 0.034, -0.2205, 0.0003)); // the back doors
   g.add(slab(0.004, 0.02, 0.004, DARK, 0.006, 0.09, -0.2212, 0.001));
   g.add(both(s => group(slab(0.002, 0.003, 0.11, SEAM, s * 0.0985, 0.1, -0.12, 0.0004), slab(0.0012, 0.07, 0.0014, SEAM, s * 0.0935, 0.112, -0.074, 0.0003))));
@@ -274,7 +311,8 @@ function van(color: number): THREE.Group {
 function taxi(color: number): THREE.Group {
   const g = car({ ...SEDAN, sunroof: false }, color);
   g.add(slab(0.05, 0.014, 0.02, 0xf7f3df, 0, 0.1385, -0.012, 0.003), slab(0.052, 0.003, 0.022, SEAM, 0, 0.1375, -0.012, 0.001));
-  for (let i = 0; i < 18; i++) g.add(both(s => slab(0.0014, 0.0046, 0.0052, SEAM, s * 0.0927, 0.056 + (i % 2) * 0.0046, -0.088 + i * 0.0052 * 1.75, 0.0002)));
+  for (let i = 0; i < 14; i++) g.add(both(s => slab(0.0016, 0.007, 0.0085, SEAM, s * 0.0927, 0.05 + (i % 2) * 0.007, -0.066 + i * 0.0088, 0.0002)));
+  g.add(slab(0.044, 0.007, 0.0215, SEAM, 0, 0.142, -0.012, 0.001), slab(0.036, 0.004, 0.023, 0xf7b32a, 0, 0.1435, -0.012, 0.0006));
   return g;
 }
 
@@ -283,8 +321,8 @@ const lightBar = (y: number, z: number, w: number) => group(slab(w, 0.007, 0.016
 
 function police(): THREE.Group {
   const g = car({ ...SEDAN, sunroof: false }, 0x202329), WHITE = 0xf0f1ef;
-  g.add(both(s => group(slab(0.0016, 0.044, 0.076, WHITE, s * 0.0925, 0.03, 0.028, 0.0006), slab(0.0016, 0.044, 0.05, WHITE, s * 0.0922, 0.03, -0.046, 0.0006), slab(0.002, 0.005, 0.12, 0x2a62d8, s * 0.0927, 0.052, -0.008, 0.0004), slab(0.0024, 0.013, 0.011, 0xd9a92e, s * 0.0927, 0.048, 0.03, 0.001))));
-  g.add(slab(0.11, 0.0016, 0.06, WHITE, 0, 0.1385, -0.03, 0.0006), lightBar(0.14, -0.005, 0.11), slab(0.07, 0.022, 0.006, DARK, 0, 0.03, 0.219, 0.002));
+  g.add(both(s => group(slab(0.0016, 0.044, 0.076, WHITE, s * 0.0925, 0.03, 0.028, 0.0006), slab(0.0016, 0.044, 0.05, WHITE, s * 0.0922, 0.03, -0.046, 0.0006), slab(0.002, 0.005, 0.12, 0x2a62d8, s * 0.0927, 0.052, -0.008, 0.0004), slab(0.0024, 0.013, 0.011, 0xd9a92e, s * 0.0927, 0.056, -0.05, 0.001))));
+  g.add(slab(0.11, 0.0016, 0.06, WHITE, 0, 0.1385, -0.03, 0.0006), lightBar(0.14, -0.005, 0.11), words('POLICE', 0.017, 0.0935, 0.033, 0.018, 0x1b3f86), slab(0.07, 0.022, 0.006, DARK, 0, 0.03, 0.219, 0.002));
   return g;
 }
 
@@ -307,6 +345,8 @@ function cab(color: number, front: number): THREE.Group {
   g.add(both(s => group(slab(0.006, 0.028, 0.008, DARK, s * 0.108, 0.125, 0.222, 0.002), slab(0.014, 0.003, 0.003, DARK, s * 0.1, 0.137, 0.222, 0.001))));
   for (const x of [-0.05, 0, 0.05]) g.add(slab(0.008, 0.004, 0.005, AMBER, x, 0.2075, 0.172, 0.001));
   g.add(both(s => group(arch(0.0935, 0.2, 0.04, s, color), wheel(0.099, 0.2, 0.04, s, 'steel'))));
+  g.add(slab(0.13, 0.005, 0.016, DARK, 0, 0.196, 0.196, 0.002), patch(body, [0.115, 0.272], [0.42, 0.47], shade(color, 1.45), 0.0009, 12, 2), slab(0.076, 0.012, 0.0035, 0xf4f7f8, 0, 0.083, tip - 0.002, 0.002)); // a visor, the crease, the maker's plate
+  g.add(slab(0.12, 0.016, 0.036, color, 0, 0.206, 0.134, 0.007), slab(0.1, 0.007, 0.002, shade(color, 0.5), 0, 0.211, 0.153, 0.0006), both(s => slab(0.02, 0.006, 0.034, 0xb4b9bf, s * 0.088, 0.03, 0.142, 0.001))); // the hump on its roof, steps
   g.position.z = front - tip;
   return g;
 }
@@ -320,14 +360,19 @@ export function truck(color: number, long: number, axles: number[]): { g: THREE.
   g.add(slab(0.19, 0.01, 0.012, DARK, 0, 0.036, back + 0.004, 0.002));
   g.add(both(s => group(slab(0.018, 0.012, 0.004, TAIL, s * 0.082, 0.049, back - 0.001, 0.002), slab(0.007, 0.012, 0.0045, AMBER, s * 0.066, 0.049, back - 0.001, 0.001))), slab(0.034, 0.01, 0.004, PLATE, 0, 0.049, back - 0.002, 0.001));
   g.add(slab(0.046, 0.022, 0.06, CHROME, 0.072, 0.034, to - 0.05, 0.006), slab(0.02, 0.018, 0.08, TRIM, -0.086, 0.036, to - 0.06, 0.004));
+  g.add(cylinderUp(0.0085, 0.135, 0.078, 0.07, to + 0.002, CHROME, 10), cylinderUp(0.0065, 0.02, 0.078, 0.2, to + 0.002, DARK, 8)); // the pipe behind the cab
+  g.add(both(s => group(slab(0.036, 0.034, 0.003, DARK, s * 0.08, 0.012, axles.at(-1)! - 0.05 < back + 0.006 ? back + 0.006 : axles.at(-1)! - 0.05, 0.0005), slab(0.003, 0.022, Math.max(0.02, to - axles[0]! - 0.2), 0xb4b9bf, s * 0.094, 0.036, (to + axles[0]!) / 2 - 0.03, 0.001)))); // flaps behind the wheels, a guard before them
   return { g, from: back, to };
 }
 
-function deliveryTruck(color: number, load = 0xeceeec): THREE.Group {
+function deliveryTruck(color: number, load = 0xf1f2ef): THREE.Group {
+  const word = color === COLOURS.red ? 'PIZZA' : color === COLOURS.green ? 'GROCER' : 'PARCELS';
   const { g, from, to } = truck(color, 0.57, [-0.17]), wide = 0.1, long = to - from, mid = (to + from) / 2;
   g.add(slab(wide * 2, 0.008, long, TRIM, 0, FLOOR, mid), slab(wide * 2, 0.19, long - 0.004, load, 0, FLOOR + 0.008, mid, 0.006), slab(wide * 2 + 0.0015, 0.03, long - 0.012, color, 0, FLOOR + 0.032, mid, 0.004));
   g.add(slab(wide * 2 - 0.004, 0.003, long - 0.01, 0xd9dcda, 0, FLOOR + 0.198, mid, 0.004));
   for (const z of [from + 0.005, to - 0.005]) g.add(both(s => slab(0.004, 0.186, 0.006, CHROME, s * wide, FLOOR + 0.01, z, 0.001)));
+  g.add(slab(wide * 2 + 0.002, 0.016, long - 0.012, shade(color, 1.7), 0, FLOOR + 0.064, mid, 0.003), words(word, 0.05, wide + 0.0012, FLOOR + 0.102, mid, color));
+  g.add(slab(0.12, 0.008, 0.07, 0xc3c8cd, 0, FLOOR + 0.2, mid + long * 0.28, 0.003), both(s => slab(0.012, 0.006, 0.02, AMBER, s * 0.08, FLOOR + 0.198, from + 0.014, 0.001)));
   for (let i = 1; i < 7; i++) g.add(both(s => slab(0.0012, 0.12, 0.0012, 0xc9cdca, s * (wide + 0.0004), FLOOR + 0.068, from + i * long / 7, 0.0003)));
   g.add(slab(wide * 1.72, 0.158, 0.003, 0xcfd3d1, 0, FLOOR + 0.016, from + 0.0015, 0.001), slab(0.03, 0.004, 0.006, DARK, 0, FLOOR + 0.022, from - 0.001, 0.001));
   for (let i = 1; i < 8; i++) g.add(slab(wide * 1.72, 0.0016, 0.004, 0x9da2a0, 0, FLOOR + 0.016 + i * 0.0197, from + 0.001, 0.0004));
@@ -363,6 +408,7 @@ function rubbishTruck(color: number): THREE.Group {
   const m = new THREE.Mesh(q, materialOf(color)); m.position.set(0.095, 0, tail); g.add(m);
   g.add(slab(0.15, 0.07, 0.004, DARK, 0, 0.092, tail - 0.0885, 0.002), slab(0.17, 0.012, 0.012, 0xf09a2a, 0, 0.07, tail - 0.088, 0.002));
   g.add(both(s => { const ram = cylinderAlong(0.006, 0.13, s * 0.099, 0.2, tail - 0.02, CHROME, 8); ram.rotation.x = Math.PI / 2 + 0.5; return ram; }));
+  g.add(both(s => slab(0.002, 0.022, body - tail - 0.03, 0xf0f1ef, s * 0.1035, FLOOR + 0.052, (tail + body) / 2, 0.0004)), words('CLEAN', 0.05, 0.104, FLOOR + 0.084, (tail + body) / 2, 0xf0f1ef));
   return g;
 }
 
@@ -377,6 +423,7 @@ function tanker(color: number): THREE.Group {
   for (const k of [-0.24, 0, 0.24]) g.add(cylinderUp(0.017, 0.012, 0, FLOOR + 0.176, mid + k * long, TRIM));
   g.add(both(s => slab(0.004, 0.13, 0.004, CHROME, s * 0.02, FLOOR + 0.02, from + 0.004, 0.001)));
   for (let i = 0; i < 5; i++) g.add(slab(0.04, 0.003, 0.004, CHROME, 0, FLOOR + 0.035 + i * 0.024, from + 0.004, 0.0008));
+  g.add(words('FUEL', 0.05, 0.0975, FLOOR + 0.066, mid, 0xf0f1ef), both(s => slab(0.003, 0.003, long * 0.8, CHROME, s * 0.032, FLOOR + 0.186, mid, 0.0008)), slab(0.03, 0.03, 0.002, 0xf08a1f, 0.05, FLOOR + 0.03, from + 0.002, 0.0004), chevrons(0.17, FLOOR - 0.004, 0.02, from - 0.003));
   return g;
 }
 export const cylinderUp = (r: number, h: number, x: number, y: number, z: number, color: number, sides = 12) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, sides), materialOf(color)); m.position.set(x, y + h / 2, z); return m; };
@@ -390,7 +437,8 @@ function containerTruck(color: number, box = 0xb5562f): THREE.Group {
   for (const y of [FLOOR + 0.012, FLOOR + high + 0.002]) { g.add(both(s => slab(0.007, 0.009, long, dark, s * (wide - 0.0035), y, mid, 0.001))); for (const z of [mid - long / 2 + 0.0035, mid + long / 2 - 0.0035]) g.add(slab(wide * 2, 0.009, 0.007, dark, 0, y, z, 0.001)); }
   for (const z of [mid - long / 2 + 0.0035, mid + long / 2 - 0.0035]) g.add(both(s => slab(0.008, high, 0.008, dark, s * (wide - 0.004), FLOOR + 0.012, z, 0.001)));
   for (const x of [-0.06, -0.022, 0.022, 0.06]) g.add(slab(0.003, high - 0.024, 0.004, CHROME, x, FLOOR + 0.022, mid - long / 2 - 0.001, 0.0008)); // the lock bars
-  g.add(both(s => slab(0.0012, 0.034, 0.1, 0xf0f1ef, s * (wide + 0.0006), FLOOR + 0.1, mid, 0.0004)));
+  g.add(both(s => slab(0.0012, 0.046, 0.15, 0xf0f1ef, s * (wide + 0.0012), FLOOR + 0.094, mid, 0.0004)));
+  g.add(both(s => slab(0.002, 0.026, 0.05, 0xd9722a, s * (wide + 0.0022), FLOOR + 0.104, mid + 0.04, 0.0004)), both(s => slab(0.02, 0.018, 0.0024, 0xf0f1ef, s * 0.05, FLOOR + 0.13, mid - long / 2 - 0.002, 0.0004)));
   return g;
 }
 
@@ -401,6 +449,8 @@ function ambulance(): THREE.Group {
   g.add(slab(0.0016, 0.13, 0.002, SEAM, 0, FLOOR + 0.012, from - 0.0004, 0.0003), both(s => slab(0.05, 0.034, 0.002, GLASS, s * 0.042, FLOOR + 0.1, from - 0.0006, 0.002)));
   g.add(lightBar(FLOOR + 0.16, to - 0.02, 0.17), slab(0.14, 0.008, 0.01, 0xd8252a, 0, FLOOR + 0.16, from + 0.012, 0.002), slab(0.1, 0.012, 0.09, 0xd9dcda, 0, FLOOR + 0.158, mid, 0.004));
   g.add(slab(0.17, 0.007, 0.002, RED, 0, 0.088, 0.244, 0.001));
+  for (let i = 0; i < 10; i++) g.add(both(s => slab(0.0022, 0.013, long / 20, i % 2 ? 0xf2c21f : 0x2f9a57, s * (wide + 0.0012), FLOOR + 0.0445 + 0, from + 0.012 + (i + 0.5) * (long - 0.024) / 10, 0.0003)));
+  g.add(chevrons(0.19, FLOOR + 0.004, 0.034, from - 0.0014), slab(0.05, 0.012, 0.05, 0xc3c8cd, 0.03, FLOOR + 0.168, mid + 0.05, 0.004), slab(0.012, 0.003, 0.05, RED, -0.05, FLOOR + 0.1605, mid - 0.06, 0.0005), slab(0.05, 0.003, 0.012, RED, -0.05, FLOOR + 0.1605, mid - 0.06, 0.0005));
   return g;
 }
 
@@ -432,7 +482,9 @@ const coach = (wide: number, high: number, back: number, front: number, nose = 0
 function bus(color: number, stripe: number): THREE.Group {
   const g = new THREE.Group(), front = 0.35, back = -0.35, wide = 0.105, high = 0.205, skin = coach(wide, high, back, front);
   g.add(patch(skin, [back, front], [0, 1], color, 0, 26, 14), cap(skin, front, color), cap(skin, back, color));
-  g.add(patch(skin, [back + 0.014, front - 0.008], [0.34, 0.545], GLASS, 0.0007, 24, 5), patch(skin, [back + 0.012, front - 0.012], [0.16, 0.225], stripe, 0.0007, 20, 2), patch(skin, [back + 0.004, front - 0.004], [0, 0.07], TRIM, 0.0007, 12, 2));
+  g.add(patch(skin, [back + 0.014, front - 0.008], [0.34, 0.545], GLASS, 0.0007, 24, 5), patch(skin, [back + 0.012, front - 0.012], [0.15, 0.185], shade(stripe, 1.9), 0.0016, 20, 2), patch(skin, [back + 0.004, front - 0.004], [0, 0.07], TRIM, 0.0007, 12, 2));
+  g.add(patch(skin, [back + 0.002, front - 0.004], [0.07, 0.3], stripe, 0.001, 24, 4), patch(skin, [back + 0.012, front - 0.012], [0.555, 0.6], stripe, 0.0009, 20, 2), patch(skin, [back + 0.03, back + 0.17], [0.31, 0.6], stripe, 0.0013, 6, 6));
+  g.add(slab(0.184, 0.03, 0.0036, stripe, 0, 0.05, front - 0.0012, 0.004), both(s => slab(0.004, 0.004, 0.56, 0xc3c8cd, s * 0.075, high + 0.001, -0.02, 0.001)));
   for (let i = 1; i < 9; i++) { const z = back + 0.014 + i * 0.076; g.add(patch(skin, [z - 0.0018, z + 0.0018], [0.34, 0.545], SEAM, 0.0012, 1, 5), patch(skin, [z + 0.006, z + 0.068], [0.5, 0.525], SKY, 0.0011, 3, 1)); }
   for (const z of [0.262, -0.02]) for (const d of [-0.0185, 0.0185]) g.add(slab(0.0022, 0.138, 0.034, GLASS, -wide, 0.036, z + d, 0.0006), slab(0.003, 0.138, 0.002, CHROME, -wide, 0.036, z + d - 0.0175, 0.0004), slab(0.003, 0.138, 0.002, CHROME, -wide, 0.036, z + d + 0.0175, 0.0004)); // the doors, on the right
   g.add(slab(0.17, 0.088, 0.003, GLASS, 0, 0.086, front, 0.004), slab(0.15, 0.016, 0.0036, SKY, 0, 0.154, front + 0.0004, 0.002), slab(0.13, 0.017, 0.004, 0x17191c, 0, 0.1795, front - 0.0008, 0.002));
@@ -459,6 +511,7 @@ function schoolBus(color: number): THREE.Group {
   g.add(both(s => slab(0.05, 0.036, 0.003, GLASS, s * 0.062, 0.13, back - 0.0004, 0.002)), slab(0.05, 0.003, 0.05, 0xf0f1ef, 0, high + 0.002, -0.05, 0.001));
   g.add(slab(0.003, 0.026, 0.026, 0xc4242b, wide + 0.003, 0.088, 0.13, 0.008)); // its stop sign, on the left
   for (const z of [-0.19, 0.262]) { const x = z > 0 ? wide * 0.88 : wide; g.add(both(s => group(arch(x, z, 0.041, s, BLACK), wheel(x + 0.004, z, 0.041, s, 'steel')))); }
+  g.add(words('SCHOOL', 0.021, wide * 0.99, 0.177, -0.05, BLACK), slab(0.12, 0.004, 0.42, 0xf0f1ef, 0, high + 0.0015, -0.06, 0.01), ...[-0.2, 0.08].map(z => slab(0.05, 0.007, 0.05, 0xd9dcda, 0, high + 0.004, z, 0.003)), chevrons(0.18, 0.04, 0.012, back - 0.008, 0xf2b41f, BLACK));
   return g;
 }
 
@@ -481,6 +534,9 @@ function fireEngine(color: number): THREE.Group {
   for (let i = 0; i < 17; i++) ladder.add(slab(0.062, 0.003, 0.004, STEEL, 0, 0.004, -0.225 + i * 0.028, 0.0006));
   ladder.position.set(0, 0.204, 0.005); ladder.rotation.x = -0.035; g.add(ladder);
   for (const z of [-0.17, 0.185]) g.add(both(s => group(arch(wide, z, 0.042, s, color), wheel(wide + 0.0035, z, 0.042, s, 'steel', STEEL))));
+  g.add(chevrons(0.2, 0.046, 0.05, back - 0.0024), words('FIRE', 0.028, wide + 0.001, 0.15, -0.09, 0xf2c21f), both(s => slab(0.003, 0.008, 0.62, 0xf2c21f, s * (wide + 0.0006), 0.066, 0, 0.0005)));
+  for (const x of [-0.07, 0.07]) { const reel = cylinderAlong(0.02, 0.03, x, 0.196, 0.055, 0xe9b53a, 14); g.add(reel, cylinderAlong(0.012, 0.034, x, 0.196, 0.055, STEEL, 12)); } // hoses, rolled up
+  g.add(both(s => slab(0.012, 0.01, 0.2, 0x3b3f46, s * 0.085, 0.18, -0.16, 0.003)));
   return g;
 }
 
@@ -534,7 +590,7 @@ function harvester(color: number): THREE.Group {
 
 const COLOURS: Record<Paint, number> = { white: 0xf0f1ef, silver: 0xa9b0b8, graphite: 0x474d55, black: 0x24272c, blue: 0x2a5489, red: 0xa62a2a, green: 0x365c47, sand: 0xb7a88c, yellow: 0xf2b41f, orange: 0xd9722a };
 const MAKE: Record<string, (color: number, paint: Paint) => THREE.Group> = {
-  sedan, hatchback: c => car(HATCHBACK, c), sports: sportsCar, suv, 'suv-large': c => car(LARGE_SUV, c), van, pickup: c => pickup(c), 'pickup-work': c => pickup(c, true), taxi,
+  sedan, hatchback, sports: sportsCar, suv, 'suv-large': largeSuv, van, pickup: c => pickup(c), 'pickup-work': c => pickup(c, true), taxi,
   delivery: c => deliveryTruck(c), flatbed: c => flatbed(c), 'flatbed-empty': c => flatbed(c, false), rubbish: rubbishTruck, tanker, container: (c, p) => containerTruck(c, p === 'blue' ? 0xb5562f : p === 'red' ? 0x2f6d7d : 0x4c7a4f),
   tractor: c => tractor(c), 'tractor-shovel': c => tractor(c, true), harvester,
   bus: c => bus(0xf0f1ef, c), 'bus-school': schoolBus, police, ambulance, 'fire-engine': fireEngine, snowplough,
@@ -557,7 +613,7 @@ function lampsOf(parts: { color: number; at: THREE.BufferAttribute }[]): Lamps {
 // things to draw instead of a hundred, and no paint is ever taken for a window (windows.ts).
 type Baked = { meshes: { geometry: THREE.BufferGeometry; material: THREE.Material }[]; lamps: Lamps };
 const baked = new Map<string, Baked>();
-function bake(model: THREE.Group): Baked {
+function bake(model: THREE.Group, lit = false): Baked { // lit: its windows stay parts of their own, for the light at night
   const surfaces = new Map<string, { material: THREE.Material; list: THREE.BufferGeometry[] }>(), parts: { color: number; at: THREE.BufferAttribute }[] = [];
   model.updateMatrixWorld(true);
   model.traverse(o => {
@@ -572,8 +628,9 @@ function bake(model: THREE.Group): Baked {
     for (let i = 0; i < count; i++) colors.set([color.r, color.g, color.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     parts.push({ color: color.getHex(), at: g.attributes.position as THREE.BufferAttribute });
-    let s = surfaces.get(shine.join());
-    if (!s) surfaces.set(shine.join(), s = { material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: shine[0]!, metalness: shine[1]!, side: THREE.DoubleSide }), list: [] });
+    const pane = lit && [GLASS, SKY].includes(color.getHex()), name = pane ? 'pane' + color.getHex() : shine.join();
+    let s = surfaces.get(name);
+    if (!s) surfaces.set(name, s = pane ? { material: materialOf(color.getHex()), list: [] } : { material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: shine[0]!, metalness: shine[1]!, side: THREE.DoubleSide }), list: [] });
     s.list.push(g);
   });
   return { meshes: [...surfaces.values()].map(({ material, list }) => ({ material, geometry: mergeGeometries(list)! })), lamps: lampsOf(parts) };
@@ -583,7 +640,7 @@ for (const { id, paints } of VEHICLES) for (const paint of paints) {
   const name = vehicleModel(id, paint);
   MADE[name] = () => {
     let b = baked.get(name);
-    if (!b) baked.set(name, b = bake(MAKE[id]!(COLOURS[paint], paint)));
+    if (!b) baked.set(name, b = bake(MAKE[id]!(COLOURS[paint], paint), id.startsWith('bus')));
     const g = new THREE.Group();
     for (const { geometry, material } of b.meshes) g.add(new THREE.Mesh(geometry, material));
     g.userData.lamps = b.lamps;

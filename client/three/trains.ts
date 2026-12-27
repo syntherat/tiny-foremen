@@ -12,7 +12,7 @@ const RAIL = 0.6 / 58.8, LAMP = 5 / 58.8, WHITE = 0xfff1c4, RED = 0xff3a2a, GOOD
 const KINDS = [...AGES, 'goods'], up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
 
 export class Rolling {
-  readonly stock = new Stock('train', true); // train:car:colour
+  readonly stock = new Stock('train'); // train:car:colour
   private readonly sheets: TrainSheets;
   private readonly m = new THREE.Matrix4(); private readonly at = new THREE.Vector3(); private readonly turn = new THREE.Quaternion();
   constructor(sheets: TrainSheets) { this.sheets = sheets; }

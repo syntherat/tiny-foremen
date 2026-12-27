@@ -11,7 +11,8 @@ import { dist, HEAD, headingOf, type RailState as State } from '../../../shared/
 import type { Point, Rect } from '../../../shared/town.ts';
 import { cells } from '../../../shared/city/siteFit.ts';
 import type { Land } from './land.ts';
-import { APART, apart, roomFor } from './stations.ts';
+import { APART, apart, FURTHEST, roomFor } from './stations.ts';
+import { callsOf } from './untangle.ts';
 
 const STRAIGHT = 4; //  cells between two turns
 const ENOUGH = 8; //    straight cells beyond this count the same
@@ -22,15 +23,19 @@ const RING = 150, TIGHT = 130; // what a ring costs, and cells round one: a long
 const PROMISED = 80; // what a cell of land promised to a station costs
 const DOOR = 3; //      track in front of a building's door, against any other bad crossing
 const BEND = 2; //      cells from a corner to where its curve starts: everywhere the same, so lines on one track share its curves
+const LEFT_OUT = 4; // stations at most that a line passes by because there is no way on from them
+const PASSES = 2; // how often each line is laid, with the others there
 const MARGIN = 26, WIDER = 70; // cells round the two ends that are searched: normally, and when that finds nothing
 
 // What a step costs, on top of its length.
 export type Costs = {
+  own: number; //                   a cell of track of its own, where one on track that is there costs 1
   turn: number; join: number; //    a bend; coming onto or leaving another line's track
   over: number; //                  crossing another line's track
   plot: number; stray: number; //   over land for later; per cell away from where the railway was
   miss: number; //                  a station without straight track along its platform
   street: number; near: number; bad: number; // crossing a street: well, close to a station, badly
+  tidy?: boolean; //                the plan's lines are known not to cross each other: each is laid with all the others there from the start
   avoid: Map<number, number>; //    cells that turned out badly before (relay.ts)
 };
 
@@ -89,9 +94,11 @@ function roomOf(cols: number, rows: number): Room {
     paid: new Float64Array(n * 8 * 4), away: Float64Array.from({ length: n }, (_, i) => dist({ x: i % cols, y: Math.floor(i / cols) }, origin)), heap: new Open() };
 }
 
-export function layTracks(land: Land, costs: Costs): Route[] {
+export type Again = { line: number; routes: Route[] }; // only this line is laid, and the others stay as they are
+
+export function layTracks(land: Land, costs: Costs, again?: Again): Route[] {
   const { view, plan, cols, rows, at, inside, taken, round, station, near, later, water, hill, old, far, doors, ways } = land;
-  const laidBy = new Map<number, Set<number>>(), axis = new Map<number, number>(); // which lines run on a cell, and which way
+  const laidBy = new Map<number, Map<number, number>>(); // which lines run on a cell, and which way each: bit 1 along x, 2 and 8 slanted, 4 along y
   const promised = new Set<number>(); // land a station will move to, for a line laid already
   const linksOf = (i: number) => ways.get(i) ?? ([[1, 0], [0, 1], [-1, 0], [0, -1]] as const).map(([dx, dy]) => land.step(i, dx, dy)).filter(j => j >= 0 && view.road[j]);
   // Nor right outside that street's corners: a bend is drawn rounder than its cells, and would cut them.
@@ -118,11 +125,12 @@ export function layTracks(land: Land, costs: Costs): Route[] {
     const corners = slant ? Number(shut(x, p.y)) + Number(shut(p.x, y)) : 0;
     if (slant && (round.has(at(x, p.y)) || round.has(at(p.x, y)))) return undefined; // it would clip that street's corner
     if (corners === 2 || (view.isle[i]! < 0 && !old[i])) return undefined; // between two buildings; new track over the sea
-    let c = (slant ? Math.SQRT2 : 1) + (turn ? costs.turn : 0) + (water[i] && !old[i] ? 6 : 0) + (hill[i] ? 2 : 0) + corners * 4 +
-      (ways.has(i) ? 0 : beside(x, y, nh)) + (later[i] ? costs.plot : 0) + Math.min(1.5, far[i]! * costs.stray) + (slant ? Math.max(costs.avoid.get(i) ?? 0, costs.avoid.get(at(x, p.y)) ?? 0, costs.avoid.get(at(p.x, y)) ?? 0) : costs.avoid.get(i) ?? 0) + (promised.has(i) ? PROMISED : 0);
-    const with1 = (cell: number, way: number) => laidBy.has(cell) && axis.get(cell) === way % 4, by = laidBy.get(i);
-    if (with1(i, nh) !== with1(here, h)) c += costs.join;
-    if (by) c += by.has(line) ? 4 : axis.get(i) === nh % 4 ? 0 : costs.over;
+    const by = laidBy.get(i), on = (cell: number, way: number) => { const all = laidBy.get(cell); if (all) for (const ways of all.values()) if (ways >> way % 4 & 1) return true; return false; };
+    const along = !!by && on(i, nh), shares = along && !by.has(line);
+    let c = (slant ? Math.SQRT2 : 1) * (shares ? 1 : costs.own) + (turn ? costs.turn : 0) + (water[i] && !old[i] ? 6 : 0) + (hill[i] ? 2 : 0) + corners * 4 +
+      (ways.has(i) || shares ? 0 : beside(x, y, nh)) + (shares ? 0 : (later[i] ? costs.plot : 0) + Math.min(1.5, far[i]! * costs.stray)) + (slant ? Math.max(costs.avoid.get(i) ?? 0, costs.avoid.get(at(x, p.y)) ?? 0, costs.avoid.get(at(p.x, y)) ?? 0) : costs.avoid.get(i) ?? 0) + (promised.has(i) ? PROMISED : 0);
+    if (along !== on(here, h)) c += costs.join;
+    if (by) { let over = 0; for (const ways of by.values()) if (ways & ~(1 << nh % 4)) over++; c += over * costs.over + (by.has(line) && along ? 4 : 0); }
     for (const j of slant ? [i, at(x, p.y), at(p.x, y)] : [i]) {
       const used = ways.has(j);
       if (!used && !view.road[j]) continue;
@@ -141,7 +149,7 @@ export function layTracks(land: Land, costs: Costs): Route[] {
   // winds never hides a dearer one that doesn't.
   const { best, back, wound, touched, paid, away, heap } = roomOf(cols, rows);
   // What a step costs is worked out once for each line: it only changes when a line is laid. 0: not yet. Infinity: no way there.
-  let paidBy = -1;
+  let paidBy = -1, turn = 0; // turn: goes up with every line laid
   const costOf = (cell: number, h: number, run: number, turn: number, line: number) => {
     const c = stepCost({ x: cell % cols, y: Math.floor(cell / cols) }, h, run, turn, line) ?? Infinity;
     paid[(cell * 8 + h) * 4 + (turn ? turn + 2 : run >= 2 ? 2 : 0)] = c;
@@ -158,7 +166,7 @@ export function layTracks(land: Land, costs: Costs): Route[] {
     const key = (cell: number, h: number, run: number, w: number) => ((cell * 8 + h) * R + run) * 2 + (w > WIND || w < -WIND ? 1 : 0);
     const stateOf = (both: number): State => { const k = both >> 1, cell = Math.floor(k / R / 8); return { p: { x: cell % cols, y: Math.floor(cell / cols) }, h: Math.floor(k / R) % 8, run: k % R }; };
     const left = (x: number, y: number) => away[Math.abs(y - target.y) * cols + Math.abs(x - target.x)]!; // how far from the target
-    if (paidBy !== line) { paid.fill(0); paidBy = line; }
+    if (paidBy !== turn) { paid.fill(0); paidBy = turn; }
     for (const k of touched) { best[k] = Infinity; back[k] = -1; }
     touched.length = 0;
     heap.clear();
@@ -216,7 +224,7 @@ export function layTracks(land: Land, costs: Costs): Route[] {
     return [-deep, 1].map(o => dx ? { x, y: y + o, w: long, h: deep } : { x: x + o, y, w: deep, h: long }).find(spot => {
       const key = [spot.x, spot.y, spot.w, spot.h].join();
       if (!room.has(key)) room.set(key, roomFor(land, spot) && !cells(spot, cols).some(i => station[i]) && !plan.sites.some(s => s.kind === 'station' && s.rect !== r && apart(s.rect, spot) < APART));
-      return room.get(key) && !cells(spot, cols).some(i => passed.has(i)) && ![...settled.values()].some(o => apart(o, spot) < APART);
+      return room.get(key) && apart(spot, r) <= FURTHEST && !cells(spot, cols).some(i => passed.has(i)) && ![...settled.values()].some(o => apart(o, spot) < APART);
     });
   }
   function pastStation(site: number, before: Point): Leg {
@@ -233,24 +241,14 @@ export function layTracks(land: Land, costs: Costs): Route[] {
     } };
   }
 
+  const lie = (line: number, cell: number, h: number) => { const all = laidBy.get(cell) ?? new Map<number, number>(); all.set(line, (all.get(line) ?? 0) | 1 << h % 4); laidBy.set(cell, all); };
   function layLoop(line: RailLine, index: number): Route {
+    turn++;
     const central = plan.sites[line.stops[0]!]!.rect, along: Point[] = [];
     for (const p of line.path) { if (!inRect(central, p)) break; along.push(p); }
     const h0 = headingOf(along.at(-1)!.x - along[0]!.x, along.at(-1)!.y - along[0]!.y), entry = { x: along[0]!.x - HEAD[h0]![0], y: along[0]!.y - HEAD[h0]![1] };
     // Its stations, in the order the line came past them.
-    const events: { k: number; leg: Leg }[] = [];
-    let pos = along.length;
-    for (const s of line.stops.slice(1)) {
-      const r = plan.sites[s]!.rect;
-      let k = -1, best = 1.01;
-      for (let q = pos; q < line.path.length && (k < 0 || q <= k + 6); q++) {
-        const p = line.path[q]!, d = Math.max(r.x - p.x, p.x - r.x - r.w + 1, r.y - p.y, p.y - r.y - r.h + 1);
-        if (k < 0 ? d <= best : d < best) { best = d; k = q; }
-      }
-      if (k < 0) continue;
-      pos = k;
-      events.push({ k, leg: pastStation(s, line.path[k]!) });
-    }
+    const events = callsOf(line, plan.sites).map(({ site, k }) => ({ k, leg: pastStation(site, line.path[k]!) }));
     // Each search covers all the ground the line covered between the two: over the sea it may be a long way round.
     const over = (a: number, b: number) => { const part = line.path.slice(a, b + 1), xs = part.map(p => p.x), ys = part.map(p => p.y); return [{ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) }]; };
     const legs: Leg[] = events.map(({ k, leg }, i) => ({ ...leg, over: over(events[i - 1]?.k ?? 0, k) }));
@@ -267,16 +265,18 @@ export function layTracks(land: Land, costs: Costs): Route[] {
       return [...seen.values()];
     };
     const passAll = (look: number) => {
-      let ends: End[] = [{ state: states.at(-1)!, cost: 0, legs: [] }], before: { from: End[]; leg: Leg } | undefined;
-      const reached: Leg[] = [];
+      let ends: End[] = [{ state: states.at(-1)!, cost: 0, legs: [] }];
+      const reached: Leg[] = [], came: End[][] = []; // came: the ways each of `reached` was gone to from
       for (const [k, leg] of legs.entries()) {
         let from = ends, next = go(from, leg, look);
         // No way on from here: come in to the last place some other way, even a much dearer one.
-        if (!next.length && before) { from = go(before.from, before.leg, WIDE_LOOK); if (from.length) next = go(from, leg); }
+        if (!next.length && came.length) { const other = go(came.at(-1)!, reached.at(-1)!, WIDE_LOOK); if (other.length) next = go(from = other, leg); }
+        // Still none: leave out the last place, or the last few, and go straight on from before.
+        for (let back = 1; !next.length && back <= Math.min(LEFT_OUT, came.length); back++) if ((next = go(came.at(-back)!, leg, look)).length) { from = came.at(-back)!; came.length -= back; reached.length -= back; }
         if (!next.length) { if (k === legs.length - 1) return undefined; continue; }
-        before = { from, leg };
-        ends = next;
+        came.push(from);
         reached.push(leg);
+        ends = next;
       }
       return { end: ends[0]!, reached };
     };
@@ -294,7 +294,7 @@ export function layTracks(land: Land, costs: Costs): Route[] {
       if (spot) spots.set(site!, spot);
       states.push(...leg.slice(1));
       if (site !== undefined) calls.push({ site, state: states.length - 1 });
-      for (const { p, h } of leg) { const i = at(p.x, p.y); laidBy.set(i, (laidBy.get(i) ?? new Set()).add(index)); axis.set(i, h % 4); }
+      for (const { p, h } of leg) lie(index, at(p.x, p.y), h);
     }
     states.push({ p: along[0]!, h: h0, run: ENOUGH });
     const laid = { ...done(line, states), spots };
@@ -312,6 +312,7 @@ export function layTracks(land: Land, costs: Costs): Route[] {
 
   // A freight line: from another line's track, along its yard, and onto a track again.
   function layFreight(line: RailLine, index: number): Route {
+    turn++;
     const yard = plan.sites[line.stops[0]!]!.rect, from = line.path.findIndex(p => inRect(yard, p)), to = line.path.findLastIndex(p => inRect(yard, p));
     if (from < 0 || from === to) return keep(line);
     const inYard = line.path.slice(from, to + 1), h0 = headingOf(inYard.at(-1)!.x - inYard[0]!.x, inYard.at(-1)!.y - inYard[0]!.y);
@@ -319,13 +320,36 @@ export function layTracks(land: Land, costs: Costs): Route[] {
     const way = from > 0 && laidBy.has(at(head.x, head.y)) ? route(HEAD.map((_, h) => ({ state: { p: head, h, run: ENOUGH }, cost: 0, legs: [] })),
       (p, h, run) => p.x === entry.x && p.y === entry.y && h === h0 && run >= STRAIGHT ? 0 : undefined, entry, index, 60)[0] : undefined;
     const states: State[] = [...(way?.legs[0] ?? []), ...inYard.map(p => ({ p, h: h0, run: ENOUGH }))];
-    const out = route([{ state: states.at(-1)!, cost: 0, legs: [] }], (p, h, run) => run >= STRAIGHT && laidBy.has(at(p.x, p.y)) && axis.get(at(p.x, p.y)) === h % 4 ? 0 : undefined, line.path.at(-1)!, index, 40)[0];
+    const out = route([{ state: states.at(-1)!, cost: 0, legs: [] }], (p, h, run) => run >= STRAIGHT && [...laidBy.get(at(p.x, p.y))?.values() ?? []].some(ways => ways >> h % 4 & 1) ? 0 : undefined, line.path.at(-1)!, index, 40)[0];
     if (!out) return keep(line);
     states.push(...out.legs[0]!.slice(1));
     return done(line, states);
   }
 
-  return plan.lines.map((line, i) => line.kind === 'loop' ? layLoop(line, i) : layFreight(line, i));
+  // Each line in turn; then each is taken up and laid again now that the others are there, so an early one doesn't
+  // lie in the way of a later one.
+  const routes: (Route | undefined)[] = [];
+  const put = (i: number, path: Point[]) => path.forEach((p, k) => {
+    const q = path[(k + 1) % path.length]!, h = headingOf(q.x - p.x, q.y - p.y);
+    for (const c of [p, q]) lie(i, at(c.x, c.y), h);
+    passed.add(at(p.x, p.y));
+  });
+  const takeUp = (i: number) => {
+    for (const [cell, all] of laidBy) if (all.delete(i) && !all.size) laidBy.delete(cell);
+    for (const [site, spot] of routes[i]?.spots ?? []) { settled.delete(site); for (const c of cells(spot, cols)) promised.delete(c); }
+    passed.clear(); room.clear();
+    plan.lines.forEach((l, k) => { if (l.kind === 'loop' && k !== i) for (const p of routes[k]?.path ?? l.path) passed.add(at(p.x, p.y)); });
+  };
+  const each = (go: (line: RailLine, i: number) => void) => plan.lines.forEach((line, i) => { if (line.kind === 'loop') go(line, i); });
+  if (again) {
+    each((line, i) => { const r = routes[i] = again.routes[i]!; put(i, line.path); if (i !== again.line) for (const [site, spot] of r.spots) { settled.set(site, spot); for (const c of cells(spot, cols)) promised.add(c); } });
+    takeUp(again.line);
+    routes[again.line] = layLoop(plan.lines[again.line]!, again.line);
+  } else {
+    if (costs.tidy) each((line, i) => put(i, line.path)); else each((line, i) => { routes[i] = layLoop(line, i); });
+    for (let n = costs.tidy ? 0 : 1; n < PASSES; n++) each((line, i) => { takeUp(i); routes[i] = layLoop(line, i); });
+  }
+  return plan.lines.map((line, i) => routes[i] ?? layFreight(line, i));
 }
 
 // Does the last leg close a ring: come back to its own track, all the way round, within TIGHT cells?

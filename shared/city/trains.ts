@@ -14,10 +14,10 @@ import type { Point } from '../town.ts';
 import type { Barriers, Live } from './barriers.ts';
 import { goodsRuns, trainsAt, type When } from './day.ts';
 import { CELL } from './planGrid.ts';
+import { APART, coursesOf } from './rails.ts';
 import type { Signal } from './signals.ts';
 import type { CityView } from './view.ts';
 
-const APART = 0.56; //    tiles from the middle to each of two tracks (client/city/flats.ts)
 const CLEAR = 0.94; //    tiles: rails nearer than this can't both have a train
 const MARGIN = 1.5; //    tiles free before and behind a train
 const SERVES = 0.55 * CELL; // from a station's land to the middle of its track
@@ -92,30 +92,12 @@ export class Trains {
   // ---------- the ways ----------
 
   private lay(view: CityView): void {
-    // How many tracks there are at each place.
-    const cells = new Map<number, { p: Point; tracks: number }[]>(), key = (x: number, y: number) => Math.floor(y) * 4096 + Math.floor(x);
-    for (const l of view.lines) for (const p of l.curve) { const k = key(p.x, p.y), at = cells.get(k); if (at) at.push({ p, tracks: l.tracks }); else cells.set(k, [{ p, tracks: l.tracks }]); }
-    const tracksAt = (p: Point) => {
-      let best = 9, tracks = 1;
-      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) for (const c of cells.get(key(p.x + x, p.y + y)) ?? []) { const d = Math.hypot(c.p.x - p.x, c.p.y - p.y); if (d < best - 0.02 || (d < best + 0.02 && c.tracks > tracks)) { best = Math.min(d, best); tracks = c.tracks; } }
-      return tracks;
-    };
     let count = 0;
-    view.routes?.forEach(({ way, stops }, line) => {
-      if (!way || !stops) return;
-      const off = way.points.map(p => tracksAt(p) === 2 ? APART : 0), n = off.length, WIDE = 3;
-      // It eases over where two tracks become one.
-      const eased = off.map((_, i) => { let sum = 0; for (let k = -WIDE; k <= WIDE; k++) sum += off[way.closed ? mod(i + k, n) : Math.min(n - 1, Math.max(0, i + k))]!; return sum / (2 * WIDE + 1); });
-      const mostly = off.filter(o => o).length > n / 2;
-      for (const back of way.closed && way.tracks === 2 && mostly ? [false, true] : [false]) {
-        const src = back ? [...way.points].reverse() : way.points, side = back ? [...eased].reverse() : eased;
-        const get = (i: number) => src[way.closed ? mod(i, n) : Math.min(n - 1, Math.max(0, i))]!;
-        const rail = src.map((p, i) => { const a = get(i - 1), b = get(i + 1), d = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: p.x * CELL - (b.y - a.y) / d * side[i]!, y: p.y * CELL + (b.x - a.x) / d * side[i]! }; });
-        const { points, long } = even(rail, way.closed), step = long / (way.closed ? points.length : points.length - 1);
-        this.ways.push({ line, closed: way.closed, long, points, first: count, step, round: long, half: 0, berths: [], halts: [], most: 1 });
-        count += points.length;
-      }
-    });
+    for (const { line, closed, points: rail } of coursesOf(view)) {
+      const { points, long } = even(rail, closed), step = long / (closed ? points.length : points.length - 1);
+      this.ways.push({ line, closed, long, points, first: count, step, round: long, half: 0, berths: [], halts: [], most: 1 });
+      count += points.length;
+    }
     // A goods train has no station to call at: it goes round the longest finished line, right through.
     const loops = this.ways.filter(w => w.closed);
     this.goodsWay = this.level >= 3 && loops.length > 1 ? this.ways.indexOf(loops.reduce((a, b) => b.long > a.long ? b : a)) : -1;
@@ -125,6 +107,7 @@ export class Trains {
       w.halts = this.haltsOf(w, view);
     });
     // Which points are in each other's way.
+    const key = (x: number, y: number) => Math.floor(y) * 4096 + Math.floor(x);
     const grid = new Map<number, number[]>(), all = this.ways.flatMap(w => w.points);
     all.forEach((p, i) => { const k = key(p.x, p.y), at = grid.get(k); if (at) at.push(i); else grid.set(k, [i]); });
     this.near = all.map(p => { const out: number[] = []; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) for (const j of grid.get(key(p.x + x, p.y + y)) ?? []) if (Math.hypot(all[j]!.x - p.x, all[j]!.y - p.y) < CLEAR) out.push(j); return out; });

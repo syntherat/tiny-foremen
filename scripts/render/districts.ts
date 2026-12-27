@@ -4,6 +4,8 @@ import { box, cylinder, group, MADE } from './made.ts';
 import { plot, vents, chalk, sand, slate, ink, glass, teal, copper, lawn } from './scale.ts';
 import { tree, masonry } from './styles.ts';
 import { districts } from './districtSheet.ts';
+import { gabled, gableWall, wallLamp } from './details.ts';
+import { TILES } from './surfaces.ts';
 
 const red = 0xc74337, gold = 0xf2ac3e, brick = 0xa45642, steel = 0x99adba, blue = 0x345587, mint = 0x91d3cb;
 type Site = { g: THREE.Group; w: number; d: number; v: number };
@@ -22,24 +24,32 @@ function ribbon(w: number, d: number, floors: number, trim = chalk, pane = glass
     for (let j = 1; j < w / 0.38; j++) g.add(box(0.026, 0.32, d + 0.03, slate, j * 0.38 - w / 2, y));
     for (let j = 1; j < d / 0.42; j++) g.add(box(w + 0.03, 0.32, 0.026, slate, 0, y, j * 0.42 - d / 2));
   }
-  g.add(box(w - 0.12, 0.03, d - 0.12, slate, 0, floors * 0.4));
+  const high = floors * 0.4, nx = Math.ceil(w / 0.38), nz = Math.ceil(d / 0.42), light = trim === chalk || trim === sand, bright = light ? 0x86bfe0 : 0xb9d3e2;
+  g.add(box(w - 0.12, 0.03, d - 0.12, slate, 0, high));
+  // Posts at the corners, piers along the street, and a plain or a lighter panel here and there among the panes.
+  for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(box(0.075, high - 0.08, 0.075, trim, x * (w / 2 - 0.015), 0, z * (d / 2 - 0.015), 0));
+  for (let j = 1; j < nx; j++) for (const s of [-1, 1]) g.add(box(0.05, 0.32, 0.05, trim, j * 0.38 - w / 2, 0, s * (d / 2 + 0.01), 0));
+  for (let j = 1; j < nz; j++) for (const s of [-1, 1]) g.add(box(0.05, 0.32, 0.05, trim, s * (w / 2 + 0.01), 0, j * 0.42 - d / 2, 0));
+  for (let i = 1; i < floors; i++) for (const s of [-1, 1]) {
+    for (let j = 0; j < nx; j++) if ((j * 5 + i * 3 + s) % 11 === 0) { const a = j * 0.38 + 0.013, b = Math.min(w, (j + 1) * 0.38) - 0.013; if (b - a > 0.2) g.add(box(b - a, 0.32, 0.012, (i + j) % 2 && light ? trim : bright, (a + b) / 2 - w / 2, i * 0.4, s * d / 2, 0)); }
+    for (let j = 0; j < nz; j++) if ((j * 5 + i * 3 + s + 4) % 11 === 0) { const a = j * 0.42 + 0.013, b = Math.min(d, (j + 1) * 0.42) - 0.013; if (b - a > 0.2) g.add(box(0.012, 0.32, b - a, (i + j) % 2 && light ? trim : bright, s * w / 2, i * 0.4, (a + b) / 2 - d / 2, 0)); }
+  }
   return g;
 }
 
 function canopy(g: THREE.Group, x: number, z: number, w: number, color: number, y = 0.44) {
   g.add(box(w, 0.075, 0.46, color, x, y, z));
-  for (const s of [-1, 1]) g.add(cylinder(0.027, y, slate, x + s * (w / 2 - 0.07), 0, z + 0.17));
+  g.add(box(w + 0.02, 0.022, 0.48, chalk, x, y + 0.022, z, 0)); // its edge
+  for (const s of [-1, 1]) { g.add(cylinder(0.027, y, slate, x + s * (w / 2 - 0.07), 0, z + 0.17)); wallLamp(g, x + s * (w / 2 - 0.07), z + 0.2, y * 0.62); }
 }
 
-function gable(w: number, d: number, color: number) {
-  const g = group();
-  for (const s of [-1, 1]) {
-    const wing = box(w * 0.57, 0.08, d + 0.1, color, s * w / 4, 0.11 * w);
-    wing.rotation.z = -s * 0.44;
-    g.add(wing);
+// A pitched roof, its ridge along z. wall: what closes its ends.
+function gable(w: number, d: number, color: number, wall = chalk) {
+  const clear = color === glass || color === 0xa3dbdc, rise = 0.23 * w + 0.05, long = d - 0.04, roof = gabled(long, w, rise, color, gableWall(long - 0.02, w - 0.02, rise, clear ? color : wall), chalk, 0.05, 1, clear || color === chalk ? 0 : TILES);
+  if (clear) for (let i = 1, n = Math.round(d / 0.3); i < n; i++) for (const s of [-1, 1]) { // bars between its panes
+    const bar = box(0.02, 0.034, Math.hypot(rise, w / 2) + 0.05, chalk, 0, 0, 0, 0); bar.rotation.x = s * Math.atan2(rise, w / 2); bar.position.set((i / n - 0.5) * long, rise / 2 - 0.01, s * (w / 4 + 0.02)); roof.add(bar);
   }
-  for (let i = 0; i < 10; i++) g.add(box(w * (1 - i / 10), 0.026 * w, d, color, 0, i * 0.023 * w));
-  return g;
+  roof.rotation.y = Math.PI / 2; return group(roof);
 }
 
 function pool(g: THREE.Group, x: number, z: number, w: number, d: number) {
@@ -65,7 +75,7 @@ function clock(g: THREE.Group, x: number, z: number, y: number) {
 const hotel: Builder = ({ g, w, v }) => {
   if (!v) {
     g.add(masonry(2.52, 1.33, 4, sand, brick));
-    const roof = gable(1.32, 2.55, brick);
+    const roof = gable(1.32, 2.55, brick, sand);
     roof.rotation.y = Math.PI / 2;
     place(g, roof, 0, 0, 1.55);
     for (const x of [-0.94, 0.94]) g.add(box(0.17, 0.58, 0.21, brick, x, 1.52, -0.23));
@@ -112,7 +122,7 @@ const mall: Builder = ({ g, w, d, v }) => {
 const food: Builder = ({ g, v }) => {
   if (!v) {
     g.add(masonry(1.44, 1.22, 2, sand, brick));
-    place(g, gable(1.47, 1.27, copper), 0, 0, 0.8);
+    place(g, gable(1.47, 1.27, copper, sand), 0, 0, 0.8);
     for (let i = -4; i <= 4; i++) g.add(box(0.16, 0.07, 0.32, i % 2 ? chalk : red, i * 0.16, 0.34, 0.74));
   } else {
     place(g, ribbon(v === 1 ? 2.58 : 3.32, 0.88, 1, teal), 0, -0.43);
@@ -159,7 +169,7 @@ const school: Builder = ({ g, w, v }) => {
   if (!v) {
     g.add(masonry(2.55, 1.26, 2, brick, sand), box(0.68, 1.65, 0.69, brick, 0, 0, 0.54));
     clock(g, 0, 0.54, 1.27);
-    place(g, gable(0.79, 0.73, slate), 0, 0.54, 1.65);
+    place(g, gable(0.79, 0.73, slate, brick), 0, 0.54, 1.65);
     g.add(box(0.33, 0.46, 0.04, ink, 0, 0, 0.89));
   } else {
     for (let j = -1; j <= 1; j++) {
@@ -283,7 +293,7 @@ function industry(kind: 'factory' | 'warehouse' | 'campus'): Builder {
     for (let i = 0.22; i < b; i += 0.39) shed.add(box(a + 0.025, 0.27, 0.26, glass, 0, 0.42, i - b / 2));
     bays(shed, Math.max(1, Math.floor(a / 0.98)), b / 2, !v ? slate : chalk, 0.73);
     place(g, shed, x, z);
-    if (!v && freight) place(g, gable(a, b, slate), x, z, 1.1);
+    if (!v && freight) place(g, gable(a, b, slate, brick), x, z, 1.1);
     else if (!v) {
       // The slanted panels stop short of the chimneys, which stand on the flat roof behind them.
       const back = -d / 2 + 0.86;
@@ -397,6 +407,8 @@ function parking(garage: boolean): Builder {
       if (!garage) continue;
       for (const s of [-1, 1]) {
         g.add(box(a - 0.07, 0.11, 0.11, v === 1 && i % 2 ? lawn : chalk, x, y, s * (d / 2 - 0.07)));
+        g.add(box(0.1, 0.13, d - 0.14, v === 1 && i % 2 ? lawn : chalk, x + s * (a / 2 - 0.05), y, 0, 0));
+        if (i) for (let j = 0; j <= d; j++) g.add(box(0.08, 0.35, 0.08, chalk, x + s * (a / 2 - 0.09), y - 0.35, (d - 0.3) * (j / d - 0.5), 0), box(0.02, 0.02, 0.22, 0xfff2b0, x + s * (a / 2 - 0.2), y - 0.03, (d - 0.3) * (j / d - 0.5), 0));
         if (i) for (let j = 0; j <= a; j++) g.add(box(0.09, 0.43, 0.09, steel, x + (a - 0.28) * (j / a - 0.5), y - 0.42, s * (d / 2 - 0.21)));
       }
     }

@@ -71,7 +71,7 @@ function star(id: string): void {
   g.add(shell(roof, 160, 20, t, 0.024, 0.05)); for (let i = 0; i < 80; i++) g.add(tube(trace(v => { const p = roof(i / 80, v); return [p[0], p[1] + 0.008, p[2]]; }, 14), 0.007, seam(), 4));
   for (const d of dirs) { const strip = (u: number, v: number): V3 => { const p = roof((d / (Math.PI * 2) + (v - 0.5) * 0.075 * Math.sin(Math.PI * (0.12 + u * 0.8)) + 1) % 1, 0.1 + u * 0.72); return [p[0], p[1] + 0.035, p[2]]; }; g.add(skin(strip, 20, 6, solid(PANE)), ...[0, 1].map(v => tube(trace(u => strip(u, v), 18), 0.014, light(t), 4))); for (let i = 1; i < 12; i++) g.add(tube(trace(v => strip(i / 12, v), 4), 0.008, light(t), 4)); }
   lens([0, 2.5, 0], 0.97, 0.45); glass(k => { const a = -k * Math.PI * 2, r = reach(a) * 0.9; return [Math.sin(a) * r, Math.cos(a) * r]; }, () => 0, k => roof(1 - k, 0.9)[1] - 0.02, -1, 120);
-  for (const a of [-0.62, -0.32, 0, 0.32, 0.62]) { const r = reach(a) * 0.9 + 0.04, e = group(entrance(0, 0, 3, t)); e.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); e.rotation.y = a; g.add(e); }
+  for (const a of [-0.62, -0.32, 0, 0.32, 0.62]) { const r = reach(a) * 0.9 + 0.04, e = group(entrance(0, 0, a ? 3 : 4, t)); e.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); e.rotation.y = a; g.add(e); }
 }
 
 function horseshoe(id: string): void {

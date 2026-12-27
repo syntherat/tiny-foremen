@@ -1,14 +1,12 @@
 // Alternative silhouettes for the scale study. These are only registered on the review page.
 import { box, cylinder, group, MADE } from './made.ts';
+import { planted } from './trees.ts';
 import { plot, vents, chalk, sand, slate, ink, glass, teal, copper, lawn } from './scale.ts';
 
 const brick = 0x9f4c3d, gold = 0xe5a444, jade = 0x408673;
 const floor = 0.37;
 
-function tree(x: number, z: number, y = 0) {
-  return group(cylinder(0.024, 0.28, 0x835e42, x, y, z), cylinder(0.12, 0.26, 0x43835b, x, y + 0.18, z, 8),
-    cylinder(0.086, 0.07, 0x80b45b, x, y + 0.44, z, 8));
-}
+const tree = (x: number, z: number, y = 0) => planted(0.52, x, z, y, Math.abs(Math.round(x * 7 + z * 5)));
 
 // Recessed windows on all four walls, with a heavier horizontal cornice.
 function masonry(w: number, d: number, n: number, wall: number, trim = chalk, streetEntry = true) {
