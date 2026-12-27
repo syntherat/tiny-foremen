@@ -31,6 +31,8 @@ Saved cities are in the data folder, not in the program: every version must read
 
 There is one version, in `package.json`; the extension gets the same.
 
+The website, https://tiny-foremen.sounakpal.dev, is the `homepage` in `package.json` and `editor/package.json`. npm and the stores show that, and the READMEs, as they were at the last release.
+
 1. `npm version minor --no-git-tag-version` (or `patch`), and get it onto `main`.
 2. Optional: Actions, "Publish", "Run workflow" checks and packs everything and publishes nothing. The files are under "Artifacts".
 3. On GitHub: Releases, "Draft a new release", a new tag `v` and the version (`v0.2.0`) on `main`, and what is new as its text: that is what the alert leads to.

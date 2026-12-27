@@ -11,6 +11,7 @@ Watch Claude Code work, live, as little people in a city built from your project
 </p>
 
 <p align="center">
+<a href="https://tiny-foremen.sounakpal.dev"><b>Website</b></a> ·
 <a href="#quick-start">Quick start</a> ·
 <a href="#what-the-crew-does">The crew</a> ·
 <a href="#the-city">The city</a> ·
