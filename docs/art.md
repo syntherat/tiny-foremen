@@ -173,5 +173,5 @@ eight cells across. A building's paving lies flat: anything below the ground wou
 
 They are in `docs/images/readme/`: the heading, a short moving demo, six close-ups of what an agent does and six sights. The heading is
 one picture, as GitHub shows no fonts of our own: the name in the Foremen letters, from blueprint to built, over a city that does the
-same. Its `alt` text holds the name for screen readers and search. All are WebP, 2.5 MB together, and show a made-up project; never
+same. Its `alt` text holds the name for screen readers and search. All are WebP, 2.9 MB together, from films of the 3D city, and show a made-up project; never
 use a real one. `docs/images/{town,workers}.jpg` were the README's pictures before and stay, because the page of version 0.1.0 on npm shows them.
