@@ -187,6 +187,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
   It uses a throwaway folder and its own port. CI runs it as a job of its own (`page`).
 - Hook changes apply to new Claude Code sessions.
 - Dependency updates arrive monthly as Dependabot pull requests (`.github/dependabot.yml`).
+- The Sponsor button on GitHub reads `.github/FUNDING.yml`; "Sponsorships" must be on in the repository's settings.
 - The npm package holds only `dist/` (`npm run build`): the command and the server as plain JavaScript, since
   Node won't run TypeScript inside `node_modules`, and the page as Vite packs it. Its few dependencies are for the terminal ([terminal.md](terminal.md)): `ws`, `@xterm/headless`, `@xterm/addon-serialize` and, optional, `@lydell/node-pty`.
   Releases and updates: [releasing.md](releasing.md).
