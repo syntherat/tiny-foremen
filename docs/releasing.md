@@ -48,7 +48,7 @@ No passwords or tokens are kept on GitHub: each store trusts the file `publish.y
 | VS Code Marketplace | at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), make the publisher `syntherat`; then "Trusted Publishing", "Create": the same owner, repository and workflow, no environment |
 | Open VSX | an [Eclipse account](https://accounts.eclipse.org/user/register) with the GitHub name in it; log in at [open-vsx.org](https://open-vsx.org) with GitHub, then with Eclipse in the settings, and agree to the publisher agreement. The rest comes after the first release, see below |
 
-The Marketplace took the very first version this way too (0.3.0). Its page came up about 10 minutes later, one kind of computer at a time.
+The Marketplace took the very first version this way too (0.3.0), but kept only the first of the six files, though the log said "Published" for all. Most likely the other five came while it was still checking the new extension. Running that job again (Actions, the release's run, "marketplace", re-run) sent the missing five; each showed 6 to 10 minutes later. So look at the extension's page after a release: all six kinds have to be there.
 
 Open VSX only trusts a workflow for the owner of a namespace, and gives a namespace an owner only once something is published in it. So its job fails at the first release, and this is done by hand once:
 
