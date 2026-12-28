@@ -45,7 +45,6 @@ const MARGIN = 256; // the screen's points kept round the view: so far it can sl
 const RESTS = 8; //   pictures after a turn or a zoom till that margin is drawn too
 const UNLIT = /^(lot|parking)|-taxis-|bus-shelter/; // parked cars, with nobody in them, and glass with no room behind it
 const FLAT = /^(street|road|lane|crossing|lot|kerb)/; // throws no shadow worth drawing
-const LAGS = 3; // so often it couldn't keep up: from then on without shadows
 const SHADE = { map: 4096, sun: 0.28, moon: 0.16 }; // points each way; how dark by day and by night
 const LEAST = 2.5; // pixels: what is smaller than this from its middle to its edge isn't drawn
 
@@ -329,7 +328,7 @@ export class City3 extends Town3 {
     this.cover.visible = this.ground.shaded.visible = on;
     for (const m of [SOLID, STREET, CLEAR]) m.needsUpdate = true;
   }
-  private cover?: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial>; protected shades = false; private lags = 0; private lagged = false;
+  private cover?: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial>; protected shades = false;
   // The sun stands where it always does to the picture; its shadows reach a little further than what is drawn.
   private shadows(more: number): void {
     const sun = this.sun!, c = sun.shadow.camera, half = this.reach(more) / CELL * 0.78 + 3, m = new THREE.Vector3(this.centre.x / CELL, 0, this.centre.y / CELL).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.angle), far = half + 14;
@@ -394,7 +393,7 @@ export class City3 extends Town3 {
     const start = performance.now(), dt = Math.min(0.25, (now - this.last) / 1000);
     if (this.last) { this.gaps.push(now - this.last); this.pace.add(now - this.last, this.anew, start); } this.anew = false;
     this.last = now;
-    const lags = this.pace.slow(start); if (lags && !this.lagged && this.shades && ++this.lags === LAGS) this.shade(false); this.lagged = lags;
+    if (this.shades && this.pace.weary) this.shade(false);
     this.before(dt, start);
     if (Math.floor(now / 1000) !== this.lookedAt) { this.lookedAt = Math.floor(now / 1000); this.looks(); }
     this.shines(); this.falls(dt, start);

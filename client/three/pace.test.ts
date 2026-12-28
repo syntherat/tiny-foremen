@@ -11,6 +11,14 @@ test('a card is slow only if its pictures come later while the whole city is dra
   assert.equal(busy.p.slow(busy.t), false, 'the page itself is slow: stretching would not help');
 });
 
+// A mouse wheel: one drawn anew, then some at rest.
+test('a slow card is seen by its late pictures too when some at rest lie between', () => {
+  const wheel = (late: number) => { const p = new Pace(); let t = 0; for (let i = 0; i < 40; i++) p.add(6.9, false, t += 6.9); for (let n = 0; n < 8; n++) for (const [gap, anew] of [[6.9, true], [late, false], ...Array.from({ length: 10 }, () => [6.9, false])] as [number, boolean][]) p.add(gap, anew, t += gap); return p.slow(t); };
+  assert.equal(wheel(27.6), true); assert.equal(wheel(6.9), false);
+  const weary = (n: number) => { const p = new Pace(); let t = 0; for (let i = 0; i < 40; i++) p.add(6.9, false, t += 6.9); for (let i = 0; i < n; i++) p.add(20, true, t += 20); return p.weary; };
+  assert.deepEqual([weary(12), weary(30)], [false, true], 'shadows go only if it goes on');
+});
+
 test('a stretched picture is shown only while it fills the screen and is sharp enough', () => {
   const none = { x: 0, y: 0 };
   assert.ok(fills(1400, 800, 1.2, none, 0) && !fills(1400, 800, 1.3, none, 0), 'nearer');
