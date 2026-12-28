@@ -22,3 +22,14 @@ for (const [name, make] of [['islands', bridged], ['crowded', crowded], ['small'
     for (const p of [from, to]) for (const r of s.track) for (const q of r.points) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > (r.double ? 1.03 : 0.5) + 0.4, 'traffic stops clear of the track');
   }
 });
+
+// A straight street along y = 10, and a track that comes down towards it and turns away before the road.
+test('track that only comes past a street, over the edge of its cells, is no crossing', () => {
+  const street = (cx: number) => ({ cx, cy: 10, links: new Set(['E', 'W']), piece: { id: 'roads-road-straight', turn: 1 }, props: [] });
+  const at = (deep: number) => { // how far the track's middle comes into the cells of the street, in tiles
+    const points = Array.from({ length: 400 }, (_, i) => ({ x: i * 0.3, y: 30 + deep - Math.max(0, Math.abs(i * 0.3 - 60) - 3) * 0.5 })), railCells = [19, 20].map(x => 10 * 60 + x);
+    return levelCrossings({ cols: 60, crossings: [] }, { streets: Array.from({ length: 40 }, (_, x) => street(x)), railCells, track: [{ points, double: false, junction: false, line: 0 }] } as unknown as Parameters<typeof levelCrossings>[1]).cells.map(c => c.kind);
+  };
+  assert.deepEqual(at(-0.3), ['beside', 'beside']);
+  assert.deepEqual(at(0.6), ['paved', 'paved'], 'on the road it is one');
+});
