@@ -1,10 +1,11 @@
 // Where the railway crosses streets on the level, and how each place is built (docs/city-view.md):
 //   paved    a smooth panel across the road, with a white line on each side where traffic stops
 //   dirt     timber boards, no markings
-//   beside   the track only runs along the street's edge: just track, no way over it
+//   beside   the track only runs along the street's edge, or past it: just track, no way over it
 import type { Dir } from '../masterPlan.ts';
 import type { Point } from '../town.ts';
 import { CELL } from './planGrid.ts';
+import { HALF_ROAD } from './roadSurface.ts';
 import type { Scenery } from './scenery.ts';
 import type { CityView } from './view.ts';
 
@@ -40,12 +41,18 @@ export function levelCrossings(v: Pick<CityView, 'cols' | 'crossings'>, s: Pick<
   const middleOf = (i: number): Point => ({ x: i % v.cols * CELL + 1.5, y: Math.floor(i / v.cols) * CELL + 1.5 });
   // At a dead end, a bend or a corner, track that stays clear of the middle only clips the edge.
   const clips = (i: number) => { const m = middleOf(i); return straight(i) === undefined && !s.track.some(r => r.points.some(p => Math.hypot(p.x - m.x, p.y - m.y) < 1.5)); };
+  // On a straight street, track whose gravel stays off the road: it only comes past, over the cell's edge.
+  const blocked = bedsOf(s.track);
+  const passes = (i: number, alongX: boolean) => {
+    const m = middleOf(i);
+    for (let t = -1.5; t < 1.55; t += 0.1) for (let off = -HALF_ROAD; off <= HALF_ROAD + 0.01; off += HALF_ROAD / 4) if (blocked(alongX ? { x: m.x + t, y: m.y + off } : { x: m.x + off, y: m.y + t }, 0)) return false;
+    return true;
+  };
   const cells = s.railCells.map((cell): LevelCell => {
-    const alongX = straight(cell), kind = beside.has(cell) || clips(cell) ? 'beside' : streets.get(cell)?.piece.id.startsWith('roads-') ? 'paved' : 'dirt';
+    const alongX = straight(cell), kind = beside.has(cell) || (alongX === undefined ? clips(cell) : passes(cell, alongX)) ? 'beside' : streets.get(cell)?.piece.id.startsWith('roads-') ? 'paved' : 'dirt';
     return { cell, kind, ...(alongX === undefined ? {} : { alongX }) };
   });
 
-  const blocked = bedsOf(s.track);
   const stops = new Map<string, StopLine>();
   for (const { cell, kind, alongX } of cells) {
     if (kind !== 'paved' || alongX === undefined) continue;

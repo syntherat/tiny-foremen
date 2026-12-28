@@ -12,7 +12,7 @@ export type Laid = { curve: Point[]; tracks: 1 | 2; line?: number }; // one fini
 const AIR = 0.06, APART = 0.1, FAR = 0.7, STEP = 0.02, FADE = 5;
 const JUNCTION = 2.2; //            cells round a junction that stay put
 
-const gap = (r: Rect, x: number, y: number) => Math.hypot(x - Math.max(r.x, Math.min(r.x + r.w, x)), y - Math.max(r.y, Math.min(r.y + r.h, y)));
+export const gap = (r: Rect, x: number, y: number) => Math.hypot(x - Math.max(r.x, Math.min(r.x + r.w, x)), y - Math.max(r.y, Math.min(r.y + r.h, y)));
 
 export function slide(lines: Laid[], plots: Rect[], stations: Rect[], streets: number[], cols: number): Laid[] {
   const runs = laidTrack(lines.map(l => ({ ...l, exact: true }))).map(r => ({ tracks: r.double ? 2 as const : 1 as const, line: lines[r.line]!.line, points: r.points.map(p => ({ x: p.x / CELL, y: p.y / CELL })) }));

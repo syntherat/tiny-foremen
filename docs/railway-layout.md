@@ -16,6 +16,8 @@ The city plan lays its railway before any building stands, so tracks cross stree
 | Each station moves beside its line, where it isn't served well already | `stations.ts` |
 | Bad crossings close; what that cuts off is joined again | `streets.ts` |
 | Each stretch slides clear of the plots beside it, like a sprung rail | `slide.ts` |
+| Where its gravel lies over the edge of a road it doesn't cross, all rails close by move off it together, if nothing is in the way | `offRoads.ts` |
+| Where that leaves a crossing slanted, the streets are fitted once more, to the track as it lies now; the better of the two stays. The rounds learn from the track before these two steps; only the three best of each search are finished, and lines laid again that may beat the best | `relay.ts` |
 | No track turns on the spot: a bend sharper than 16 degrees within 0.6 of a cell is drawn afresh, gently, as clear of the plots as it can. Also for a saved city as it is read (its save stays as it is) | `shared/city/smoothTrack.ts`, `gentle.ts` |
 | Rails end only on other rails or at a buffer stop: each branch bends gently onto the track it joins and runs along it, short gaps close, and a young line never stops just past a junction. Also for a saved city as it is read | `reach.ts` |
 | What is still wrong, measured on what the page draws | `faults.ts` |
@@ -32,6 +34,7 @@ It tries three sets of costs, six rounds each, and then lays the worst lines aga
 | Never on | Buildings, stations, big sites kept for later, the harbour, ferry footpaths |
 | Stations | Straight track along the whole platform if there is a spot within 18 cells, the nearest one that serves the most of its lines. Same name, lines and order along each line. A platform may get shorter (3 cells at least) if nothing longer fits. Central never moves |
 | Crossing a street | Square (within 12 degrees), no bend on it, no door at it, 3 cells from a station and 5 from Central |
+| Coming past a street | Its gravel stays off the road and its kerb (`shared/city/roadSurface.ts`) where nothing is in the way; gravel left on the road counts as a slanted crossing |
 | A crossing that can't be like that | Closes. Its two sides are joined along streets, planned streets or free land, squarely over the track, or by a flyover |
 | Flyover | 3 cells up, over the tracks, 3 cells down. It may curve. Nothing joins it half way, no door opens onto it, and it keeps a cell from stations |
 | Nobody is cut off | Every door, bridge and ferry landing that could be reached still can |

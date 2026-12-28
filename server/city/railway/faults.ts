@@ -1,6 +1,7 @@
 // What is still wrong with a laid railway, measured on what the page would draw.
 import type { CityPlot } from '../../../shared/city/cityPlan.ts';
 import { CELL, dist } from '../../../shared/city/planGrid.ts';
+import { fromRoad, HALF_ROAD } from '../../../shared/city/roadSurface.ts';
 import { sceneryOf } from '../../../shared/city/scenery.ts';
 import type { CityView } from '../../../shared/city/view.ts';
 import type { Terrain } from '../../../shared/terrain.ts';
@@ -19,9 +20,11 @@ export type Faults = {
 };
 
 export const SLANTED = 15, CLOSE = 2;
+export const SLANT = 200; // how much one that is badly off square counts
 const BED = { 1: 0.5, 2: 1.03 }; // tiles from the middle of the track to the edge
 
-export function faultsOf(view: CityView, plots: CityPlot[], terrain: Terrain): Faults {
+// all: a street counts as crossed where the gravel only lies in its cell, too, and not on the road.
+export function faultsOf(view: CityView, plots: CityPlot[], terrain: Terrain, all = false): Faults {
   const { cols } = view, scene = sceneryOf(view, terrain), streets = new Map(scene.streets.map(s => [s.cy * cols + s.cx, s]));
   const owner = new Map<number, string>(), decked = new Set(scene.flyovers.flatMap(f => f.cells));
   for (const s of view.sites) for (let y = s.rect.y; y < s.rect.y + s.rect.h; y++) for (let x = s.rect.x; x < s.rect.x + s.rect.w; x++) owner.set(y * cols + x, s.id);
@@ -33,9 +36,9 @@ export function faultsOf(view: CityView, plots: CityPlot[], terrain: Terrain): F
     const here = { x: p.x / CELL, y: p.y / CELL }, key = Math.floor(here.x) + ',' + Math.floor(here.y);
     points.set(key, [...points.get(key) ?? [], here]);
     for (const o of [-half, 0, half]) {
-      const c = Math.floor((p.y + (b.x - a.x) / long * o) / CELL) * cols + Math.floor((p.x - (b.y - a.y) / long * o) / CELL), links = streets.get(c)?.links;
+      const x = p.x - (b.y - a.y) / long * o, y = p.y + (b.x - a.x) / long * o, c = Math.floor(y / CELL) * cols + Math.floor(x / CELL), links = streets.get(c)?.links;
       if (owner.has(c)) under.add(owner.get(c)!);
-      if (!links || decked.has(c)) continue;
+      if (!links || decked.has(c) || !all && fromRoad(links, x % CELL - CELL / 2, y % CELL - CELL / 2) > HALF_ROAD) continue; // or only past the road
       const alongX = links.has('E') || links.has('W'), alongY = links.has('N') || links.has('S'), angle = Math.atan2(Math.abs(b.y - a.y), Math.abs(b.x - a.x)) * 57.3;
       hit.set(c, Math.max(hit.get(c) ?? 0, alongX && alongY ? 90 : Math.abs(angle - (alongX ? 90 : 0))));
     }
@@ -73,7 +76,7 @@ export function faultsOf(view: CityView, plots: CityPlot[], terrain: Terrain): F
 }
 
 // One number to compare two layouts by: lower is better.
-export function badness(f: Faults, kept: number, cutOff: number): number {
-  return f.slanted.length * 100 + f.under.length * 120 + f.close.length * 25 + f.missed.length * 15 + f.later.length * 1.5 + f.crowded * 0.7 + f.switches * 0.4 +
+export function badness(f: Faults, kept: number, cutOff: number, slant = SLANT): number {
+  return f.slanted.length * slant + f.under.length * 120 + f.close.length * 25 + f.missed.length * 15 + f.later.length * 1.5 + f.crowded * 0.7 + f.switches * 0.4 +
     f.places.length + f.loose * 5 + (kept ? 60 : 0) + (cutOff ? 60 : 0);
 }

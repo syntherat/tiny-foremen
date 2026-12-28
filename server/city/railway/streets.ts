@@ -4,6 +4,7 @@
 import { OPEN, type Flight } from '../../../shared/city/cityPlan.ts';
 import { dense } from '../../../shared/city/drawnTrack.ts';
 import { dist, Heap } from '../../../shared/city/planGrid.ts';
+import type { Point } from '../../../shared/town.ts';
 import type { Land } from './land.ts';
 import type { Route } from './tracks.ts';
 
@@ -22,7 +23,7 @@ export type Streets = {
   added: number;
 };
 
-export function layStreets(land: Land, routes: Route[]): Streets {
+export function layStreets(land: Land, routes: { line: Pick<Route['line'], 'tracks'>; curve: Point[] }[]): Streets {
   const { view, cols, at, step, taken, station, near, later, hill, doors, ways, outside, flat } = land;
   const built = new Set(view.streets.built.filter(i => i >= 0)), before = new Set(built);
   const next = (i: number, d: number) => step(i, DIRS[d]![0], DIRS[d]![1]), sides = (i: number) => [0, 1, 2, 3].map(d => next(i, d)).filter(j => j >= 0);
