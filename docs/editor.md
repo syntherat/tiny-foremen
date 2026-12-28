@@ -31,7 +31,7 @@ looked at first: on Mac and Linux what it was started with, on Windows whether i
 
 After an update of the extension, the server it started before is replaced by the new one ([releasing.md](releasing.md#after-an-update)).
 
-A new folder's city is there after a few seconds the first time, and its railway within a minute or so.
+A new folder's city is there after a few seconds the first time, and its railway within a minute or so (a few minutes in a big project).
 
 ## Safety
 

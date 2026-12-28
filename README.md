@@ -49,7 +49,7 @@ npx tiny-foremen demo
 npx tiny-foremen
 ```
 
-1. It opens http://127.0.0.1:4000. The first plan of a city takes a few seconds; its railway follows within a minute or so.
+1. It opens http://127.0.0.1:4000. The first plan of a city takes a few seconds; its railway follows within a minute or so, in a big project a few minutes.
 2. If Claude Code's hooks are missing from `~/.claude/settings.json`, it lists them and asks before adding them (a backup is kept).
 3. Start a new Claude Code session in that project and give it something to do: the lead walks in.
 
