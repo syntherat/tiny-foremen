@@ -7,7 +7,7 @@ import { deckAt, LEAF, roadBridgeLamps, TOWER, type RoadBridgeKind } from '../..
 
 export type RoadBridge = { kind: RoadBridgeKind; long: number; wet: [number, number]; body?: [number, number]; rise: number; paint: number; climb?: number; open?: number; bars?: number; red?: boolean; part?: { from: number; to: number; moves: boolean }; car?: (k: number) => THREE.Group; cars?: number }; // climb: tiles it takes to its full height, from either end
 
-const ASPHALT = 0x6a6c7b, LINE = 0xd5d8ea, PATH = 0xc2c6e4, KERB = 0x8f93b4, CONCRETE = 0xd2cfc6, PALE = 0xe9e6dd, FOOT = 0xb9b5aa, CABLE = 0xf3f3ee;
+const ASPHALT = 0x737170, LINE = 0xf1efe4, PATH = 0xd0cece, KERB = 0x9a9894, CONCRETE = 0xd2cfc6, PALE = 0xe9e6dd, FOOT = 0xb9b5aa, CABLE = 0xf3f3ee;
 const ROAD = 0.95, EDGE = 1.42, THICK = 0.3, LANE = 0.45; // from the middle: where the road ends, and the deck; the deck's edge; where cars drive
 const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
 type V = [number, number, number]; // along, up, beside
@@ -161,9 +161,10 @@ export function roadBridge({ kind, long, wet, body = wet, rise, paint, car, cars
 function tilt(o: THREE.Object3D, by: number): THREE.Object3D { o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), by)); return o; }
 
 // Lay it along a line on the ground (x and z, in tiles) in place of straight along x: its ends may bend, to meet
-// the streets squarely.
-export function laidAlong(bridge: THREE.Group, line: { x: number; y: number }[]): THREE.Group {
+// the streets squarely. long: how long it was made, where that isn't quite the line's own length: it reaches both ends all the same.
+export function laidAlong(bridge: THREE.Group, line: { x: number; y: number }[], long?: number): THREE.Group {
   const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1]! + Math.hypot(line[i]!.x - line[i - 1]!.x, line[i]!.y - line[i - 1]!.y));
+  if (long) { const k = long / at.at(-1)!; for (let i = 0; i < at.length; i++) at[i]! *= k; }
   const out = new THREE.Group(), p = new THREE.Vector3(), way = (i: number) => { const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, d = Math.hypot(b.x - a.x, b.y - a.y); return { x: (b.x - a.x) / d, y: (b.y - a.y) / d }; };
   bridge.updateMatrixWorld(true);
   bridge.traverse(o => {
@@ -184,7 +185,7 @@ export function laidAlong(bridge: THREE.Group, line: { x: number; y: number }[])
 // the live turn (client/city/turn.ts). along, up, beside: where each lies on the bridge before it is bent, up from the deck.
 export type Triangles = { at: Float32Array; normal: Float32Array; hue: Float32Array; flat: Uint8Array; along: Float32Array; up: Float32Array; beside: Float32Array };
 export function triangles(of: RoadBridge, line: { x: number; y: number }[]): Triangles {
-  const straight = roadBridge(of), bent = laidAlong(straight, line), at: number[] = [], normal: number[] = [], hue: number[] = [], flat: number[] = [], along: number[] = [], up: number[] = [], beside: number[] = [];
+  const straight = roadBridge(of), bent = laidAlong(straight, line, of.long), at: number[] = [], normal: number[] = [], hue: number[] = [], flat: number[] = [], along: number[] = [], up: number[] = [], beside: number[] = [];
   const own: THREE.Mesh[] = []; straight.traverse(o => { if ((o as THREE.Mesh).isMesh) own.push(o as THREE.Mesh); });
   const p = new THREE.Vector3(), climb = of.climb ?? Math.min(of.long * 0.46, of.rise / 0.075);
   own.forEach((m, n) => {
