@@ -9,6 +9,7 @@ export type RoadBridge = { kind: RoadBridgeKind; long: number; wet: [number, num
 
 const ASPHALT = 0x737170, LINE = 0xf1efe4, PATH = 0xd0cece, KERB = 0x9a9894, CONCRETE = 0xd2cfc6, PALE = 0xe9e6dd, FOOT = 0xb9b5aa, CABLE = 0xf3f3ee;
 const ROAD = 0.95, EDGE = 1.42, THICK = 0.3, LANE = 0.45; // from the middle: where the road ends, and the deck; the deck's edge; where cars drive
+export const STREET = 0.03; // how high the streets' road lies: the bridge's own starts level with it, so no edge shows where they meet
 const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
 type V = [number, number, number]; // along, up, beside
 
@@ -49,16 +50,16 @@ export function roadBridge({ kind, long, wet, body = wet, rise, paint, car, cars
   const each = 0.5;
   const cuts = [...Array.from({ length: Math.ceil(long / each - 1e-6) }, (_, i) => i * each), long, ...kind === 'opening' ? [middle - LEAF, middle, middle + LEAF] : []].sort((p, q) => p - q).filter((s, i, all) => !i || s - all[i - 1]! > 1e-6); // a leaf ends right at its foot
   for (const [i, s] of cuts.slice(0, -1).entries()) {
-    const t = cuts[i + 1]!, a = top(s), b = top(t), strip = (z0: number, z1: number, up: number, color: number) => quad([s, a + up, z0], [s, a + up, z1], [t, b + up, z1], [t, b + up, z0], color);
-    strip(-ROAD, ROAD, 0, ASPHALT);
+    const t = cuts[i + 1]!, a = top(s), b = top(t), strip = (z0: number, z1: number, up: number, color: number, low = 0) => { const p = Math.max(a, low) + up, q = Math.max(b, low) + up; quad([s, p, z0], [s, p, z1], [t, q, z1], [t, q, z0], color); };
+    strip(-ROAD, ROAD, 0, ASPHALT, STREET);
     for (const e of [-1, 1]) {
-      strip(e * ROAD, e * EDGE, 0.07, PATH); strip(e * (ROAD - 0.03), e * (ROAD + 0.05), 0.072, KERB); strip(e * (ROAD - 0.13), e * (ROAD - 0.09), 0.006, LINE);
+      strip(e * ROAD, e * EDGE, 0.07, PATH); strip(e * (ROAD - 0.03), e * (ROAD + 0.05), 0.072, KERB); strip(e * (ROAD - 0.13), e * (ROAD - 0.09), 0.006, LINE, STREET);
       quad([s, a + 0.07, e * EDGE], [t, b + 0.07, e * EDGE], [t, Math.max(0, b - deep(t)), e * EDGE], [s, Math.max(0, a - deep(s)), e * EDGE], skin);
       if (a < 0.2) continue; // level with the street: nothing to fall from
       quad([s, a + 0.34, e * EDGE], [t, b + 0.34, e * EDGE], [t, b + 0.3, e * EDGE], [s, a + 0.3, e * EDGE], steel ? paint : PALE); // the rail
       bar([s, a, e * EDGE], [s, a + 0.33, e * EDGE], 0.018, steel ? paint : PALE);
     }
-    if (Math.floor(s / 1) % 2 === 0) strip(-0.025, 0.025, 0.006, LINE);
+    if (Math.floor(s / 1) % 2 === 0) strip(-0.025, 0.025, 0.006, LINE, STREET);
     quad([s, Math.max(0, a - deep(s)), -EDGE], [t, Math.max(0, b - deep(t)), -EDGE], [t, Math.max(0, b - deep(t)), EDGE], [s, Math.max(0, a - deep(s)), EDGE], shade(CONCRETE, 0.6));
   }
   for (const s of roadBridgeLamps({ long, kind, body })) for (const e of [-1, 1]) { const y = top(s) + 0.07; bar([s, y, e * 1.3], [s, y + 1.5, e * 1.3], 0.03, 0x6b7280); bar([s, y + 1.5, e * 1.3], [s, y + 1.56, e * 0.78], 0.024, 0x6b7280); block(s, 0.09, 0.26, y + 1.5, y + 1.56, 0xfff2c0, e * 0.72); }

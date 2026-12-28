@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { deckAt, LEAF, type RoadBridgeKind } from '../../shared/city/roadBridges.ts';
 import { longOf, SHIP_SIZES, wideOf } from '../../shared/city/ships.ts';
-import { roadBridge, triangles as laid } from './roadBridgeModels.ts';
+import { roadBridge, STREET, triangles as laid } from './roadBridgeModels.ts';
 
 const LONG = 90, WET: [number, number] = [9, 81], of = (kind: RoadBridgeKind, open = 0) => ({ kind, long: LONG, wet: WET, body: WET, rise: 2.1, climb: 21, paint: 0x35618e, open });
 const triangles = (g: THREE.Object3D) => {
@@ -35,6 +35,11 @@ test('drawn in two parts, what moves and what stands still, nothing of an openin
   const count = (part?: { from: number; to: number; moves: boolean }) => triangles(roadBridge({ ...of('opening'), ...part && { part } })).length, whole = { from: 0, to: LONG };
   const moves = count({ ...whole, moves: true }), still = count({ ...whole, moves: false });
   assert.ok(moves > 0 && still > moves); assert.equal(moves + still, count());
+});
+
+test('its road starts and ends level with the street', () => {
+  const ray = new THREE.Raycaster(), g = roadBridge(of('beam')); g.updateMatrixWorld(true); g.traverse(o => { if ((o as THREE.Mesh).isMesh) ((o as THREE.Mesh).material as THREE.Material).side = THREE.DoubleSide; });
+  for (const s of [0.01, LONG - 0.01]) { ray.set(new THREE.Vector3(s, 2, 0.45), new THREE.Vector3(0, -1, 0)); assert.ok(Math.abs(ray.intersectObject(g, true)[0]!.point.y - STREET) < 1e-3); }
 });
 
 test('along its line it reaches the street at both ends, also where it was made a little longer or shorter than the line', () => {
