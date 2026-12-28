@@ -54,7 +54,7 @@ The `/api/` paths about a town take `?project=<folder>` (default: the first proj
 |---|---|
 | `POST /hooks/claude` | a Claude Code hook payload. Ignored from other sites' pages |
 | `GET /api/map` | the project's town (`TownMap`): its files and work, for scripts such as `scripts/demo.ts` |
-| `GET /api/city` | the project's city: `{folder, version, view}`; 202 while its first plan is being made, 404 without one. `?look=1`: as last saved, without opening the project |
+| `GET /api/city` | the project's city: `{folder, version, view}`; 202 while its first plan is being made, 404 without one. After a new start of the server it is the city as saved; what changed since comes with the next version (`server/city/worker.ts`). `?look=1`: as last saved, without opening the project |
 | `GET /api/events` | the SSE stream (see below) |
 | `POST /api/projects/name` | a city's own name ([interface.md](interface.md#a-citys-own-name)) |
 | `POST /hooks/limits` | how much of the Claude plan is used, from agents started here ([terminal.md](terminal.md)) |

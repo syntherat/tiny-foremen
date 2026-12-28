@@ -16,7 +16,8 @@ import { checkCity } from '../rebuild/check.ts';
 import { rebuild } from '../rebuild/rebuild.ts';
 import { settleWorld, switchWorlds } from '../switch.ts';
 import { RELAID_RULES } from './relay.ts';
-import { switchRailway, undoRailway } from './switch.ts';
+import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
+import { blocked, switchRailway, undoRailway } from './switch.ts';
 
 const FILES = ['README.md', 'src/a.ts', 'src/b.ts', 'docs/x.md'], names = ['One', 'Two'];
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'foremen-railway-')), cast = path.join(base, 'cast'), quick = { rounds: 1 };
@@ -131,6 +132,13 @@ test('a city whose town save cannot be read is named and left alone', async () =
   const { worlds, refused } = await switchRailway(dir, quick);
   assert.deepEqual([worlds.map(w => w.name), refused.map(r => r.name)], [['One'], ['Two']]);
   assert.deepEqual(read(dir)[1], was[1]);
+});
+
+test('a city whose new track would run over a building is known, so the others can go on without it', () => {
+  const { plan, city } = read(moved)[0]!, on = [...drawnTrack(plan)][0]!, own = city.sites.findIndex(s => s.use !== 'support' && !s.reserved);
+  assert.equal(blocked({ plan, city }), false);
+  const over = city.sites.map((s, i) => i === own ? { ...s, rect: { x: on % plan.cols, y: Math.floor(on / plan.cols), w: 1, h: 1 } } : s);
+  assert.equal(blocked({ plan, city: { ...city, sites: over } }), true);
 });
 
 test('before the first switch there is nothing to lay', async () => {

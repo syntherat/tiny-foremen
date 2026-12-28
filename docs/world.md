@@ -1,8 +1,7 @@
 # The world
 
-> **The old town is no longer drawn** (removed 2026-12-23). A town is what the server keeps for each project: its
-> files, folders and work, and the first plan its city grows from ([rebuild.md](rebuild.md)). For what is on
-> screen see [city-view.md](city-view.md). Where a look is described below, it is how it was meant, for the record.
+> A town is what the server keeps for each project: its files, folders and work, and the first plan its city grows
+> from ([rebuild.md](rebuild.md)). What you see is the city: [city-view.md](city-view.md).
 
 Every project gets its own natural island (`shared/terrain.ts`), and the town is
 built into it.
@@ -109,6 +108,8 @@ screen among equals. Its land is kept before anything else is placed. (Until
 
 ## Structures
 
+In towns saved with the older layout. The cities have [their own](town.md#modern-structures-sharedmodernlooksts).
+
 A statue by the hall, then one structure for every third building or so, picked to suit
 the land, of a kind the town has fewest of. Each has its own path. Sizes
 (`STRUCTURE_SIDE` in `shared/town.ts`):
@@ -119,9 +120,6 @@ the land, of a kind the town has fewest of. Each has its own path. Sizes
 | 3 by 3 | lighthouse (sea), pavilion (lake or river), mine, watchtower, smithy (hills), stone circle, camp (forest), fountain, statue (near the hall), windmill, obelisk, greenhouse, smithy (open land) |
 | landmark, 5 by 5 | one for every 60 buildings, a little further out: colossus (by the sea), castle (by hills), great tree (in forest), pyramid (desert) or amphitheatre (anywhere else) |
 | docks, 4 by 4 | not put up by the town: the harbour's frontage blocks are drawn as docks (warehouse, container yard or transit shed, by where they stand). See [workers.md](workers.md), "The harbour" |
-
-Sails turn, water falls, bees buzz, flags wave, the smithy's forge and chimney smoke; at
-night lighthouses, runes, candles, lanterns and the colossus's torch glow.
 
 ## Modern worlds
 
@@ -178,7 +176,6 @@ About 300 to 400 plots a world, in about 50 ms.
 their front, bridge sites, the outside road, the harbour's site and the start.
 `--seeds 1,2,3` or `--project <folder>` draws others.
 
-
 ### Modern bridges (`shared/modernBridges.ts`, `client/three/drawn.ts`)
 
 Where a modern town's roads cross water in a straight line, a modern bridge carries them. `crossingsOf(map, terrain)` finds them;
@@ -187,8 +184,8 @@ crossing is, so every world has its own.
 
 | Crossing | Bridge |
 |---|---|
-| the outside road (the big one) | a main span over the middle of the water, concrete viaducts either side, out past the map's edge (`BEYOND`, 16 tiles) where it fades into the haze; 2.6 tiles wide, four lanes, street lights, red lights on its towers at night |
-| a street over a river or lake (small) | one kind end to end, 1.6 tiles wide |
+| the outside road (the big one) | a main span over the middle of the water, concrete viaducts either side, out past the map's edge (`BEYOND`, 16 tiles) where it fades into the haze; as wide as its street, street lights, red lights on its towers at night |
+| a street over a river or lake (small) | one kind end to end, as wide as the street |
 | a link to another island (`link`: a street's crossing over the sea) | built by the agents, its look by the town's level (below) |
 
 **Links to other islands, built by the agents.** When the islands joined so far have fewer than 8 free plots
@@ -200,14 +197,20 @@ the land. What it looks like follows the town's level (`map.levels.town`, the pr
 
 | Town level | Tier | Bridge |
 |---|---|---|
-| 0, 1 | 0 | two lanes, 1.6 tiles wide: a `beam` bridge up to 6 tiles of water, else a `boxGirder` |
-| 2 | 1 | four lanes (`wide`, 2.6 tiles), street lights: a `boxGirder`, or a `truss` on some from 8 tiles |
+| 0, 1 | 0 | a `beam` bridge up to 6 tiles of water, else a `boxGirder` |
+| 2 | 1 | heavier (`wide`), with street lights: a `boxGirder`, or a `truss` on some from 8 tiles |
 | 3, 4 | 2 | its landmark: a main span (stayed, suspension, arch, truss or box girder, by length) with viaducts either side, as the outside road's |
 
-The design at each tier comes from the crossing's place, so it's the same every time. In the old view, a new link got a site of its own (`bridge:` and `crossingKey()`), and the crew lays it
+The design at each tier comes from the crossing's place, so it's the same every time. The crew lays a new link
 with the groundwork as any way. When the tier goes up, every link gets an upgrade site: it keeps its old look
 (`bridgeLevel`) until its crew starts, then the new bridge goes up over the open deck from one end to the other
 (`build()` and `crewAt()` of the view), the crew working at its front.
+
+The road on a bridge is the street's own: the same pieces, pavements and lines, on the same level, so nothing changes where it comes
+to land. `client/three/drawn.ts` adds what carries it: `carry()` puts a beam, a railing and the dark underneath along every edge that
+has water beside it, with a stone post where the railing ends (the dark gets shallower towards a bank or a sandbank, so it never lies on land); `Bridge` adds piers, arches, trusses, towers and cables. Where a street
+turns a corner over water the edge goes round with it, and the bridges that come to the corner are plain beams (`roundBends()`).
+Only past the map's edge is the road drawn by hand, fading out.
 
 Bridges that open for ships, and ferries to islands without a bridge, are in the cities: [sea.md](sea.md).
 
@@ -224,9 +227,3 @@ Bridges that open for ships, and ferries to islands without a bridge, are in the
 
 Steel is painted one of seven colours (`PAINTS`). Where the deck meets land there's a concrete
 abutment. The trucks drive the big one in their lanes; the big one never gets a middle mast.
-
-Drawing: places are (a, c, z), tiles along the line, tiles across (+ faces you), pixels up. Each
-tile of the line gets its own pieces in layers: what's under the deck and the deck itself lie
-flat (behind everything standing), the far side is behind a truck on the deck and the near side
-in front. Long things (cables, chords, arches) are cut tile by tile. The pieces are filed under
-their tile like the old bridges', so the groundwork lays them bit by bit.

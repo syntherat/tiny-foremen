@@ -4,7 +4,7 @@ import { box, cylinder, group, MADE } from './made.ts';
 import { plot, vents, chalk, sand, slate, ink, glass, teal, copper, lawn } from './scale.ts';
 import { tree, masonry } from './styles.ts';
 import { districts } from './districtSheet.ts';
-import { gabled, gableWall, wallLamp } from './details.ts';
+import { gabled, gableWall, wallLamp, LIGHT } from './details.ts';
 import { TILES } from './surfaces.ts';
 
 const red = 0xc74337, gold = 0xf2ac3e, brick = 0xa45642, steel = 0x99adba, blue = 0x345587, mint = 0x91d3cb;
@@ -375,7 +375,7 @@ const theatre: Builder = ({ g, v }) => {
     } else {
       g.add(box(2.37, 0.25, 0.52, red, 0, 0.54, 0.58), box(2.32, 0.14, 0.54, chalk, 0, 0.59, 0.58),
         box(0.37, 1.54, 0.18, red, -0.88, 0.61, 0.42));
-      for (let j = 0; j < 5; j++) g.add(box(0.21, 0.13, 0.08, gold, -0.88, 0.97 + j * 0.24, 0.52));
+      for (let j = 0; j < 5; j++) g.add(box(0.21, 0.13, 0.08, LIGHT, -0.88, 0.97 + j * 0.24, 0.52));
     }
   }
 };

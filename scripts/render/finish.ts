@@ -6,7 +6,7 @@ import { STARTERS } from '../../shared/city/starters.ts';
 import { TOWERS } from '../../shared/city/towers.ts';
 import { noise } from '../../shared/noise.ts';
 import { box } from './made.ts';
-import { cooler, duct, hut, pipes, roofGarden, sign, skylight, solar } from './details.ts';
+import { cooler, duct, hut, LIGHT, pipes, roofGarden, sign, skylight, solar } from './details.ts';
 import { BOARDS, BRICK, FELT, SHEET, of } from './surfaces.ts';
 
 type G = THREE.Group;
@@ -127,7 +127,7 @@ const NAMES: Record<string, Name> = {
   police0: ['POLICE', 0, 0.82, 0.1, BLUE, CHALK, true], police1: ['POLICE', -0.45, 0.92, 0.16, BLUE, CHALK], police2: ['POLICE', -0.7, 1.62, 0.24, BLUE, CHALK],
   fire0: ['FIRE', -0.36, 0.76, 0.13, RED, CHALK], fire1: ['FIRE STATION', 0, 0.8, 0.13, RED, CHALK], fire2: ['FIRE STATION', -0.35, 0.8, 0.17, RED, CHALK],
   museum0: ['MUSEUM', 0, 1.255, 0.1, CHALK, BROWN], library0: ['LIBRARY', 0, 1.025, 0.1, CHALK, BROWN], library1: ['LIBRARY', 0, 0.52, 0.08, BROWN, GOLD, true],
-  theatre0: ['CINEMA', 0.1, 0.585, 0.083, CHALK, RED], theatre1: ['THEATRE', 0, 1.445, 0.1, CHALK, BROWN], theatre2: ['OPERA', 0, 0.52, 0.2, NAVY, GOLD, true],
+  theatre0: ['CINEMA', 0.1, 0.585, 0.083, RED, LIGHT], theatre1: ['THEATRE', 0, 1.445, 0.1, BROWN, LIGHT], theatre2: ['OPERA', 0, 0.52, 0.2, NAVY, LIGHT, true],
   expo0: ['MARKET HALL', 0, 0.52, 0.12, TEAL, CHALK, true], expo1: ['EXPO', 0, 0.52, 0.22, BLUE, CHALK, true], expo2: ['EXPO', 0, 0.52, 0.24, BLUE, CHALK, true],
   lab0: ['LAB', 0, 0.52, 0.12, TEAL, CHALK, true], lab1: ['LAB', 0.95, 0.84, 0.13, TEAL, CHALK],
   hall0: ['TOWN HALL', 0, 0.68, 0.066, BROWN, GOLD], hall1: ['CITY HALL', 0, 1.325, 0.1, CHALK, BROWN], hall2: ['CITY HALL', 0, 0.52, 0.12, NAVY, GOLD, true],

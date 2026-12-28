@@ -9,7 +9,7 @@ import type { Stretch } from '../../shared/city/roadWorks.ts';
 import { HYDRANT_PICTURES } from '../../shared/city/hydrants.ts';
 import { Turn, TURN_OF } from '../../shared/city/turned.ts';
 import { lookOf } from '../../shared/city/houseLooks.ts';
-import { crossingKey } from '../../shared/modernBridges.ts';
+import { cellsOf, crossingKey } from '../../shared/modernBridges.ts';
 import type { Point } from '../../shared/town.ts';
 import type { CrewJob } from '../builders.ts';
 import { drawBoard, guests, SHARP } from '../city/guests.ts';
@@ -135,6 +135,10 @@ export class Works {
     if (w.cells && id === 'streets') { w.cells.forEach((cell, i) => this.pave(cell, p >= 1 || p * w.cells!.length > i + 0.5)); return; }
     if (w.cells) { w.cells.forEach((cell, i) => stands.have('hydrant:' + cell, p >= 1 || p * w.cells!.length > i + 0.7)); return; }
     this.reveal(id, 0, p); this.reveal('was:' + id, p, 1);
+    if (id.startsWith('bridge:')) { // its road is laid as far as it goes
+      const { scenery, view } = this.world, b = scenery.bridges.find(b => 'bridge:' + crossingKey(b) === id), cells = b ? cellsOf(b, view.cols) : [];
+      cells.forEach((cell, i) => stands.have('street:' + cell, p >= 1 || p * cells.length > i + 0.5));
+    }
     if (/^(bridge|span|sea):/.test(id)) return;
     if (id === 'harbour') { if (w.kind === 'new') stands.part(id, p < 1 ? { alpha: 1, low: -9, high: p * 2.5 } : undefined); return; }
     const box = stands.boxOf(id); if (!box) return;

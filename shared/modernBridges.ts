@@ -236,7 +236,33 @@ export function crossingKey(c: Crossing): string {
   return `${c.line[0]!.x},${c.line[0]!.y}`;
 }
 
-// The road's tiles over the water, on the map: the bridge draws them, not the road.
+// The road's tiles over the water, on the map. The road runs over them as anywhere; the bridge is what holds it up.
 export function deckTiles(c: Crossing): Point[] {
   return c.line.slice(c.wet[0], c.wet[1] + 1);
+}
+
+// The street cells on it, in turn.
+export const cellsOf = (c: Crossing, cols: number): number[] => [...new Set(deckTiles(c).map(p => Math.floor(p.y / 3) * cols + Math.floor(p.x / 3)))];
+
+// A street that turns a corner over water, so that two crossings meet there or one ends in the bend: one round deck
+// through the corner's cell, and the crossings that come to it are all of one plain kind and stop at its edge.
+export type Bend = { x: number; y: number; arms: [Point, Point]; wide: boolean }; // its cell's middle, in tiles, and the two steps out of it
+
+const HALF_CELL = 1.5; // tiles
+export function roundBends(crossings: Crossing[], corners: { at: Point; arms: [Point, Point] }[]): { crossings: Crossing[]; bends: Bend[] } {
+  const at = (p: Point) => `${p.x},${p.y}`, all = new Map(corners.map(c => [at(c.at), c]));
+  const cornersOf = (c: Crossing) => c.big ? [] : [c.line[0]!, c.line.at(-1)!].map(p => all.has(at(p)) ? at(p) : '');
+  // What hangs together through its corners is narrow if any of it is.
+  const narrow = new Set<string>(), through = crossings.map(cornersOf);
+  for (let was = -1; was !== narrow.size;) { was = narrow.size; crossings.forEach((c, i) => { const own = through[i]!.filter(Boolean); if (!c.wide || own.some(k => narrow.has(k))) for (const k of own) narrow.add(k); }); }
+  const met = new Set(through.flat().filter(Boolean));
+  return {
+    bends: corners.map(c => ({ x: c.at.x + 0.5, y: c.at.y + 0.5, arms: c.arms, wide: met.has(at(c.at)) && !narrow.has(at(c.at)) })),
+    crossings: crossings.map((c, i) => {
+      const [first, last] = through[i]!;
+      if (!first && !last) return c;
+      const from = first ? 0.5 + HALF_CELL : c.stretches[0]!.from, to = last ? c.line.length - 0.5 - HALF_CELL : c.stretches.at(-1)!.to;
+      return { ...c, wide: c.wide && !narrow.has(first || last!), stretches: to - from > 0.05 ? [stretch('beam', from, to, noise(c.line[0]!.x, c.line[0]!.y, 9400), false, c.pylon)] : [] };
+    }),
+  };
 }

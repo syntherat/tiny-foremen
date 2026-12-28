@@ -62,7 +62,7 @@ It writes a `demo-site/` folder to the project shown, and deletes it at the end.
 
 `npm run build` makes the npm package's files in `dist/`; you only need it when changing how the app is packaged.
 
-To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to another folder.
+To keep your test cities away from your real ones, set `TINY_FOREMEN_DIR` to another folder.
 
 ## Finding your way around
 
@@ -88,7 +88,7 @@ To keep your test towns away from your real ones, set `TINY_FOREMEN_DIR` to anot
 ## Changing the land or the harbour
 
 Saved towns hold only the map; the land is worked out again each time. If you change how
-the land or the harbour is shaped, raise `TOWN_VERSION`, or old towns end up in new lakes. A test
+the land or the harbour is shaped, raise `TOWN_VERSION`, or saved towns end up in new lakes. A test
 reminds you. See [docs/town.md](docs/town.md), "Saved towns".
 
 ## Art

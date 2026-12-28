@@ -1,7 +1,8 @@
 # Events
 
 What is on in a city, and when: `shared/city/events.ts`. On the page: **matches and concerts at a stadium**, see
-[Match day](#match-day) and [Concerts](#concerts), and **concerts, festivals and markets on the [festival ground](#the-festival-ground)**. Films are only rules yet.
+[Match day](#match-day) and [Concerts](#concerts), **concerts, festivals and markets on the [festival ground](#the-festival-ground)**, and
+**[films](#films) at a cinema**.
 
 Like the weather, events are worked out from the city's seed, the date and the hour, and from what the city has built. They are the
 same for everybody who looks. Nothing is saved, no city changes, nothing closes and no agent is held up.
@@ -65,7 +66,20 @@ From 90 minutes before a match (120 before a concert) until the last have left:
 | **The baseball game** (Ballpark) | nine innings by the rules, see [Baseball](#baseball) | `shared/city/baseball.ts` |
 | **The American football game** (Gridiron) | two halves, play by play, see [American football](#american-football) | `shared/city/gridiron.ts` |
 | **The big screen** (Local grandstands, Ballpark, Football ground) | teams, score and minute; for baseball the inning, the bases and balls, strikes and outs; `GOAL!` when there is one; at a concert who plays, with bars that move | `client/city/screen.ts` |
-| **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass | `LAMPS` in `crowds.ts`, `client/three/shows.ts` |
+| **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass. The whole pitch is lit, the seats have some of it, and the audience is seen well (`FLOOD`, `HAZE`, `SEEN`) | `LAMPS` in `crowds.ts`, `client/three/shows.ts` |
+
+### Films
+
+While a film is on at the city's cinema, theatre or opera house, it is easy to tell from outside, by day too:
+
+| What | When |
+|---|---|
+| A gold board that says NOW SHOWING, with lamps that run round it, and a red carpet between ropes | from half an hour before the film till its end |
+| Two searchlights that sweep over the roof, and warm light on the pavement | the same, after dark |
+
+Where they stand before each of the three designs, and which lamps are on: `FRONTS`, `BULBS` and `bulbOn` in `shared/city/films.ts` (test beside it). The model:
+`filmFront` in `scripts/render/eventModels.ts`. What draws it: `client/three/films.ts`. The name over the door shines every night.
+To see it: `?event=film&after=-60`, or `?date=2027-06-12T15:00` for an afternoon film.
 
 ### Baseball
 
@@ -102,7 +116,7 @@ the audience sits by it, so they always fit. A full football pitch is the same s
 | Oval bowl (`oval`), where the big one does not fit | 9 × 7 | 2,360 |
 | Local grandstands (`stands`) | 7 × 5 | 1,440 |
 
-All have gates (`gate()` in `stadiumModels.ts`): a porch with a lit sign, open doors and ticket gates. The round ones have them at the four corners of
+All have gates (`gate()` in `stadiumModels.ts`): a porch that says STADIUM (its letters, the lamps under its roof and the hall behind its doors shine every night, also with nothing on), open doors and ticket gates. The round ones have them at the four corners of
 the plot, where there is land; The Gridiron and the Football ground have one in the middle of each side; the Ballpark behind home plate, in both long walls and in the outfield; Local grandstands one in each stand and one at an open end, with ticket
 gates under the screen at the other. After a change to a stadium's model run `render-doorways.ts`.
 

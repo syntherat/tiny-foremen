@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bendOf, BLOCKS, BOWLS, DIAMOND, homeOf, outOf, PARK, rimOf, SECTORS, seatsOf, STAIR, treadOf, YARD } from '../../shared/city/stands.ts';
 import { LAMPS } from '../../shared/city/crowds.ts';
+import { LIGHT, sign } from './details.ts';
 import { box, cylinder, floodlight, group, MADE } from './made.ts';
 import { chalk, copper, glass, ink, plot, sand, slate } from './scale.ts';
 import { tree } from './styles.ts';
@@ -50,9 +51,10 @@ function gate(from: number, deep = DEEP): THREE.Group {
 }
 const DEEP = 0.61, HALF = 0.81; // of a gate: how deep it is, and half its width
 function porch(from: number): THREE.Group {
-  const g = group(box(1.5, 0.74, 0.34, chalk, 0, 0, from + 0.12), box(1.62, 0.06, 0.62, copper, 0, 0.6, from + 0.3), box(1.3, 0.15, 0.03, 0xc8503f, 0, 0.7, from + 0.3));
-  for (let i = -4; i <= 4; i++) g.add(box(0.07, 0.07, 0.01, PLAIN, i * 0.125, 0.74, from + 0.32));
-  for (let i = -2; i <= 2; i++) g.add(box(0.2, 0.46, 0.02, SCREEN, i * 0.27, 0, from + 0.29));
+  const g = group(box(1.5, 0.74, 0.34, chalk, 0, 0, from + 0.12), box(1.62, 0.06, 0.62, copper, 0, 0.6, from + 0.3));
+  sign(g, 'STADIUM', 0, 0.67, from + 0.33, 0.115, 0xc8503f, LIGHT); // its letters shine at night
+  g.add(box(1.36, 0.016, 0.05, LIGHT, 0, 0.586, from + 0.5, 0)); // a row of lamps under the roof
+  for (let i = -2; i <= 2; i++) g.add(box(0.2, 0.46, 0.02, SCREEN, i * 0.27, 0, from + 0.29), box(0.18, 0.1, 0.026, LIGHT, i * 0.27, 0.34, from + 0.29, 0)); // the hall behind the doors is lit
   for (let i = -3; i <= 3; i++) g.add(box(0.045, 0.14, 0.16, i % 3 ? slate : copper, i * 0.27 - (i ? Math.sign(i) * 0.135 : 0), 0, from + 0.5));
   for (const s of [-1, 1]) g.add(box(0.05, 0.6, 0.05, slate, s * 0.74, 0, from + 0.56));
   return g;

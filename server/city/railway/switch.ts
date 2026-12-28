@@ -15,6 +15,8 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { type CityPlan } from '../../../shared/city/cityPlan.ts';
+import { drawnTrack } from '../../../shared/city/drawnTrack.ts';
+import { cells } from '../../../shared/city/siteFit.ts';
 import { terrainOf } from '../../../shared/terrain.ts';
 import type { TownMap } from '../../../shared/town.ts';
 import { planWorld } from '../../../shared/city/planWorld.ts';
@@ -44,6 +46,8 @@ const BEFORE = '.before-railway-', SAME = ['sites', 'addresses', 'work', 'distri
 const isDone = ({ plan }: World) => !!plan.laid && plan.rules >= RELAID_RULES; // laid round its city by today's rules
 // Everything stays as it was; only a home or shop on the new track's land is built again somewhere else (offTrack.ts).
 const kept = (city: City, part: typeof SAME[number]) => part === 'sites' ? city.sites.filter(s => s.use !== 'support') : city[part];
+// A building that keeps its place (all but homes and shops) stands on the new track.
+export const blocked = ({ plan, city }: Pick<Relaid, 'plan' | 'city'>): boolean => { const track = drawnTrack(plan); return city.sites.some(s => !s.reserved && cells(s.rect, plan.cols).some(i => track.has(i))); };
 const stamp = (now: number) => new Date(now).toISOString().replace(/[:.]/g, '-');
 const worldsIn = (db: Store): World[] => allWorlds(db).map(({ id, project, name }) => ({ id, project, name, plan: loadPlan<CityPlan>(db, id)!, city: loadCity(db, id)! }));
 const hash = (file: string) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -71,13 +75,14 @@ export async function switchRailway(dir: string, { rounds, now = Date.now(), tol
   for (const { name } of manifest.files) assert.ok(fs.readFileSync(path.join(dir, name)).equals(fs.readFileSync(path.join(saves, name))), `${name} differs from its backup`);
   const { towns, unread } = townsIn(saves, manifest.files.map(f => f.name).filter(n => n.startsWith('towns')));
   const out: RailwayMoved = { saves, before, worlds: [], already: first.filter(isDone).map(w => w.name), refused: [] };
-  const jobs = todo.flatMap(world => {
+  let jobs = todo.flatMap(world => {
     const town = towns.get(world.project);
     if (town) return [{ world, town }];
     out.refused.push({ name: world.name, why: unread.length ? 'its town save is missing or cannot be read' : 'it has no town save' });
     return [];
   });
-  if (!jobs.length) throw Error(`no city could be moved: ${out.refused.map(r => `${r.name} (${r.why})`).join(', ')}`);
+  const none = () => `no city could be moved: ${out.refused.map(r => `${r.name} (${r.why})`).join(', ')}`;
+  if (!jobs.length) throw Error(none());
 
   clear(draft);
   try {
@@ -86,7 +91,13 @@ export async function switchRailway(dir: string, { rounds, now = Date.now(), tol
     assert.ok(isSound(before), 'the backup of the city database did not check out');
     assert.deepEqual(reading(before, worldsIn), first, 'the backup of the city database holds the same cities');
 
-    const laid = await layAll(jobs.map(({ world, town }) => ({ plan: world.plan, city: world.city, town, ...(rounds ? { rounds } : {}) })), i => told?.(`${jobs[i]!.world.name}: laid`));
+    const all = await layAll(jobs.map(({ world, town }) => ({ plan: world.plan, city: world.city, town, ...(rounds ? { rounds } : {}) })), i => told?.(`${jobs[i]!.world.name}: laid`));
+    // Where a city is too full for the new track to miss a folder's building, that city keeps its old railway. The others go on.
+    const fits = all.map(r => !blocked(r));
+    jobs.forEach(({ world }, i) => { if (!fits[i]) out.refused.push({ name: world.name, why: 'there is no room for the new track beside its buildings' }); });
+    const laid = all.filter((_, i) => fits[i]);
+    jobs = jobs.filter((_, i) => fits[i]);
+    if (!jobs.length) throw Error(none());
     const store = openStore(draft);
     try {
       inTransaction(store, () => jobs.forEach(({ world: { id, city } }, i) => {

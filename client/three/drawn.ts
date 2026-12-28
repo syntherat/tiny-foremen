@@ -4,7 +4,7 @@ import { CELL } from '../../shared/city/planGrid.ts';
 import { harbourTile, pavedOf, type Harbour } from '../../shared/harbour.ts';
 import type { Dir } from '../../shared/masterPlan.ts';
 import { seaBridgeKey } from '../../shared/city/seaBridges.ts';
-import { crossingKey, type Crossing, type Stretch } from '../../shared/modernBridges.ts';
+import { crossingKey, type Bend, type Crossing, type Stretch } from '../../shared/modernBridges.ts';
 import { DOCK_LOOKS } from '../../shared/modernLooks.ts';
 import { noise } from '../../shared/noise.ts';
 import { layOutPlot, type Base } from '../../shared/plotLayout.ts';
@@ -30,7 +30,10 @@ export function drawnOf({ view, scenery, terrain }: Pick<World, 'view' | 'scener
   const out: Drawn = { solid: new Shape(), clear: new Shape(), bulbs: [], cranes: [], more: [], apart: new Map() };
   // Unfinished, its lamps and cranes aren't there yet.
   const into = (id: string, old = false): Drawn => { if (!old && !works.has(id)) return out; const own = { solid: new Shape(), clear: new Shape() }; out.apart.set(old ? 'was:' + id : id, own); return { ...out, ...own, bulbs: [], cranes: [] }; };
-  for (const b of scenery.bridges) new Bridge(b, terrain, view, into('bridge:' + crossingKey(b))).draw();
+  const onto = new Map(scenery.bridges.map(b => [b, into('bridge:' + crossingKey(b))]));
+  for (const [b, to] of onto) new Bridge(b, terrain, view, to).draw();
+  carry(scenery, terrain, view.cols, out, b => onto.get(b)!);
+  for (const b of scenery.bends) bend(b, terrain, out);
   for (const f of scenery.flyovers) flyover(f, out);
   for (const b of scenery.seaBridges) railBridge(b, into(seaBridgeKey(b)));
   if (scenery.harbour) harbour(scenery.harbour, terrain, into('harbour'), baseOf);
@@ -50,8 +53,9 @@ export function drawnOf({ view, scenery, terrain }: Pick<World, 'view' | 'scener
 
 // ---------- bridges ----------
 
-const LIFT = 2, DEEP = { big: 26, small: 15 }, HALF = { big: 1.3, small: 0.8 }, THICK = { big: 5, small: 3.5 }, FINE = 6;
-const CONCRETE = 0xc4c0b6, ASPHALT = 0x55585e, KERB = 0xb9b7af, MARKING = 0xf1efe4, RAIL = 0xdadde0, WATER = 0x14283a;
+// The road over a bridge is the street's own (its models, on the ground's level): here is what carries it, as wide as it is.
+const LIFT = 0.02 * UP_PX, DEEP = { big: 26, small: 15 }, HALF = CELL / 2, THICK = { big: 5, small: 3.5 }, FINE = 6, PAVEMENT = 0.3; // LIFT: up to the top of its pavements
+const CONCRETE = 0xc4c0b6, ASPHALT = 0x6b6967, KERB = 0xb9b7af, MARKING = 0xf1efe4, RAIL = 0xdadde0, WATER = 0x14283a;
 
 // Places are along its line (0.5 is the middle of its first tile), across it from the middle, in tiles, and pixels up.
 class Bridge {
@@ -62,7 +66,7 @@ class Bridge {
   constructor(c: Crossing, terrain: Terrain, map: { width: number; height: number }, out: Drawn) {
     this.c = c; this.terrain = terrain; this.map = map; this.out = out;
     this.d = { x: c.line[1]!.x - c.line[0]!.x, y: c.line[1]!.y - c.line[0]!.y }; this.n = { x: -this.d.y, y: this.d.x };
-    const size = c.wide ? 'big' : 'small'; this.half = HALF[size]; this.deep = DEEP[size]; this.thick = THICK[size];
+    const size = c.wide ? 'big' : 'small'; this.half = HALF; this.deep = DEEP[size]; this.thick = THICK[size];
     const off = c.line.findIndex(p => !this.onMap(p.x, p.y)); this.edge = off < 0 ? c.line.length : off;
   }
   private onMap(x: number, y: number): boolean { return x >= 0 && y >= 0 && x < this.map.width && y < this.map.height; }
@@ -78,29 +82,25 @@ class Bridge {
       if (s.kind === 'stayed') this.stayed(s);
       if (s.kind === 'suspension') this.suspension(s);
     }
-    if (this.c.wide) for (let a = this.c.stretches[0]!.from + 1; a < this.c.stretches.at(-1)!.to; a += 3) for (const side of [-1, 1]) {
+    if (this.c.wide && this.c.stretches.length) for (let a = this.c.stretches[0]!.from + 1; a < this.c.stretches.at(-1)!.to; a += 3) for (const side of [-1, 1]) {
       const c = side * (this.half - 0.06), inner = c - side * 0.3;
       this.line(a, c, LIFT + 3, a, c, LIFT + 15, 1.2, 0x5c6168); this.line(a, c, LIFT + 15, a, inner, LIFT + 15.5, 1.2, 0x5c6168); this.line(a, inner - 0.04, LIFT + 15, a, inner + 0.04, LIFT + 15, 1.6, 0xfff1c2);
       this.bulb(a, inner, LIFT + 15, 32, 0xffd98a);
     }
   }
 
+  // Past the map's edge no street lies: its road is drawn here, into the haze.
   private deck(s: Stretch): void {
-    const { c, half: h, deep } = this, z = LIFT, steel = s.kind === 'boxGirder' || s.kind === 'tiedArch' || s.kind === 'truss', edge = s.kind === 'boxGirder' ? c.paint : steel ? shade(c.paint, 0.8) : CONCRETE, down = s.kind === 'boxGirder' ? c.wide ? 11 : 7 : this.thick, walk = c.wide ? 0.28 : 0.18;
-    for (let k = Math.floor(s.from); k < Math.ceil(s.to); k++) {
-      const a0 = Math.max(k, s.from), a1 = Math.min(k + 1, s.to), t = this.tile(k), wet = !this.onMap(t.x, t.y) || this.terrain.isWater(t.x, t.y);
+    const h = this.half, { edge, down } = sideOf(this.c, s);
+    for (let k = Math.max(this.edge, Math.floor(s.from)); k < Math.ceil(s.to); k++) {
+      const a0 = k, a1 = Math.min(k + 1, s.to);
       for (const side of [-1, 1]) {
-        const wall = (c: number, z0: number, z1: number, colour: number, solid?: number) => this.face([[a0, c, z1], [a1, c, z1], [a1, c, z0], [a0, c, z0]], colour, k, side < 0, solid);
-        if (!wet) { wall(side * h, z, -1, shade(CONCRETE, 0.92)); continue; }
-        wall(side * (h + 0.3), z - down, -deep, WATER, 90); // its shade on the water
-        wall(side * h, z, z - down + 1.2, edge); wall(side * h, z - down + 1.2, z - down, shade(edge, 0.75));
-        for (const [zz, w, hue] of [[3, 1.2, RAIL], [1.5, 0.8, shade(RAIL, 0.8)]] as const) this.line(a0, side * (h - 0.03), z + zz, a1, side * (h - 0.03), z + zz, w, hue);
-        for (let a = Math.ceil(a0 * 3) / 3; a < a1; a += 1 / 3) this.line(a, side * (h - 0.03), z, a, side * (h - 0.03), z + 3, 0.8, shade(RAIL, 0.75));
+        const wall = (z0: number, z1: number, colour: number, solid?: number) => this.face([[a0, side * h, z1], [a1, side * h, z1], [a1, side * h, z0], [a0, side * h, z0]], colour, k, side > 0, solid);
+        wall(-this.deep, LIFT - down, WATER, UNDER); wall(LIFT - down + 1.2, LIFT, edge); wall(LIFT - down, LIFT - down + 1.2, shade(edge, 0.75));
+        wall(LIFT + RAILS[0][0] - 0.6, LIFT + RAILS[0][0] + 0.6, RAIL); // its railing
       }
-      const flat = (p: number, q: number, c0: number, c1: number, up: number, colour: number) => this.face([[p, c0, z + up], [p, c1, z + up], [q, c1, z + up], [q, c0, z + up]], colour, k, false);
-      flat(a0, a1, -h, -h + walk, 0, KERB); flat(a0, a1, h - walk, h, 0, KERB); flat(a0, a1, -h + walk, h - walk, 0, ASPHALT);
-      for (let a = Math.ceil(a0); a < a1; a++) for (const lane of c.wide ? [-0.42, 0.42] : [0]) flat(a, Math.min(a1, a + 0.28), lane - 0.025, lane + 0.025, 0.25, MARKING);
-      if (c.wide) flat(a0, a1, -0.03, 0.03, 0.25, 0xe0c24a);
+      const flat = (c0: number, c1: number, up: number, colour: number) => this.face([[a0, c0, LIFT + up], [a0, c1, LIFT + up], [a1, c1, LIFT + up], [a1, c0, LIFT + up]], colour, k, false);
+      flat(-h, -h + PAVEMENT, 0, KERB); flat(h - PAVEMENT, h, 0, KERB); flat(-h + PAVEMENT, h - PAVEMENT, -LIFT / 2, ASPHALT); flat(-0.03, 0.03, -LIFT / 2 + 0.2, MARKING);
     }
   }
 
@@ -113,15 +113,13 @@ class Bridge {
     }
   }
   private deckArch(s: Stretch): void {
-    const [a0, a1] = s.towers as [number, number], mid = (a0 + a1) / 2, span = (a1 - a0) / 2, bottom = -this.deep, top = LIFT - this.thick - 1, z = (a: number) => bottom + (top - bottom) * Math.sqrt(Math.max(0, 1 - ((a - mid) / span) ** 2)), h = this.half;
-    for (let p = a0; p < a1 - 1e-6; p += 1 / FINE) {
+    const [a0, a1] = s.towers as [number, number], mid = (a0 + a1) / 2, span = (a1 - a0) / 2, bottom = -this.deep * 0.6, top = LIFT - this.thick, z = (a: number) => bottom + (top - 1 - bottom) * Math.sqrt(Math.max(0, 1 - ((a - mid) / span) ** 2)), h = this.half + 0.03;
+    // Only on a side where its feet stand in open water, not on a bank.
+    for (const side of [-1, 1]) if ([a0, a1].every(a => [0.4, 0.9, 1.3].every(d => this.wetAt(a, side * (h + d))))) for (let p = a0; p < a1 - 1e-6; p += 1 / FINE) {
       const q = Math.min(a1, p + 1 / FINE), k = Math.floor(p), zp = z(p), zq = z(q);
-      for (const side of [-1, 1]) {
-        this.face([[p, side * h, zp - 3.5], [q, side * h, zq - 3.5], [q, side * h, zq], [p, side * h, zp]], CONCRETE, k, side < 0);
-        this.face([[p, side * h, Math.min(top, zp)], [q, side * h, Math.min(top, zq)], [q, side * h, top], [p, side * h, top]], shade(CONCRETE, 0.9), k, side < 0);
-      }
+      this.face([[p, side * h, zp - 3.5], [q, side * h, zq - 3.5], [q, side * h, zq], [p, side * h, zp]], CONCRETE, k, side < 0);
+      this.face([[p, side * h, zp], [q, side * h, zq], [q, side * h, top], [p, side * h, top]], shade(CONCRETE, 0.9), k, side < 0);
     }
-    for (const a of [a0, a1]) this.foam(a);
   }
   private tiedArch(s: Stretch): void {
     const [a0, a1] = s.towers as [number, number], mid = (a0 + a1) / 2, span = (a1 - a0) / 2, paint = this.c.paint, z = (a: number) => LIFT + s.high * Math.max(0, 1 - ((a - mid) / span) ** 2), c = (a: number, side: number) => side * (this.half + 0.05 - 0.25 * (z(a) - LIFT) / s.high);
@@ -188,8 +186,9 @@ class Bridge {
   private tile(k: number): Point { const { line } = this.c, last = line.length - 1; return k <= last && k >= 0 ? line[k]! : { x: line[last]!.x + this.d.x * (k - last), y: line[last]!.y + this.d.y * (k - last) }; }
   private place(a: number, c: number): { u: number; v: number } { const o = this.c.line[0]!; return { u: o.x + 0.5 + this.d.x * (a - 0.5) + this.n.x * c, v: o.y + 0.5 + this.d.y * (a - 0.5) + this.n.y * c }; }
   private at(a: number, c: number, z: number): Dot { const { u, v } = this.place(a, c); return at(u, v, z); }
+  private wetAt(a: number, c: number): boolean { const { u, v } = this.place(a, c), x = Math.floor(u), y = Math.floor(v); return !this.onMap(x, y) || this.terrain.isWater(x, y); }
   // Is there water on both sides of it here?
-  private water(a: number): boolean { return [-1, 1].every(side => { const { u, v } = this.place(a, side * (this.half + 0.6)), x = Math.floor(u), y = Math.floor(v); return !this.onMap(x, y) || this.terrain.isWater(x, y); }); }
+  private water(a: number): boolean { return [-1, 1].every(side => this.wetAt(a, side * (this.half + 1))); }
   // Past the map's edge it fades into the haze.
   private into(k: number): { shape: Shape; solid: number } { const far = k - this.edge + 1; return far <= 0 ? { shape: this.out.solid, solid: 255 } : { shape: this.out.clear, solid: 255 * Math.max(0, 1 - far / (this.c.line.length - this.edge + 1)) }; }
   private face(dots: [number, number, number][], colour: number, k: number, back: boolean, thin?: number): void {
@@ -202,7 +201,91 @@ class Bridge {
     this.out.solid.block(ring(z0), ring(z1), colour);
   }
   private line(a0: number, c0: number, z0: number, a1: number, c1: number, z1: number, width: number, colour: number): void { if (Math.min(a0, a1) < this.edge + 3) this.out.solid.bar(this.at(a0, c0, z0), this.at(a1, c1, z1), wide(width), colour); }
-  private foam(a: number): void { const { u, v } = this.place(a, 0), r = this.c.wide ? 0.88 : 0.53; disc(this.out.clear, u, v, -this.deep, r, 0xe8f6fa, 80); }
+  private foam(a: number): void { if (Math.floor(a) >= this.edge) return; const { u, v } = this.place(a, 0), r = this.c.wide ? 1 : 0.8; disc(this.out.clear, u, v, -this.deep, r, 0xe8f6fa, 80); }
+}
+
+const RAILS = [[4, 1.2, RAIL], [2, 0.8, shade(RAIL, 0.8)]] as const, UNDER = 150; // up, how thick, colour; and how dark it is under a deck
+type Side = { edge: number; down: number; deep: number; to: Drawn };
+function sideOf(c: Crossing, s?: Stretch): { edge: number; down: number } {
+  const kind = s?.kind;
+  return { edge: kind === 'boxGirder' ? c.paint : kind === 'tiedArch' || kind === 'truss' ? shade(c.paint, 0.8) : CONCRETE, down: kind === 'boxGirder' ? c.wide ? 11 : 7 : THICK[c.wide ? 'big' : 'small'] };
+}
+
+const STEPS: Record<Dir, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: { x: 0, y: 1 }, W: { x: -1, y: 0 } }, PART = 1 / 4; // tiles to a piece of an edge
+
+// The outer edges of a street's cell, from its middle: where no street goes on. Round where it turns.
+function edgesOf(links: ReadonlySet<Dir>): Point[][] {
+  const h = HALF, [p, q] = [...links].map(d => STEPS[d]) as [Point | undefined, Point | undefined], arc = (n: number, f: (t: number) => Point) => Array.from({ length: n + 1 }, (_, k) => f(k / n));
+  if (links.size === 2 && p && q && p.x * q.x + p.y * q.y === 0) return [arc(18, k => { const t = k * Math.PI / 2; return { x: (p.x + q.x) * h - p.x * Math.sin(t) * 2 * h - q.x * Math.cos(t) * 2 * h, y: (p.y + q.y) * h - p.y * Math.sin(t) * 2 * h - q.y * Math.cos(t) * 2 * h }; })];
+  if (links.size === 1 && p) { // a dead end: along one side, round, and back
+    const side = (c: number) => arc(6, k => ({ x: p.x * h * (1 - k) - p.y * c * h, y: p.y * h * (1 - k) + p.x * c * h }));
+    return [[...side(1), ...arc(18, k => ({ x: -p.x * Math.sin(k * Math.PI) * h - p.y * Math.cos(k * Math.PI) * h, y: -p.y * Math.sin(k * Math.PI) * h + p.x * Math.cos(k * Math.PI) * h })).slice(1, -1), ...side(-1).reverse()]];
+  }
+  return (Object.keys(STEPS) as Dir[]).filter(d => !links.has(d)).map(d => { const o = STEPS[d], n = CELL / PART; return arc(n, k => ({ x: o.x * h - o.y * (k - 0.5) * CELL, y: o.y * h + o.x * (k - 0.5) * CELL })); });
+}
+
+// What holds a street up over water, all along its edges: a beam, the dark under it and a railing, with a stone post where it comes to land.
+function carry(scenery: World['scenery'], terrain: Terrain, cols: number, plain: Drawn, into: (c: Crossing) => Drawn): void {
+  const index = (x: number, y: number) => y * cols + x, styles = new Map<number, Side>(), own: Side = { edge: CONCRETE, down: THICK.small, deep: DEEP.small, to: plain };
+  const streets = new Set(scenery.streets.map(s => index(s.cx, s.cy))), off = new Set([...scenery.flyovers.flatMap(f => f.cells), ...scenery.railCells]), quay = scenery.harbour ? pavedOf(scenery.harbour, true) : new Set<string>();
+  for (const c of scenery.bridges) { const to = into(c); c.line.forEach((p, k) => { if (k < c.wet[0] || k > c.wet[1]) return; const i = index(Math.floor(p.x / CELL), Math.floor(p.y / CELL)); if (!styles.has(i)) styles.set(i, { ...sideOf(c, c.stretches.find(s => k + 0.5 >= s.from && k + 0.5 <= s.to)), deep: DEEP[c.wide ? 'big' : 'small'], to }); }); }
+  const wet = (x: number, y: number) => !terrain.isHill(Math.floor(x), Math.floor(y)) && terrain.waterAt(x, y) > 0 && !quay.has(Math.floor(x) + ',' + Math.floor(y));
+  // How far down one sees under it here: all the way over open water, less and less towards a bank.
+  const seen = (x: number, y: number, nx: number, ny: number, far: number) => { // far: how many tiles out it shows, at its deepest
+    let least = 1;
+    for (const [c, d] of [[1, 0], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]] as const) for (let k = 1; k <= 16; k++) if (!wet(x + (nx * c - ny * d) * k / 16 * far, y + (ny * c + nx * d) * k / 16 * far)) { least = Math.min(least, (k - 1) / 16); break; }
+    return least;
+  };
+  // It gets deeper only slowly along the edges, from one street cell to the next too, so a bank or a sandbank gives a slope, not a jag.
+  const shown = new Map<string, number>(), spot = (x: number, y: number) => Math.round(x * 50) + ',' + Math.round(y * 50), slopes: [string, string, number][] = [];
+  const under = (line: Point[], mx: number, my: number, deep: number): void => line.forEach((p, k) => {
+    const a = line[Math.max(0, k - 1)]!, b = line[Math.min(line.length - 1, k + 1)]!, long = Math.hypot(b.x - a.x, b.y - a.y) || 1, tx = (b.x - a.x) / long, ty = (b.y - a.y) / long, side = ty * p.x - tx * p.y < 0 ? -1 : 1, nx = ty * side, ny = -tx * side, x = mx + p.x, y = my + p.y, key = spot(x, y);
+    shown.set(key, Math.min(shown.get(key) ?? 1, wet(x + nx * 0.15, y + ny * 0.15) ? seen(x, y, nx, ny, deep / 10) : 0));
+    if (k) slopes.push([spot(mx + a.x, my + a.y), key, Math.hypot(p.x - a.x, p.y - a.y) / (deep / 8 + 0.5)]);
+  });
+  const draw: (() => void)[] = [], drawn = new Map<string, number>(), ends = new Map<string, { x: number; y: number; deep: number; to: Drawn; n: number }>();
+  for (const s of scenery.streets) {
+    const i = index(s.cx, s.cy), mx = s.cx * CELL + HALF, my = s.cy * CELL + HALF;
+    if (off.has(i) || s.surface === 'gravel' || ![-1.25, -0.5, 0.5, 1.25].some(a => [-1.25, -0.5, 0.5, 1.25].some(b => wet(mx + a, my + b)))) continue;
+    const { edge, down, deep, to: { solid, clear } } = styles.get(i) ?? own, to = (styles.get(i) ?? own).to;
+    for (const line of edgesOf(s.links)) {
+      const parts = line.slice(1).map((b, k) => {
+        const a = line[k]!, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, long = Math.hypot(b.x - a.x, b.y - a.y) || 1; let nx = (b.y - a.y) / long, ny = -(b.x - a.x) / long; if (nx * x + ny * y < 0) { nx = -nx; ny = -ny; }
+        const ox = mx + x + nx * 0.15, oy = my + y + ny * 0.15, next = index(Math.floor(ox / CELL), Math.floor(oy / CELL));
+        return { a, b, nx, ny, on: wet(ox, oy) && (next === i || !streets.has(next)) };
+      });
+      const on = parts.map(({ on }, k) => on || !!parts[k - 1]?.on || !!parts[k + 1]?.on); // on to the land a little
+      if (!on.includes(true)) continue;
+      under(line, mx, my, deep);
+      parts.forEach(({ a, b }, k) => { if (on[k]) for (const e of [a, b]) { const key = spot(mx + e.x, my + e.y); drawn.set(key, (drawn.get(key) ?? 0) + 1); } });
+      draw.push(() => parts.forEach(({ a, b, nx, ny }, k) => {
+        if (!on[k]) return;
+        const x0 = mx + a.x, y0 = my + a.y, x1 = mx + b.x, y1 = my + b.y, turned = (b.x - a.x) * ny - (b.y - a.y) * nx > 0; // which way round its outside is seen
+        const wall = (z0: number, z1: number, colour: number, shape = solid, thin?: number, z2 = z0) => { const d = [at(x0, y0, z1), at(x1, y1, z1), at(x1, y1, z2), at(x0, y0, z0)]; if (turned) d.reverse(); shape.quad(d[0]!, d[1]!, d[2]!, d[3]!, colour, false, undefined, thin); };
+        const inside = (px: number, py: number): Point => ({ x: px - nx * 0.06, y: py - ny * 0.06 }), p = inside(x0, y0), q = inside(x1, y1);
+        const low = LIFT - down, depth = (n: string) => low - (deep + low) * shown.get(n)!;
+        wall(depth(spot(x0, y0)), low, WATER, clear, UNDER, depth(spot(x1, y1))); wall(low + 1.2, LIFT, edge); wall(low, low + 1.2, shade(edge, 0.75));
+        for (const [z, w, hue] of RAILS) solid.bar(at(p.x, p.y, LIFT + z), at(q.x, q.y, LIFT + z), wide(w), hue);
+        if (k % 2 === 0) solid.bar(at(p.x, p.y, LIFT), at(p.x, p.y, LIFT + RAILS[0][0]), wide(0.8), shade(RAIL, 0.75));
+        for (const e of [{ x: x0, y: y0 }, { x: x1, y: y1 }]) { const key = Math.round(e.x * 50) + ',' + Math.round(e.y * 50), had = ends.get(key); if (had) had.n++; else ends.set(key, { x: e.x - nx * 0.12, y: e.y - ny * 0.12, deep, to, n: 1 }); }
+      }));
+    }
+  }
+  const edge = (p: number, most: number) => p < 0.5 || p > most - 0.5; // there the road goes on out of the picture
+  for (const [key, n] of drawn) if (n === 1) { const [x, y] = key.split(',').map(v => +v / 50) as [number, number]; if (!edge(x, terrain.width) && !edge(y, terrain.height)) shown.set(key, 0); } // nothing under its two ends
+  for (let more = true; more;) { more = false; for (const [a, b, up] of slopes) { const p = shown.get(a)!, q = shown.get(b)!; if (p > q + up + 1e-6) { shown.set(a, q + up); more = true; } else if (q > p + up + 1e-6) { shown.set(b, p + up); more = true; } } }
+  for (const f of draw) f();
+  for (const e of ends.values()) if (e.n === 1 && !edge(e.x, terrain.width) && !edge(e.y, terrain.height)) { const r = 0.16 / CELL; e.to.solid.box(e.x / CELL - r, -2 / UP_PX, e.y / CELL - r, e.x / CELL + r, (LIFT + RAILS[0][0] + 1.5) / UP_PX, e.y / CELL + r, CONCRETE); }
+}
+
+// Under a corner over water: a pier across it, square to the road.
+function bend({ x, y, arms: [p, q], wide: big }: Bend, terrain: Terrain, { solid, clear }: Drawn): void {
+  const size = big ? 'big' : 'small', low = LIFT - THICK[size], out = Math.SQRT1_2, dx = -(p.x + q.x) * out, dy = -(p.y + q.y) * out; // towards its outer edge
+  const mx = x + (p.x + q.x) * HALF + dx * HALF, my = y + (p.y + q.y) * HALF + dy * HALF, wet = (far: number) => terrain.waterAt(mx + dx * far, my + dy * far) > 0;
+  if (![0.3, 0.8, 1.3].every(d => wet(HALF + d)) || !wet(-HALF + 0.3)) return;
+  const ring = (z: number) => [[-0.13, HALF - 0.2], [0.13, HALF - 0.2], [0.13, -HALF + 0.5], [-0.13, -HALF + 0.5]].map(([a, c]) => at(mx + dx * c! - dy * a!, my + dy * c! + dx * a!, z));
+  solid.block(ring(-DEEP[size]), ring(low), CONCRETE);
+  disc(clear, mx, my, -DEEP[size], big ? 1 : 0.8, 0xe8f6fa, 80);
 }
 
 function disc(s: Shape, x: number, y: number, z: number, r: number, colour: number, solid: number): void {

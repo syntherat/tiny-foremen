@@ -1,7 +1,7 @@
 {
   "name": "tiny-foremen",
-  "version": "0.3.0",
-  "description": "Watch Claude Code agents work as characters in a town built from your codebase.",
+  "version": "0.4.0",
+  "description": "Watch Claude Code agents work, live, as little people in a 3D city built from your codebase.",
   "keywords": [
     "claude-code",
     "claude",

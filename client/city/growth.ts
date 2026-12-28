@@ -10,7 +10,7 @@ import type { Scenery } from '../../shared/city/scenery.ts';
 import { ROAD_BRIDGE, roadBridgeKey } from '../../shared/city/roadBridges.ts';
 import { sameCrossing, seaBridgeKey, type SeaBridge } from '../../shared/city/seaBridges.ts';
 import type { CityView, ViewSite } from '../../shared/city/view.ts';
-import { crossingKey } from '../../shared/modernBridges.ts';
+import { cellsOf, crossingKey } from '../../shared/modernBridges.ts';
 
 export type Work = {
   id: string; // a site's; or 'streets', 'hydrants', 'harbour', 'bridge:' + its key, a sea bridge's 'sea:' key, a road bridge's 'span:' key
@@ -77,14 +77,14 @@ export class Growth {
     const paved = now.stations.flatMap(p => { const id = pieceKey(p), was = stood.get(id); return was?.id === p.id && !this.works.has(id) && wasLook(p.id, was.rect, was.turn) !== look(p.id, p.rect, p.turn) ? [{ id, was }] : []; });
     for (const { id, was } of paved.slice(0, HOUSES)) this.works.set(id, { id, kind: 'upgrade', start: time + 1500, seconds: UPGRADE, station: { was }, old });
 
-    const cells = newCells(before.cols, old, now).filter(i => !dug.includes(i));
+    const crossed = new Set(old.bridges.map(crossingKey)), links = now.bridges.filter(b => b.link && !crossed.has(crossingKey(b))), decks = new Set(links.flatMap(b => cellsOf(b, before.cols)));
+    const cells = newCells(before.cols, old, now).filter(i => !dug.includes(i) && !decks.has(i)); // a new bridge's road comes with it
     if (cells.length && cells.length <= MOST_CELLS && !this.works.has('streets')) this.works.set('streets', { id: 'streets', kind: 'upgrade', start: time, seconds: Math.min(14, 2 + cells.length * 0.35), cells, old });
     // Fire hydrants, once their streets are there: the crew goes from one to the next nearest.
     const stands = new Set((before.hydrants ?? []).map(hydrantKey)), fresh = (after.hydrants ?? []).filter(h => !stands.has(hydrantKey(h))).map(h => h.cell);
     if (fresh.length && fresh.length <= MOST_CELLS && !this.works.has('hydrants')) this.works.set('hydrants', { id: 'hydrants', kind: 'new', start: time + (this.works.get('streets')?.seconds ?? 0) * 1000, seconds: fresh.length * HYDRANT, cells: inTurn(fresh, after.cols) });
     if (after.harbour && after.harbour.level !== before.harbour?.level) this.works.set('harbour', { id: 'harbour', kind: old.harbour ? 'upgrade' : 'new', start: time, seconds: HARBOUR, old });
-    const crossed = new Set(old.bridges.map(crossingKey));
-    for (const b of now.bridges) if (b.link && !crossed.has(crossingKey(b))) this.works.set('bridge:' + crossingKey(b), { id: 'bridge:' + crossingKey(b), kind: 'new', start: time, seconds: HARBOUR });
+    for (const b of links) this.works.set('bridge:' + crossingKey(b), { id: 'bridge:' + crossingKey(b), kind: 'new', start: time, seconds: HARBOUR });
 
     // The railway's sea bridges: a new kind, or wider for a second track. A line's first is there with its track.
     const spans = now.seaBridges.map(b => ({ id: seaBridgeKey(b), now: b, was: old.seaBridges.find(o => sameCrossing(o, b)) }));

@@ -19,7 +19,7 @@ export type Leg = { line: Point[] } | { ferry: number; from: 0 | 1 };
 export type Pier = { spot: Point; berth: Point; path: Point[]; cell: number }; // path: from the street down to the pier's end
 
 const STEP: Record<Dir, Point> = { N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: { x: 0, y: 1 }, W: { x: -1, y: 0 } };
-const PAVED = 1.3, GRAVEL = 0.95, BRIDGE = 0.85; // tiles from a street's middle to where people walk
+const PAVED = 1.3, GRAVEL = 0.95; // tiles from a street's middle to where people walk
 const KERB = 0.3; //      from there to the edge of the road
 const BAY = 1.62; //       and past the cars in a bay, on the paving behind it
 const ROUND = 3.9; //      and from a big roundabout's
@@ -49,11 +49,11 @@ export class Walking {
     }
     for (const b of this.spans) for (const i of b.stubs) this.ways.delete(i); // nobody stands on one, and only their streets run on into them
     this.bays = new Map(view.bays?.map(b => [b.cell, STEP[b.side]]));
-    for (const i of this.ways.keys()) this.aside.set(i, BRIDGE);
+    for (const i of this.ways.keys()) this.aside.set(i, PAVED);
     for (const s of scenery.streets) {
       const i = s.cy * view.cols + s.cx;
       this.levels.push(s.level);
-      this.aside.set(i, s.wet ? BRIDGE : s.upgrade?.kind === 'divided' ? PAVED + CELL / 2 : s.surface === 'gravel' && !s.upgrade ? GRAVEL : PAVED);
+      this.aside.set(i, s.upgrade?.kind === 'divided' ? PAVED + CELL / 2 : s.surface === 'gravel' && !s.upgrade ? GRAVEL : PAVED);
       if (s.upgrade?.kind === 'roundabout') this.rounds.add(i);
     }
     for (const f of scenery.flyovers) for (const i of f.cells) this.aside.set(i, country(f) ? GRAVEL : PAVED);

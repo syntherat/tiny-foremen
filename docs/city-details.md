@@ -630,9 +630,9 @@ Plus parks and squares inside every centre, and open countryside between settlem
 
 A plan sheet first: one generated world drawn as zones with distances and buffers marked, for review, before any town uses it. Tests then enforce every minimum distance and open-land share on many seeds.
 
-## Still open
+## Settled later
 
-| Question | Where |
+| Question | Answer |
 |---|---|
-| Which agent work travels by air | Step 17 |
-| Balancing every number marked as a starting value | With each system |
+| Which agent work travels by air | calls to connected services ([airport.md](airport.md)) |
+| Every number marked as a starting value | as tuned with each system: its own page and the code have today's |

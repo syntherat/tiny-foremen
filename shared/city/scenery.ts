@@ -3,12 +3,12 @@
 // Plain data in and out. client/city draws it, from any side.
 import { grownTo, pavedOf, planHarbour, type Harbour } from '../harbour.ts';
 import type { Character, Dir, MasterPlan } from '../masterPlan.ts';
-import { crossingsOf, deckTiles, type Crossing } from '../modernBridges.ts';
+import { crossingsOf, deckTiles, roundBends, type Bend, type Crossing } from '../modernBridges.ts';
 import { CITY_TRACTOR, DOCK_LOOKS, GARDENS, lookOfStructure, YARD_LOOKS, type ModernLook } from '../modernLooks.ts';
 import { BAY_PICTURES, layBays } from './bays.ts';
 import { gateOf, openGates } from './parking.ts';
 import { TURN_OF } from './turned.ts';
-import { ROAD_PIECES, STREET_PICTURES, streetsOf, type Street } from '../modernRoads.ts';
+import { streetPiece, ROAD_PIECES, STREET_PICTURES, streetsOf, type Street } from '../modernRoads.ts';
 import { noise } from '../noise.ts';
 import type { Terrain } from '../terrain.ts';
 import type { ModernStructureKind, Point, Rect, RoadUpgrade, TownMap, Way, YardKind } from '../town.ts';
@@ -50,6 +50,7 @@ export type Scenery = {
   streets: Street[];
   ways: Map<number, number[]>; // every street cell, bridges too, and the cells it runs on into
   bridges: Crossing[];
+  bends: Bend[]; //      where a street turns a corner over water
   harbour?: Harbour;
   flyovers: Flyover[]; //        roads over the railway
   railCells: number[]; // street cells the railway crosses on the level
@@ -274,8 +275,12 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     cols: v.cols, rows: v.rows, district: v.district, road: v.road, outside: v.outside,
     districts: v.zones.map((z, id) => ({ id, character: CHARACTER[z] })),
   } as unknown as MasterPlan;
-  const spans = crossingsOf(map, terrain, v.townLevel);
-  const onDeck = new Set(spans.flatMap(deckTiles).map(p => p.x + ',' + p.y));
+  const last = outside.at(-1), outer = last ? cell(Math.floor(last.x / CELL), Math.floor(last.y / CELL)) : -1; // where the outside road leaves the map
+  const corners = [...ways].flatMap(([i, to]) => {
+    const m = middle(at(i)), [a, b] = to.map(q => ({ x: at(q).x - at(i).x, y: at(q).y - at(i).y }));
+    return to.length === 2 && a!.x * b!.x + a!.y * b!.y === 0 && terrain.isWater(m.x, m.y) && !stubs.has(i) && i !== outer ? [{ at: m, arms: [a!, b!] as [Point, Point] }] : [];
+  });
+  const { crossings: spans, bends: round } = roundBends(crossingsOf(map, terrain, v.townLevel), corners);
   const quay = harbour ? pavedOf(harbour, true) : new Set<string>();
   const wet = (x: number, y: number) => terrain.isWater(x, y);
   const stone: Point[] = [];
@@ -284,8 +289,10 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     if (quay.has(key)) for (let y = m.y - 1; y <= m.y + 1; y++) for (let x = m.x - 1; x <= m.x + 1; x++) {
       if (!quay.has(x + ',' + y) && !terrain.isWater(x, y) && !terrain.isHill(x, y)) stone.push({ x, y });
     }
-    return !(s.wet && onDeck.has(key)) && !quay.has(key) && !stubs.has(cell(s.cx, s.cy)); // a bridge's own first cell is drawn with it
+    return !quay.has(key) && !stubs.has(cell(s.cx, s.cy)); // a bridge's own first cell is drawn with it
   }).sort((a, b) => a.cy - b.cy || a.cx - b.cx);
+  const leaves = streets.find(s => cell(s.cx, s.cy) === outer);
+  if (leaves && head && second) { leaves.links.add(second.x > head.x ? 'E' : second.x < head.x ? 'W' : second.y > head.y ? 'S' : 'N'); leaves.piece = streetPiece(leaves); } // it goes on past the edge
 
   // Where the railway meets streets in use: over it on a bridge, or across it on the level.
   const over = new Set<number>(), flyovers: Flyover[] = [], doors = new Set(v.sites.map(x => x.door));
@@ -323,6 +330,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   for (const s of streets) if (over.has(cell(s.cx, s.cy))) s.props = []; // no lamps left on the ground under one
   // A flyover that also crosses a river needs no bridge under it.
   const bridges = spans.filter(b => !deckTiles(b).some(p => over.has(cell(Math.floor(p.x / CELL), Math.floor(p.y / CELL)))));
+  const bends = round.filter(b => { const i = cell(Math.floor(b.x / CELL), Math.floor(b.y / CELL)); return !over.has(i) && !quay.has(Math.floor(b.x) + ',' + Math.floor(b.y)); });
   const railCells = [...built].filter(i => crossed.has(i) && !over.has(i) && !own.has(i)), onRail = new Set(railCells);
   layBays(v.bays ?? [], streets, v.cols, i => over.has(i) || onRail.has(i));
   openGates([...v.sites.map(s => ({ design: s.design, rect: tiles(s.rect), turn: TURN_OF[s.front] })), ...stations.map(s => ({ design: s.id, rect: s.rect, turn: s.turn }))], streets, v.cols);
@@ -381,6 +389,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
   for (const { shelter } of buses.stops) if (shelter) clear({ x: Math.floor(shelter.x - 0.9), y: Math.floor(shelter.y - 0.9), w: 3, h: 3 });
   for (const l of landings) for (const p of l.path) bare[Math.floor(p.y) * v.width + Math.floor(p.x)] = 1;
   for (const l of landings) clear({ x: Math.floor(l.x) - 2, y: Math.floor(l.y) - 2, w: 5, h: 5 });
+  for (const b of bends) clear({ x: b.x - 1.5, y: b.y - 1.5, w: CELL, h: CELL });
   for (const b of bridges) for (const p of deckTiles(b)) clear({ x: p.x - 1, y: p.y - 1, w: 3, h: 3 });
   // A raised road stands above the ground behind it: no trees right beside it, from any side.
   for (const f of flyovers) for (const i of f.cells) clear({ x: (i % v.cols - 1) * CELL, y: (Math.floor(i / v.cols) - 1) * CELL, w: CELL * 3, h: CELL * 3 });
@@ -416,7 +425,7 @@ export function sceneryOf(v: CityView, land: Terrain): Scenery {
     fields.push({ rect, crop: Math.floor(noise(x, y, v.world.seed + 304) * 4), alongX: noise(x, y, v.world.seed + 305) < 0.5 });
     clear(rect);
   }
-  return { ...(v.airport?.now?.ground ? { airport: v.airport } : {}), streets, ways, junctions, barriers, buses, bridges, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, rails: railsOf(laid, coursesOf(v)), ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, fronts, houses, seaBridges, roadBridges, signals, landings, sailings, moored, fields, stone, bare };
+  return { ...(v.airport?.now?.ground ? { airport: v.airport } : {}), streets, ways, junctions, barriers, buses, bridges, bends, ...(harbour ? { harbour } : {}), flyovers, railCells, track: laid, rails: railsOf(laid, coursesOf(v)), ends: (v.ends ?? []).map(({ at, to }) => ({ at: { x: at.x * CELL, y: at.y * CELL }, to })), stations, fronts, houses, seaBridges, roadBridges, signals, landings, sailings, moored, fields, stone, bare };
 }
 
 // The plan's cells a place in tiles covers.

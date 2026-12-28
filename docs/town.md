@@ -1,13 +1,12 @@
 # The town
 
-> **The old town is no longer drawn** (removed 2026-12-23). A town is what the server keeps for each project: its
-> files, folders and work, and the first plan its city grows from ([rebuild.md](rebuild.md)). For what is on
-> screen see [city-view.md](city-view.md). Where a look is described below, it is how it was meant, for the record.
+> A town is what the server keeps for each project: its files, folders and work, and the first plan its city grows
+> from ([rebuild.md](rebuild.md)). What you see is the city: [city-view.md](city-view.md).
 
 ## Modern towns (`server/town/planned.ts`)
 
 Every town is now built on its world's master plan (see [world.md](world.md), "Modern worlds").
-The older layout below is still in the code and its tests, but no new town uses it.
+The older layout, two parts further down, is still in the code for towns saved with it; no new town uses it.
 
 | What | How |
 |---|---|
@@ -69,29 +68,29 @@ Each project's town is saved, so a restart never moves anything either.
 | Start afresh | stop the server, then `tiny-foremen fresh [path]` deletes the file |
 
 Only the map is in the file (with its islands, bridges and harbour design). The land and the harbour are worked out again from it, so a
-change to how either looks needs `TOWN_VERSION` raised, or old towns would stand in new
+change to how either looks needs `TOWN_VERSION` raised, or saved towns would stand in new
 lakes. A test in `saved.test.ts` fails when they change, as a reminder. A folder that is
 moved or renamed has a new path, so it gets a new island and a new town.
 
 ## Building kinds (`shared/kinds.ts`)
 
-| Kind | When | Looks like |
-|---|---|---|
-| hall | the project root | stone, red hipped roof, clock tower with a flag |
-| keep | code: server, api, hooks, routes, services, adapters... | grey stone, flat roof with battlements, flag |
-| market | code: client, ui, web, components, pages... | light wood, bright gable roof, banners |
-| guild | code: shared, lib, common, core, utils, types... | cream stone, mansard roof, two chimneys |
-| workshop | other code | wood, gable or hipped roof, smoking chimney |
-| library | mostly docs | cream stone, steep slate roof, bell turret |
-| barn | mostly data or config | red wood, two-pitch roof, weathervane, hay outside |
-| gallery | mostly media | warm stone, flat roof with skylights |
-| shed | scripts, bin, tools | wood, lean-to roof |
-| lab | tests, specs, e2e | pale stone, flat roof, observatory dome, aerial |
+| Kind | When |
+|---|---|
+| hall | the project root |
+| keep | code: server, api, hooks, routes, services, adapters... |
+| market | code: client, ui, web, components, pages... |
+| guild | code: shared, lib, common, core, utils, types... |
+| workshop | other code |
+| library | mostly docs |
+| barn | mostly data or config |
+| gallery | mostly media |
+| shed | scripts, bin, tools |
+| lab | tests, specs, e2e |
 
 ## Modern buildings (`shared/modernLooks.ts`)
 
-A modern town's buildings are pictures rendered from Kenney's City Kit (and farm buildings made in its
-style), picked by three things:
+Which building a folder gets in the plan goes by three things. What stands in the city is chosen
+from the [catalogue](buildings.md) then:
 
 | What | From | Picks |
 |---|---|---|
@@ -105,26 +104,22 @@ fields (bare, then young, grown, ripe), hay, a tractor, silos, a greenhouse, sol
 turbine on a farm; trees, planters and parasols in villages, suburbs and the city; containers, tanks,
 chimneys and solar panels in industry.
 
-The picture is turned so its door faces the street (`pictureTurn`: the commercial and industrial kits
-face the other way from the houses). Old props (barrels, crates) are left out round it.
+It is turned so its door faces the street (`pictureTurn`: the commercial and industrial kits
+face the other way from the houses).
 
-**Where things go on the plot** (`shared/plotLayout.ts`). Each picture's ground (`base` in `origins.json`,
+**Where things go on the plot** (`shared/plotLayout.ts`). Each model's ground (`base` in `origins.json`,
 measured from the 3D model) says how much room it takes, so nothing overlaps:
 
 1. The main building is scaled to fit its share of the plot (`ROOM` in `shared/modernLooks.ts`), at most 1.25 times its own size.
 2. Each extra goes on the free ground nearest to where it would like to be (`u`, `v`), a bit smaller if it
    doesn't fit, left out if it can't.
-3. All are drawn back to front.
 
 Tests check every character, use, level and front: nothing touches, everything fits, no extra is left out.
 
-**Lit windows.** How the page finds and lights them: [city-3d.md](city-3d.md#windows-at-night).
-At night about half of an idle building's are lit (`LIT_LATE`, the same ones every time), and all of a
-busy one's. The lights are drawn over the night shade, so a window with another building, an extra or a
-tree painted in front of it is left dark. None while it's being built.
+**Lit windows:** [city-3d.md](city-3d.md#windows-at-night).
 
 **Smoke.** The chimneys that smoke are listed in `CHIMNEYS` (`shared/modernLooks.ts`), in the models' own
-units, and turn with the picture (`chimneysOf`). A building with several puffs from one at a time.
+units, and turn with the building (`chimneysOf`). A building with several puffs from one at a time.
 
 ## Modern structures (`shared/modernLooks.ts`)
 
@@ -190,10 +185,10 @@ without this field keep their layout.
   dry planned roads in the same district (`Way.connector`). Groundwork lays surface roads
   before ramps and decks. The raised road uses the kit's slopes, four pillars and a deck.
 - Other qualifying sites use the kit roundabout if its four approach cells are straight and
-  the corners are clear. The kit picture covers all four arms. Otherwise a mini-roundabout
+  the corners are clear. It covers all four arms. Otherwise a mini-roundabout
   stays within the crossing. Neither type has a traffic light.
 
-These are street layouts. Vehicle routing through the junctions is future work.
+How vehicles drive through them: [traffic.md](traffic.md).
 
 ## Work and levels (`shared/work.ts`)
 
@@ -242,7 +237,6 @@ A level is 0 to 4 (`MAX_LEVEL`), and starts at these amounts of work (tune them 
 Work only goes up, so levels do too. A folder whose building goes and comes back keeps its
 work. The work is saved 2 seconds after the last edit (not on every one), and when the
 project closes.
-
 
 ## Yards
 

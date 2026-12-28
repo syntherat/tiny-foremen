@@ -71,7 +71,7 @@ heading the same way, so a car never jumps.
 | Avenue | the outer side, widening and narrowing with the road |
 | Roundabout, big or mini | in, round anticlockwise, and out by any arm |
 | Dead end | round the end and back. Big trucks keep out when they are only passing |
-| Bridge | its own lanes, rising gently onto the deck |
+| Bridge over a river | the street's |
 | Flyover | one path from end to end, up and down again |
 | The road out of town | off the map's edge, and in again a little later |
 

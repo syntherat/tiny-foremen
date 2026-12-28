@@ -77,6 +77,7 @@ Stations moved: 26, 32 and 16, by 6 to 8 cells on average and 18 at most. 30 new
 - **Projects started later** need no command (see below). Run again, the command leaves cities whose railway is by today's rules alone. Each run is undone in turn.
 - A project's first plan (`server/city/worker.ts`) runs this too, so no city ever starts with a track through a building.
 - A city whose town save can't be read is named and left alone.
+- So is one where the new track would have to run over a folder's building: it keeps the railway it has, and the others go on.
 
 ## A new project
 

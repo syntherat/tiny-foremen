@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { bridged, crowded, small } from '../../scripts/migration/fixtures.ts';
 import { rebuild } from '../../server/city/rebuild/rebuild.ts';
 import { viewOf } from '../../server/city/view.ts';
+import { deckTiles } from '../modernBridges.ts';
 import { Terrain } from '../terrain.ts';
 import type { Rect } from '../town.ts';
 import { CELL } from './planGrid.ts';
@@ -29,6 +30,16 @@ for (const [name, town] of [['island city', bridged()], ['crowded city', crowded
 
   test(`${name}: the view survives packing`, () => {
     assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack(view)))), view);
+  });
+
+  test(`${name}: a bridge has the street's own road, paved, all the way over and on at both ends`, () => {
+    for (const b of s.bridges) for (const p of deckTiles(b)) {
+      if (p.x < 0 || p.y < 0 || p.x >= view.width || p.y >= view.height) continue; // past the map's edge
+      const x = Math.floor(p.x / CELL), y = Math.floor(p.y / CELL), q = streets.get(x + ',' + y);
+      if (view.roadBridges?.length && !q) continue; // the first cell of a bridge over the sea is drawn with that
+      assert.equal(q?.surface, 'asphalt', `no paved road on the bridge at ${x},${y}`);
+      assert.ok(q!.links.size > 1, `the road ends on the bridge at ${x},${y}`);
+    }
   });
 
   test(`${name}: drawing adds nothing on top of a building, the tracks or the sea`, () => {

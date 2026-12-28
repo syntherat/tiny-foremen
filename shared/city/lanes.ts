@@ -6,7 +6,6 @@
 //
 // Two paths that share a gate meet there in the same place, heading the same way, so nothing ever jumps.
 import type { Dir } from '../masterPlan.ts';
-import { deckTiles } from '../modernBridges.ts';
 import type { Street } from '../modernRoads.ts';
 import type { Point } from '../town.ts';
 import { HIGH, sideways, type Flyover } from './flyover.ts';
@@ -34,7 +33,6 @@ const STEP = 0.15;
 export const LANE = 0.45;
 const AVENUE = 0.8, DIVIDED = 1.95; //      tiles from a street's middle to its lane's
 const CORNER = 0.5; //                                    the same at a bend: a car's nose swings out there
-const DECK = { wide: 0.5, small: 0.33 }, UP = 0.05; //    on a bridge, and how high its deck is
 const BAY = 0.42, ASIDE = 0.24; //                        beside a kerb bay: its lanes, and how far the middle line moves over
 const RING = { mini: 0.98, roundabout: 2.1 }; //          a roundabout's lane
 const BEYOND = 13; //                                     tiles a car goes on past the map's edge
@@ -54,7 +52,6 @@ export class Lanes {
   private readonly cols: number;
   private readonly streets: Map<number, Street>;
   private readonly ways: Map<number, number[]>;
-  private readonly decks = new Map<number, number>(); // cells on a bridge -> its lane
   private readonly over = new Map<number, Flyover>();
   private readonly spans = new Map<number, RoadBridge>(); // the first and last cells of the road bridges over the sea
 
@@ -65,7 +62,6 @@ export class Lanes {
     for (const b of spans) for (const i of b.stubs) if (this.ways.has(i)) this.spans.set(i, b);
     for (const j of scenery.junctions) for (const i of j.cells) this.junctions.set(i, j);
     this.streets = new Map(scenery.streets.map(s => [s.cy * view.cols + s.cx, s]));
-    for (const b of scenery.bridges) for (const p of deckTiles(b)) this.decks.set(Math.floor(p.y / CELL) * view.cols + Math.floor(p.x / CELL), b.wide || b.big ? DECK.wide : DECK.small);
     for (const f of scenery.flyovers) for (const i of f.cells) this.over.set(i, f);
     const edge = view.outside.at(-1), last = edge ? edge.y * view.cols + edge.x : -1, before = view.outside.at(-2);
     for (const [a, nexts] of this.ways) for (const b of nexts) this.gates.set(gate(a, b), []);
@@ -104,8 +100,7 @@ export class Lanes {
 
   // How far this cell's lane is from the middle, at its side towards `d`.
   private lane(i: number, d: Way): number {
-    const deck = this.decks.get(i), up = this.streets.get(i)?.upgrade, side = SIDES[d.y < 0 ? 0 : d.x > 0 ? 1 : d.y > 0 ? 2 : 3]!;
-    if (deck !== undefined) return deck;
+    const up = this.streets.get(i)?.upgrade, side = SIDES[d.y < 0 ? 0 : d.x > 0 ? 1 : d.y > 0 ? 2 : 3]!;
     if (up?.kind === 'avenue') return AVENUE;
     if (up?.kind === 'divided') return DIVIDED;
     const narrow = (['W', 'S', 'E', 'N'] as const)[up?.turn ?? 0]; // the end that is like the street before it
@@ -138,11 +133,11 @@ export class Lanes {
     const { ways } = this, kind = this.streets.get(b)?.upgrade?.kind, d = this.step(a, b), all = ways.get(b)!, on = all.filter(c => c !== a), level = this.streets.get(b)?.level ?? 1;
     if (kind === 'arm') { const c = b + (b - a); return ways.get(c) && this.streets.get(c)?.upgrade?.kind === 'roundabout' ? this.round(a, b, c, 'roundabout') : []; }
     if (kind === 'mini') return this.round(a, b, b, 'mini');
-    const from = this.gateAt(a, b), up = (i: number, k: number) => this.decks.has(i) && this.decks.has(k) ? UP : 0, z = [up(a, b), up(b, a)] as const;
-    if (!on.length) return [path(`${a}>${b}>${a}`, gate(a, b), gate(b, a), b, this.back(from, this.gateAt(b, a), d, this.middle(b)), -1, 'back', level, 0.52, [z[0], z[0]])];
+    const from = this.gateAt(a, b);
+    if (!on.length) return [path(`${a}>${b}>${a}`, gate(a, b), gate(b, a), b, this.back(from, this.gateAt(b, a), d, this.middle(b)), -1, 'back', level, 0.52)];
     return on.map(c => {
       const e = this.step(b, c), to = this.gateAt(b, c), turn = Math.sign(d.x * e.y - d.y * e.x) as -1 | 0 | 1;
-      return path(`${a}>${b}>${c}`, gate(a, b), gate(b, c), b, turn ? quarter(from, to, d) : slide(from, to, d), turn, all.length > 2 ? 'junction' : turn ? 'bend' : 'street', level, turn ? CELL / 2 - turn * LANE : 99, [z[0], up(b, c)]);
+      return path(`${a}>${b}>${c}`, gate(a, b), gate(b, c), b, turn ? quarter(from, to, d) : slide(from, to, d), turn, all.length > 2 ? 'junction' : turn ? 'bend' : 'street', level, turn ? CELL / 2 - turn * LANE : 99);
     });
   }
 
@@ -198,7 +193,7 @@ export class Lanes {
   private off(a: number, b: number, comes: boolean): Path {
     const d = this.step(a, b), n = Math.ceil((CELL + BEYOND) / STEP), start = this.gateAt(...(comes ? [b, a] : [a, b]) as [number, number]);
     const line = Array.from({ length: n + 1 }, (_, k) => ({ x: start.x + d.x * k * STEP, y: start.y + d.y * k * STEP }));
-    return comes ? path(`in>${b}>${a}`, '', gate(b, a), b, line.reverse(), 0, 'in', 1, 99, UP) : path(`${a}>${b}>out`, gate(a, b), '', b, line, 0, 'out', 1, 99, UP);
+    return comes ? path(`in>${b}>${a}`, '', gate(b, a), b, line.reverse(), 0, 'in', 1, 99) : path(`${a}>${b}>out`, gate(a, b), '', b, line, 0, 'out', 1, 99);
   }
 
   // From these gates every way on ends at a dead end: no place for a big truck passing through.
@@ -219,15 +214,14 @@ export class Lanes {
 
 const gate = (a: number, b: number) => `${a}>${b}`;
 
-function path(key: string, from: string, to: string, cell: number, line: (Point & { z?: number })[], turn: Path['turn'], kind: Path['kind'], level: number, tight: number, z: number | readonly [number, number] = 0): Path {
+function path(key: string, from: string, to: string, cell: number, line: (Point & { z?: number })[], turn: Path['turn'], kind: Path['kind'], level: number, tight: number): Path {
   const out: Spot[] = [], at: number[] = [];
   for (const p of line) {
     const q = out.at(-1), d = q ? Math.hypot(p.x - q.x, p.y - q.y) : 0;
     if (q && d < 1e-6) continue;
     at.push((at.at(-1) ?? 0) + d);
-    out.push({ x: p.x, y: p.y, z: p.z ?? (typeof z === 'number' ? z : 0) });
+    out.push({ x: p.x, y: p.y, z: p.z ?? 0 });
   }
-  if (typeof z !== 'number') out.forEach((p, i) => { p.z = z[0] + (z[1] - z[0]) * at[i]! / at.at(-1)!; }); // onto a bridge, or off it
   return { key, from, to, cell, line: out, at, long: at.at(-1)!, turn, kind, level, tight };
 }
 

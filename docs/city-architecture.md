@@ -6,7 +6,7 @@ Approved 2026-12-20. All seventeen architecture decisions and all three extensio
 
 ## 1. One local application, three layers
 
-Keep the existing Node application, TypeScript, Phaser (three.js since 2026-12-27) and server event stream. No cloud service or separate database installation. A server project owns one city, however many tabs are open. Each layer runs at its own rate.
+Keep the existing Node application, TypeScript and server event stream; the page draws with three.js. No cloud service or separate database installation. A server project owns one city, however many tabs are open. Each layer runs at its own rate.
 
 | Layer | Responsibility | Update and persistence |
 |---|---|---|
@@ -82,9 +82,7 @@ Real local time supplies dates and seasonal context. Simulation time controls sc
 
 ## 12. Rendering and visibility
 
-**Changed (decided 2026-12-26, in the app since 2026-12-27):** the cities are drawn in 3D all the time instead of from pictures ([the city in 3D](city-3d.md)). This is what was decided first.
-
-Keep Phaser with offline isometric artwork. Draw detailed visible sections, prepare neighbours and unload distant detail while retaining simulation data. Include silhouettes extending beyond a section's ground bounds. World map shows islands and silhouettes, regional view adds districts and highways, city view adds construction and vehicles, street view adds people and entrances, and close-up shows window lights, machinery and characters.
+The cities are drawn in 3D all the time ([the city in 3D](city-3d.md)); pictures made beforehand were decided first, and replaced on 2026-12-27. What still holds: draw only the sections in view, prepare their neighbours, and keep the simulation going for the rest.
 
 Plan separate ground, structure, upper floors, rooftop, window, animation and construction layers. Preserve entrances through smart fading. Agent and inspection occlusion matter, passing cars do not trigger it. Keep lit floors, rooftop equipment, helipads, blinking beacons, lifts and visible construction stages in scope. The demonstration uses a simpler clipped sprite approximation. V cycles city, street cutaway and planning views.
 

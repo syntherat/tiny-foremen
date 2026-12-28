@@ -41,7 +41,7 @@ export class CityKeeper {
   // A project's city as it looks now. `town`: to look at one that isn't open; nothing is saved or made.
   async look(project: string, town?: TownMap): Promise<Shown> {
     if (town && !this.shown.has(project) && !this.waiting.has(project)) { this.waiting.set(project, { town }); this.next(); }
-    while (!this.shown.has(project) && (this.busy === project || this.waiting.has(project))) await new Promise<void>(done => this.listeners.push(done));
+    while (!this.shown.has(project) && !this.planning.has(project) && (this.busy === project || this.waiting.has(project))) await new Promise<void>(done => this.listeners.push(done));
     return this.shown.get(project) ?? (this.planning.has(project) ? 'planning' : undefined);
   }
 

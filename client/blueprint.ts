@@ -15,7 +15,7 @@ const UNROLL_MS = 700, ROLL_UP_MS = 650, DRAW_MS = 450; // the first two at full
 const EASE = 'cubic-bezier(0.45, 0, 0.2, 1)';
 const STEPS = { land: 'Surveying the land', streets: 'Laying the streets', railway: 'Raising the buildings' } satisfies Record<Part, string>;
 const ORDER = [undefined, ...Object.keys(STEPS)] as (Part | undefined)[]; // the scale bar's pieces; first there is no plan yet
-const LONG_MS = 7000, LONG = 'Big cities take a little longer.'; // it says so when it takes this long
+const LONG_MS = 7000, LONG = 'This one takes a little longer.'; // it says so when it takes this long
 
 // Plots in blocks of four with streets between, seen as the city is, some with a house on: the browser draws them by turns, row by row (index.html).
 function sketch(): string {

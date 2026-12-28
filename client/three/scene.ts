@@ -43,6 +43,7 @@ import { LIT_FLOOR } from './solids.ts';
 import type { Gang3 } from './crews.ts';
 import type { Fairy3 } from './fairy.ts';
 import type { Festive3, Santa3 } from './festive.ts';
+import { Films3 } from './films.ts';
 import { Shows3 } from './shows.ts';
 import { Smoke3 } from './smoke.ts';
 import { Trouble3 } from './trouble.ts';
@@ -50,6 +51,7 @@ import { Soft, type Ray } from './stands.ts';
 import { Words } from './words.ts';
 import { Works } from './works.ts';
 
+const BAR = 72; // the height of the buttons at the top, while they aren't there yet
 const MAX_ZOOM = 2.5, CLOSE = 1.3, TURN_MS = 350; // CLOSE: as near as it goes to follow somebody
 const SLIP = TOUCH ? 10 : 6; // pixels a click may slip before it's a drag; a finger is less steady
 const RING = 0.6, LINE = 0.21; // tiles the outline of what's picked lies outside its land, and how wide it is
@@ -72,7 +74,7 @@ export class Scene3 extends City3 {
       close: () => this.pick(undefined), routes: () => this.city.routes ?? [], follow: key => this.follow(this.folk.agents.all.get(key)),
       here: site => { const a = this.everybody.find(a => a.site === site && !a.isLeaving); return a && { key: a.look.key, name: a.look.who }; },
     });
-    this.moves.add(this.up.group, this.doors.mesh, this.floors.group, this.shows.group, this.trouble.group, this.glare.mesh);
+    this.moves.add(this.up.group, this.doors.mesh, this.floors.group, this.shows.group, this.films.stock.group, this.trouble.group, this.glare.mesh);
     this.town.add(this.outline);
     this.up.stand(world, this.drawn, this.spans ?? []);
     this.folk.crews = () => this.everyCrew(); this.folk.trouble = () => this.trouble.people;
@@ -113,6 +115,7 @@ export class Scene3 extends City3 {
     this.repair();
     this.glare.clear();
     this.shows.update(dt, this.city, this.drawing(), this.now().getTime(), this.angle, this.turnedWay, near, this.zoom, this.level, this.light.glow, id => this.up.going(id), this.glare);
+    this.films.update(this.city, this.world.terrain.biome, this.now().getTime(), near, this.zoom, this.level, id => this.up.going(id), this.glare);
     if (traffic) { const { now: e } = traffic.emergencies; this.trouble.update(e, traffic.clock, near, e?.broken && !e.broken.gone ? traffic.pose(e.broken) : undefined, this.glare, this.pixel(), this.light.tint, this.light.glow); }
     this.glare.done();
     this.season(dt, now, near);
@@ -135,7 +138,7 @@ export class Scene3 extends City3 {
   private pixel(): THREE.Vector3 { const r = this.step(this.zoom, 0); return new THREE.Vector3(r.x / CELL, 0, r.y / CELL); }
   private readonly trouble = new Trouble3();
   // What is on in the stadiums, and all the light there.
-  private readonly shows = new Shows3(); private readonly glare = new Lights();
+  private readonly shows = new Shows3(); private readonly films = new Films3(); private readonly glare = new Lights();
   // Christmas and New Year (docs/christmas.md), fetched when it is time: what stands and hangs there, the lights along the roofs, and Santa.
   private *everyCrew(): Iterable<Gang3> { yield* this.up.all(); if (this.feast?.festive) yield* this.feast.festive.crews(); }
   private parts?: typeof import('./feast.ts') | undefined; private asked = false;
@@ -216,14 +219,16 @@ export class Scene3 extends City3 {
   // All of the city's islands.
   fit(): void {
     this.unfollow();
+    const bar = this.page.querySelector('.city-top')?.getBoundingClientRect().bottom || BAR; // what lies over its top
     const { by } = this, { cols, isle, width, height } = this.city, box = (rects: Rect[]) => {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const r of rects) { x0 = Math.min(x0, iso(r.x, r.y + r.h).x); x1 = Math.max(x1, iso(r.x + r.w, r.y).x); y0 = Math.min(y0, iso(r.x, r.y).y); y1 = Math.max(y1, iso(r.x + r.w, r.y + r.h).y); }
-      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min((this.width - this.covered.left - this.covered.right) / (x1 - x0), this.height / (y1 - y0)) };
+      return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min((this.width - this.covered.left - this.covered.right) / (x1 - x0), (this.height - bar) / (y1 - y0)) };
     };
     const whole = by.rect({ x: 0, y: 0, w: width, h: height }), land = [...isle.keys()].filter(i => isle[i]! >= 0).map(i => by.rect({ x: i % cols * CELL, y: Math.floor(i / cols) * CELL, w: CELL, h: CELL })), all = box(land.length ? land : [whole]);
     this.least = box([whole]).zoom * 0.9;
     this.zoomTo(Math.min(1, all.zoom * 0.96)); this.aim(by.back(tileAt(all.x, all.y)));
+    const down = this.step(0, bar / 2); this.centre = { x: this.centre.x - down.x, y: this.centre.y - down.y };
   }
   // For the checks: a place in tiles, how near, and from which side.
   view3(x: number, y: number, zoom: number, side = this.goal / QUARTER): void { this.unfollow(); this.angle = this.goal = this.turnFrom = side * QUARTER; this.turnAt = -1; this.zoomTo(zoom); this.aim({ x, y }); this.name(); this.look(); }

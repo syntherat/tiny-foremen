@@ -1,8 +1,6 @@
 # The city in 3D
 
-The city the app shows, drawn in 3D all the time (three.js): in the browser, the VS Code extension and on a phone. Before
-2026-12-27 it was a city in pictures (Phaser). That one is gone, and with it 1,900 files of pictures: the npm package went from
-75 MB to 15 MB.
+The city the app shows, drawn in 3D all the time (three.js): in the browser, the VS Code extension and on a phone.
 
 It needs a browser that draws in 3D (WebGL 2), as all of today's do. One with graphics acceleration switched off says so on the
 blueprint, with a button to try again.
@@ -19,17 +17,16 @@ The buttons, keys, cards, chats and terminal are in [interface.md](interface.md)
 
 ## What is there
 
-| Step | What | State |
-|---|---|---|
-| 1 | land, everything built, cars and night | built |
-| 2 | people, trains, ships, planes | built |
-| 3 | clicking, names, following, the city growing live in the app | built |
-| 4 | weather, seasons, building sites, events, emergencies | built |
-| 5 | the app shows this city | built. Tried on Windows; not on a weak computer or a real phone |
-| 6 | the city in pictures goes: its code, its engine and its art | done |
+| Part | In 3D |
+|---|---|
+| land, everything built, bridges, day and night | yes |
+| trains, ships, planes, vehicles, machines, stages and stalls | yes |
+| weather, seasons, building sites, events, emergencies | yes |
+| people, wild plants | drawn pictures that face you |
 
-People stay drawn pictures that stand in the 3D city and always face you: the agents, everybody on foot, crews, crowds and
-players. Trains, planes, ships, machines, stages and stalls are 3D models.
+Tried on a Mac and on Windows with a slower graphics card; not on a weak computer or a real phone.
+
+People are the agents, everybody on foot, crews, crowds and players.
 
 ## How it works (`client/three/`)
 
@@ -128,11 +125,11 @@ A model that is mirrored (the left wing of an airport) has its corners turned ro
 On one Mac (4 fast cores and 6 slow ones), December 2026, a city of about 900 buildings, 1468 by 819 pixels. A real phone is not measured
 yet, only a page of its size on a computer ([phone.md](phone.md)).
 
-### Opening and memory, with steps 1 to 4
+### Opening and memory, against the city in pictures
 
 The page as users get it, packed, opened again and again. The Mac was busier in one round than in the other, so only compare within a row.
 
-| | The app's city | In 3D |
+| | In pictures (until 0.2.1) | In 3D |
 |---|---|---|
 | Opens after, one round | 7.1 to 7.7 s | 5.4 to 5.6 s |
 | Opens after, a slower round | 9.9 to 10.6 s | 6.6 to 7.0 s |
@@ -184,32 +181,11 @@ work (there are 16.7 for 60 a second). "Before" is the finished look before this
   page's thread. The new railway takes as long as the old one (the coarsest 2 ms more).
 - Not measured: a slow graphics card. This was one fast laptop.
 
-### With step 1 only
+### Why 3D
 
-One picture, in ms, with the graphics card's work (there are 16.7 for 60 a second):
+The first test in 3D against the city in pictures of then, 2026-12-26.
 
-| Zoom | First test | View rests | Slides, drawn anew | Turns |
-|---|---|---|---|---|
-| 1 | 10.8 | 3.3 | 10.2 | 6.7 |
-| 0.4 | 12.8 | 4.4 | 7.4 | 6.8 |
-| 0.15 | 14.0 | 3.1 | 8.0 | 7.4 |
-| 0.08, the whole city | 14.2 | 3.6 | 7.2 | 6.6 |
-
-| Also | |
-|---|---|
-| App's city, to compare | 5 ms near, 7.5 ms from afar |
-| At night | 3.2 to 4.1 at rest, 6.9 to 8.3 in a turn |
-| With shadows | at rest the same; up to 14 in a turn and 17.2 in a slide, so they stay off at first |
-| At `sharp=2` | 4.3 to 4.5 at rest, 10.8 to 13.6 in a turn |
-| Sliding, zooming and turning for 18 s at night | 60 pictures a second, none late |
-| Land sharp after going elsewhere | 0.13 to 0.24 s |
-| The city grows | no pause over 50 ms, also with agents at work (before: up to 200 ms on this Mac, 263 on a Windows PC with a slow card). The longest piece of work, telling the traffic and the people, takes about 38 ms; a changed field paints 7 of 98 squares again |
-
-### The first test against the app's city
-
-What decided for 3D.
-
-| | The app's city | The first 3D test |
+| | In pictures | The first 3D test |
 |---|---|---|
 | A turn, until all is sharp | 0.4 to 2.1 s | 0.37 s, every time |
 | Longest pause in a turn | 100 to 217 ms | 19 ms |

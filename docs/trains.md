@@ -74,5 +74,5 @@ The way of each line comes with the city's view (`ways` in `server/city/railway/
 |---|---|
 | `scripts/render/trainModels.ts` | the models, and which cars make a train (`TRAINS`) |
 | `scripts/render/carModels.ts` | the parts they share with the cars: skins, glass, wheels |
-| `scripts/render-trains.ts`, `render/trainSheet.{ts,html}` | the app's sheets, `client/public/art/trains/` |
+| `scripts/render-trains.ts`, `render/trainSheet.{ts,html}` | which cars each train has, `client/public/art/trains/trains.json` |
 | `scripts/render-trains.ts --review`, `render/trains.html`, `render/trainsPage.ts` | the review sheet, `assets/rendered/trains/trains.png` |

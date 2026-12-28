@@ -11,12 +11,12 @@ All our own, drawn in code; no picture files. Effects, scaffolding and the maps 
 
 ## The modern kits
 
-Much of the cities is made of Kenney's 3D kits, all CC0:
+Part of the cities is made of Kenney's 3D kits, all CC0. Trains, ships, planes, vehicles, houses, stations, airports, people and plants are our own:
 
 | Kit | Folder in `assets/` | Used for |
 |---|---|---|
 | City Kit (Roads) | `kenney_city-kit-roads` | roads, junctions, roundabouts, slopes, bridges, lights, signs |
-| City Kit (Suburban) | `kenney_city-kit-suburban` | houses, driveways, fences, gardens |
+| City Kit (Suburban) | `kenney_city-kit-suburban` | a few low buildings and extensions, planters |
 | City Kit (Commercial) | `kenney_city-kit-commercial` | shops, offices, towers |
 | City Kit (Industrial) | `kenney_city-kit-industrial` | factories, warehouses, chimneys, tanks, containers, turbines |
 | Car Kit | `kenney_car-kit` | cars, vans and tractors that stand at depots and farms; the ones that drive are [our own](traffic.md) |
@@ -25,16 +25,16 @@ Ferries, ships and boats are [our own](sea.md).
 
 Download them from kenney.nl and unzip each into `assets/` under the folder name above.
 
-`npm run render` (`scripts/render-models.ts`) turns them into pictures in the town's own view:
+`npm run render` (`scripts/render-models.ts`) turns them into pictures for the review sheets, in the city's own view:
 it serves `scripts/render/` with Vite, opens it in a headless Chrome (Google Chrome, or one
 Playwright has downloaded), and draws each model with three.js through an orthographic camera
-30 degrees up and turned 45 degrees, so the ground's diamonds are 2 to 1 like the town's tiles.
+30 degrees up and turned 45 degrees, so the ground's diamonds are 2 to 1 like the city's tiles.
 
 | Setting (`scripts/render/scene.ts`) | Now |
 |---|---|
 | `TILES_PER_UNIT` | 3: a road tile of the kits covers 3 by 3 town tiles |
 | `KITS[...].scale` | each kit's units in road units, so everything is in proportion (cars 0.16, ships 0.3, people 0.35) |
-| `SHARP` | 2: pictures are drawn twice the town's size, for zooming in |
+| `SHARP` | 2: pictures are drawn twice the city's size |
 
 A job (`Job`) is one picture: one model or a few placed together, turned to one of 4 sides (or
 8, for people), with another of the kit's colour schemes (`skin`) or at a moment of an animation.
@@ -167,5 +167,5 @@ the wooden and brick stations of young cities (`oldStationModels.ts`) have real 
 
 They are in `docs/images/readme/`: the heading, a short moving demo, six close-ups of what an agent does and six sights. The heading is
 one picture, as GitHub shows no fonts of our own: the name in the Foremen letters, from blueprint to built, over a city that does the
-same. Its `alt` text holds the name for screen readers and search. All are WebP, 2.9 MB together, from films of the 3D city, and show a made-up project; never
-use a real one. `docs/images/{town,workers}.jpg` were the README's pictures before and stay, because the page of version 0.1.0 on npm shows them.
+same. Its `alt` text holds the name for screen readers and search. All are WebP, 3.4 MB together, from films of the 3D city, and show a made-up project; never
+use a real one. `docs/images/{town,workers}.jpg` stay for the page of version 0.1.0 on npm, which shows them.

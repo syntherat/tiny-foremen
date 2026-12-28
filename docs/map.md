@@ -38,7 +38,7 @@ again. Everything is saved, so nothing is lost.
 | When | The blueprint says |
 |---|---|
 | the city's first plan is still being made | "Planning the city", and asks again every 0.4 s. After 3.5 s also "The first time takes longest. After that it opens quicker." |
-| any other opening takes more than 7 s | "Big cities take a little longer." |
+| any other opening takes more than 7 s | "This one takes a little longer." |
 | there is no city (say, the project isn't started) | "No city here yet", with "Try again" and "Open another city" |
 | something failed | "The city could not be opened", with "Try again" |
 

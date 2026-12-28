@@ -10,7 +10,7 @@ import { buildTown } from '../town/layout.ts';
 import { buildModernTown } from '../town/planned.ts';
 import { savedFile, saveTown } from '../town/saved.ts';
 import { setBays } from './bays.ts';
-import { CityKeeper } from './keeper.ts';
+import { CityKeeper, type Shown } from './keeper.ts';
 import { loadCity, updateCity } from './persistence/cities.ts';
 import { openStore, storeFile } from './persistence/store.ts';
 import { allWorlds, eventsOf, loadPlan, worldOf } from './persistence/worlds.ts';
@@ -95,7 +95,9 @@ test('with no cities at all, the first project gets one by itself, with everythi
   assert.equal(await keeper.look(town.project, town), undefined);
   keeper.follow(town, files);
   // Its railway takes a while to work out. Until then the page has all the rest, and nothing that is saved yet.
-  const viewNow = async () => { const shown = await keeper.look(town.project); assert.ok(shown && shown !== 'planning'); return { version: shown.version, view: unpack(JSON.parse(shown.view) as Packed) }; };
+  const first = await keeper.look(town.project);
+  assert.ok(first === 'planning', 'the page can say what it waits for');
+  const viewNow = async () => { let shown: Shown = await keeper.look(town.project); while (shown === 'planning') { await new Promise(r => setTimeout(r, 20)); shown = await keeper.look(town.project); } assert.ok(shown); return { version: shown.version, view: unpack(JSON.parse(shown.view) as Packed) }; };
   const early = await viewNow();
   assert.deepEqual([early.view.unlaid, early.view.lines, early.view.stations, early.view.rail.some(Boolean)], [true, [], [], false]);
   assert.ok(early.view.streets.built.length && early.view.sites.length);
@@ -317,6 +319,15 @@ test('the page gets a city as it looks now, and is told when it changes; looking
   assert.ok(now && now !== 'planning' && now.version > seen.version && now.version === keeper.versionOf(town.project));
   const shown = unpack(JSON.parse(now.view) as Packed).stations;
   for (const st of shown) if (st.name !== 'Central') assert.equal(names[st.rect.x + ',' + st.rect.y], st.name);
+  // After a new start of the server the saved city comes first, and what has changed since then comes after.
+  await keeper.close();
+  const views: string[] = [], again: CityKeeper = new CityKeeper(dir, () => { void again.look(town.project).then(s => views.push((s as { view: string }).view)); });
+  t.after(() => again.close());
+  again.follow(withLevels(town, { folders: { src: 90 }, total: 90, trips: 0 }), FILES);
+  await again.settled();
+  assert.equal(views.length, 2);
+  assert.deepEqual(unpack(JSON.parse(views[0]!) as Packed).sites.map(s => s.id), unpack(JSON.parse(now.view) as Packed).sites.map(s => s.id));
+  assert.notEqual(views[1], views[0]);
 });
 
 test('a round stadium gets bigger only over empty land, keeps its door, and goes back exactly', (t) => {

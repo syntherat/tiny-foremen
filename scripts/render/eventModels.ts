@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { FAIR_POLES } from '../../shared/city/stands.ts';
 import { STAGE } from '../../shared/city/concert.ts';
+import { BOARD, FRONTS } from '../../shared/city/films.ts';
+import { sign } from './details.ts';
 import { box, cylinder, group, MADE } from './made.ts';
 
 const WOOD = 0xa97a4e, DARK = 0x6e4c33, CREAM = 0xf5eedd, STEEL = 0x8e969e, BLACK = 0x24272e, CLOTH = 0x33363f, BULB = 0xffd98a;
@@ -161,12 +163,34 @@ function greatTree(): THREE.Group {
   return g;
 }
 
+// ---- Before a cinema while a film is on: a red carpet between ropes, and a board over it (shared/city/films.ts).
+function filmFront(design: string): THREE.Group {
+  const { board: [x, y, z], posts, carpet: [cx, from, to], steps = [] } = FRONTS[design]!, { w, h, deep } = BOARD, g = group(), gold = 0xf2ac3e, long = to - from;
+  const floor = (at: number) => steps.find(s => at <= s[0])?.[1] ?? 0; let a = from;
+  for (const end of [...steps.map(s => s[0]), to]) {
+    const part = end - a, y0 = floor(a + part / 2) + 0.012; if (part < 0.02) break;
+    g.add(box(0.36, 0.03, part + (y0 > 0.02 ? 0.008 : 0), 0xc2323a, cx, y0, a + part / 2, 0.004), box(0.4, 0.024, part, gold, cx, y0, a + part / 2, 0.004));
+    if (y0 > 0.02) g.add(box(0.36, 0.07, 0.012, 0xc2323a, cx, y0 - 0.05, end + 0.004, 0)); // down the front of the step
+    a = end;
+  }
+  const n = Math.max(2, Math.round(long / 0.2));
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+    const a = from + 0.06 + i * (long - 0.12) / (n - 1), px = cx + s * 0.25, up = floor(a); g.add(cylinder(0.011, 0.15, gold, px, up + 0.012, a, 8), ball(0.017, gold, px, up + 0.17, a));
+    if (i) { const b = a - (long - 0.12) / (n - 1), m = (a + b) / 2, low = (up + floor(b)) / 2 + 0.115; g.add(pole([px, floor(b) + 0.145, b], [px, low, m], 0.008, 0xc2323a), pole([px, low, m], [px, up + 0.145, a], 0.008, 0xc2323a)); }
+  }
+  if (posts) for (const s of [-1, 1]) g.add(box(0.05, y + h, 0.05, gold, x + s * (w / 2 - 0.06), 0, z - 0.03, 0.004), box(0.11, 0.05, 0.11, BLACK, x + s * (w / 2 - 0.06), 0, z - 0.03, 0.004));
+  else for (const s of [-1, 1]) g.add(box(0.04, 0.06, 0.05, BLACK, x + s * w * 0.35, y - 0.05, z, 0));
+  g.add(box(w + 0.06, h + 0.06, deep, gold, x, y - 0.03, z, 0.004), box(w - 0.06, h - 0.06, deep + 0.012, 0x7a1f2b, x, y + 0.03, z, 0));
+  sign(g, 'NOW SHOWING', x, y + 0.07, z + deep / 2 - 0.012, 0.095, 0x7a1f2b, 0xfff2b0);
+  return g;
+}
+
 export const STALLS: Record<string, () => THREE.Group> = {
   'stall-fruit': () => stall(0xd65b4a, crates([0xd8433a, 0xf0a13a, 0x8cb84a, 0xf2d24b])), 'stall-greens': () => stall(0x4f8f5b, crates([0x6fa04a, 0xe07b35, 0x8a4b7d, 0xc9d6a0], 0.018)),
   'stall-flowers': () => stall(0xc65c86, flowers), 'stall-bread': () => stall(0xd99a3d, bread), 'stall-pots': () => stall(0x3f7f9c, pots),
   'stall-grill': () => stall(0xc4473a, grill), 'stall-drinks': () => stall(0x3f8f86, cups), 'stall-sweets': () => stall(0xe58bb0, sweets),
 };
-Object.assign(MADE, STALLS, {
+Object.assign(MADE, STALLS, Object.fromEntries(Object.keys(FRONTS).map(d => ['film-' + d, () => filmFront(d)])), {
   'fair-ground': fairGround, 'fair-table': table, 'fair-loos': loos, 'fair-tree': greatTree,
   'fair-lights': () => lights(FAIR_POLES, 0.95), 'fair-lights-across': () => group(lights(FAIR_POLES, 0.95), ...[-1.25, 1.25].map(x => lights([[x, -2.75], [x, 2.75]], 0.95, false))),
   'concert-stage': () => group(...Object.values(stage())), ...Object.fromEntries((['deck', 'fore', 'rear', 'roof', 'gear'] as const).map(k => ['concert-' + k, () => stage()[k]])), 'concert-desk': desk });

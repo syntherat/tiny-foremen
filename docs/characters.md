@@ -83,7 +83,7 @@ in their own way.
 |---|---|
 | Who | picked by the agent's id, so always the same. Nobody is out there twice until all twelve are. The page remembers who played whom, also after a reload |
 | Name | the label says it, then what kind of agent it is: "Juno, Lead". So do alerts, the map and the search, which finds both |
-| Kind | no small hats as in the old towns: these wear their own. The ring under the feet has the agent's colour |
+| Kind | these wear their own hats. The ring under the feet has the agent's colour |
 | Moves | editing, planting and builds: their own work; reading and tests: read; a command: type |
 | At a door | they turn a little from it, or you would only see their backs |
 | Loading | a sheet is fetched when somebody first plays that character |
@@ -102,7 +102,7 @@ in their own way.
 - A feeling waits until they stand still: nobody cheers in a car.
 - A small sign floats up beside the head (♥ ♪ ✦ !! ! ? • • • z): each has their own for each feeling. Their sheet says which. None for work or ask, as the label says that.
 - A page that opens or reconnects shows what's so (stuck, resting, asking), not what they felt before.
-- Rules: `shared/stuck.ts` (the old towns' too) and `feels()` in `client/city/agent.ts`; signs: `client/city/moves.ts`.
+- Rules: `shared/stuck.ts` and `feels()` in `client/city/agent.ts`; signs: `client/city/moves.ts`.
 
 ## The sheets
 

@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/images/readme/heading.webp" alt="Tiny Foremen: your codebase is a city, your agents are the crew" width="100%"></h1>
 
 <p align="center">
-Watch Claude Code work, live, as little people in a city built from your project's folders.
+Watch Claude Code work, live, as little people in a 3D city built from your project's folders.
 </p>
 
 <p align="center">
@@ -28,8 +28,7 @@ folder it is reading or editing. The more work a folder gets, the bigger its bui
 your own computer, in a browser tab.
 
 > [!NOTE]
-> **This is a very early version.** We're still exploring ideas and designs, so expect things to change.
-> Some of it doesn't fit together yet. We know, and we'll keep working on it.
+> **This is an early version.** New things keep coming, and some of what is here will still change.
 >
 > Spotted something that looks off or out of place?
 > [Open an issue](https://github.com/syntherat/tiny-foremen/issues/new/choose) to tell us, or fix it

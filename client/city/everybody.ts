@@ -27,7 +27,7 @@ import type { Agent, Look } from './agent.ts';
 import { nameOf } from './ui/alertBook.ts';
 
 export const DECK = 29, UP = CELL * TILE_W * Math.sqrt(3 / 8); // pixels up: a raised road, and a unit of height
-const SPAN = 2, PIER = 5; //          a bridge over water, a ferry's pier
+const PIER = 5; //                    a ferry's pier
 const YARDS: Partial<Record<Goal, string>> = { testing: 'yard-testing', tending: 'yard-pasture', planting: 'yard-farmland' };
 
 export abstract class Everybody<A extends Agent> {
@@ -39,7 +39,6 @@ export abstract class Everybody<A extends Agent> {
   private home!: Place;
   private readonly byFolder = new Map<string, ViewSite>();
   private readonly raised = new Map<number, { ramp: boolean; turn: number }>();
-  private readonly wet = new Set<number>();
   private readonly sessions: string[] = [];
   flies?: { call: (who: string, colour: number) => void; answer: (who: string) => void }; // the airport's tower
   bars?: Barriers; //    the level crossings: whoever is on foot waits there
@@ -60,10 +59,8 @@ export abstract class Everybody<A extends Agent> {
     this.byFolder.clear();
     for (const s of view.sites) for (const f of s.folders ?? []) if (!this.byFolder.has(f.path)) this.byFolder.set(f.path, s);
     this.raised.clear();
-    this.wet.clear();
     for (const s of scenery.streets) {
       const i = s.cy * view.cols + s.cx, kind = s.upgrade?.kind;
-      if (s.wet) this.wet.add(i);
       if (kind === 'ramp') this.raised.set(i, { ramp: true, turn: s.piece.turn });
       if (kind === 'flyover') this.raised.set(i, { ramp: false, turn: 1 - s.piece.turn % 2 });
     }
@@ -183,7 +180,6 @@ export abstract class Everybody<A extends Agent> {
     for (const f of this.scenery.flyovers) if (f.cells.includes(cell)) return DECK * HIGH * (heightOn(f, p) ?? 0);
     const high = this.walking.heightAt(p); // on a bridge over the sea
     if (high !== undefined) return high * UP / CELL;
-    if (this.wet.has(cell)) return SPAN;
     return this.scenery.landings.some(l => Math.hypot(p.x - l.x, p.y - l.y) < 2.7) ? PIER : 0;
   };
 

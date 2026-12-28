@@ -30,6 +30,7 @@ const PART = 900; //                          of the audience looked at in one p
 const RESORT = 0.3; //                        how far the city turns before they are put in order again, those further away first
 const WHITE = 0xf4f8ff, GRASS = 0xdcffd0, WARM = 0xffd9a0, SOON = 4; // seconds till the lamps are all on, or off
 const DIM = 0.22, HALO = 46, CORE = 15; //    how bright they are while a band plays; pixels
+const SEEN = 0.55, FLOOD = 0.22, HAZE = 0.3; // of the night the floodlights take from the audience; how bright the grass is under them, and the air over the seats
 const BRIGHT = 0.94; //                       how much of the night the stage's lamps take away
 
 type Of = { sheet: FolkSheet; picture: HTMLImageElement };
@@ -121,7 +122,7 @@ class Show3 {
     const lamp = layout?.lamp, lit = (x: number, z: number) => { if (!lamp) return 0; const k = Math.hypot(x - lamp.x, z - lamp.z) / lamp.r; return BRIGHT * Math.max(0, k < 0.5 ? 1 : 2 - k * 2); };
     const rate = zoom < FAR ? SLOW : PAINTS, moves = now - this.painted > 1 / rate;
     if (!(Math.abs(angle - this.angle) < RESORT)) { const c = Math.cos(angle), s = Math.sin(angle), far = this.seats.map(q => { const p = this.place([q.x, 0, q.z]); return p.x * (c - s) + p.z * (c + s); }); this.angle = angle; this.order = this.seats.map((_, i) => i).sort((a, b) => far[a]! - far[b]!); }
-    if (this.next || moves) this.audience(show, t, dir, angle, now, lit, place);
+    if (this.next || moves) this.audience(show, t, dir, angle, now, layout ? lit : () => on * SEEN, place);
     if (layout && moves) this.ground(layout, show, t, dir, angle, zoom, lit);
     if (!layout) for (const name of ['crowd', 'band']) { const c = this.cards.get(name); if (c) { c.begin(angle); c.done(); } }
     this.play(show, t, dir, angle, on * dark);
@@ -200,7 +201,12 @@ class Show3 {
       if (faces) lights.add(GLOW, p.x, p.y, p.z, HALO / PX, WHITE, 0, on * 0.26, faces);
       lights.add(SOFT, p.x, p.y, p.z, CORE / PX, WHITE, 0, on, faces);
     }
-    const side = this.turn % 2, c = this.place([0, pitch.up + 0.03, 0]), k = fair ? 1.25 : 1.15; lights.add(POOL, c.x, c.y, c.z, (side ? pitch.d : pitch.w) * k, fair ? WARM : GRASS, 0, on * (fair ? 0.3 : 0.42), undefined, (side ? pitch.w : pitch.d) * k);
+    const side = this.turn % 2, pool = (x: number, up: number, z: number, w: number, d: number, colour: number, much: number) => { const c = this.place([x, up, z]); lights.add(POOL, c.x, c.y, c.z, side ? d : w, colour, 0, on * much, undefined, side ? w : d); };
+    if (fair) pool(0, pitch.up + 0.03, 0, pitch.w * 1.25, pitch.d * 1.25, WARM, 0.3);
+    else for (const a of [-0.36, -0.12, 0.12, 0.36]) for (const b of [-0.24, 0.24]) pool(a * pitch.w, pitch.up + 0.03, b * pitch.d, pitch.w * 0.62, pitch.d * 1.05, GRASS, FLOOD); // many small ones: as bright at the goals as in the middle
+    if (fair) return;
+    // The seats have some of it too.
+    pool(0, Math.max(...l.at.map(a => a[1])) * 0.8, 0, (pitch.w + 2.6) * 1.2, (pitch.d + 2.6) * 1.2, WHITE, HAZE);
   }
   drop(): void { for (const c of [...this.cards.values(), this.ball]) { c.mesh.geometry.dispose(); c.mesh.material.uniforms.map!.value.dispose(); c.mesh.material.dispose(); } this.unscreen(this.board); this.unscreen(this.wall); this.covers?.geometry.dispose(); this.group.removeFromParent(); }
 }

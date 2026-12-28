@@ -18,7 +18,7 @@ This is a project run in spare time, so there is no promised response time.
 
 ## What counts
 
-- Another website or computer reading your towns, file names or sessions
+- Another website or computer reading your cities, file names or sessions
 - Reading or writing files outside the projects you started and Tiny Foremen's own data folder
 - Running commands through a hook payload, a file name or a saved session
 - Script injection (XSS) in the page, for example through a file name
@@ -32,7 +32,7 @@ limit, not a vulnerability.
 | What | Why |
 |---|---|
 | Claude Code hook payloads (file paths, edits, commands) | to show what each agent is doing |
-| File names in the projects you start | to build the town |
+| File names in the projects you start | to build the city |
 | Saved sessions in `~/.claude/projects/` | to list your projects, to count the work done before, and to show a project's chats when you open them |
 
 The server listens on `127.0.0.1` only, refuses requests addressed to any other name, and sends

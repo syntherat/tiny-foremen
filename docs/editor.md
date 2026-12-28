@@ -49,7 +49,7 @@ A new folder's city is there after a few seconds the first time, and its railway
 npm run build:editor
 ```
 
-puts it into `editor/dist/`. This makes the file to install, about 74 MB, nearly all of it the art, for a Mac with an Apple chip:
+puts it into `editor/dist/`. This makes the file to install, about 15 MB, for a Mac with an Apple chip:
 
 ```bash
 npm run pack:editor -- darwin-arm64

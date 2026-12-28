@@ -14,11 +14,10 @@ Drag to move, wheel to zoom, click a building or an agent. The buttons, keys, al
 | The city | `client/city/app.ts` | the scene, the interface, live events, and a new view when the city grows |
 | What draws it | `client/three/open.ts` | the city in 3D; `client/city/shown.ts` lists what the interface asks of it ([city-3d.md](city-3d.md)) |
 | The view | `GET /api/city`, `server/city/{keeper,worker}.ts` | how the saved city looks now; `event: city` says when that changes |
-| The art | `client/public/art/` | the 3D models (`models`, put there by `node scripts/city-app-art.ts`), the people's sheets (`cast`), plants; 21 MB, and a page fetches only what its city uses |
+| The art | `client/public/art/` | the 3D models (`models`, put there by `node scripts/city-app-art.ts`), the people's sheets (`cast`); 21 MB, and a page fetches only what its city uses. Plants are drawn when the page opens |
 
 - Another city loads the page again behind the blueprint ([map.md](map.md)), so nothing of the last one stays in memory.
 - A project without a city gets one the first time it is opened. Its land, streets and buildings are there after one to seven seconds. The railway takes longer, from a few seconds to over a minute, in threads of its own: until then the page shows the city without (`unlaid`, `viewBeforeRailway` in `server/city/view.ts`). When it comes, its track, stations and the streets that go round it are simply there; crews only build what is new later on.
-- There is no other view: the old town was removed on 2026-12-23, the city in pictures (Phaser) on 2026-12-27.
 
 ## From a saved city to the screen
 

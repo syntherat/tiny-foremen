@@ -24,13 +24,13 @@ import type { Relaid } from './railway/relay.ts';
 import { earned, withSavings } from './money.ts';
 import type { City } from './rebuild/rebuild.ts';
 import { linesOf, peopleOn, turnOn } from './people.ts';
-import { support } from './support.ts';
+import { earnedBy, support } from './support.ts';
 import { settleWorld } from './switch.ts';
 import { viewBeforeRailway, viewOf, withNames } from './view.ts';
 
 // ended: that's all for the message it answers. planning: its first plan is still being made; with a view, all but its railway is there.
 export type Answer = { project: string; ended: boolean; view?: string; planning?: boolean; problem?: string };
-type World = { id: string; plan: CityPlan; city: City; people: boolean; begun?: Begun; town?: TownMap }; // begun: its large projects; town: as it was last
+type World = { id: string; plan: CityPlan; city: City; people: boolean; begun?: Begun; town?: TownMap; noRoom?: number }; // begun: its large projects; town: as it was last; noRoom: how many buildings its work had earned when no place was found for the next
 
 const BATCH = 8; // new shops, homes and the like at most each time: what more its work has earned comes with the next, so nobody waits
 
@@ -75,7 +75,9 @@ function step(db: Store, world: World, { town, files }: Update, first = false): 
   // The next road bridge over the sea, looked for only when the city has grown: it takes a moment.
   const bridged = followed.changes.length || opened.changes.length || first ? withRoadBridges(world.plan, opened.city, town, first ? undefined : Date.now()) : { city: opened.city, changes: [] };
   const grown = { city: bridged.city, changes: [...followed.changes, ...opened.changes, ...bridged.changes] };
-  const { city: next, built } = world.people ? keepingBays(world.plan, grown.city, town, (avoid, fronts) => support(world.plan, grown.city, undefined, undefined, avoid, fronts, BATCH)) : { city: grown.city, built: [] };
+  // Looking for a place that isn't there takes a big, full city half a minute: not again till it has changed or earned more.
+  const looks = world.people && (grown.changes.length > 0 || world.noRoom !== earnedBy(grown.city));
+  const { city: next, built } = looks ? keepingBays(world.plan, grown.city, town, (avoid, fronts) => support(world.plan, grown.city, undefined, undefined, avoid, fronts, BATCH)) : { city: grown.city, built: [] };
   const named = withNames(world.plan, next, town.levels?.town ?? 0), levels = (c: City) => c.districts.map(d => d.id + ':' + d.level).join();
   // New bays come with what work built or raised, never by themselves.
   const laid = named.bays && (grown.changes.length || built.length || levels(named) !== levels(world.city)) ? withBays(world.plan, named, town) : named;
@@ -85,7 +87,7 @@ function step(db: Store, world: World, { town, files }: Update, first = false): 
   // Large projects that begin with this.
   const now = Date.now(), fresh = city === world.city ? { sites: [], was: {} } : beginWorks(viewOf(world.plan, world.city, world.town ?? town), viewOf(world.plan, city, town), world.begun ?? {}, now);
   updateCity(db, world.id, world.city, city, [...grown.changes, ...linesOf(built), ...(fresh.sites.length ? [{ kind: BEGUN, data: fresh }] : [])], now);
-  const after = { ...world, city, town, begun: { ...world.begun, ...Object.fromEntries(fresh.sites.map(id => [id, { at: now, was: fresh.was[id] }])) } };
+  const after: World = { ...world, city, town, noRoom: !looks ? world.noRoom : built.length ? undefined : earnedBy(city), begun: { ...world.begun, ...Object.fromEntries(fresh.sites.map(id => [id, { at: now, was: fresh.was[id] }])) } };
   open.set(town.project, after);
   return after;
 }
@@ -121,9 +123,11 @@ parentPort!.on('message', ({ town, files }: { town: TownMap; files?: string[] })
   const { project } = town;
   say({ project, ended: true, ...attempt(project, () => {
     db ??= openStore((workerData as { file: string }).file);
-    const world = open.get(project) ?? saved(db, project);
+    const known = open.get(project), world = known ?? saved(db, project);
     if (!files) return world ? { view: look(town, world) } : {}; // only to look at
     if (planning.has(project)) { planning.set(project, { town, files }); return { planning: true }; }
+    // What comes next can take a while: the page gets the city as it was saved meanwhile, or is told that its first plan is being made.
+    if (!known) say({ project, ended: false, ...(world ? { view: look(town, world) } : { planning: true }) });
     return world ? { view: look(town, step(db, world, { town, files })) } : { planning: true, view: begin(db, { town, files }) };
   }) });
 });
