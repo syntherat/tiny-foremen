@@ -72,7 +72,7 @@ wild plants stand comes from `shared/city/plants.ts`.
 | Only what the picture shows | of every model only those in view are drawn, or whose shadow is (`client/three/inView.ts`), worked out for each picture drawn anew. The list goes to the graphics card again only if it changed |
 | Not what faces down | the camera is always as high up, so it never sees the undersides. They come last in each shape and are left out, except for shadows (`topOf` in `client/three/solids.ts`) |
 | Large shapes in pieces | the hills, bridges, harbour and yards are cut into squares of 48 cells; only those in view are drawn, and of bridges and the harbour nothing smaller than one of the screen's points (`client/three/pieces.ts`) |
-| Less detail from afar | every model has six versions; parts smaller than about a pixel are merged. One is chosen for the zoom |
+| Less detail from afar | every model has six versions; parts smaller than about a pixel are merged. One is chosen for the zoom. What lies flat on the ground keeps its height, so asphalt stays above the paving under it, and a stadium keeps its rows of seats |
 | One material | all models share it, their colours are in the shapes, so many of one model are one order to the graphics card |
 | People in one go | each sheet of pictures is one order to the graphics card. A stadium's audience is worked out a part at a time, 14 times a second near and twice from afar |
 | Off the page's thread | every shape is made on other threads: buildings, vehicles, trains, ships, planes, half-built sites, stages, Christmas models |

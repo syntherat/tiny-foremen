@@ -19,7 +19,7 @@ const FADE = 1.2, STUCK = 60, EVERY = 3; // seconds: to come and go; standing st
 
 const mid = (p: Path) => spotAt(p, p.long / 2), away = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-type Weather = Pick<Sky, 'snow' | 'fall' | 'warm'>;
+type Weather = Pick<Sky, 'snow' | 'fall' | 'warm' | 'storm'>;
 
 export class Ploughs {
   private readonly road: Traffic;

@@ -17,7 +17,7 @@ The dates and Santa's times are in `shared/city/season.ts`.
 
 - It snows lightly without a break. There is no rain: failing tests bring a snowstorm.
 - Snow, ploughs and melting are those of any other snow ([weather.md](weather.md)): ploughs clear the streets while more falls, and after 10 January it all melts.
-- A page just opened is white at once. Light snow does not call off a market.
+- A page just opened has its snow at once: as much as lies without a storm, so some green and the roofs' colours still show. Light snow does not call off a market.
 
 ## Coming and going
 

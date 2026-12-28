@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLASS, SKY } from '../../scripts/render/carModels.ts';
 import { isGlass, isPane } from '../../scripts/render/windows.ts';
-import { BOARDS, BRICK, FELT, TILES, SHEET, LEAVES, HULL, PLANKS, SKIN, GRAVEL, BARE } from '../../scripts/render/surfaces.ts';
+import { BOARDS, BRICK, FELT, TILES, SHEET, LEAVES, HULL, PLANKS, SKIN, GRAVEL, BARE, PITCH } from '../../scripts/render/surfaces.ts';
 import { noise } from '../../shared/noise.ts';
 import { night, white } from '../city/lightNow.ts';
 
@@ -17,6 +17,7 @@ type Dot = readonly [number, number, number];
 export const CELLS = [0, 0.012, 0.024, 0.048, 0.096, 0.2]; // of each level: corners nearer to each other than this become one
 const ROOMS = 64; //              rooms a window can have each way
 const ROOM = { wide: 0.5, high: 0.3 }; // about, in cells of the plan
+const LAYERS = 0.05; // cells: what lies flat this low is paving, and keeps its height from afar
 const BIG = 0.12, SLIVER = 0.0012, EDGE = 4, THIN = 0.055; // square cells: a window of more than one room; too small for one; this much smaller than the one it touches: its edge; and cells: too narrow for one
 const FRAMED = 1.75; // of 2: how a window with a frame of its own is marked
 const HALO = 0.055; // cells: as far as a lit window shines on what is round it
@@ -232,6 +233,8 @@ function simpler({ mass: s, order }: Simple, cell: number): Simple {
   const keep: number[] = [];
   for (let i = 0; i < many; i += 3) { const a = where[at(i)]!, b = where[at(i + 1)]!, c = where[at(i + 2)]!; if (a !== b && b !== c && a !== c) keep.push(i); }
   const low = (i: number, k: number) => { const t = keep[i]!, a = where[at(t)]!, b = where[at(t + 1)]!, c = where[at(t + 2)]!, from = a < b && a < c ? 0 : b < c ? 1 : 2; return [a, b, c][(from + k) % 3]!; };
+  const height = (i: number) => { const t = keep[i]!; return s.at[at(t) * 3 + 1]! + s.at[at(t + 1) * 3 + 1]! + s.at[at(t + 2) * 3 + 1]!; };
+  if (cell) { const rank = keep.map((t, i) => [t, height(i)] as const).sort((a, b) => b[1] - a[1]); rank.forEach(([t], i) => { keep[i] = t; }); } // of two in one place the upper one stays
   const once = cell ? numbered(keep.length, i => Math.imul(low(i, 0), 73856093) ^ Math.imul(low(i, 1), 19349663) ^ Math.imul(low(i, 2), 83492791), (i, j) => low(i, 0) === low(j, 0) && low(i, 1) === low(j, 1) && low(i, 2) === low(j, 2)).first.map(i => keep[i]!) : keep;
   const used = new Int32Array(looks.first.length).fill(-1), next = new Uint32Array(once.length * 3), from: number[] = [];
   once.forEach((t, n) => { for (let k = 0; k < 3; k++) { const look = looks.ids[at(t + k)]!; if (used[look]! < 0) { used[look] = from.length; from.push(looks.first[look]!); } next[n * 3 + k] = used[look]!; } });
@@ -239,6 +242,7 @@ function simpler({ mass: s, order }: Simple, cell: number): Simple {
   from.forEach((i, n) => {
     const k = where[i]! * 4, m = sum[k + 3]!;
     for (let j = 0; j < 3; j++) { out.at[n * 3 + j] = sum[k + j]! / m; out.normal[n * 3 + j] = s.normal[i * 3 + j]!; }
+    if (s.at[i * 3 + 1]! < LAYERS && s.normal[i * 3 + 1]! > 0.99) out.at[n * 3 + 1] = s.at[i * 3 + 1]!; // asphalt, its lines and the paving round it stay one above the other
     for (let j = 0; j < 4; j++) { out.paint[n * 4 + j] = s.paint[i * 4 + j]!; out.feel[n * 4 + j] = s.feel[i * 4 + j]!; out.pane[n * 4 + j] = s.pane[i * 4 + j]!; }
   });
   return { mass: out, order: next };
@@ -247,7 +251,7 @@ function simpler({ mass: s, order }: Simple, cell: number): Simple {
 // ---------- how it is drawn ----------
 
 export const wet = { value: 0 }; // how wet the streets are
-export const cleared = { value: null as THREE.Texture | null }, plan = { value: new THREE.Vector2(1, 1) }; // how much snow the ploughs left, cell by cell, and how many cells there are each way
+export const cleared = { value: null as THREE.Texture | null }, plan = { value: new THREE.Vector2(1, 1) }; // where the ploughs have been (swept.ts), and how many cells there are each way
 export const WET = 'vec3(0.62, 0.659, 0.714)'; // their colour then (client/city/side.ts)
 // Which rooms have their light on (luck up to LIT; more of the low ones), and what colour it is.
 const LIT = 0.52;
@@ -357,9 +361,15 @@ const snowy = (at: string) => `
 float snowed = 0.0;
 if (white > 0.0) {
   float up = abs(normalize(cross(dFdx(inCity), dFdy(inCity))).y), deep = drifts(${at} * 3.1) * 0.6 + drifts(${at} * 9.0) * 0.28 + drifts(${at} * 26.0) * 0.12; bool street = (inCity.y < 0.04 && max(hue.r, hue.b) * 1.12 > hue.g) || abs(touch.y - 0.008) < 0.003;
-  float line = street ? mix(0.95, 0.42, white) : mix(0.92, mix(0.1, 0.0, touch.w), white); snowed = smoothstep(0.42, 0.6, up) * smoothstep(line - (street ? 0.12 : 0.03), line + (street ? 0.2 : 0.03), deep);
+  float line = street ? mix(0.95, 0.42, min(1.0, white * 1.6)) : mix(0.92, mix(0.1, 0.0, touch.w), white); bool field = abs(touch.y * 255.0 - ${PITCH}.0) < 0.5; if (field) line += 0.1 * (1.0 - smoothstep(0.7, 1.0, white));
+  snowed = smoothstep(0.42, 0.6, up) * smoothstep(line - (street ? 0.12 : 0.03), line + (street ? 0.2 : field ? 0.14 : 0.03), deep);
+  if (field) snowed *= mix(0.62, 1.0, smoothstep(0.7, 1.0, white)); // swept for the game: a thin cover, its lines still in sight, but for a storm
   if (abs(touch.y * 255.0 - ${(GRAVEL + BARE) / 2}.0) < 1.5) snowed = 0.0;
-  else if (street) snowed *= 0.42 * clamp((min(white, texture2D(cleared, (floor(inCity.xz) + 0.5) / plan).r) - 0.25) / 0.75, 0.0, 1.0);
+  else if (street) { // a thin cover, less where a plough has been, and its bank by the kerb (swept.ts)
+    vec2 swept = texture2D(cleared, inCity.xz / plan).rg;
+    snowed *= 0.55 * clamp((min(white, swept.r) * 1.6 - 0.25) / 0.75, 0.0, 1.0);
+    snowed = max(snowed, 0.9 * smoothstep(0.42, 0.6, up) * smoothstep(0.3, 0.75, swept.g * (0.6 + 0.8 * deep)));
+  }
   else if (up < 0.995) diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(line - 0.1, line, deep) * (1.0 - snowed); // wet at its edge
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.56, 0.68, 0.88), vec3(0.83, 0.88, 0.95), smoothstep(line, line + 0.35, deep) * (0.55 + 0.45 * smoothstep(0.25, 0.6, deep))), snowed);
 }`;

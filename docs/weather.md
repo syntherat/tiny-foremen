@@ -29,14 +29,16 @@ The sky of the cities. `shared/weather.ts` turns the last test runs and builds i
 
 ## Snow that lies
 
-It gathers in patches while it snows: a few first, then they grow and more come. In a snowstorm all of it lies after some
-3 minutes, in light snow after 7 or more. Then it melts in about 7 minutes, or half an hour where it still freezes. A page just opened
+It gathers in patches while it snows: a few first, then they grow and more come. Without a storm it
+stops at 60 % (`USUAL` in `shared/city/sky.ts`), after 5 minutes or more: some grass, shores and roofs still show. Only a snowstorm makes all of it
+white, after some 3 minutes; what is over 60 % goes slowly after it. Then it melts in about 7 minutes, or half an hour where it still freezes. A page just opened
 starts with what the city's own weather of the last 3 hours has left.
 
 | Where | How it is found |
 |---|---|
 | Roofs, gardens, yards, bridges, vehicles | the material lays patches on whatever faces up, by the shape itself (`snowy` in `client/three/solids.ts`). It is lit like the roof, so it has a sunny and a shady side, and the roof is wet at its edge |
-| Streets | a thin white cover, once a quarter of the snow lies; the ploughs take it off |
+| Streets and car parks | a thin white cover, once a sixth of the snow lies; on the streets the ploughs take it off |
+| Playing fields | swept for the game: a thin cover in patches, the lines in sight, more on the grass round it (`PITCH` in `scripts/render/surfaces.ts`). A storm covers them as all else |
 | The ground | the workers paint how deep snow gets at each point (`client/city/snowPainter.ts`), only when some lies; the land's material covers the deepest places first (`snowed` in `client/three/grain.ts`). Water, shores and railway tracks stay clear, fields nearly |
 | Hills | the same; steep places keep some bare rock, and slopes away from the sun are blue |
 | Wild trees | a second picture of every plant says where a little and where a lot of snow holds (`client/three/plantSheet.ts`). One tree after the other changes; flowers and grass disappear |
@@ -60,8 +62,10 @@ took as long in a storm and in deep snow as on a clear day; a blocked one is giv
 
 - They come out when a third of the snow lies on the lanes: one for every 110 street cells, 1 to 8. Out of a depot if there is one on that
   land, or else where nobody looks. They keep apart.
-- Each heads for a street with much snow that isn't far, slowly, with its amber lights on. A street it drives through is clear in about a second;
+- Each heads for a street with much snow that isn't far, slowly, with its amber lights on. A street it drives through counts as clear in about a second;
   while it goes on snowing, it whitens again.
+- What you see is finer (`client/three/swept.ts`): behind the blade a strip as wide as it is clear, with a low bank of snow by the kerb, and the salt melts the rest of
+  that street in the next 20 seconds or so. It is a picture of the plan, up to 12 points a cell, of which only the pieces that change are sent to the graphics card.
 - With hardly any snow left, they go. They go down dead ends too, and turn there. In the four cities tried, a full cover was gone after 14 to 32 minutes, by size; in the most spread out one 6 % was left by then.
 - They are traffic like any other: they wait, give way and pull over for the emergency services. They never park, and they don't count as
   everyday cars. Nothing is saved.

@@ -49,8 +49,11 @@ export function naturalSky(biome: Biome, seed: number, now: Date): Sky {
 // ---------- snow that lies ----------
 
 const FILLS = 200, THAWS = 420, STAYS = 1800, AGO = 3 * HOUR; // seconds: till all lies that will at the hardest snow, till it is gone, and gone where it still freezes
-export function lying(amount: number, { snow, fall, warm }: Pick<Sky, 'snow' | 'fall' | 'warm'>, seconds: number): number {
-  return snow && fall > 0.02 ? Math.min(1, amount + seconds * fall / FILLS) : Math.max(0, amount - seconds / (warm < FREEZING ? STAYS : THAWS));
+const USUAL = 0.6; // as much as lies without a storm: grass, shores and roofs still show here and there
+export function lying(amount: number, { snow, fall, warm, storm }: Pick<Sky, 'snow' | 'fall' | 'warm' | 'storm'>, seconds: number): number {
+  const most = storm ? 1 : USUAL, less = amount - seconds / (warm < FREEZING ? STAYS : THAWS);
+  if (!snow || fall <= 0.02) return Math.max(0, less);
+  return amount > most ? Math.max(most, less) : Math.min(most, amount + seconds * fall / FILLS); // what a storm left goes slowly
 }
 // How much the city's own weather has left by now, for a page just opened.
 export function lyingNow(biome: Biome, seed: number, now: Date): number {

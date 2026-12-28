@@ -35,8 +35,8 @@ test('from 1 December to 10 January it snows all the time, in every climate, and
   const season = naturalSky('desert', 5, new Date(2026, 11, 24, 12));
   assert.deepEqual([sayingOfSky(withResults(season, 'rain')), sayingOfSky(withResults(season, 'storm'))], ['Snowstorm: tests failed', 'Snowstorm: tests keep failing']);
   for (const d of [new Date(2026, 10, 30, 23, 59), new Date(2027, 0, 11)]) assert.equal(naturalSky('desert', 5, d).season, undefined);
-  assert.ok(lyingNow('desert', 5, new Date(2026, 11, 24, 12)) > 0.95, 'all white when the page opens');
-  assert.ok(lyingNow('desert', 5, new Date(2027, 0, 11, 0, 1)) > 0.5, 'still white just after the season');
+  assert.ok(lyingNow('desert', 5, new Date(2026, 11, 24, 12)) > 0.55, 'as white as it gets without a storm when the page opens');
+  assert.ok(lyingNow('desert', 5, new Date(2027, 0, 11, 0, 1)) > 0.4, 'still white just after the season');
   assert.equal(lyingNow('desert', 5, new Date(2027, 0, 13, 15)), 0, 'and melted soon after');
 });
 
@@ -78,6 +78,8 @@ test('snow gathers slowly while it falls, and melts slowly after', () => {
   assert.ok(after(snows, 60) > 0.05 && after(snows, 60) < 0.25, 'a little after a minute');
   assert.ok(after(storm, 60) > after(snows, 60) && after(storm, 60) < 0.5);
   assert.equal(after(storm, 600), 1);
+  assert.equal(after(snows, 3600), 0.6, 'without a storm some of the ground still shows');
+  assert.ok(after(snows, 60, 1) > 0.9 && after(snows, 3600, 1) === 0.6, 'what a storm left goes slowly');
   assert.ok(after(thaw, 60, 1) > 0.8);
   assert.equal(after(thaw, 600, 1), 0);
   assert.ok(after({ ...thaw, warm: -5 }, 600, 1) > 0.6, 'it stays longer while it freezes');
@@ -85,7 +87,7 @@ test('snow gathers slowly while it falls, and melts slowly after', () => {
   const start = new Date(2026, 6, 1, 12);
   assert.equal(lyingNow('boreal', 3, start), 0);
   const winter = Array.from({ length: 24 * 30 }, (_, h) => lyingNow('boreal', 3, new Date(2026, 0, 1, h)));
-  assert.ok(winter.some(n => n > 0.9) && winter.some(n => n === 0));
+  assert.ok(winter.some(n => n > 0.55) && winter.some(n => n === 0));
 });
 
 test('every sample has its name', () => {

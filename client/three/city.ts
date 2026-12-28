@@ -39,6 +39,7 @@ import { standsOf, wake } from './shapes.ts';
 import { sheetOf, type Sheet, type Sort } from './plantSheet.ts';
 import { woodsOf } from './woods.ts';
 import { CELLS, CLEAR, cleared, HALOS, plan, SOLID, STREET, topOf, wet, type Solid } from './solids.ts';
+import { Swept } from './swept.ts';
 import { Weather } from './weather.ts';
 
 const MARGIN = 256; // the screen's points kept round the view: so far it can slide before the city is drawn again
@@ -276,7 +277,7 @@ export class City3 extends Town3 {
   // ---------- the weather and the snow ----------
 
   protected readonly weather = new Weather();
-  protected snow = 0; private swept = 0;
+  protected snow = 0; private swept?: Swept | undefined;
   // So much of it lies, on everything.
   private whiten(amount: number): void {
     this.snow = amount; white.value = amount; this.stale = true;
@@ -284,7 +285,7 @@ export class City3 extends Town3 {
     for (const m of this.spans ?? []) if (m.name === 'snow') this.onBridge(m);
   }
   private fallen = 0; // how much lies, more finely than it is drawn
-  private falls(dt: number, now: number): void {
+  private falls(dt: number): void {
     const { weather, sky, starts } = this; weather.turn(sky, dt);
     if (!starts.fixed) {
       this.fallen = lying(this.fallen, sky, dt); const step = Math.round(this.fallen * 100) / 100;
@@ -294,13 +295,10 @@ export class City3 extends Town3 {
     }
     this.light = weather.over(this.daylight); this.tints(false);
     const ploughs = this.cars?.traffic.ploughs; ploughs?.weather(starts.fixed ? this.snow : this.fallen, sky, dt);
-    if (!this.snow || !ploughs || now - this.swept < 400) return;
-    // Where the ploughs have been.
-    this.swept = now;
-    const { cols, rows } = this.world.view, had = cleared.value as THREE.DataTexture | null, all = new Uint8Array(cols * rows).fill(255); for (const [cell, n] of ploughs.marks) all[cell] = n * 255;
-    const old = had?.image.data as Uint8Array | undefined;
-    if (old?.length === all.length && all.every((n, i) => Math.abs(n - old[i]!) < 6)) return;
-    had?.dispose(); const t = cleared.value = new THREE.DataTexture(all, cols, rows, THREE.RedFormat); t.unpackAlignment = 1; t.needsUpdate = true; plan.value.set(cols, rows); this.stale = true;
+    if (!this.snow || !ploughs || (!this.swept && !ploughs.all.length)) return;
+    const { cols, rows } = this.world.view;
+    if (this.swept?.cols !== cols || this.swept.rows !== rows) { this.swept?.dispose(); this.swept = new Swept(cols, rows); cleared.value = this.swept.map; plan.value.set(cols, rows); }
+    if (this.swept.update(this.renderer, ploughs, c => this.cars!.traffic.pose(c), this.snow, dt)) this.stale = true;
   }
 
   // ---------- looking round ----------
@@ -396,7 +394,7 @@ export class City3 extends Town3 {
     if (this.shades && this.pace.weary) this.shade(false);
     this.before(dt, start);
     if (Math.floor(now / 1000) !== this.lookedAt) { this.lookedAt = Math.floor(now / 1000); this.looks(); }
-    this.shines(); this.falls(dt, start);
+    this.shines(); this.falls(dt);
     const { x, y } = this.centre, span = this.reach(), reach = span + 8, ratio = this.renderer.getPixelRatio();
     this.level = CELLS.findLastIndex(c => c * PX * this.zoom * ratio <= 1);
     this.ground.look(x - span, y - span, x + span, y + span, this.zoom);

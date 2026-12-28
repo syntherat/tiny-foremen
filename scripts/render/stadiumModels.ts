@@ -8,11 +8,14 @@ import { LIGHT, sign } from './details.ts';
 import { box, cylinder, floodlight, group, MADE } from './made.ts';
 import { chalk, copper, glass, ink, plot, sand, slate } from './scale.ts';
 import { tree } from './styles.ts';
+import { of, PITCH } from './surfaces.ts';
 
 const GRASS = 0x4f9a55, STRIPE = 0x5ea95c, CONCRETE = 0xc9ccc4, RISER = 0xaeb3ae, STEP = 0xe8e6da;
 const PARKED = [0x2f6b52, 0x37795d], BRICK = 0xa5523d, DIRT = 0xc08a5a, TRACK = 0xb47d50, ROOF = 0x2e6a5a; // of the ballpark
 const HOME = [0xc8503f, 0xd86a4e], AWAY = [0x3d6ea8, 0x4f82ba], PLAIN = 0xf0ead9, SCREEN = 0x1d2b3c; // not the ink of windows: its back stays dark at night
 
+// The grass round a playing field, where the snow is pushed to: more of it lies there than on the field.
+const edge = (w: number, d: number, wide: number, y: number) => group(...[-1, 1].flatMap(s => [box(w, 0.005, wide, GRASS, 0, y, s * (d - wide) / 2, 0), box(wide, 0.005, d - wide * 2, GRASS, s * (w - wide) / 2, y, 0, 0)]));
 function pitchOf(design: string, rim: number): THREE.Group {
   const { pitch: { w, d, up } } = BOWLS[design]!, g = group(box(w + rim, up, d + rim, GRASS)), a = w / 2 - 0.09, b = d / 2 - 0.09, line = (x: number, z: number, long: number, deep: number) => g.add(box(long, 0.012, deep, chalk, x, up, z));
   for (let i = 0; i < 10; i += 2) g.add(box(w / 10, 0.004, d, STRIPE, (i + 0.5) * w / 10 - w / 2, up));
@@ -27,7 +30,7 @@ function pitchOf(design: string, rim: number): THREE.Group {
     for (const z of [-mouth, mouth]) g.add(box(0.018, 0.17, 0.018, 0xffffff, x, up, z));
     g.add(box(0.018, 0.018, mouth * 2 + 0.018, 0xffffff, x, up + 0.17), box(0.008, 0.16, mouth * 2, 0xdfe6e6, x + s * 0.07, up), box(0.07, 0.008, mouth * 2, 0xdfe6e6, x + s * 0.035, up + 0.17));
   }
-  return g;
+  return group(of(PITCH, g), edge(w + rim, d + rim, 0.075 + rim / 2, up));
 }
 
 // Every seat, what one sits on and its back. Thousands of them: one mesh for each colour.
@@ -141,7 +144,7 @@ function gridiron(): THREE.Group {
   };
   for (let i = -4; i <= 4; i++) for (const s of [-1, 1]) { const x = i * 10 * YARD; digit(5 - Math.abs(i), x - s * 0.05, s * half * 0.68, s); digit(0, x + s * 0.05, s * half * 0.68, s); }
   g.add(cylinder(0.17, 0.008, HOME[0]!, 0, y + 0.002, 0, 32), cylinder(0.12, 0.009, PLAIN, 0, y + 0.002, 0, 5));
-  return g;
+  return group(of(PITCH, g), edge(w + 0.3, d + 0.3, 0.2, up));
 }
 
 function openPitch(): THREE.Group {
@@ -292,7 +295,7 @@ export function ballpark(g: THREE.Group): void {
   for (let r = 2; r < b.fence - 0.3; r += 0.68) field.add(sector(Math.min(b.fence - 0.24, r + 0.34), 0.003, STRIPE, up + 0.004, r));
   field.add(infield(up));
   field.position.set(home.x, 0, home.z);
-  g.add(field, box(b.to.x - b.x, up + 0.003, b.foul, GRASS, (b.to.x + b.x) / 2, 0, b.z + b.foul / 2), box(b.foul, up + 0.003, b.to.z - b.z, GRASS, b.x + b.foul / 2, 0, (b.to.z + b.z) / 2), box(b.foul, up + 0.003, 0.5, GRASS, b.x + b.foul / 2, 0, b.to.z + 0.24));
+  g.add(of(PITCH, field), box(b.to.x - b.x, up + 0.003, b.foul, GRASS, (b.to.x + b.x) / 2, 0, b.z + b.foul / 2), box(b.foul, up + 0.003, b.to.z - b.z, GRASS, b.x + b.foul / 2, 0, (b.to.z + b.z) / 2), box(b.foul, up + 0.003, 0.5, GRASS, b.x + b.foul / 2, 0, b.to.z + 0.24));
   for (const [x, z] of [[b.fence, 0], [0, b.fence]] as const) g.add(cylinder(0.016, 1.1, 0xf2c53d, home.x + x, 0, home.z + z, 8)); // the foul poles
 
   // One step of the two stands: how far out it begins, how deep it is, from what height up.

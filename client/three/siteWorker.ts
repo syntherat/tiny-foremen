@@ -12,7 +12,10 @@ import { cut } from './cut.ts';
 import { modelOf } from './models.ts';
 import type { Job } from './shapes.ts';
 import { shinesOf, type Shine } from './shines.ts';
-import { solidOf, type Part } from './solids.ts';
+import { CELLS, solidOf, type Part } from './solids.ts';
+import { BOWLS } from '../../shared/city/stands.ts';
+
+const SEATED = CELLS.findIndex(c => c > BOWLS.oval!.deep); // of a stadium: simpler than this, its rows of seats would be gone
 
 files.url = path => path.replace(/^\/assets\//, ART_AT + 'models/');
 
@@ -46,12 +49,12 @@ async function make(ask: Ask): Promise<Site> {
   return { solid: bare(levels[0]!), clear: clear && bare(clear), jobs, high };
 }
 
-function pieceOf(parts: Part[], windows: boolean | 'all', shines: Piece['shines'] = { each: [] }): Piece {
-  const { levels, clear, halo, reach } = solidOf(parts, windows);
+function pieceOf(parts: Part[], windows: boolean | 'all', shines: Piece['shines'] = { each: [] }, many = CELLS.length): Piece {
+  const { levels, clear, halo, reach } = solidOf(parts, windows, many); while (levels.length < CELLS.length) levels.push(levels.at(-1)!);
   for (const p of parts) p.geometry.dispose();
   return { levels: levels.map(bare), clear: clear && bare(clear), halo: halo && bare(halo), reach, shines };
 }
-async function standing3(id: string, windows: boolean): Promise<Piece> { const parts = await merged(id); forget(id); return pieceOf(parts, windows); }
+async function standing3(id: string, windows: boolean): Promise<Piece> { const parts = await merged(id); forget(id); return pieceOf(parts, windows, undefined, id.split('.')[0]! in BOWLS ? SEATED : undefined); }
 function piece(id: string): Piece { const model = MADE[id]!(); return pieceOf(partsOf(model), false, shinesOf(model)); }
 
 let last: Promise<unknown> = Promise.resolve(); // sites one after the other: they share the models
