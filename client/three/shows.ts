@@ -203,7 +203,7 @@ class Show3 {
     }
     const side = this.turn % 2, pool = (x: number, up: number, z: number, w: number, d: number, colour: number, much: number) => { const c = this.place([x, up, z]); lights.add(POOL, c.x, c.y, c.z, side ? d : w, colour, 0, on * much, undefined, side ? w : d); };
     if (fair) pool(0, pitch.up + 0.03, 0, pitch.w * 1.25, pitch.d * 1.25, WARM, 0.3);
-    else for (const a of [-0.36, -0.12, 0.12, 0.36]) for (const b of [-0.24, 0.24]) pool(a * pitch.w, pitch.up + 0.03, b * pitch.d, pitch.w * 0.62, pitch.d * 1.05, GRASS, FLOOD); // many small ones: as bright at the goals as in the middle
+    else for (const a of [-0.36, -0.12, 0.12, 0.36]) for (const b of [-0.24, 0.24]) pool(a * pitch.w, pitch.up + 0.03, b * pitch.d, pitch.w * 0.62, pitch.d * 1.05, GRASS, FLOOD * (l.flood ?? 1)); // many small ones: as bright at the goals as in the middle
     if (fair) return;
     // The seats have some of it too.
     pool(0, Math.max(...l.at.map(a => a[1])) * 0.8, 0, (pitch.w + 2.6) * 1.2, (pitch.d + 2.6) * 1.2, WHITE, HAZE);

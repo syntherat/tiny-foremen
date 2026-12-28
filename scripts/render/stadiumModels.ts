@@ -148,10 +148,15 @@ function openPitch(): THREE.Group {
   const g = plot(8, 6);
   g.add(box(7.52, 0.42, 5.54, slate), gridiron());
   rows(g, 'scaleStadium');
+  for (const [x, y, z] of LAMPS.scaleStadium!.at) if (y < 2) g.add(box(0.5, 0.05, 0.05, 0xfff3c4, x, y - 0.02, z, 0.005, { emissive: 0xfff3c4, emissiveIntensity: 0.5 }));
   for (const s of [-1, 1]) {
     g.add(box(7.5, 1.62, 0.09, chalk, 0, 0, s * 2.74), box(0.09, 1.62, 5.54, chalk, s * 3.74, 0), box(7.62, 0.08, 0.5, 0xc2d3d9, 0, 1.78, s * 2.6));
     for (let i = -8; i <= 8; i++) { const y = pillarFrom(i * 0.42); g.add(box(0.075, 1.78 - y, 0.17, slate, i * 0.42, y, s * 2.79)); }
     for (let i = -6; i <= 6; i++) { const y = pillarFrom(i * 0.42); g.add(box(0.17, 1.68 - y, 0.075, slate, s * 3.79, y, i * 0.42)); }
+    // Windows between the pillars, on two floors; none where a gate is.
+    const pane = (along: number, side: boolean) => { for (const [y, h] of [[0.28, 0.42], [0.98, 0.5]] as const) if (y > 0.9 || Math.abs(along) > HALF + 0.15) g.add(side ? box(0.02, h, 0.24, glass, s * 3.79, y, along, 0) : box(0.24, h, 0.02, glass, along, y, s * 2.79, 0)); };
+    for (let i = -8; i < 8; i++) pane((i + 0.5) * 0.42, false);
+    for (let i = -6; i < 6; i++) pane((i + 0.5) * 0.42, true);
     for (const z of [-2.68, 2.68]) {
       const lamp = floodlight(0, 0, 0.65);
       lamp.scale.setScalar(3.85);

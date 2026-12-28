@@ -66,7 +66,7 @@ From 90 minutes before a match (120 before a concert) until the last have left:
 | **The baseball game** (Ballpark) | nine innings by the rules, see [Baseball](#baseball) | `shared/city/baseball.ts` |
 | **The American football game** (Gridiron) | two halves, play by play, see [American football](#american-football) | `shared/city/gridiron.ts` |
 | **The big screen** (Local grandstands, Ballpark, Football ground) | teams, score and minute; for baseball the inning, the bases and balls, strikes and outs; `GOAL!` when there is one; at a concert who plays, with bars that move | `client/city/screen.ts` |
-| **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass. The whole pitch is lit, the seats have some of it, and the audience is seen well (`FLOOD`, `HAZE`, `SEEN`) | `LAMPS` in `crowds.ts`, `client/three/shows.ts` |
+| **The lights** | after dark every lamp points at the pitch: bright from the front, from behind only its glow over the grass. The whole pitch is lit, the seats have some of it, and the audience is seen well (`FLOOD`, `HAZE`, `SEEN`; the Gridiron's field a bit brighter, `flood` in `LAMPS`) | `LAMPS` in `crowds.ts`, `client/three/shows.ts` |
 
 ### Films
 

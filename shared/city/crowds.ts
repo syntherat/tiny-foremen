@@ -81,7 +81,7 @@ export function gatesOf(site: Gate, cols: number, isStreet: (cell: number) => bo
 
 // Where a stadium's lamps are in its model (scripts/render/stadiumModels.ts): cells from the middle of its plot,
 // across, up and to its front. They all point at the middle, or (across) straight over the pitch. pitch: how big the grass is that they shine on, and how high it lies.
-export type Lamps = { at: [number, number, number][]; pitch: { w: number; d: number; up: number }; across?: true };
+export type Lamps = { at: [number, number, number][]; pitch: { w: number; d: number; up: number }; across?: true; flood?: number }; // flood: how much brighter its grass is than elsewhere
 const both = (list: [number, number, number][]): [number, number, number][] => list.flatMap(([x, y, z]) => [[x, y, z], [x, y, -z]] as [number, number, number][]);
 const round = (b: Bowl): [number, number, number][] => { if (b.shape !== 'oval') return []; const { out, high } = rimOf(b); return Array.from({ length: 20 }, (_, i) => { const a = (i + 0.5) * Math.PI / 10; return [Math.sin(a) * (out - 0.22) * b.wide, high(a) - 0.04, Math.cos(a) * (out - 0.22)]; }); };
 const lamps = (id: string, at: [number, number, number][], across?: true): Lamps => ({ at, pitch: BOWLS[id]!.pitch, ...(across ? { across } : {}) });
@@ -91,7 +91,7 @@ export const LAMPS: Record<string, Lamps> = {
   grounds0: lamps('grounds0', round(BOWLS.grounds0!)), oval: lamps('oval', round(BOWLS.oval!)),
   ballpark0: lamps('ballpark0', [[-4.55, 3.7, -0.6], [-2.9, 3.7, -3.75], [1.2, 3.7, -4.08], [4.35, 2.6, -2.3], [4.3, 2.6, 1.1], [0.9, 2.6, 4.2]]),
   football0: lamps('football0', [...both([-3, -1.8, -0.6, 0.6, 1.8, 3].map(x => [x, 1.8, 2.92])), ...[-3.92, 3.92].flatMap(x => [-1.7, -0.6, 0.6, 1.7].map(z => [x, 1.8, z] as [number, number, number]))]),
-  scaleStadium: lamps('scaleStadium', both([[-3.64, 2.6, 2.68], [3.64, 2.6, 2.68]])),
+  scaleStadium: { ...lamps('scaleStadium', both([[-3.64, 2.6, 2.68], [3.64, 2.6, 2.68], ...[-2.5, -1.25, 0, 1.25, 2.5].map(x => [x, 1.75, 2.37] as [number, number, number])])), flood: 1.7 }, // on its masts, and under both long roofs
   [FAIR]: lamps(FAIR, FAIR_POLES.map(([x, z]) => [x, 0.95, z])),
   stands: lamps('stands', both([-2.4, -1.2, 0, 1.2, 2.4].map(x => [x, 1.34, 1.84])), true),
 };
