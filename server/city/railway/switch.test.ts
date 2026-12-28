@@ -98,10 +98,14 @@ test('a project started later: run again, only that one is laid, and each run is
 test('a city with a railway by older rules is laid afresh too, and only that one', async () => {
   const dir = copy(moved), was = read(dir), db = openStore(storeFile(dir)), old = { ...was[0]!.plan, rules: RELAID_RULES - 1 };
   savePlan(db, was[0]!.id, old, { rebuild: true }); db.close();
+  const before = read(dir);
   const done = await switchRailway(dir, { ...quick, now: Date.now() + 1000 }), now = read(dir), homes = (w: typeof was[number]) => w.city.sites.filter(s => s.use !== 'support');
   assert.deepEqual([done.worlds.map(w => w.name), done.already], [['One'], ['Two']]);
   assert.equal(now[0]!.plan.rules, RELAID_RULES);
   assert.deepEqual([homes(now[0]!), now[0]!.city.addresses, now[1]!.plan], [homes(was[0]!), was[0]!.city.addresses, was[1]!.plan]);
+  // And the undo gives it that older railway back, not none at all.
+  assert.deepEqual((await undoRailway(dir, { now: Date.now() + 2000 })).worlds, ['One']);
+  assert.deepEqual(read(dir), before);
 });
 
 test('whatever goes wrong, the database stays as it was and nothing is left beside it', async () => {

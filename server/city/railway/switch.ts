@@ -48,6 +48,8 @@ const isDone = ({ plan }: World) => !!plan.laid && plan.rules >= RELAID_RULES; /
 const kept = (city: City, part: typeof SAME[number]) => part === 'sites' ? city.sites.filter(s => s.use !== 'support') : city[part];
 // A building that keeps its place (all but homes and shops) stands on the new track.
 export const blocked = ({ plan, city }: Pick<Relaid, 'plan' | 'city'>): boolean => { const track = drawnTrack(plan); return city.sites.some(s => !s.reserved && cells(s.rect, plan.cols).some(i => track.has(i))); };
+// Laid again since: it had none then, or one by older rules.
+const relaid = (then: World, now?: World) => !!now?.plan.laid && (!then.plan.laid || then.plan.rules < now.plan.rules);
 const stamp = (now: number) => new Date(now).toISOString().replace(/[:.]/g, '-');
 const worldsIn = (db: Store): World[] => allWorlds(db).map(({ id, project, name }) => ({ id, project, name, plan: loadPlan<CityPlan>(db, id)!, city: loadCity(db, id)! }));
 const hash = (file: string) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -168,12 +170,12 @@ export async function undoRailway(dir: string, { now = Date.now(), running }: Pi
   const file = storeFile(dir), name = path.basename(file) + BEFORE;
   if (!fs.existsSync(file)) throw Error('there are no cities yet');
   await alone(file, running);
-  const present = reading(file, db => worldsIn(db).map(w => ({ ...w, people: peopleOn(db, w.id) }))), laid = new Set(present.filter(w => w.plan.laid).map(w => w.id));
-  // The newest copy of these very cities from before one of them had its railway.
+  const present = reading(file, db => worldsIn(db).map(w => ({ ...w, people: peopleOn(db, w.id) }))), since = (w: World) => relaid(w, present.find(p => p.id === w.id));
+  // The newest copy of these very cities from before one of them had the railway it has now.
   const from = fs.readdirSync(dir).filter(n => n.startsWith(name) && !/-(wal|shm)$/.test(n)).sort().reverse().map(n => path.join(dir, n)).find(f => {
     if (!isSound(f)) return false;
     const old = reading(f, worldsIn);
-    return old.every(w => present.some(p => p.id === w.id)) && old.some(w => !w.plan.laid && laid.has(w.id));
+    return old.every(w => present.some(p => p.id === w.id)) && old.some(since);
   });
   if (!from) throw Error('there is nothing to undo: no copy of these cities from before their new railway');
   const draft = file + '.undo-draft', aside = `${file}.railway-undone-${stamp(now)}`;
@@ -191,7 +193,7 @@ export async function undoRailway(dir: string, { now = Date.now(), running }: Pi
     await alone(file, running);
     fs.renameSync(draft, file);
     fs.rmSync(from); // it is the database again
-    return { aside, worlds: old.filter(w => !w.plan.laid && laid.has(w.id)).map(w => w.name), later: present.filter(p => !old.some(w => w.id === p.id)).map(p => p.name) };
+    return { aside, worlds: old.filter(since).map(w => w.name), later: present.filter(p => !old.some(w => w.id === p.id)).map(p => p.name) };
   } catch (err) {
     clear(draft);
     throw err;
