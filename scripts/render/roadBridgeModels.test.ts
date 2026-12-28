@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { deckAt, LEAF, type RoadBridgeKind } from '../../shared/city/roadBridges.ts';
 import { longOf, SHIP_SIZES, wideOf } from '../../shared/city/ships.ts';
-import { roadBridge } from './roadBridgeModels.ts';
+import { roadBridge, triangles as laid } from './roadBridgeModels.ts';
 
 const LONG = 90, WET: [number, number] = [9, 81], of = (kind: RoadBridgeKind, open = 0) => ({ kind, long: LONG, wet: WET, body: WET, rise: 2.1, climb: 21, paint: 0x35618e, open });
 const triangles = (g: THREE.Object3D) => {
@@ -35,4 +35,12 @@ test('drawn in two parts, what moves and what stands still, nothing of an openin
   const count = (part?: { from: number; to: number; moves: boolean }) => triangles(roadBridge({ ...of('opening'), ...part && { part } })).length, whole = { from: 0, to: LONG };
   const moves = count({ ...whole, moves: true }), still = count({ ...whole, moves: false });
   assert.ok(moves > 0 && still > moves); assert.equal(moves + still, count());
+});
+
+test('along its line it reaches the street at both ends, also where it was made a little longer or shorter than the line', () => {
+  const line = Array.from({ length: 181 }, (_, i) => ({ x: i * 0.5, y: 4 * Math.sin(i / 180 * Math.PI) })), first = line[0]!, last = line.at(-1)!;
+  for (const long of [LONG - 0.3, LONG + 0.3]) {
+    const { at } = laid({ ...of('suspension'), long }, line), nearest = (p: { x: number; y: number }) => { let least = Infinity; for (let i = 0; i < at.length; i += 3) least = Math.min(least, Math.abs(at[i]! - p.x)); return least; };
+    assert.ok(Math.min(...Array.from({ length: at.length / 3 }, (_, i) => at[i * 3]!)) <= first.x + 0.15 && nearest(last) < 0.02, `${long}: ${nearest(last).toFixed(2)} tiles short`);
+  }
 });
