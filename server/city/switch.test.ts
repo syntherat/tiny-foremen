@@ -298,7 +298,8 @@ test('going by the land: nothing changes when it is turned on or off, later work
 });
 
 test('the page gets a city as it looks now, and is told when it changes; looking saves nothing', async (t) => {
-  const { dir, town } = setUp(t, () => keeper.close());
+  const { dir, town } = setUp(t, async () => { await keeper.close(); await again?.close(); });
+  let again: CityKeeper | undefined;
   switchWorlds(dir, { scan: undefined, ignore: () => [] });
   const told: number[] = [], keeper: CityKeeper = new CityKeeper(dir, (_, version) => told.push(version));
   assert.equal(await keeper.look('/nowhere'), undefined);
@@ -321,10 +322,9 @@ test('the page gets a city as it looks now, and is told when it changes; looking
   for (const st of shown) if (st.name !== 'Central') assert.equal(names[st.rect.x + ',' + st.rect.y], st.name);
   // After a new start of the server the saved city comes first, and what has changed since then comes after.
   await keeper.close();
-  const views: string[] = [], again: CityKeeper = new CityKeeper(dir, () => { void again.look(town.project).then(s => views.push((s as { view: string }).view)); });
-  t.after(() => again.close());
-  again.follow(withLevels(town, { folders: { src: 90 }, total: 90, trips: 0 }), FILES);
-  await again.settled();
+  const views: string[] = [], next: CityKeeper = again = new CityKeeper(dir, () => { void next.look(town.project).then(s => views.push((s as { view: string }).view)); });
+  next.follow(withLevels(town, { folders: { src: 90 }, total: 90, trips: 0 }), FILES);
+  await next.settled();
   assert.equal(views.length, 2);
   assert.deepEqual(unpack(JSON.parse(views[0]!) as Packed).sites.map(s => s.id), unpack(JSON.parse(now.view) as Packed).sites.map(s => s.id));
   assert.notEqual(views[1], views[0]);
