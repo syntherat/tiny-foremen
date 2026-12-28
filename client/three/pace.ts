@@ -1,6 +1,6 @@
 // Can the graphics card draw the whole city anew for every picture? Seen from how far apart the pictures come while it does,
 // next to when they only lay down the one that was kept (kept.ts). If it can't, a zoom stretches the kept picture between two new ones.
-const RUN = 6, CALM = 30, LATE = 1.4, HOLDS = 30_000, WEARY = 18; // so many of the last ones drawn anew tell; how many at rest; so much further apart is too slow; ms till it is tried again; and so many drawn anew in a row, each time too slow, are more than a busy moment
+const RUN = 6, CALM = 30, LATE = 1.4, HOLDS = 30_000, WEARY = 18, SMOOTH = 17; // so many of the last ones drawn anew tell; how many at rest; so much further apart is too slow; ms till it is tried again; and so many drawn anew in a row, each time too slow, are more than a busy moment; ms: at 60 pictures a second or more, shadows stay, however fast the screen is
 
 export class Pace {
   private readonly calm: number[] = []; private readonly run: number[] = []; // ms between pictures at rest; and what each one drawn anew took
@@ -13,9 +13,9 @@ export class Pace {
     if (anew) { this.still = 0; this.run.push(gap); if (this.run.length > RUN) this.run.shift(); }
     else if (++this.still > 3) { this.calm.push(gap); if (this.calm.length > CALM) this.calm.shift(); return; }
     else if (beat) this.run[this.run.length - 1]! += Math.max(0, gap - beat);
-    const slow = !!beat && this.run.length === RUN && this.run.reduce((a, b) => a + b) / RUN > beat * LATE;
+    const took = this.run.reduce((a, b) => a + b, 0) / RUN, slow = !!beat && this.run.length === RUN && took > beat * LATE;
     if (slow) this.since = now;
-    if (anew) this.late = slow ? this.late + 1 : 0;
+    if (anew) this.late = slow && took > SMOOTH ? this.late + 1 : 0;
   }
   // It can't keep up for good, not just for a moment.
   get weary(): boolean { return this.late >= WEARY; }

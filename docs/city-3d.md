@@ -109,7 +109,7 @@ nothing at night; at rest it is the same as before. Opening a city takes as long
 
 Buildings and trees throw soft shadows, by day from the sun and fainter at night from the moon. They are worked out only when the picture of
 what stands still is drawn anew, from shapes one step simpler than the ones you see. A graphics card that is too
-slow for 18 of them in a row, about 3 seconds of zooming, goes on without them (`client/three/{city,pace}.ts`).
+slow for 18 of them in a row (under 60 a second), about 3 seconds of zooming, goes on without them (`client/three/{city,pace}.ts`).
 
 ### Windows at night
 
